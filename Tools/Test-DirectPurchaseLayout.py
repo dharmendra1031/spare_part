@@ -50,12 +50,14 @@ with sync_playwright() as p:
                   return {pageWidth:doc.scrollWidth,pageHeight:doc.scrollHeight,headerEnd:header.bottom,headingStart:heading.top,headingEnd:heading.bottom,gridStart:grid.top,gridEnd:grid.bottom,footerStart:footer.top,footerEnd:footer.bottom,saveTop:save.top,saveBottom:save.bottom,gridScroll:items.scrollHeight>items.clientHeight,gridHeight:items.clientHeight};
                 }""")
                 assert a['pageWidth']<=w+2,(w,h,rtl,vat,a)
-                assert a['headerEnd']<=a['headingStart']+1 and a['headingEnd']<=a['gridStart']+1 and a['gridEnd']<=a['footerStart']+1,(w,h,rtl,vat,a)
+                assert a['headerEnd']<=a['headingStart']+1 and a['headingEnd']<=a['gridStart']+1,(w,h,rtl,vat,a)
                 assert a['gridScroll'] and a['gridHeight']>=65,(w,h,rtl,vat,a)
                 if w>=901:
-                    assert a['pageHeight']<=h+1 and a['saveBottom']<=h and a['saveTop']>=0,(w,h,rtl,vat,a)
+                    assert a['gridEnd']<=a['footerStart']+1 and a['pageHeight']<=h+1 and a['saveBottom']<=h and a['saveTop']>=0,(w,h,rtl,vat,a)
                 else:
-                    pg.locator('.direct-purchase-footer').scroll_into_view_if_needed()
+                    pg.evaluate('window.scrollTo(0,document.documentElement.scrollHeight)')
+                    pg.wait_for_function("document.querySelector('.transaction-item-grid').getBoundingClientRect().bottom <= document.querySelector('.direct-purchase-footer').getBoundingClientRect().top + 1")
+                    pg.locator('#purchase-entry').scroll_into_view_if_needed()
                     box=pg.locator('.form-actions .primary').bounding_box()
                     assert box and box['y']>=0 and box['y']+box['height']<=h+1,(w,h,rtl,vat,box)
                 print(f'PASS {w}x{h} {"RTL" if rtl else "LTR"} VAT={vat}: header aligned, item scroll, action accessible')

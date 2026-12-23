@@ -65,6 +65,7 @@ body:has(#purchase-form.direct-purchase-premium) .footer{display:none}
  .direct-purchase-footer{padding:.35rem .45rem}
 }
 @media(max-width:900px){
+ html:has(#purchase-form.direct-purchase-premium){scroll-padding-block-end:9rem}
  .direct-purchase-premium .direct-purchase-header{grid-template-columns:repeat(2,minmax(0,1fr));}
  .direct-purchase-premium .direct-purchase-notes{grid-column:1/-1}
  .direct-purchase-premium .transaction-item-grid{max-height:42vh;min-height:8rem}
