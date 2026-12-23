@@ -29,14 +29,15 @@ public partial class InventoryController
         var arabic=UiText.Arabic;
         var canViewCost=await access.CanViewCostAsync();
         if(!await access.CanUseBranchAsync(BranchId))return Forbid();
+        var damage=input.Kind==StockKind.Damage;
         var stores=await Db.Branches.AsNoTracking()
-            .Where(b=>b.Active)
+            .Where(b=>b.Active && (!damage||b.Id==BranchId))
             .OrderBy(b=>b.Code).Select(b=>new TransferStore(b.Id,b.Code,arabic && b.ArabicName!=null && b.ArabicName!=""?b.ArabicName:b.Name)).ToListAsync(ct);
         var source=stores.SingleOrDefault(x=>x.Id==BranchId);
         if(source is null)return Forbid();
         var ids=input.Lines.Select(x=>x.ProductId).Distinct().ToArray();
         var items=await TransferProductsQuery(canViewCost).Where(p=>ids.Contains(p.Id)).ToListAsync(ct);
-        var series=await Db.DocumentSeries.AsNoTracking().SingleOrDefaultAsync(x=>x.BranchId==BranchId && x.Kind==DocumentKind.StockTransfer,ct);
+        var series=await Db.DocumentSeries.AsNoTracking().SingleOrDefaultAsync(x=>x.BranchId==BranchId && x.Kind==(damage?DocumentKind.StockDamage:DocumentKind.StockTransfer),ct);
         var number=series==null?UiText.Pick("Not configured","غير مهيأ"):series.Prefix+series.NextNumber.ToString(CultureInfo.InvariantCulture).PadLeft(series.Digits,'0');
         var brands=await Db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Brand && x.Active).OrderBy(x=>x.Name)
             .Select(x=>new TransferBrand(x.Id,arabic && x.ArabicName!=null && x.ArabicName!=""?x.ArabicName:x.Name)).ToListAsync(ct);

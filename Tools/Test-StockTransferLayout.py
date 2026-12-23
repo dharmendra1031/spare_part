@@ -9,7 +9,7 @@ css=(root/'wwwroot/css/site.css').read_text(encoding='utf-8')+style
 js=(root/'wwwroot/js/stock-transfer.js').read_text(encoding='utf-8')
 out=Path(os.environ.get('RUNNER_TEMP','.'))/'transfer-layout'
 out.mkdir(exist_ok=True)
-def fixture(cost):
+def fixture(cost,damage=False):
     items=[dict(id=1,code='1',barcode='111111',brand='AcDelco',partNumber='55D23L',unit='PCS',balance='2.000',costValue='39.000' if cost else None,sellingPrice='30.000'),
            dict(id=2,code='2',barcode='222222',brand='GALES',partNumber='200AH',unit='PCS',balance='0.000',costValue=None,sellingPrice='60.000')]
     costhead='<th>Unit Cost</th>' if cost else ''
@@ -36,13 +36,21 @@ def fixture(cost):
     <dialog id="transfer-store-dialog" class="transfer-lookup"><input id="transfer-store-query"><table><tr data-store-id="2" data-store-code="2" data-store-name="Bait Batariyat"><td>2</td></tr></table></dialog>
     <dialog id="transfer-product-dialog" class="transfer-lookup stock-product-dialog"><div class="stock-dialog-heading"><h2>Select Item</h2><button type="button" data-transfer-close>×</button></div><div class="transfer-search-controls"><input id="transfer-product-query"><label for="transfer-brand">Brand</label><select id="transfer-brand"><option value="">All brands</option><option value="1">AcDelco</option></select><button type="button" id="transfer-search-button">Search</button></div><p id="transfer-search-status"></p><div class="table-scroll"><table class="data-table"><thead><tr><th>Barcode</th><th>Brand</th><th>Part Number</th><th>UOM</th><th>Available</th>{costhead}<th>Unit Selling (KD)</th></tr></thead><tbody id="transfer-results"></tbody></table></div><div class="pager"><button id="transfer-prev">Previous</button><span id="transfer-page">1</span><button id="transfer-next">Next</button><button type="button" data-transfer-close>Close</button></div></dialog>
     <script type="application/json" id="transfer-initial">[]</script></main></body></html>'''
+    if damage:
+        html=html.replace('Transfer Voucher','Damage Voucher').replace('class="form-panel transfer-voucher"','class="form-panel transfer-voucher damage-voucher" data-damage="true"').replace('<input id="transfer-destination" type="hidden" value="2">','')
+        html=re.sub(r'<div class="field"><label>To Store Code.*?</div></div>','',html,flags=re.S)
+        html=re.sub(r'<div class="field"><label>To Store Name.*?</div>','',html,flags=re.S)
+        html=re.sub(r'<dialog id="transfer-store-dialog".*?</dialog>','',html,flags=re.S)
+        html=html.replace('<div class="field"><label>Status','<div class="field"><label>Reference No.</label><input name="ReferenceNumber" value="DMG-REF-01"></div><div class="field"><label>Reference Date</label><input name="ReferenceDate" type="date" value="2026-12-22"></div><div class="field"><label>Invoice Type (reference)</label><select name="ReferenceInvoiceType"><option value="Credit">Credit</option></select></div><div class="field damage-description"><label>Description</label><input name="Note" required value="Broken packaging"></div><div class="field"><label>Status')
+        html=html.replace('<div class="field"><label>Notes</label><textarea id="transfer-note" required>Stock transfer fixture</textarea></div>','<div class="damage-summary">Sale amount is a reference value only.</div>').replace('TRF-1-000001','DMG-1-000001')
+        html=html.replace('</style>',(root/'wwwroot/css/damage-voucher.css').read_text(encoding='utf-8')+'</style>')
     return html,items
 with sync_playwright() as p:
  b=p.chromium.launch(channel='msedge',headless=True)
  for width,height in [(1366,768),(1008,561)]:
-  for cost in [True,False]:
+  for cost,damage in [(True,False),(False,False),(True,True),(False,True)]:
    page=b.new_page(viewport={'width':width,'height':height})
-   html,items=fixture(cost)
+   html,items=fixture(cost,damage)
    def route(r):
     if '/products' in r.request.url:
      from urllib.parse import urlparse,parse_qs
@@ -65,7 +73,7 @@ with sync_playwright() as p:
    assert disabled_row and disabled_row['width']>0 and disabled_row['height']>0
    page.mouse.click(disabled_row['x']+disabled_row['width']/2,disabled_row['y']+disabled_row['height']/2)
    assert page.locator('#transfer-lines tr').count()==0 and page.locator('#transfer-product-dialog').is_visible()
-   if width==1366 and cost:page.screenshot(path=str(out/'transfer_search_admin.png'))
+   if width==1366 and cost:page.screenshot(path=str(out/('damage_search_admin.png' if damage else 'transfer_search_admin.png')))
    page.locator('#transfer-results tr').first.click()
    assert page.locator('#transfer-lines tr').count()==1 and page.locator('#transfer-save').is_enabled()
    assert page.locator('#transfer-entry-seq').inner_text()=='2'
@@ -78,7 +86,7 @@ with sync_playwright() as p:
    assert page.locator('#transfer-stock-warning').is_visible() and page.locator('#transfer-save').is_disabled()
    assert page.locator('[data-transfer-sale-total]').input_value()=='90.000'
    if cost:assert page.locator('[data-transfer-total]').input_value()=='Unknown'
-   if width==1366 and cost:page.screenshot(path=str(out/'transfer_insufficient_admin.png'))
+   if width==1366 and cost:page.screenshot(path=str(out/('damage_insufficient_admin.png' if damage else 'transfer_insufficient_admin.png')))
    qty.fill('2')
    assert page.locator('#transfer-save').is_enabled()
    scan=page.locator('#transfer-scan');scan.fill('222222');scan.press('Enter')
@@ -87,6 +95,13 @@ with sync_playwright() as p:
    page.locator('#transfer-product-dialog [data-transfer-close]').first.click()
    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
    assert scan.bounding_box()['width']>width*.5
-   print('PASS',width,height,'Admin/Manager' if cost else 'normal user','row click, zero-stock block, totals, red warning, scan guard, no page horizontal overflow')
+   if damage:
+    assert page.locator('#transfer-destination').count()==0
+    assert page.locator('[name=ReferenceNumber]').input_value()=='DMG-REF-01'
+    assert page.locator('[name=ReferenceDate]').input_value()=='2026-12-22'
+    assert page.locator('[name=ReferenceInvoiceType]').input_value()=='Credit'
+    assert page.locator('[data-transfer-sale-total]').input_value()=='60.000'
+    if cost: assert page.locator('[data-transfer-total]').input_value()=='39.000'
+   print('PASS','Damage' if damage else 'Transfer',width,height,'Admin/Manager' if cost else 'normal user','row click, zero-stock block, totals, red warning, scan guard, no page horizontal overflow')
    page.close()
  b.close()

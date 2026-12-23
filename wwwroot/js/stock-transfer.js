@@ -31,7 +31,7 @@
   const storeDialog=get("transfer-store-dialog"),productDialog=get("transfer-product-dialog"), scan=get("transfer-scan");
   const query=get("transfer-product-query"), results=get("transfer-results"), status=get("transfer-search-status");
   const rows=new Map();let idx=0,searchTimer,request,version=0,page=1,hasMore=false,scanning=false;
-  const showCost=form.dataset.showCost==="true",brand=get("transfer-brand");
+  const showCost=form.dataset.showCost==="true",damage=form.dataset.damage==="true",brand=get("transfer-brand");
   const stockWarning=get("transfer-stock-warning");
   function say(message=""){error.textContent=message;error.hidden=!message;}
   function cell(tr,text,number=false){const td=document.createElement("td");if(number)td.dataset.number="";td.textContent=text??"";tr.append(td);return td;}
@@ -57,7 +57,7 @@
     if(showCost)form.querySelectorAll("[data-transfer-total]").forEach(el=>{const v=known?fmt(sum):form.dataset.unknown;if(el.tagName==="INPUT")el.value=v;else el.textContent=v;});
     form.querySelectorAll("[data-transfer-sale-total]").forEach(el=>{const v=saleKnown?fmt(saleSum):form.dataset.unknown;if(el.tagName==="INPUT")el.value=v;else el.textContent=v;});
     stockWarning.hidden=!insufficient;stockWarning.textContent=insufficient?form.dataset.insufficient:"";
-    const ready=rows.size>0&&!scanning&&!insufficient&&valid&&!!get("transfer-destination").value;
+    const ready=rows.size>0&&!scanning&&!insufficient&&valid&&(damage||!!get("transfer-destination")?.value);
     get("transfer-save").disabled=!ready;
     get("transfer-entry-seq").textContent=String(rows.size+1);
     return ready;
@@ -84,10 +84,12 @@
     qty.addEventListener("input",update);
     rows.set(id,{item,tr,qty,unit,total,saleTotal,serial:sn,warning});lines.append(tr);update();if(focus){qty.focus();qty.select();}return true;
   }
+  if(!damage){
   const storeQuery=get("transfer-store-query");
   get("transfer-store-open").addEventListener("click",()=>{storeQuery.value="";storeQuery.dispatchEvent(new Event("input"));storeDialog.showModal();storeQuery.focus();});
   storeQuery.addEventListener("input",()=>{const q=storeQuery.value.toLowerCase();storeDialog.querySelectorAll("[data-store-id]").forEach(tr=>tr.hidden=!(tr.dataset.storeCode+" "+tr.dataset.storeName).toLowerCase().includes(q));});
   storeDialog.addEventListener("click",e=>{const row=e.target.closest("[data-store-id]");if(!row)return;get("transfer-destination").value=row.dataset.storeId;get("transfer-to-code").value=row.dataset.storeCode;get("transfer-to-name").value=row.dataset.storeName;storeDialog.close();say();update();});
+  }
   for(const btn of document.querySelectorAll("[data-transfer-close]"))btn.addEventListener("click",()=>btn.closest("dialog").close());
   async function load(p){
     clearTimeout(searchTimer);request?.abort();request=new AbortController();const seq=++version;
@@ -132,7 +134,7 @@
     catch{say(form.dataset.error);}
     finally{scanning=false;update();}
   });
-  form.addEventListener("submit",e=>{if(!update()){e.preventDefault();if(!stockWarning.hidden)return;say(rows.size===0?form.dataset.empty:form.dataset.error);if(!get("transfer-destination").value)get("transfer-store-open").focus();}});
+  form.addEventListener("submit",e=>{if(!update()){e.preventDefault();if(!stockWarning.hidden)return;say(rows.size===0?form.dataset.empty:form.dataset.error);if(!damage&&!get("transfer-destination")?.value)get("transfer-store-open").focus();}});
   for(const row of JSON.parse(get("transfer-initial").textContent))add(row,row.quantity,false,true);
   update();
 })();

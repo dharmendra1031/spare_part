@@ -29,6 +29,9 @@ public class StockInput
     public int? DestinationId { get; set; }
     [BindRequired] public Guid Token { get; set; }
     [Required(ErrorMessage="{0} is required."), StringLength(250, ErrorMessage="{0} must be at most {1} characters.")] public string Note { get; set; } = "";
+    [StringLength(100)] public string? ReferenceNumber {get;set;}
+    [StringLength(6)] public string? ReferenceInvoiceType {get;set;}
+    public DateOnly? ReferenceDate {get;set;}
     public List<StockLineInput> Lines { get; set; } = [];
 }
 public class StockLineInput
@@ -90,6 +93,9 @@ public class StockVoucherRow
     public string Number { get; set; } = "";
     public DateTime PostedUtc { get; set; }
     public string Note { get; set; } = "";
+    public string? ReferenceNumber {get;set;}
+    public string? ReferenceInvoiceType {get;set;}
+    public DateOnly? ReferenceDate {get;set;}
     public int? OriginalId { get; set; }
     public bool Reversed { get; set; }
     public bool HasReversals { get; set; }

@@ -2,8 +2,9 @@
 @using System.Text.Json
 @using System.Globalization
 @{
-    ViewData["Title"]=UiText.Pick("Transfer Voucher","سند تحويل المخزون");
     var input=Model.Input;
+    var damage=input.Kind==StockKind.Damage;
+    ViewData["Title"]=damage?UiText.Pick("Damage Voucher","سند تلف المخزون"):UiText.Pick("Transfer Voucher","سند تحويل المخزون");
     var c=CultureInfo.InvariantCulture;
     var selected=Model.Destinations.FirstOrDefault(x=>x.Id==input.DestinationId);
     var rows=input.Lines.Select(line=>{
@@ -55,8 +56,9 @@
 @@media(max-width:600px){.transfer-voucher .transfer-header{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @@media(max-width:360px){.transfer-voucher .transfer-header{grid-template-columns:1fr}}
 </style>
-<div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="History" asp-route-kind="Transfer">@UiText.Pick("Voucher history","سجل السندات")</a></div>
-<form asp-action="Create" method="post" class="form-panel transfer-voucher" id="transfer-voucher"
+@if(damage){<link rel="stylesheet" href="~/css/damage-voucher.css" asp-append-version="true">}
+<div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="History" asp-route-kind="@input.Kind">@UiText.Pick("Voucher history","سجل السندات")</a></div>
+<form asp-action="Create" method="post" class="form-panel transfer-voucher @(damage?"damage-voucher":"")" id="transfer-voucher" data-damage="@damage.ToString().ToLowerInvariant()"
       data-products-url="@Url.Action("TransferProducts","Inventory")" data-barcode="@Model.BarcodeEnabled.ToString().ToLowerInvariant()" data-show-cost="@Model.CanViewCost.ToString().ToLowerInvariant()"
       data-insufficient="@UiText.Pick("Insufficient available stock. Review highlighted rows.","المخزون المتاح غير كافٍ. راجع الأصناف المظللة.")"
       data-short="@UiText.Pick("Insufficient stock","المخزون غير كافٍ")" data-out="@UiText.Pick("Out of stock","نفد المخزون")"
@@ -67,20 +69,25 @@
       data-remove="@UiText.Pick("Remove","إزالة")" data-unknown="@UiText.Pick("Unknown","غير معروف")">
     <div asp-validation-summary="All" class="validation"></div>
     <p id="transfer-stock-warning" role="alert" hidden></p>
-    <input name="Kind" value="7" type="hidden"><input name="Token" value="@input.Token" type="hidden">
-    <input name="DestinationId" id="transfer-destination" value="@input.DestinationId" type="hidden">
+    <input name="Kind" value="@((int)input.Kind)" type="hidden"><input name="Token" value="@input.Token" type="hidden">
+    @if(!damage){<input name="DestinationId" id="transfer-destination" value="@input.DestinationId" type="hidden">}
     <div class="form-grid direct-purchase-header transfer-header">
         <div class="field"><label>@UiText.Pick("Year","السنة")</label><input readonly value="@Model.PostingDate.Year"></div>
-        <div class="field"><label>@UiText.Pick("From Store Code","رمز المخزن المصدر")</label><input readonly value="@Model.From.Code" dir="ltr"></div>
-        <div class="field"><label>@UiText.Pick("From Store Name","اسم المخزن المصدر")</label><input readonly value="@Model.From.Name"></div>
-        <div class="field"><label for="transfer-to-code">@UiText.Pick("To Store Code","رمز المخزن الوجهة")</label>
+        <div class="field"><label>@(damage?UiText.Pick("Store Code","رمز المخزن"):UiText.Pick("From Store Code","رمز المخزن المصدر"))</label><input readonly value="@Model.From.Code" dir="ltr"></div>
+        <div class="field"><label>@(damage?UiText.Pick("Store Name","اسم المخزن"):UiText.Pick("From Store Name","اسم المخزن المصدر"))</label><input readonly value="@Model.From.Name"></div>
+        @if(!damage){<div class="field"><label for="transfer-to-code">@UiText.Pick("To Store Code","رمز المخزن الوجهة")</label>
             <div class="item-picker direct-lookup-field"><input id="transfer-to-code" readonly value="@selected?.Code" required dir="ltr"><button type="button" class="button secondary" id="transfer-store-open" aria-label="@UiText.Pick("Search stores","بحث المخازن")">⌕</button></div></div>
-        <div class="field"><label>@UiText.Pick("To Store Name","اسم المخزن الوجهة")</label><input id="transfer-to-name" readonly value="@selected?.Name"></div>
+        <div class="field"><label>@UiText.Pick("To Store Name","اسم المخزن الوجهة")</label><input id="transfer-to-name" readonly value="@selected?.Name"></div>}
         <div class="field"><label>@UiText.Pick("Transaction No. (preview)","رقم المعاملة المتوقع")</label><input value="@Model.ExpectedNumber" readonly dir="ltr"></div>
         <div class="field"><label>@UiText.Pick("Transaction Date","تاريخ المعاملة")</label><input value="@Model.PostingDate.ToString("yyyy-MM-dd",c)" readonly type="date"></div>
+        @if(damage){
+          <div class="field"><label for="damage-reference-number">@UiText.Pick("Reference No. (optional)","رقم المرجع (اختياري)")</label><input id="damage-reference-number" name="ReferenceNumber" maxlength="100" value="@input.ReferenceNumber"></div>
+          <div class="field"><label for="damage-reference-date">@UiText.Pick("Reference Date (optional)","تاريخ المرجع (اختياري)")</label><input id="damage-reference-date" name="ReferenceDate" type="date" max="@Model.PostingDate.ToString("yyyy-MM-dd",c)" value="@(input.ReferenceDate?.ToString("yyyy-MM-dd",c))"></div>
+        }
         <div class="field"><label>@UiText.Pick("Status","الحالة")</label><input readonly value="@UiText.Pick("New","جديد")"></div>
-        @if(Model.CanViewCost){<div class="field"><label>@UiText.Pick("Total Cost (KD)","إجمالي التكلفة")</label><input data-transfer-total readonly value="0.000" dir="ltr"></div>}
-        <div class="field"><label>@UiText.Pick("Total Selling (KD)","إجمالي البيع")</label><input data-transfer-sale-total readonly value="0.000" dir="ltr"></div>
+        @if(damage){<div class="field"><label for="damage-invoice-type">@UiText.Pick("Invoice Type (reference)","نوع الفاتورة (مرجع)")</label><select id="damage-invoice-type" name="ReferenceInvoiceType" data-native-select><option value="">@UiText.Pick("Not specified","غير محدد")</option><option value="Cash" selected="@(input.ReferenceInvoiceType=="Cash")">@UiText.Pick("Cash","نقدي")</option><option value="Credit" selected="@(input.ReferenceInvoiceType=="Credit")">@UiText.Pick("Credit","آجل")</option></select></div><div class="field damage-description"><label for="transfer-note">@UiText.Pick("Description / Damage reason","الوصف / سبب التلف")</label><input id="transfer-note" name="Note" required maxlength="250" value="@input.Note"></div>}
+        @if(Model.CanViewCost){<div class="field damage-metric"><label>@(damage?UiText.Pick("Net Cost (KD)","صافي التكلفة"):UiText.Pick("Total Cost (KD)","إجمالي التكلفة"))</label><input data-transfer-total readonly value="0.000" dir="ltr"></div>}
+        <div class="field damage-metric"><label>@(damage?UiText.Pick("Sale Amount (KD)","قيمة البيع"):UiText.Pick("Total Selling (KD)","إجمالي البيع"))</label><input data-transfer-sale-total readonly value="0.000" dir="ltr"></div>
     </div>
     <p class="validation" id="transfer-error" role="alert" hidden></p>
     <div class="table-scroll transfer-grid-scroll"><table class="data-table transfer-grid">
@@ -91,17 +98,18 @@
         <span id="transfer-entry-seq" aria-label="@UiText.Pick("Next line","السطر التالي")">@(input.Lines.Count+1)</span>
         <div class="item-picker"><input id="transfer-scan" maxlength="150" autocomplete="off" data-enter-native aria-label="@UiText.Pick("Add item by barcode or search","إضافة صنف بالباركود أو البحث")" placeholder="@UiText.Pick("Barcode / Brand / Part Number","الباركود / العلامة / رقم القطعة")"><button type="button" class="button secondary" id="transfer-product-open" aria-label="@UiText.Get("Search")" title="@UiText.Get("Search")"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button></div>
     </div>
-    <div class="field"><label for="transfer-note">@UiText.Get("Notes")</label><textarea id="transfer-note" name="Note" required maxlength="250">@input.Note</textarea></div>
-    <div class="form-actions transfer-footer-actions"><button id="transfer-save" type="submit" class="button primary">@UiText.Pick("Save / Post","حفظ / ترحيل")</button><a class="button secondary" asp-action="Create" asp-route-kind="Transfer">@UiText.Pick("New","جديد")</a><a class="button secondary" asp-action="History" asp-route-kind="Transfer">@UiText.Pick("History / Print","السجل / الطباعة")</a></div>
+    @if(!damage){<div class="field"><label for="transfer-note">@UiText.Get("Notes")</label><textarea id="transfer-note" name="Note" required maxlength="250">@input.Note</textarea></div>}
+    @if(damage){<div class="damage-summary">@if(Model.CanViewCost){<span>@UiText.Pick("Net Cost","صافي التكلفة"): <strong data-transfer-total>0.000</strong> KD</span>}<span>@UiText.Pick("Sale Amount","قيمة البيع"): <strong data-transfer-sale-total>0.000</strong> KD</span><small>@UiText.Pick("Sale amount is a reference value only; no sale is posted.","قيمة البيع مرجعية فقط؛ لا تُرحّل فاتورة بيع.")</small></div>}
+    <div class="form-actions transfer-footer-actions"><button id="transfer-save" type="submit" class="button primary">@UiText.Pick("Save / Post","حفظ / ترحيل")</button><a class="button secondary" asp-action="Create" asp-route-kind="@input.Kind">@UiText.Pick("New","جديد")</a><a class="button secondary" asp-action="History" asp-route-kind="@input.Kind">@UiText.Pick("History / Print","السجل / الطباعة")</a></div>
 </form>
-<dialog class="stock-product-dialog transfer-lookup" id="transfer-store-dialog">
+@if(!damage){<dialog class="stock-product-dialog transfer-lookup" id="transfer-store-dialog">
     <div class="stock-dialog-heading"><h2>@UiText.Pick("Select destination store","اختر المخزن الوجهة")</h2><button type="button" class="button secondary" data-transfer-close>×</button></div>
     <input id="transfer-store-query" type="search" placeholder="@UiText.Get("Search")" autocomplete="off">
     <div class="table-scroll"><table class="data-table"><thead><tr><th>@UiText.Get("Code")</th><th>@UiText.Get("Name")</th></tr></thead><tbody>
         @foreach(var store in Model.Destinations){<tr data-store-id="@store.Id" data-store-code="@store.Code" data-store-name="@store.Name"><td><button class="button secondary" type="button">@store.Code</button></td><td>@store.Name</td></tr>}
     </tbody></table></div>
     @if(Model.Destinations.Count==0){<p>@UiText.Pick("No authorized destination store. Ask an administrator.","لا يوجد مخزن وجهة مصرح به. راجع المسؤول.")</p>}
-</dialog>
+</dialog>}
 <dialog class="stock-product-dialog transfer-lookup" id="transfer-product-dialog">
     <div class="stock-dialog-heading"><h2>@UiText.Pick("Select item","اختر صنفاً")</h2><button type="button" class="button secondary" data-transfer-close>×</button></div>
     <div class="transfer-search-controls"><input id="transfer-product-query" type="search" maxlength="150" autocomplete="off" placeholder="@UiText.Pick("Item code, Brand, Part Number, Barcode","رمز الصنف، العلامة، رقم القطعة، الباركود")"><label for="transfer-brand">@UiText.Pick("Brand","العلامة")</label><select id="transfer-brand"><option value="">@UiText.Pick("All brands","كل العلامات")</option>@foreach(var brand in Model.Brands){<option value="@brand.Id">@brand.Name</option>}</select><button type="button" id="transfer-search-button" class="button transfer-search-button">@UiText.Get("Search")</button></div>

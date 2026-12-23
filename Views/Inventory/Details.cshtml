@@ -16,8 +16,9 @@
         @if(Model.Voucher.HasOutgoing)
         {
             <div><strong>@UiText.Pick("Transaction source","مصدر الحركة")</strong><p>@Model.Voucher.SourceLabel</p></div>
-            <div><strong>@UiText.Pick("Reference no.","رقم المرجع")</strong><p>@(Model.Voucher.SourceReference??"—")</p></div>
+            <div><strong>@UiText.Pick("Reference no.","رقم المرجع")</strong><p>@(Model.Voucher.Kind==StockKind.Damage?Model.Voucher.ReferenceNumber??"—":Model.Voucher.SourceReference??"—")</p></div>
         }
+        @if(Model.Voucher.Kind==StockKind.Damage){<div><strong>@UiText.Pick("Reference date","تاريخ المرجع")</strong><p>@(Model.Voucher.ReferenceDate?.ToString("dd-MM-yyyy")??"—")</p></div><div><strong>@UiText.Pick("Invoice Type (reference)","نوع الفاتورة (مرجع)")</strong><p>@(Model.Voucher.ReferenceInvoiceType??"—")</p></div>}
         <div><strong>@UiText.Get("Branch")</strong><p>@Model.Voucher.BranchName</p></div>
         <div><strong>@UiText.Pick("Date & time","التاريخ والوقت")</strong><p>@Model.Voucher.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</p></div>
         <div><strong>@UiText.Get("User name")</strong><p>@Model.Voucher.UserName</p></div>

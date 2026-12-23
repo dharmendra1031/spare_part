@@ -30,9 +30,10 @@
     }
     <div class="form-grid">
         <div class="field"><label asp-for="Kind">@UiText.Get("Type")</label><select asp-for="Kind">
-            @foreach(var kind in Enum.GetValues<StockKind>().Where(k=>k!=StockKind.Reversal && k!=StockKind.Transfer)){<option value="@((int)kind)">@StockText.Name(kind)</option>}
+            @foreach(var kind in Enum.GetValues<StockKind>().Where(k=>k!=StockKind.Reversal && k!=StockKind.Transfer && k!=StockKind.Damage)){<option value="@((int)kind)">@StockText.Name(kind)</option>}
         </select></div>
         <div class="field"><a class="button secondary" asp-action="Create" asp-route-kind="Transfer">@UiText.Pick("Stock transfer","تحويل مخزون")</a></div>
+        <div class="field"><a class="button secondary" asp-action="Create" asp-route-kind="Damage">@UiText.Pick("Damage Voucher","سند تلف المخزون")</a></div>
         <div id="stock-destination" hidden="@(Model.Kind!=StockKind.Transfer)"><partial name="_ReferenceField" model='new ReferenceField("DestinationId", "Branch", "StockBranch", Model.DestinationId, Model.Kind==StockKind.Transfer)' /></div>
         <div class="field wide stock-note"><label asp-for="Note">@UiText.Pick("Reason / notes","السبب / الملاحظات")</label><input asp-for="Note" required maxlength="250"></div>
     </div>

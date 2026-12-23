@@ -13,6 +13,7 @@ using Garage_spare_parts.Data;
 using Garage_spare_parts.Models;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using Microsoft.EntityFrameworkCore;
 var builder=new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("TRANSFER_TEST_SQL")??throw new Exception("Test SQL is required."));
 if(builder.DataSource!="localhost,1433"||builder.InitialCatalog!="master")throw new Exception("Only CI-local SQL is permitted.");
 if(!AccessControl.IsManagerCostRole("MANAGER") || !AccessControl.IsManagerCostRole("BRANCH MANAGER") || AccessControl.IsManagerCostRole("CASHIER") || AccessControl.IsManagerCostRole("STOREKEEPER") || AccessControl.IsManagerCostRole(null))throw new Exception("Cost role allow-list contract.");
@@ -126,11 +127,47 @@ END
  var fixedRetail=new FixedRetailMode();
  Execute(fixedRetail.UpOperations.OfType<SqlOperation>().Single().Sql);
  Equal("SELECT COUNT(*) FROM dbo.ModuleSettings WHERE Id=1 AND SpareParts=1 AND EstimateQuotation=1 AND Garage=0 AND Warranty=1","1");
+ // Apply the actual nullable-column migration and exercise production StockPosting against
+ // a small SQL procedure fixture. The full ERP procedure is covered by its separate suite.
+ var damageMigration=new DamageVoucherReferences();
+ Execute(damageMigration.UpOperations.OfType<SqlOperation>().Single().Sql);
+ Equal("SELECT COUNT(*) FROM dbo.StockVouchers WHERE DamageReferenceNumber IS NOT NULL OR DamageReferenceDate IS NOT NULL OR DamageInvoiceType IS NOT NULL","0");
+ Execute("ALTER TABLE dbo.StockVouchers ADD RequestToken uniqueidentifier NULL;");
+ Execute("""
+CREATE PROCEDURE dbo.PostStockVoucher @BranchId int,@UserId int,@DestinationId int=NULL,@Kind int,@Token uniqueidentifier,@OriginalId int=NULL,@Note nvarchar(250),@Lines nvarchar(max)
+AS
+BEGIN
+ SET NOCOUNT ON;
+ IF EXISTS(SELECT 1 FROM dbo.StockVouchers WHERE RequestToken=@Token) THROW 51005,'Duplicate request',1;
+ DECLARE @quantity decimal(18,3)=(SELECT SUM(Quantity) FROM OPENJSON(@Lines) WITH(Quantity decimal(18,3)));
+ EXEC dbo.PostStockVoucherCore @BranchId,@DestinationId,@Kind,@UserId,@quantity;
+ DECLARE @id int=(SELECT MAX(Id) FROM dbo.StockVouchers WHERE BranchId=@BranchId AND Kind=@Kind);
+ UPDATE dbo.StockVouchers SET RequestToken=@Token WHERE Id=@id;
+ SELECT @id;
+END
+""");
+ var fixtureBuilder=new SqlConnectionStringBuilder(builder.ConnectionString){InitialCatalog=database};
+ using(var ctx=new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(fixtureBuilder.ConnectionString).Options)){
+    var damage=new StockInput{Kind=StockKind.Damage,Token=Guid.NewGuid(),Note="Broken battery",ReferenceNumber=" REF-DMG-01 ",ReferenceDate=new DateOnly(2026,12,22),ReferenceInvoiceType="Credit",Lines=[new(){ProductId=10,Quantity=2}]};
+    var service=new StockPosting(ctx);
+    var id=service.PostAsync(1,7,damage,null,default).GetAwaiter().GetResult();
+    Equal($"SELECT DamageReferenceNumber FROM dbo.StockVouchers WHERE Id={id}","REF-DMG-01");
+    Equal($"SELECT CONVERT(varchar(10),DamageReferenceDate,23) FROM dbo.StockVouchers WHERE Id={id}","2026-12-22");
+    Equal($"SELECT DamageInvoiceType FROM dbo.StockVouchers WHERE Id={id}","Credit");
+    var before=Convert.ToDecimal(Scalar("SELECT Quantity FROM dbo.StockBalances WHERE BranchId=1 AND ProductId=10"));
+    try{service.PostAsync(1,7,damage,null,default).GetAwaiter().GetResult();throw new Exception("Duplicate damage accepted");}catch(SqlException ex)when(ex.Number==51005){}
+    if(Convert.ToDecimal(Scalar("SELECT Quantity FROM dbo.StockBalances WHERE BranchId=1 AND ProductId=10"))!=before)throw new Exception("Duplicate damage altered balance.");
+    damage.Token=Guid.NewGuid();damage.Lines[0].Quantity=9999;
+    try{service.PostAsync(1,7,damage,null,default).GetAwaiter().GetResult();throw new Exception("Insufficient damage accepted");}catch(SqlException ex)when(ex.Number==51010){}
+    if(Convert.ToDecimal(Scalar("SELECT Quantity FROM dbo.StockBalances WHERE BranchId=1 AND ProductId=10"))!=before)throw new Exception("Rejected damage altered balance.");
+ }
+ Reject("UPDATE dbo.StockVouchers SET DamageReferenceNumber=N'INVALID' WHERE Kind=7",547);
+ Console.WriteLine("PASS Damage actual StockPosting: optional reference fields, atomic stock posting, replay and insufficient-stock guards; transfer metadata forbidden.");
  Console.WriteLine("PASS fixed retail mode preserves sales quotations independently of workshop settings.");
  Console.WriteLine("PASS workshop settings retirement leaves retail sales, stock, purchase and warranty enabled.");
  Console.WriteLine("PASS independent stock document series, inherited counters, historical prefix collision prevention and two-branch separation.");
  Console.WriteLine("PASS SQL migration fixture: historical number preserved, separate branch series, authorized source only, active destination transfer, insufficient stock block, no generic authorization bypass.");
-}finally{db.ChangeDatabase("master");Execute("DROP DATABASE ["+database+"]");}
+}finally{db.ChangeDatabase("master");SqlConnection.ClearAllPools();Execute("DROP DATABASE ["+database+"]");}
 '@ | Set-Content (Join-Path $temp 'Program.cs')
 try{
     dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release

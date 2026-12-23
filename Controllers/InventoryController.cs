@@ -59,7 +59,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
 
     private async Task<IActionResult> StockEditor(StockInput input,CancellationToken ct)
     {
-        if(input.Kind==StockKind.Transfer)return await TransferEditor(input,ct);
+        if(input.Kind is StockKind.Transfer or StockKind.Damage)return await TransferEditor(input,ct);
         var settings=(await access.SettingsAsync())!;
         ViewData["BarcodeEnabled"]=settings.BarcodeScanning;
         ViewData["NegativeStock"]=settings.NegativeStock;
@@ -149,6 +149,10 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         ViewData["OpeningStockPreviewBranch"] = previewBranchId;
         if(input.Lines.Count>(previewBranchId.HasValue && input.Kind==StockKind.Opening?OpeningStockWorkbook.MaxRows:100)) return BadRequest();
         var inbound=input.Kind is StockKind.Opening or StockKind.In or StockKind.AdjustmentIn;
+        if((input.Kind!=StockKind.Damage && (!string.IsNullOrWhiteSpace(input.ReferenceNumber) || input.ReferenceDate.HasValue || !string.IsNullOrWhiteSpace(input.ReferenceInvoiceType))) ||
+           (!string.IsNullOrEmpty(input.ReferenceInvoiceType) && input.ReferenceInvoiceType is not ("Cash" or "Credit")) ||
+           (input.ReferenceDate.HasValue && (input.ReferenceDate.Value.Year<1900 || input.ReferenceDate.Value>DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)))))
+            ModelState.AddModelError("",UiText.Pick("Check the optional damage reference number and date.","تحقق من رقم وتاريخ مرجع التلف."));
         foreach(var line in input.Lines)
         {
             if(line.UnitCost.HasValue && (!inbound || !line.CalculateCostAmount()))
@@ -185,12 +189,12 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         // Preserve actual voucher types (including reversals and transfers).
         if(kind==StockKind.Out)
         {
-            query=query.Where(x=>x.HasOutgoing && (x.Number.StartsWith(q) || (x.SourceReference != null && x.SourceReference.StartsWith(q))));
+            query=query.Where(x=>x.HasOutgoing && (x.Number.StartsWith(q) || (x.SourceReference != null && x.SourceReference.StartsWith(q)) || (x.ReferenceNumber!=null&&x.ReferenceNumber.StartsWith(q))));
             if(outgoingKind.HasValue) query=query.Where(x=>x.Kind==outgoingKind.Value);
         }
         else
         {
-            query=query.Where(x=>x.Number.StartsWith(q));
+            query=query.Where(x=>x.Number.StartsWith(q)||(x.ReferenceNumber!=null&&x.ReferenceNumber.StartsWith(q)));
             if(kind.HasValue) query=query.Where(x=>x.Kind==kind.Value);
         }
         if(from is DateOnly start) {var utc=KuwaitMidnight(start);query=query.Where(x=>x.PostedUtc>=utc);}
@@ -331,7 +335,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
 
     private IQueryable<StockVoucherRow> Vouchers(int branch) => db.Database.SqlQuery<StockVoucherRow>($"""
         SELECT v.Id,v.BranchId,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(b.ArabicName,N''),b.Name) ELSE b.Name END BranchName,
-        CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(d.ArabicName,N''),d.Name) ELSE d.Name END DestinationName,v.Kind,v.Number,v.PostedUtc,v.Note,v.OriginalId,
+        CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(d.ArabicName,N''),d.Name) ELSE d.Name END DestinationName,v.Kind,v.Number,v.PostedUtc,v.Note,v.OriginalId,v.DamageReferenceNumber ReferenceNumber,v.DamageReferenceDate ReferenceDate,v.DamageInvoiceType ReferenceInvoiceType,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.StockVouchers r WHERE r.OriginalId=v.Id AND r.Kind=8) THEN 1 ELSE 0 END) HasReversals,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.StockVouchers r WHERE r.OriginalId=v.Id AND r.Kind=8)
             AND NOT EXISTS(SELECT 1 FROM dbo.StockMovements m WHERE m.VoucherId=v.Id AND ABS(m.Quantity)>COALESCE(

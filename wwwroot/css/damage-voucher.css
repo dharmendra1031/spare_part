@@ -1,0 +1,32 @@
+/* Damage only: same premium palette and grid-first workflow as direct purchase. */
+.damage-voucher{--dv-navy:#0f2742;--dv-green:#075c43;--dv-border:#d9e2eb;padding:0!important;border:0!important;background:#fff!important;gap:.45rem!important;min-width:0;min-height:0}
+.damage-voucher .transfer-header{grid-template-columns:repeat(6,minmax(0,1fr));gap:.45rem .6rem;padding:.65rem;border:1px solid var(--dv-border);border-radius:8px}
+.damage-voucher .transfer-header .field{min-width:0;margin:0;gap:.15rem}
+.damage-voucher .transfer-header label{font-weight:700;font-size:.76rem;color:var(--dv-navy)}
+.damage-voucher .transfer-header input,.damage-voucher .transfer-header select{min-height:2.05rem;height:2.05rem;border:1px solid #cbd6e2;background:white;border-radius:5px}
+.damage-voucher .transfer-header input[readonly]{background:#f1f5f9}
+.damage-voucher .damage-description{grid-column:span 3}
+.damage-voucher .damage-metric{background:#f1f5f9;border-radius:5px;padding:.2rem .35rem}
+.damage-voucher .damage-metric input{font-weight:750;color:var(--dv-navy)}
+.damage-voucher .transfer-grid-scroll{flex:1;min-height:5rem;max-height:none;overflow:auto;border-color:var(--dv-border)}
+.damage-voucher .transfer-grid th{background:var(--dv-navy)}
+.damage-voucher .transfer-action-row{background:white;border-color:var(--dv-border);flex:none}
+.damage-voucher #transfer-product-open{min-width:2.2rem;width:2.2rem;background:var(--dv-navy);color:#fff}
+.damage-voucher .damage-summary{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;padding:.45rem .65rem;border-radius:6px;background:var(--dv-navy);color:white;font-size:.82rem}
+.damage-voucher .damage-summary strong{font-size:1rem;white-space:nowrap}
+.damage-voucher .damage-summary small{font-size:.72rem;color:#dbe6f1}
+.damage-voucher .transfer-footer-actions{justify-content:flex-end;flex:none;padding:.25rem 0;border-top:0}
+.damage-voucher .transfer-footer-actions #transfer-save{background:var(--dv-green);color:#fff}
+body:has(.damage-voucher) .content{background:white}
+body:has(.damage-voucher) .sidebar{background:#101f32}
+body:has(.damage-voucher) .footer{display:none}
+@media(min-width:901px) and (min-height:500px){
+ body:has(.damage-voucher){height:100dvh;overflow:hidden}
+ body:has(.damage-voucher) .app,body:has(.damage-voucher) .workspace{height:100%;min-height:0;overflow:hidden}
+ .content:has(>.damage-voucher){display:flex;flex-direction:column;flex:1;min-height:0;padding:clamp(.4rem,.8vw,.9rem);overflow:hidden}
+ .damage-voucher{flex:1;min-height:0}
+ .damage-voucher .transfer-header,.damage-voucher .damage-summary{flex:none}
+}
+@media(max-width:1200px){.damage-voucher .transfer-header{grid-template-columns:repeat(4,minmax(0,1fr))}.damage-voucher .damage-description{grid-column:span 2}}
+@media(min-width:901px) and (max-height:650px){.damage-voucher{gap:.3rem!important}.damage-voucher .transfer-header{padding:.4rem;gap:.25rem .4rem}.damage-voucher .transfer-header label{font-size:.7rem}.damage-voucher .transfer-header input,.damage-voucher .transfer-header select{height:1.7rem;min-height:1.7rem;font-size:.78rem}.damage-voucher .damage-summary{padding:.3rem .45rem}}
+@media(max-width:900px){.damage-voucher .transfer-header{grid-template-columns:repeat(2,minmax(0,1fr))}.damage-voucher .damage-description{grid-column:1/-1}.damage-voucher .transfer-grid-scroll{max-height:42vh}.damage-voucher .damage-summary{gap:.35rem .7rem}.damage-voucher .transfer-footer-actions{position:sticky;bottom:0;background:#fff}}
