@@ -9,7 +9,7 @@
     <h1>@ViewData["Title"]</h1>
     <div class="transaction-actions">
         <a class="button secondary" asp-action="History" asp-route-kind="Opening">@StockText.Name(StockKind.Opening)</a>
-        @if(await Access.CanAsync("Reports","View")){<a class="button secondary" asp-action="OpeningStockValue">@UiText.Pick("Opening Stock Value","قيمة الرصيد الافتتاحي")</a>}
+        @if(await Access.CanViewCostAsync() && await Access.CanAsync("Reports","View")){<a class="button secondary" asp-action="OpeningStockValue">@UiText.Pick("Opening Stock Value","قيمة الرصيد الافتتاحي")</a>}
         <a class="button secondary" asp-action="OpeningStockTemplate">@UiText.Pick("Download products Excel", "تحميل أصناف إكسل")</a>
     </div>
 </div>

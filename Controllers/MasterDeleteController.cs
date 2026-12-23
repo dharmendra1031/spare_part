@@ -49,6 +49,8 @@ public sealed class MasterDeleteController(AppDbContext db,AccessControl access)
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct);
         try
         {
+            var scope=target.Operational?"PosTerminals":target.Module=="Branches"?"Branches":target.Kind==LookupKind.PaymentType?"Lookups":null;
+            if(scope!=null&&!await MasterDuplicateRules.LockAsync(db,scope,ct))return Conflict();
             var row=await Find(target,id,ct);
             if(row==null) return NotFound();
             if(!row.RowVersion.SequenceEqual(version))
@@ -61,6 +63,7 @@ public sealed class MasterDeleteController(AppDbContext db,AccessControl access)
                 TempData["MasterDeleteError"]=UiText.Pick("This system record cannot be deleted.","لا يمكن حذف سجل النظام هذا.");
                 return Back(target);
             }
+            if((target.Module=="Branches" && await db.Branches.AnyAsync(x=>x.Id==id&&x.Active,ct) && !await db.Branches.AnyAsync(x=>x.Id!=id&&x.Active,ct)) || (target.Kind==LookupKind.PaymentType && await db.Lookups.AnyAsync(x=>x.Id==id&&x.Kind==LookupKind.PaymentType&&x.Active&&x.Code!="CREDIT",ct) && !await db.Lookups.AnyAsync(x=>x.Id!=id&&x.Kind==LookupKind.PaymentType&&x.Active&&x.Code!="CREDIT",ct))){TempData["MasterDeleteError"]=UiText.Pick("Keep at least one active branch or non-credit payment type.","احتفظ بفرع نشط أو طريقة دفع غير آجلة نشطة واحدة على الأقل.");return Back(target);}
             if(target.Operational)
             {
                 // Preserve at least one active billing counter.

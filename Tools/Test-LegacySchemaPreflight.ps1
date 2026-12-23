@@ -636,6 +636,26 @@ try {
     if(await MasterCodes.NextCustomerAsync(db,default)!=expectedCustomerCode.ToString(System.Globalization.CultureInfo.InvariantCulture))throw new Exception("Customer next code skips a number.");
     Console.WriteLine("PASS: automatic customer code increments by one.");
 
+    var dependency=new BusinessSettings{Sales=true,Customer=true,Accounting=false,CreditSales=true,BarcodeScanning=true};
+    dependency.NormalizeFeatureDependencies();
+    if(dependency.CreditSales||!dependency.BarcodeScanning)throw new Exception("Credit dependency failed");
+    dependency.Sales=false;dependency.Inventory=true;dependency.SplitPayment=true;dependency.NormalizeFeatureDependencies();
+    if(dependency.SplitPayment||!dependency.BarcodeScanning)throw new Exception("Inventory barcode dependency failed");
+    db.ChangeTracker.Clear();
+    var invalidInventory=await db.BusinessSettings.AsNoTracking().SingleAsync();
+    invalidInventory.Inventory=false;
+    var invSettingsController=new Garage_spare_parts.Controllers.SettingsController(db,null!);
+    await invSettingsController.Modules(invalidInventory,default);
+    if(invSettingsController.ModelState.IsValid||!invSettingsController.ModelState.ContainsKey(nameof(BusinessSettings.Inventory))||!await db.BusinessSettings.AsNoTracking().AnyAsync(x=>x.Inventory))throw new Exception("Inventory toggle did not protect posted stock.");
+    db.ChangeTracker.Clear();
+    var invalidAccounting=await db.BusinessSettings.AsNoTracking().SingleAsync();
+    invalidAccounting.Accounting=false;
+    var accSettingsController=new Garage_spare_parts.Controllers.SettingsController(db,null!);
+    await accSettingsController.Modules(invalidAccounting,default);
+    if(accSettingsController.ModelState.IsValid||!await db.BusinessSettings.AsNoTracking().AnyAsync(x=>x.Accounting))throw new Exception("Accounting toggle did not protect outstanding supplier balance.");
+    Console.WriteLine("PASS settings dependencies and real SQL inventory/accounting transition guards.");
+
+
 
 
 

@@ -83,7 +83,7 @@
         <div class="master-grid">
     @if (await Access.CanAsync("Settings", "Settings"))
     {
-        <a class="master-tile" asp-controller="Settings" asp-action="Modules"><strong>@UiText.Pick("Business modules", "وحدات الأعمال")</strong><span>@UiText.Pick("YES / NO configuration", "إعداد التفعيل والتعطيل")</span></a>
+        @if(await Access.IsAdminAsync()){<a class="master-tile" asp-controller="Settings" asp-action="Modules"><strong>@UiText.Pick("Business modules", "وحدات الأعمال")</strong><span>@UiText.Pick("YES / NO configuration", "إعداد التفعيل والتعطيل")</span></a>}
     }
         </div>
     </section>

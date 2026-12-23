@@ -98,7 +98,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
         else if (controller == "Company" && action == "Edit")
             allowed = await access.CanAsync("Company", "Settings");
         else if (controller == "Settings" && action == "Modules")
-            allowed = await access.CanAsync("Settings", "Settings");
+            allowed = await access.IsAdminAsync() && await access.CanAsync("Settings", "Settings");
         else if (controller is "Notifications" or "Delivery")
             allowed = false;
         else if (controller == "PartWarranty")
@@ -106,7 +106,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
         else if (controller == "BatteryCores")
             allowed = action is ("Retail" or "RetailRecord") && (await access.SettingsAsync()) is {SpareParts:true,Sales:true} && await access.CanAsync("Sales","View");
         else if (controller == "BusinessProfit")
-            allowed = action=="Index" && await access.CanAsync("Sales","View") && await access.CanAsync("Expenses","View") && await access.CanAsync("Reports","View");
+            allowed = action=="Index" && await access.CanViewCostAsync() && await access.CanAsync("Sales","View") && await access.CanAsync("Expenses","View") && await access.CanAsync("Reports","View");
         else if (controller == "SalesQuotations")
             allowed = action switch
             {
@@ -137,12 +137,12 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
                 _ => false
             };
         else if (controller == "CostReports")
-            allowed = action switch { "Valuation"=>await access.CanAsync("Inventory","View") && await access.CanAsync("Reports","View"), "Profit"=>await access.CanAsync("Inventory","View") && await access.CanAsync("Sales","View") && await access.CanAsync("Reports","View"), "Baseline"=>await access.CanAsync("Inventory","Approve") && await access.CanAsync("Reports","View"), _=>false };
+            allowed = await access.CanViewCostAsync() && (action switch { "Valuation"=>await access.CanAsync("Inventory","View") && await access.CanAsync("Reports","View"), "Profit"=>await access.CanAsync("Inventory","View") && await access.CanAsync("Sales","View") && await access.CanAsync("Reports","View"), "Baseline"=>await access.CanAsync("Inventory","Approve") && await access.CanAsync("Reports","View"), _=>false });
         else if (controller == "Inventory")
             allowed = action switch
             {
                 "Index" or "History" or "Details" or "Ledger" => await access.CanAsync("Inventory", "View"),
-                "OpeningStockValue" => await access.CanAsync("Inventory","View") && await access.CanAsync("Reports","View"),
+                "OpeningStockValue" => await access.CanViewCostAsync() && await access.CanAsync("Inventory","View") && await access.CanAsync("Reports","View"),
                 "Print" => await access.CanAsync("Inventory", "View") && await access.CanAsync("Inventory", "Print"),
                 "Create" or "ItemCost" or "ProductSearch" or "TransferProducts" or "OpeningStockExcel" or "OpeningStockTemplate" => await access.CanAsync("Inventory", "Add") && await access.CanAsync("Inventory", "Post"),
                 "Reverse" => await access.CanAsync("Inventory", "Reverse") && await access.CanAsync("Inventory", "Post"),
@@ -187,7 +187,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
         else if (controller == "CashBook")
             allowed = action switch { "Index"=>await access.CanAsync("CashBook","View"), "Post"=>await access.CanAsync("CashBook","View"), "Print"=>await access.CanAsync("CashBook","Print"), _=>false };
         else if (controller == "ItemPrinting")
-            allowed = action == "Index" && await access.CanAsync("Products","View") && await access.CanAsync("Reports","View");
+            allowed = action == "Index" && await access.CanViewCostAsync() && await access.CanAsync("Products","View") && await access.CanAsync("Reports","View");
         else if (controller == "Reports")
             allowed = (action is "Index" or "ProductMovement") && await access.CanAsync("Reports","View");
         else if (controller == "Expenses")

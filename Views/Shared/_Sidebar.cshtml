@@ -32,7 +32,7 @@
         }
         @if (await Access.CanAsync("Settings", "Settings"))
         {
-            <a class="nav-link" asp-controller="Settings" asp-action="Modules">@UiText.Pick("Business Module Settings", "إعدادات وحدات الأعمال")</a>
+            @if(await Access.IsAdminAsync()){<a class="nav-link" asp-controller="Settings" asp-action="Modules">@UiText.Pick("Business Module Settings", "إعدادات وحدات الأعمال")</a>}
             <a class="nav-link" asp-controller="Operations" asp-action="Index">@UiText.Pick("Currency / Number Format / Invoice Settings", "إعدادات العملة والترقيم والطباعة")</a>
         }
         @if (await Access.CanSeeMastersAsync())
@@ -89,7 +89,7 @@
             <a class="nav-link" asp-controller="Inventory" asp-action="Index" asp-route-status="out">@UiText.Pick("Out of Stock","نفاد المخزون")</a>
             <a class="nav-link" asp-controller="Inventory" asp-action="History">@UiText.Pick("Stock Transactions", "حركات المخزون")</a>
             <a class="nav-link" asp-controller="Inventory" asp-action="Ledger">@UiText.Pick("Stock ledger", "حركات المخزون")</a>
-            @if(await Access.CanAsync("Reports","View")){<a class="nav-link" asp-controller="CostReports" asp-action="Valuation">@UiText.Pick("Stock Valuation","تقييم المخزون")</a>}
+            @if(await Access.CanViewCostAsync() && await Access.CanAsync("Reports","View")){<a class="nav-link" asp-controller="CostReports" asp-action="Valuation">@UiText.Pick("Stock Valuation","تقييم المخزون")</a>}
         }
         @if (await Access.CanAsync("Purchase", "View"))
         {
@@ -132,8 +132,8 @@
         @if (await Access.CanAsync("Reports","View") && (await Access.CanAsync("Products","View") || await Access.CanAsync("Purchase","View") || await Access.CanAsync("Expenses","View") || await Access.CanAsync("Sales","View") || await Access.CanAsync("SupplierAccounts","View") || await Access.CanAsync("Inventory","View") || await Access.CanAsync("CustomerAccounts","View") || await Access.CanAsync("CashBook","View")))
         {
             <p class="nav-label" data-nav-group="reports">@UiText.Pick("REPORTS","التقارير")</p>
-            @if(await Access.CanAsync("Products","View")){<a class="nav-link" asp-controller="ItemPrinting" asp-action="Index">@UiText.Pick("Item Printing Report","تقرير طباعة الأصناف")</a>}
-            @if(await Access.CanAsync("Inventory","View")){<a class="nav-link" asp-controller="Inventory" asp-action="Index">@UiText.Pick("Stock Report","تقرير المخزون")</a><a class="nav-link" asp-controller="Inventory" asp-action="Index" asp-route-status="low">@UiText.Pick("Low Stock","تقرير المخزون المنخفض")</a><a class="nav-link" asp-controller="CostReports" asp-action="Valuation">@UiText.Pick("Stock Valuation","تقييم المخزون")</a>}
+            @if(await Access.CanViewCostAsync() && await Access.CanAsync("Products","View")){<a class="nav-link" asp-controller="ItemPrinting" asp-action="Index">@UiText.Pick("Item Printing Report","تقرير طباعة الأصناف")</a>}
+            @if(await Access.CanAsync("Inventory","View")){<a class="nav-link" asp-controller="Inventory" asp-action="Index">@UiText.Pick("Stock Report","تقرير المخزون")</a><a class="nav-link" asp-controller="Inventory" asp-action="Index" asp-route-status="low">@UiText.Pick("Low Stock","تقرير المخزون المنخفض")</a>@if(await Access.CanViewCostAsync()){<a class="nav-link" asp-controller="CostReports" asp-action="Valuation">@UiText.Pick("Stock Valuation","تقييم المخزون")</a>}}
             @if(await Access.CanAsync("CustomerAccounts","View")){<a class="nav-link" asp-controller="Sales" asp-action="Accounts">@UiText.Pick("Customer Outstanding","مستحقات العملاء")</a>}
             @if(await Access.CanAsync("SupplierAccounts","View")){<a class="nav-link" asp-controller="PurchaseBilling" asp-action="Payables">@UiText.Pick("Supplier Outstanding","مستحقات الموردين")</a>}
             @if(await Access.CanAsync("CashBook","View")){<a class="nav-link" asp-controller="CashBook" asp-action="Index">@UiText.Pick("Daily Closing","الإغلاق اليومي")</a>}
@@ -150,12 +150,12 @@
             @if(await Access.CanAsync("Sales","View"))
             {
                 @if((await Access.SettingsAsync())!.SpareParts){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="sales">@ReportText.Title("sales")</a>}
-                @if(await Access.CanAsync("Inventory","View")){<a class="nav-link" asp-controller="CostReports" asp-action="Profit">@UiText.Pick("Product Profit","إجمالي ربح الصنف")</a>}
+                @if(await Access.CanViewCostAsync() && await Access.CanAsync("Inventory","View")){<a class="nav-link" asp-controller="CostReports" asp-action="Profit">@UiText.Pick("Product Profit","إجمالي ربح الصنف")</a>}
                 @if((await Access.SettingsAsync())!.SpareParts){<a class="nav-link" asp-controller="Reports" asp-action="ProductMovement" asp-route-mode="fast">@UiText.Pick("Fast Moving Products","الأصناف سريعة الحركة")</a>}
                 @if((await Access.SettingsAsync())!.SpareParts){<a class="nav-link" asp-controller="Reports" asp-action="ProductMovement" asp-route-mode="slow">@UiText.Pick("Slow Moving Products","الأصناف بطيئة الحركة")</a>}
                 <a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="daily-sales">@ReportText.Title("daily-sales")</a>
                 @if((await Access.SettingsAsync())!.Vat){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="sales-vat">@ReportText.Title("sales-vat")</a>}
-                @if(await Access.CanAsync("Expenses","View") && (await Access.SettingsAsync()) is { } profitSettings && (profitSettings.SpareParts && await Access.CanAsync("Inventory","View"))){<a class="nav-link" asp-controller="BusinessProfit" asp-action="Index">@UiText.Pick("Business Operating Profit Report","تقرير الربح التشغيلي")</a>}
+                @if(await Access.CanViewCostAsync() && await Access.CanAsync("Expenses","View") && (await Access.SettingsAsync()) is { } profitSettings && (profitSettings.SpareParts && await Access.CanAsync("Inventory","View"))){<a class="nav-link" asp-controller="BusinessProfit" asp-action="Index">@UiText.Pick("Business Operating Profit Report","تقرير الربح التشغيلي")</a>}
             @if(await Access.CanAsync("Reports","Consolidated") && await Access.CanAsync("Sales","View")){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="branch-sales">@ReportText.Title("branch-sales")</a>}
                 <a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="collection">@ReportText.Title("collection")</a>
             @if(await Access.CanAsync("Reports","Consolidated") && await Access.CanAsync("Sales","View")){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="branch-collection">@ReportText.Title("branch-collection")</a>}

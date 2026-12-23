@@ -19,7 +19,7 @@
         <a class="button secondary" asp-action="ProductMovement" asp-route-mode="slow">@UiText.Pick("Slow moving products","الأصناف بطيئة الحركة")</a>
         <a class="button secondary" asp-action="Index" asp-route-kind="sales-return">@ReportText.Title("sales-return")</a>
     }
-    @if(await Access.CanAsync("Expenses","View") && await Access.CanAsync("Inventory","View")){<a class="button secondary" asp-controller="BusinessProfit" asp-action="Index">@UiText.Pick("Business operating profit","الربح التشغيلي للأعمال")</a>}
+    @if(await Access.CanViewCostAsync() && await Access.CanAsync("Expenses","View") && await Access.CanAsync("Inventory","View")){<a class="button secondary" asp-controller="BusinessProfit" asp-action="Index">@UiText.Pick("Business operating profit","الربح التشغيلي للأعمال")</a>}
     <a class="button secondary" asp-action="Index" asp-route-kind="daily-sales">@ReportText.Title("daily-sales")</a>
     <a class="button secondary" asp-action="Index" asp-route-kind="collection">@ReportText.Title("collection")</a>
     <a class="button secondary" asp-action="Index" asp-route-kind="cashier-collection">@ReportText.Title("cashier-collection")</a>

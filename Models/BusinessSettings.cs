@@ -29,8 +29,8 @@ public class BusinessSettings
     {
         RetireWorkshop();
         if(!Inventory)NegativeStock=false;
-        if(!Sales){BarcodeScanning=false;CreditSales=false;SplitPayment=false;}
-        if(!Customer)CreditSales=false;
+        if(!Sales)SplitPayment=false;
+        if(!Sales || !Customer || !Accounting)CreditSales=false;
     }
 
 }

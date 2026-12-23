@@ -179,6 +179,8 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
         if(input.Token==Guid.Empty || !Three(input.ConfirmedTotal) || input.ConfirmedTotal!=detail.Lines.Sum(x=>x.Total) ||
            input.Payments.Any(x=>!Three(x.Amount)))
             ModelState.AddModelError("",UiText.Pick("Check the confirmed quotation total and payment amounts.","تحقق من إجمالي العرض ومبالغ الدفع."));
+        if(input.Payments.Sum(x=>x.Amount)<input.ConfirmedTotal && (await access.SettingsAsync())?.CreditSales!=true)
+            ModelState.AddModelError("",UiText.Pick("Credit sales require enabled Accounting, Customer and Sales.","يتطلب البيع الآجل تفعيل المحاسبة والعملاء والمبيعات."));
         if(!ModelState.IsValid) return View(await ConversionEditor(detail,input,ct));
         try
         {

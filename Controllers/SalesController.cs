@@ -199,6 +199,11 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
             ModelState.AddModelError("",UiText.Pick("Confirm the actual cash received again.","أكد النقد المستلم فعلياً مرة أخرى."));
         if(input.Lines.Any(x=>x.Rate<=0)) ModelState.AddModelError("",UiText.Pick("Selling price is not configured. Set a positive price in Product Master before selling.","سعر البيع غير محدد. حدد سعراً موجباً للصنف قبل البيع."));
         if(!ModelState.IsValid) return await PosSaveFailure(input,ajax,ct);
+        if(input.Payments.Sum(x=>x.Amount)<input.ConfirmedTotal && (await access.SettingsAsync())?.CreditSales!=true)
+        {
+            ModelState.AddModelError("",UiText.Pick("Credit sales require enabled Accounting, Customer and Sales.","يتطلب البيع الآجل تفعيل المحاسبة والعملاء والمبيعات."));
+            return await PosSaveFailure(input,ajax,ct);
+        }
         var fractionalIds=input.Lines.Where(l=>l.Quantity!=decimal.Truncate(l.Quantity)).Select(l=>l.ProductId).Distinct().ToArray();
         if(fractionalIds.Length>0 && await (from p in db.Products.AsNoTracking()
             join u in db.Lookups.AsNoTracking() on p.UnitId equals u.Id

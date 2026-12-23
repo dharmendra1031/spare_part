@@ -106,6 +106,7 @@ public class OperationsController(AppDbContext db, AccessControl access) : Contr
             row = new PosTerminal { BranchId = BranchId, Code=code };
             db.PosTerminals.Add(row);
         }
+        if(row.Id!=0 && row.Active && !input.Active && !await db.PosTerminals.AnyAsync(x=>x.BranchId==BranchId&&x.Id!=row.Id&&x.Active,ct))return BadRequest(UiText.Pick("Configure another active billing counter before deactivating.","اضبط جهاز نقطة بيع نشطاً آخر قبل تعطيله."));
         row.Name = input.Name.Trim();
         var old=new {row.Active};
         row.Active = input.Active;

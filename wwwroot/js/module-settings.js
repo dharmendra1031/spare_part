@@ -23,8 +23,8 @@
     const sync = () => {
         const sales = on("Sales"), customer = on("Customer"), inventory = on("Inventory");
         set("NegativeStock",inventory);
-        set("BarcodeScanning",sales);
-        set("CreditSales",sales && customer);
+        set("CreditSales",sales && customer && on("Accounting"));
+        const warning=get("purchase-accounting-warning");if(warning)warning.hidden=!on("Purchase")||on("Accounting");
         set("SplitPayment",sales);
         refreshSummary();
     };

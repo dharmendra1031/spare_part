@@ -129,6 +129,7 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
             }
             if (input.RowVersion is not { Length: 8 }) return BadRequest();
             db.Entry(item).Property(x => x.RowVersion).OriginalValue = input.RowVersion;
+            if(item.Kind==LookupKind.PaymentType && item.Active && item.Code!="CREDIT" && (!input.Active || input.Code=="CREDIT") && !await db.Lookups.AnyAsync(x=>x.Kind==LookupKind.PaymentType&&x.Id!=item.Id&&x.Active&&x.Code!="CREDIT",ct)){ModelState.AddModelError(nameof(input.Active),UiText.Pick("At least one active non-credit payment type is required.","يلزم وجود طريقة دفع نشطة غير آجلة واحدة على الأقل."));return View(input);}
             if(!automatic)item.Code = input.Code; else input.Code=item.Code;
             item.Name = input.Name;
             item.ArabicName = input.ArabicName;

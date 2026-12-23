@@ -506,7 +506,7 @@ foreach(var marker in new[]{"CREATE TABLE dbo.MobileServiceChargeTypes","CREATE 
  if(!mobileChargesSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Mobile charge contract missing "+marker);
 var dependentOff=new BusinessSettings{SpareParts=false,Customer=false,Sales=false,Inventory=false,NegativeStock=true,BarcodeScanning=true,CreditSales=true,SplitPayment=true};
 dependentOff.NormalizeFeatureDependencies();
-if(dependentOff.NegativeStock||dependentOff.BarcodeScanning||dependentOff.CreditSales||dependentOff.SplitPayment)
+if(dependentOff.NegativeStock||!dependentOff.BarcodeScanning||dependentOff.CreditSales||dependentOff.SplitPayment)
  throw new Exception("Dependent feature normalization failed.");
 var garageOnlyFeatures=new BusinessSettings{SpareParts=false,Customer=true,Sales=true,SplitPayment=true};
 garageOnlyFeatures.NormalizeFeatureDependencies();

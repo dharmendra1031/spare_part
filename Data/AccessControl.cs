@@ -46,7 +46,7 @@ public class AccessControl(AppDbContext db, IHttpContextAccessor http, IOptions<
     private async Task<BusinessSettings?> LoadSettingsAsync()
     {
         var settings=await db.BusinessSettings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == 1, Ct);
-        settings?.RetireWorkshop();
+        settings?.NormalizeFeatureDependencies();
         return settings;
     }
 

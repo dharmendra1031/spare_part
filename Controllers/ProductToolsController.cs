@@ -20,6 +20,7 @@ public sealed class ProductToolsController(AppDbContext db,AccessControl access)
    .OrderByDescending(x=>x.Barcode==q || x.Code==q).ThenBy(x=>x.Code);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
+  if(!await access.CanViewCostAsync())foreach(var item in rows)item.PurchasePrice=0m;
   return View(new PriceCheckerPage(q,page,rows.Count>10,rows.Take(10).ToList()));
  }
  [HttpGet]
