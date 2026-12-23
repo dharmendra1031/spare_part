@@ -33,111 +33,20 @@ public class HomeController(AppDbContext db,AccessControl access) : Controller
         long? customers=null,suppliers=null;
         if (await access.CanAsync("Customers","View")) customers=await db.Customers.AsNoTracking().LongCountAsync(x=>x.Active,ct);
         if (await access.CanAsync("Suppliers","View")) suppliers=await db.Suppliers.AsNoTracking().LongCountAsync(x=>x.Active,ct);
+        var permissions=new DashboardReadOptions(
+            await access.CanAsync("Inventory","View"),await access.CanAsync("Purchase","View"),await access.CanAsync("Expenses","View"),
+            await access.CanAsync("SupplierAccounts","View"),await access.CanAsync("Sales","View"),await access.CanAsync("CustomerAccounts","View"),await access.CanAsync("CashBook","View"));
         if(!all)
         {
-            var row=await BranchSummary(branch,localToday,start,end,ct);
+            var row=await DashboardRead.LoadAsync(db,branch,localToday,start,end,permissions,ct);
             return View(row with {CustomerCount=customers,SupplierCount=suppliers});
         }
         var rows=new List<DashboardSummary>(choices.Count);
         foreach(var choice in choices)
-            rows.Add(await BranchSummary(choice.Id,localToday,start,end,ct));
-        if(await access.CanAsync("CashBook","View"))
+            rows.Add(await DashboardRead.LoadAsync(db,choice.Id,localToday,start,end,permissions,ct));
+        if(permissions.CashBook)
             ViewData["MissingCashBranches"]=rows.Count(r=>!r.ExpectedCash.HasValue);
         return View(DashboardConsolidation.Combine(rows,customers,suppliers));
-    }
-
-    private async Task<DashboardSummary> BranchSummary(int branch,DateTime localToday,DateTime start,DateTime end,CancellationToken ct)
-    {
-        StockDashboardRow? stock=null;
-        decimal? purchase=null,expense=null,customerOutstanding=null;
-        SupplierDashboardRow? supplierAccounts=null;
-        SalesDashboardRow? sales=null;
-        if (await access.CanAsync("Inventory","View"))
-            stock=await db.Database.SqlQuery<StockDashboardRow>($"""
-                SELECT COUNT_BIG(CASE WHEN p.Active=1 AND b.Quantity>0 AND b.Quantity<=p.MinimumStock THEN 1 END) LowCount,
-                COUNT_BIG(CASE WHEN p.Active=1 AND COALESCE(b.Quantity,0)<=0 THEN 1 END) OutCount,
-                CONVERT(decimal(28,3),COALESCE(SUM(CONVERT(decimal(28,3),COALESCE(b.CostValue,0))),0)) KnownCost,
-                COUNT_BIG(CASE WHEN b.ProductId IS NOT NULL AND b.CostValue IS NULL THEN 1 END) UnknownCostCount
-                FROM dbo.Products p LEFT JOIN dbo.StockBalances b ON b.ProductId=p.Id AND b.BranchId={branch}
-                WHERE p.Active=1 OR b.ProductId IS NOT NULL
-                """).SingleAsync(ct);
-        if (await access.CanAsync("Purchase","View"))
-            purchase=await db.Database.SqlQuery<decimal>($"""
-                SELECT CONVERT(decimal(28,3),COALESCE(SUM(x.Amount),0)) [Value] FROM (
-                    SELECT l.NetAmount+l.TaxAmount Amount FROM dbo.PurchaseInvoices i
-                    JOIN dbo.PurchaseInvoiceLines l ON l.InvoiceId=i.Id
-                    WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
-                    UNION ALL
-                    SELECT -(l.NetAmount+l.TaxAmount) FROM dbo.PurchaseReturns r
-                    JOIN dbo.PurchaseReturnLines l ON l.ReturnId=r.Id
-                    WHERE r.BranchId={branch} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
-                ) x
-                """).SingleAsync(ct);
-        if (await access.CanAsync("Expenses","View"))
-            expense=await db.Database.SqlQuery<decimal>($"""
-                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0)) [Value]
-                FROM dbo.Expenses WHERE BranchId={branch} AND ExpenseDate={localToday}
-                """).SingleAsync(ct);
-        if (await access.CanAsync("SupplierAccounts","View"))
-            supplierAccounts=await db.Database.SqlQuery<SupplierDashboardRow>($"""
-                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(c.Amount,0))-CONVERT(decimal(28,3),(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0))))+CONVERT(decimal(28,3),COALESCE(r.Amount,0))),0)) Outstanding,
-                CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN i.DueDate<{DateOnly.FromDateTime(localToday)} THEN CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(c.Amount,0))-CONVERT(decimal(28,3),(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0))))+CONVERT(decimal(28,3),COALESCE(r.Amount,0)) ELSE 0 END),0)) Overdue
-                FROM dbo.PurchaseInvoices i
-                CROSS APPLY(SELECT SUM(CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)) Total FROM dbo.PurchaseInvoiceLines l WHERE l.InvoiceId=i.Id) a
-                OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),CASE WHEN x.OriginalId IS NULL THEN x.Amount ELSE -x.Amount END)) Paid FROM dbo.SupplierPayments x WHERE x.InvoiceId=i.Id) p
-                OUTER APPLY(SELECT SUM(Amount) Amount FROM dbo.AdvanceAllocations WHERE PurchaseInvoiceId=i.Id) aa
-                OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),NetAmount+TaxAmount)) Amount FROM dbo.PurchaseReturnLines WHERE InvoiceId=i.Id) c
-                OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),RefundAmount)) Amount FROM dbo.PurchaseReturns WHERE InvoiceId=i.Id) r
-                WHERE i.BranchId={branch} AND CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(c.Amount,0))>(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0)))-CONVERT(decimal(28,3),COALESCE(r.Amount,0))
-                """).SingleAsync(ct);
-        var includeAccountCash=await access.CanAsync("CustomerAccounts","View");
-        if(await access.CanAsync("Sales","View"))
-            sales=await db.Database.SqlQuery<SalesDashboardRow>($"""
-                SELECT CONVERT(decimal(28,3),COALESCE((
-                    SELECT SUM(x.Amount) FROM (
-                        SELECT CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount) Amount
-                        FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
-                        WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
-                        UNION ALL
-                        SELECT -CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)
-                        FROM dbo.SalesReturns r JOIN dbo.SalesReturnLines l ON l.ReturnId=r.Id
-                        WHERE r.BranchId={branch} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
-                    ) x
-                ),0)) TodaySales,
-                CONVERT(decimal(28,3),COALESCE((
-                    SELECT SUM(x.Amount) FROM (
-                        SELECT CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount) Amount
-                        FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
-                        WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end} AND l.ProductId IS NOT NULL
-                        UNION ALL
-                        SELECT -CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)
-                        FROM dbo.SalesReturns r JOIN dbo.SalesReturnLines l ON l.ReturnId=r.Id
-                        WHERE r.BranchId={branch} AND r.PostedUtc>={start} AND r.PostedUtc<{end} AND l.ProductId IS NOT NULL
-                    ) x
-                ),0)) TodayPartsSales,
-                CONVERT(decimal(28,3),COALESCE((
-                    SELECT SUM(CONVERT(decimal(28,3),p.Amount))
-                    FROM dbo.CustomerCashMovements p
-                    WHERE p.BranchId={branch} AND (p.AccountEntry=0 OR {includeAccountCash}=1) AND p.PostedUtc>={start} AND p.PostedUtc<{end}
-                ),0)) TodayCollection
-                """).SingleAsync(ct);
-        if(await access.CanAsync("CustomerAccounts","View"))
-            customerOutstanding=await db.Database.SqlQuery<decimal>($"""
-                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(r.Returned,0))-CONVERT(decimal(28,3),(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0))))),0)) [Value]
-                FROM dbo.SalesInvoices i
-                CROSS APPLY(SELECT SUM(CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)) Total FROM dbo.SalesLines l WHERE l.InvoiceId=i.Id) a
-                OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),CASE WHEN x.OriginalId IS NULL AND x.ReturnId IS NULL THEN x.Amount ELSE -x.Amount END)) Paid FROM dbo.SalesPayments x WHERE x.InvoiceId=i.Id) p
-                OUTER APPLY(SELECT SUM(Amount) Amount FROM dbo.AdvanceAllocations WHERE SalesInvoiceId=i.Id) aa
-                OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),NetAmount+TaxAmount)) Returned FROM dbo.SalesReturnLines WHERE InvoiceId=i.Id) r
-                WHERE i.BranchId={branch} AND i.CustomerId IS NOT NULL
-                """).SingleAsync(ct);
-        decimal? expectedCash=null;
-        if(await access.CanAsync("CashBook","View"))
-            expectedCash=await db.Database.SqlQuery<decimal>($"""
-                SELECT CONVERT(decimal(28,3),d.OpeningAmount+a.InAmount-a.OutAmount) [Value] FROM dbo.CashDays d
-                CROSS APPLY dbo.CashDayTotals(d.BranchId,d.BusinessDate) a WHERE d.BranchId={branch} AND d.BusinessDate={DateOnly.FromDateTime(localToday)}
-                """).Select(x=>(decimal?)x).SingleOrDefaultAsync(ct);
-        return new DashboardSummary(null,null,stock,purchase,expense,supplierAccounts?.Outstanding,sales,customerOutstanding,supplierAccounts?.Overdue,expectedCash);
     }
 
     public IActionResult Error() => Problem(statusCode: 500);

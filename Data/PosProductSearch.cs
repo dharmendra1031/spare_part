@@ -102,6 +102,14 @@ internal static class PosProductSearch
                };
     }
 
+    // Limit to the requested ordered page before joining branch stock. Reapply the
+    // deterministic order to the outer result so the LEFT JOIN cannot reorder cards.
+    public static IQueryable<PosCatalogItem> Page(AppDbContext db,IQueryable<PosCatalogItem> items,string query,string[] terms,int skip,int take,int branchId,bool inventory)
+    {
+        var page=Order(items,query,terms).Skip(skip).Take(take);
+        return inventory?Order(WithAvailability(db,page,branchId),query,terms):page;
+    }
+
     public static IOrderedQueryable<PosCatalogItem> Order(IQueryable<PosCatalogItem> items,string query,string[] terms)
     {
         if(terms.Length==0) return items.OrderBy(x=>x.Name).ThenBy(x=>x.Id);

@@ -20,6 +20,8 @@ on:
       - 'Migrations/20261223120000_RetireLegacyWorkshop.cs'
       - 'Data/AppDbContext.cs'
       - 'Data/PosProductSearch.cs'
+      - 'Data/DashboardRead.cs'
+      - 'Controllers/HomeController.cs'
       - 'Controllers/SalesController.cs'
       - 'Data/DatabaseInitialization.cs'
       - 'Tools/Test-LegacySchemaPreflight.ps1'

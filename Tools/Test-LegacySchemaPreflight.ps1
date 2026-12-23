@@ -3,10 +3,11 @@ $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 $project=[System.Security.SecurityElement]::Escape((Join-Path $root 'Garage_spare_parts.csproj'))
 $posSearch=[System.Security.SecurityElement]::Escape((Join-Path $root 'Data/PosProductSearch.cs'))
+$dashboardRead=[System.Security.SecurityElement]::Escape((Join-Path $root 'Data/DashboardRead.cs'))
 $temp=Join-Path ([IO.Path]::GetTempPath()) ('LegacyCleanup_'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp | Out-Null
 @"
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><ProjectReference Include="$project" /><Compile Include="$posSearch" Link="PosProductSearch.cs" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><ProjectReference Include="$project" /><Compile Include="$posSearch" Link="PosProductSearch.cs" /><Compile Include="$dashboardRead" Link="DashboardRead.cs" /></ItemGroup></Project>
 "@ | Set-Content (Join-Path $temp 'Contract.csproj')
 @'
 using Garage_spare_parts.Data;
@@ -375,10 +376,10 @@ try {
     var search="Speed fixture";var terms=PosProductSearch.Terms(search);
     var catalogue=PosProductSearch.Items(db,search,terms,false,null,category.Id);
     var oldRows=await PosProductSearch.Order(catalogue,search,terms).Skip(30).Take(30).ToListAsync();
-    var newRows=await PosProductSearch.Order(PosProductSearch.WithAvailability(db,catalogue,b1.Id),search,terms).Skip(30).Take(30).ToListAsync();
+    var newRows=await PosProductSearch.Page(db,catalogue,search,terms,30,30,b1.Id,true).ToListAsync();
     if(oldRows.Count!=30 || !oldRows.Select(x=>x.Id).SequenceEqual(newRows.Select(x=>x.Id)) || newRows.Any(x=>x.Available!=0m))throw new Exception("Catalogue ranking, paging or empty stock changed.");
     var byCode=PosProductSearch.Items(db,product.Barcode!,PosProductSearch.Terms(product.Barcode!),false);
-    var exactPage=await PosProductSearch.Order(PosProductSearch.WithAvailability(db,byCode,b1.Id),product.Barcode!,PosProductSearch.Terms(product.Barcode!)).Take(30).ToListAsync();
+    var exactPage=await PosProductSearch.Page(db,byCode,product.Barcode!,PosProductSearch.Terms(product.Barcode!),0,30,b1.Id,true).ToListAsync();
     if(exactPage.First().Id!=product.Id || exactPage.First().Available!=priorStock)throw new Exception("Exact barcode catalogue ordering or stock changed.");
     Console.WriteLine("POS QUERY PARITY PASS: exact barcode, batch, branch stock, inventory off, catalogue filters, ranking, page, no-stock row.");
     // Same open SQL connection, warm each query. Benchmark read-only; not a production network SLA.
@@ -397,7 +398,7 @@ try {
         }
         async Task NewCatalogue(){
             await catalogue.CountAsync();
-            await PosProductSearch.Order(PosProductSearch.WithAvailability(db,catalogue,b1.Id),search,terms).Take(30).ToListAsync();
+            await PosProductSearch.Page(db,catalogue,search,terms,0,30,b1.Id,true).ToListAsync();
         }
         async Task Measure(string label,Func<Task> oldPath,Func<Task> newPath){
             for(int i=0;i<5;i++){await oldPath();await newPath();}
@@ -410,6 +411,131 @@ try {
         await Measure("barcode data read (2 to 1 queries)",OldBarcode,NewBarcode);
         await Measure("catalogue data read (3 to 2 queries)",OldCatalogue,NewCatalogue);
     } finally {await db.Database.CloseConnectionAsync();}
+
+    // Compare every dashboard field with the former sequential EF implementation.
+    async Task<DashboardSummary> OldDashboard(int branch,DateTime localToday,DateTime start,DateTime end,DashboardReadOptions permissions,CancellationToken ct)
+    {
+        StockDashboardRow? stock=null;
+        decimal? purchase=null,expense=null,customerOutstanding=null;
+        SupplierDashboardRow? supplierAccounts=null;
+        SalesDashboardRow? sales=null;
+        if (permissions.Inventory)
+            stock=await db.Database.SqlQuery<StockDashboardRow>($"""
+                SELECT COUNT_BIG(CASE WHEN p.Active=1 AND b.Quantity>0 AND b.Quantity<=p.MinimumStock THEN 1 END) LowCount,
+                COUNT_BIG(CASE WHEN p.Active=1 AND COALESCE(b.Quantity,0)<=0 THEN 1 END) OutCount,
+                CONVERT(decimal(28,3),COALESCE(SUM(CONVERT(decimal(28,3),COALESCE(b.CostValue,0))),0)) KnownCost,
+                COUNT_BIG(CASE WHEN b.ProductId IS NOT NULL AND b.CostValue IS NULL THEN 1 END) UnknownCostCount
+                FROM dbo.Products p LEFT JOIN dbo.StockBalances b ON b.ProductId=p.Id AND b.BranchId={branch}
+                WHERE p.Active=1 OR b.ProductId IS NOT NULL
+                """).SingleAsync(ct);
+        if (permissions.Purchase)
+            purchase=await db.Database.SqlQuery<decimal>($"""
+                SELECT CONVERT(decimal(28,3),COALESCE(SUM(x.Amount),0)) [Value] FROM (
+                    SELECT l.NetAmount+l.TaxAmount Amount FROM dbo.PurchaseInvoices i
+                    JOIN dbo.PurchaseInvoiceLines l ON l.InvoiceId=i.Id
+                    WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
+                    UNION ALL
+                    SELECT -(l.NetAmount+l.TaxAmount) FROM dbo.PurchaseReturns r
+                    JOIN dbo.PurchaseReturnLines l ON l.ReturnId=r.Id
+                    WHERE r.BranchId={branch} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
+                ) x
+                """).SingleAsync(ct);
+        if (permissions.Expenses)
+            expense=await db.Database.SqlQuery<decimal>($"""
+                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0)) [Value]
+                FROM dbo.Expenses WHERE BranchId={branch} AND ExpenseDate={localToday}
+                """).SingleAsync(ct);
+        if (permissions.SupplierAccounts)
+            supplierAccounts=await db.Database.SqlQuery<SupplierDashboardRow>($"""
+                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(c.Amount,0))-CONVERT(decimal(28,3),(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0))))+CONVERT(decimal(28,3),COALESCE(r.Amount,0))),0)) Outstanding,
+                CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN i.DueDate<{DateOnly.FromDateTime(localToday)} THEN CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(c.Amount,0))-CONVERT(decimal(28,3),(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0))))+CONVERT(decimal(28,3),COALESCE(r.Amount,0)) ELSE 0 END),0)) Overdue
+                FROM dbo.PurchaseInvoices i
+                CROSS APPLY(SELECT SUM(CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)) Total FROM dbo.PurchaseInvoiceLines l WHERE l.InvoiceId=i.Id) a
+                OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),CASE WHEN x.OriginalId IS NULL THEN x.Amount ELSE -x.Amount END)) Paid FROM dbo.SupplierPayments x WHERE x.InvoiceId=i.Id) p
+                OUTER APPLY(SELECT SUM(Amount) Amount FROM dbo.AdvanceAllocations WHERE PurchaseInvoiceId=i.Id) aa
+                OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),NetAmount+TaxAmount)) Amount FROM dbo.PurchaseReturnLines WHERE InvoiceId=i.Id) c
+                OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),RefundAmount)) Amount FROM dbo.PurchaseReturns WHERE InvoiceId=i.Id) r
+                WHERE i.BranchId={branch} AND CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(c.Amount,0))>(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0)))-CONVERT(decimal(28,3),COALESCE(r.Amount,0))
+                """).SingleAsync(ct);
+        var includeAccountCash=permissions.CustomerAccounts;
+        if(permissions.Sales)
+            sales=await db.Database.SqlQuery<SalesDashboardRow>($"""
+                SELECT CONVERT(decimal(28,3),COALESCE((
+                    SELECT SUM(x.Amount) FROM (
+                        SELECT CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount) Amount
+                        FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
+                        WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
+                        UNION ALL
+                        SELECT -CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)
+                        FROM dbo.SalesReturns r JOIN dbo.SalesReturnLines l ON l.ReturnId=r.Id
+                        WHERE r.BranchId={branch} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
+                    ) x
+                ),0)) TodaySales,
+                CONVERT(decimal(28,3),COALESCE((
+                    SELECT SUM(x.Amount) FROM (
+                        SELECT CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount) Amount
+                        FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
+                        WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end} AND l.ProductId IS NOT NULL
+                        UNION ALL
+                        SELECT -CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)
+                        FROM dbo.SalesReturns r JOIN dbo.SalesReturnLines l ON l.ReturnId=r.Id
+                        WHERE r.BranchId={branch} AND r.PostedUtc>={start} AND r.PostedUtc<{end} AND l.ProductId IS NOT NULL
+                    ) x
+                ),0)) TodayPartsSales,
+                CONVERT(decimal(28,3),COALESCE((
+                    SELECT SUM(CONVERT(decimal(28,3),p.Amount))
+                    FROM dbo.CustomerCashMovements p
+                    WHERE p.BranchId={branch} AND (p.AccountEntry=0 OR {includeAccountCash}=1) AND p.PostedUtc>={start} AND p.PostedUtc<{end}
+                ),0)) TodayCollection
+                """).SingleAsync(ct);
+        if(permissions.CustomerAccounts)
+            customerOutstanding=await db.Database.SqlQuery<decimal>($"""
+                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(r.Returned,0))-CONVERT(decimal(28,3),(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0))))),0)) [Value]
+                FROM dbo.SalesInvoices i
+                CROSS APPLY(SELECT SUM(CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)) Total FROM dbo.SalesLines l WHERE l.InvoiceId=i.Id) a
+                OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),CASE WHEN x.OriginalId IS NULL AND x.ReturnId IS NULL THEN x.Amount ELSE -x.Amount END)) Paid FROM dbo.SalesPayments x WHERE x.InvoiceId=i.Id) p
+                OUTER APPLY(SELECT SUM(Amount) Amount FROM dbo.AdvanceAllocations WHERE SalesInvoiceId=i.Id) aa
+                OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),NetAmount+TaxAmount)) Returned FROM dbo.SalesReturnLines WHERE InvoiceId=i.Id) r
+                WHERE i.BranchId={branch} AND i.CustomerId IS NOT NULL
+                """).SingleAsync(ct);
+        decimal? expectedCash=null;
+        if(permissions.CashBook)
+            expectedCash=await db.Database.SqlQuery<decimal>($"""
+                SELECT CONVERT(decimal(28,3),d.OpeningAmount+a.InAmount-a.OutAmount) [Value] FROM dbo.CashDays d
+                CROSS APPLY dbo.CashDayTotals(d.BranchId,d.BusinessDate) a WHERE d.BranchId={branch} AND d.BusinessDate={DateOnly.FromDateTime(localToday)}
+                """).Select(x=>(decimal?)x).SingleOrDefaultAsync(ct);
+        return new DashboardSummary(null,null,stock,purchase,expense,supplierAccounts?.Outstanding,sales,customerOutstanding,supplierAccounts?.Overdue,expectedCash);
+    }
+
+
+    var today=DateTime.UtcNow.AddHours(3).Date;var dayStart=today.AddHours(-3);var dayEnd=dayStart.AddDays(1);
+    var allOptions=new DashboardReadOptions(true,true,true,true,true,true,true);
+    var restricted=new DashboardReadOptions(false,false,false,false,true,false,false);
+    var noOptions=new DashboardReadOptions(false,false,false,false,false,false,false);
+    var cashOnly=new DashboardReadOptions(false,false,false,false,false,false,true);
+    Exec($"EXEC dbo.PostCashDay {Common},@Action=1,@BusinessDate={Q(today.ToString("yyyy-MM-dd"))},@Amount=10,@Note=N'Dashboard cash fixture'");
+    foreach(var branch in new[]{b1.Id,b2.Id})
+        foreach(var permissions in new[]{allOptions,restricted,noOptions,cashOnly})
+        {
+            var oldDashboard=await OldDashboard(branch,today,dayStart,dayEnd,permissions,default);
+            var newDashboard=await DashboardRead.LoadAsync(db,branch,today,dayStart,dayEnd,permissions,default);
+            if(JsonSerializer.Serialize(oldDashboard)!=JsonSerializer.Serialize(newDashboard))throw new Exception("Dashboard values or permission mask changed.");
+            if(permissions==restricted && (newDashboard.Stock!=null || newDashboard.SupplierOutstanding!=null || newDashboard.CustomerOutstanding!=null || newDashboard.ExpectedCash!=null || newDashboard.Sales==null))throw new Exception("Dashboard data leakage.");
+            if(permissions==cashOnly && (newDashboard.ExpectedCash.HasValue!=(branch==b1.Id)))throw new Exception("Missing cash day changed.");
+        }
+    // Same warmed connection, no cache, alternating sample order.
+    await db.Database.OpenConnectionAsync();
+    try{
+        async Task OldDash(){await OldDashboard(b1.Id,today,dayStart,dayEnd,allOptions,default);}
+        async Task NewDash(){await DashboardRead.LoadAsync(db,b1.Id,today,dayStart,dayEnd,allOptions,default);}
+        for(int i=0;i<5;i++){await OldDash();await NewDash();}
+        var oldDashMs=new List<double>();var newDashMs=new List<double>();
+        async Task RecordDash(Func<Task> path,List<double> samples){var sw=System.Diagnostics.Stopwatch.StartNew();await path();samples.Add(sw.Elapsed.TotalMilliseconds);}
+        for(int i=0;i<30;i++){if(i%2==0){await RecordDash(OldDash,oldDashMs);await RecordDash(NewDash,newDashMs);}else{await RecordDash(NewDash,newDashMs);await RecordDash(OldDash,oldDashMs);}}
+        double DashP95(List<double> samples)=>samples.Order().ElementAt((int)Math.Ceiling(samples.Count*.95)-1);
+        Console.WriteLine($"DASHBOARD PERF (7 to 1 SQL round trips per full-access branch): old p95={DashP95(oldDashMs):F2}ms, new p95={DashP95(newDashMs):F2}ms; n=30; local SQL");
+    } finally {await db.Database.CloseConnectionAsync();}
+    Console.WriteLine("DASHBOARD PARITY PASS: all totals, two branches, four permission masks and missing cash day.");
 
 
 

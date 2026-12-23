@@ -321,8 +321,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         var last=Math.Max(1,(int)(((long)count+size-1)/size));
         page=Math.Min(page,last);
         var inventory=(await access.SettingsAsync())!.Inventory;
-        var pageQuery=inventory?PosProductSearch.WithAvailability(db,query,BranchId):query;
-        var rows=await PosProductSearch.Order(pageQuery,q,terms).Skip((page-1)*size).Take(size).ToListAsync(ct);
+        var rows=await PosProductSearch.Page(db,query,q,terms,(page-1)*size,size,BranchId,inventory).ToListAsync(ct);
         return Json(new {Page=page,LastPage=last,HasMore=page<last,Items=rows.Select(x=>new {
             x.Id,x.Code,x.Barcode,x.Name,x.Unit,x.Brand,PartNumber=x.Name,x.OemNumber,Rate=x.Rate.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),
             Available=x.Available.HasValue?QtyText(x.Available.Value):null,
