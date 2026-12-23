@@ -417,7 +417,7 @@ try {
     RequireRejectWhole($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={Item(1,8)},@Payments=N'[]',@ConfirmedTotal=8,@Counter=1",51710);
     Exec($"UPDATE dbo.ModuleSettings SET CreditSales={origCredit},Accounting={origAccounting} WHERE Id=1");
     var fracUnit=new LookupItem{Kind=LookupKind.Unit,Code="QA-FRAC",Name="Kilogram"};db.Lookups.Add(fracUnit);await db.SaveChangesAsync();
-    var fracProduct=new Product{Code="QA-FRAC-PROD",Name="Fractional fixture item",CategoryId=category.Id,UnitId=fracUnit.Id,PurchasePrice=5,SellingPrice=8};db.Products.Add(fracProduct);await db.SaveChangesAsync();
+    var fracProduct=new Product{Code="QA-FRAC-PROD",Name="Fractional fixture item",Barcode="88000000000001",CategoryId=category.Id,UnitId=fracUnit.Id,PurchasePrice=5,SellingPrice=8};db.Products.Add(fracProduct);await db.SaveChangesAsync();
     var fracLine=Q(JsonSerializer.Serialize(new[]{new{ProductId=fracProduct.Id,Quantity=0.5m}}));
     Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Non-piece fractional opening allowed',@Lines={fracLine}");
     if(Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={fracProduct.Id}"))!=0.5m)throw new Exception("Fractional nonPCS stock was modified");
