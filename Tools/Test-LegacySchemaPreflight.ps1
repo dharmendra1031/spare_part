@@ -440,7 +440,13 @@ try {
         await db.GetService<IMigrator>().MigrateAsync("20261223170000_RetireLegacySequences");
         if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223170000_RetireLegacySequences")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Sequence migration history incomplete.");
         await db.GetService<IMigrator>().MigrateAsync("20261223180000_WholePieceValidation");
+        if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223180000_WholePieceValidation")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Whole-piece migration history incomplete.");
+        await db.GetService<IMigrator>().MigrateAsync("20261223190000_DamageVoucherReferences");
         if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history incomplete.");
+        if(Id("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.StockVouchers') AND name IN(N'DamageReferenceNumber',N'DamageReferenceDate',N'DamageInvoiceType')")!=3 ||
+            Id("SELECT COUNT(*) FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.StockVouchers') AND name=N'CK_StockVouchers_DamageReferences' AND is_disabled=0 AND is_not_trusted=0")!=1)
+            throw new Exception("Damage voucher reference schema missing.");
+        Console.WriteLine("DAMAGE VOUCHER REFERENCE SCHEMA PASS");
     } finally {
         await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=NULL");
         await db.Database.CloseConnectionAsync();
@@ -783,7 +789,7 @@ try {
             if(ar.GetName(0)=="RetiredSequence")throw new Exception("Sequence still present.");
         }}while(await ar.NextResultAsync());
     }
-    Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on 113-migration fixture");
+    Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 
 
