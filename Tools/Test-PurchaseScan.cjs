@@ -4,9 +4,12 @@ class El{
  constructor(){this.children=[];this.dataset={};this.value='';this.dict={};this.isConnected=true}
  querySelector(k){return this.dict[k]??=new El}
  querySelectorAll(k){return k==='[data-purchase-line]'?this.children:[]}
- addEventListener(k,fn){this[k]=fn}
+ addEventListener(k,fn){if(k==="close")this.closeHandler=fn;else this[k]=fn}
  insertAdjacentHTML(){this.lastElementChild=new El;this.children.push(this.lastElementChild);this.lastElementChild.querySelector('input[name$=".Discount"]').value='0'}
- replaceChildren(o){this.value=o.value}
+ replaceChildren(o){this.children=[];if(o)this.value=o.value}
+ showModal(){this.open=true}
+ close(){this.open=false;this.closeHandler?.()}
+
  setCustomValidity(){} dispatchEvent(){} focus(){} select(){} matches(){return false}
 }
 let root=new El,id=k=>root.querySelector(k),lines=id('purchase-lines'),form=new El,entry=id('purchase-entry').querySelector('[data-entry-barcode]'),error=form.querySelector('[data-product-grid-error]');
@@ -93,5 +96,31 @@ async function test(){
   failures[0].children[1].click();
   eq(blocked(),false);
   console.log('Purchase scan checks passed:',n+2);
+  // Verify the new purchase lookup sends the current store, displays zero stock
+  // visibly and deliberately permits replenishment with a single row click.
+  lines.children=[];
+  const dialog=id('transaction-product-dialog'), results=dialog.querySelector('[data-picker-results]');
+  dialog.dataset.pickerStock='true';dialog.dataset.pickerBrand='true';dialog.dataset.outOfStock='Out of stock';
+  id('DirectStoreId').value='2';entry.value='';
+  let requested;
+  global.fetch=async url=>{
+    requested=url;
+    return {ok:true,json:async()=>({hasMore:false,items:[{id:700,barcode:'700',brand:'ACME',name:'55D23L',unit:'PCS',rate:'30.000',availableStock:'0.000',salePrice:'35.000'}]})};
+  };
+  id('purchase-entry').querySelector('[data-entry-search]').click();
+  await new Promise(resolve=>setImmediate(resolve));
+  eq(requested.searchParams.get('storeId'),'2');
+  eq(requested.searchParams.get('includeStock'),'true');
+  eq(results.children.length,1);
+  const item=results.children[0];
+  eq(item.children[5].textContent,'30.000');
+  eq(item.children[6].textContent,'0.000 · Out of stock');
+  eq(item.children[6].className,'purchase-out-of-stock');
+  eq(item.children[7].textContent,'35.000');
+  item.click();
+  eq(lines.children.length,1);
+  eq(codes()[0],'700');
+  eq(dialog.open,false);
+  console.log('Purchase stock popup: selected store, cost, selling, zero stock, one-click replenishment PASS');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});

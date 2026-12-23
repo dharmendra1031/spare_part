@@ -12,7 +12,7 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
     // Detailed item picker for editable transaction grids. Keep the existing
     // Select2 reference endpoint and its result contract unchanged.
     [HttpGet]
-    public async Task<IActionResult> ProductGrid(string source,string? q,int page=1,int? selectedId=null,bool exactBarcode=false,CancellationToken ct=default)
+    public async Task<IActionResult> ProductGrid(string source,string? q,int page=1,int? selectedId=null,bool exactBarcode=false,CancellationToken ct=default,bool includeStock=false,int? storeId=null)
     {
         q=q?.Trim()??"";
         if(!ModelState.IsValid || source is not ("PurchaseProduct" or "QuoteProduct") ||
@@ -22,6 +22,7 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
         if(settings?.SpareParts!=true) return NotFound();
         if(exactBarcode && settings.BarcodeScanning!=true) return Forbid();
         var purchase=source=="PurchaseProduct";
+        if(includeStock && (!purchase || !storeId.HasValue || storeId.Value<=0 || !await access.CanUseBranchAsync(storeId.Value)))return Forbid();
         var arabic=UiText.Arabic;
         const int size=40;
         var rows=await (from p in db.Products.AsNoTracking()
@@ -40,10 +41,18 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
             select new {p.Id,p.Code,p.Barcode,Name=arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name,
                 Brand=brand==null?"":arabic&&brand.ArabicName!=null&&brand.ArabicName!=""?brand.ArabicName:brand.Name,Unit=purchase?u.Name:u.Code,Rate=purchase?p.PurchasePrice:p.SellingPrice,p.SellingPrice})
             .Skip((page-1)*size).Take(size+1).ToListAsync(ct);
+        var balances=new Dictionary<int,decimal>();
+        if(includeStock){
+            var ids=rows.Take(size).Select(x=>x.Id).ToArray();
+            if(ids.Length>0)balances=await db.Database.SqlQuery<PurchasePickerBalance>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={storeId!.Value}")
+                .Where(x=>ids.Contains(x.ProductId)).ToDictionaryAsync(x=>x.ProductId,x=>x.Quantity,ct);
+        }
         var culture=System.Globalization.CultureInfo.InvariantCulture;
         return Json(new {hasMore=rows.Count>size,items=rows.Take(size).Select(x=>new {
-            x.Id,x.Code,x.Barcode,x.Name,x.Brand,x.Unit,rate=x.Rate.ToString("0.000",culture),salePrice=x.SellingPrice.ToString("0.000",culture)})});
+            x.Id,x.Code,x.Barcode,x.Name,x.Brand,x.Unit,rate=x.Rate.ToString("0.000",culture),salePrice=x.SellingPrice.ToString("0.000",culture),availableStock=includeStock?balances.GetValueOrDefault(x.Id).ToString("0.000",culture):null})});
     }
+
+    private sealed class PurchasePickerBalance { public int ProductId {get;set;} public decimal Quantity {get;set;} }
 
     [HttpGet]
     public async Task<IActionResult> Search(string source, string? q, int? parentId, int? selectedId, CancellationToken ct, string? counterField=null)

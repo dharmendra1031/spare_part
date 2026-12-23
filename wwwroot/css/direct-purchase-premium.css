@@ -1,4 +1,4 @@
-/* Direct Purchase only. No shared purchase/order calculations or controls change. */
+/* Direct Purchase and Purchase Order share this layout; posting and controls stay distinct. */
 .purchase-footer-shell:not(.direct-purchase-footer){display:contents}
 :root{--dp-navy:#0f2742;--dp-green:#075c43;--dp-border:#d9e2eb;--dp-muted:#53667a}
 body:has(#purchase-form.direct-purchase-premium) .sidebar{background:#101f32}
@@ -75,3 +75,5 @@ body:has(#purchase-form.direct-purchase-premium) .footer{display:none}
  .direct-purchase-footer .form-actions .button{flex:1;text-align:center;justify-content:center}
 }
 @media(min-width:901px) and (max-height:499px){.direct-purchase-footer{position:sticky;inset-block-end:0;z-index:4}.direct-purchase-premium .transaction-item-grid{max-height:40vh}}
+
+#transaction-product-dialog .purchase-out-of-stock{color:#991b1b;background:#fee2e2;font-weight:700}
