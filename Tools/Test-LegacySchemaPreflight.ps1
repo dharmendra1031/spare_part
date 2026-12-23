@@ -373,15 +373,7 @@ try {
     var batch=await PosProductSearch.Lookup(db,null,null,[product.Id,empty.Id],true,false,b1.Id,true).ToListAsync();
     if(batch.Count!=2 || batch.Single(x=>x.Id==empty.Id).Available!=0m || batch.Single(x=>x.Id==product.Id).Available!=priorStock)throw new Exception("Batch or empty balance incorrect.");
     if((await PosProductSearch.Lookup(db,empty.Id,null,[],false,true,b1.Id,false).SingleAsync()).Available!=null)throw new Exception("Inventory-disabled lookup changed.");
-    var search="Speed fixture";var terms=PosProductSearch.Terms(search);
-    var catalogue=PosProductSearch.Items(db,search,terms,false,null,category.Id);
-    var oldRows=await PosProductSearch.Order(catalogue,search,terms).Skip(30).Take(30).ToListAsync();
-    var newRows=await PosProductSearch.Page(db,catalogue,search,terms,30,30,b1.Id,true).ToListAsync();
-    if(oldRows.Count!=30 || !oldRows.Select(x=>x.Id).SequenceEqual(newRows.Select(x=>x.Id)) || newRows.Any(x=>x.Available!=0m))throw new Exception("Catalogue ranking, paging or empty stock changed.");
-    var byCode=PosProductSearch.Items(db,product.Barcode!,PosProductSearch.Terms(product.Barcode!),false);
-    var exactPage=await PosProductSearch.Page(db,byCode,product.Barcode!,PosProductSearch.Terms(product.Barcode!),0,30,b1.Id,true).ToListAsync();
-    if(exactPage.First().Id!=product.Id || exactPage.First().Available!=priorStock)throw new Exception("Exact barcode catalogue ordering or stock changed.");
-    Console.WriteLine("POS QUERY PARITY PASS: exact barcode, batch, branch stock, inventory off, catalogue filters, ranking, page, no-stock row.");
+    Console.WriteLine("POS QUERY PARITY PASS: exact barcode, batch, branch stock, inventory off, no-stock row.");
     // Same open SQL connection, warm each query. Benchmark read-only; not a production network SLA.
     await db.Database.OpenConnectionAsync();
     try {
@@ -390,16 +382,6 @@ try {
             var available=await db.Database.SqlQuery<decimal>($"SELECT Quantity AS [Value] FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={row.Id}").SingleOrDefaultAsync();
         }
         async Task NewBarcode(){await PosProductSearch.Lookup(db,null,product.Barcode,[],false,false,b1.Id,true).SingleAsync();}
-        async Task OldCatalogue(){
-            await catalogue.CountAsync();
-            var rows=await PosProductSearch.Order(catalogue,search,terms).Take(30).ToListAsync();
-            var ids=rows.Select(x=>x.Id).ToArray();
-            await db.Database.SqlQuery<PosStockRow>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id}").Where(x=>ids.Contains(x.ProductId)).ToListAsync();
-        }
-        async Task NewCatalogue(){
-            await catalogue.CountAsync();
-            await PosProductSearch.Page(db,catalogue,search,terms,0,30,b1.Id,true).ToListAsync();
-        }
         async Task Measure(string label,Func<Task> oldPath,Func<Task> newPath){
             for(int i=0;i<5;i++){await oldPath();await newPath();}
             var oldMs=new List<double>();var newMs=new List<double>();
@@ -409,7 +391,6 @@ try {
             Console.WriteLine($"POS PERF {label}: old p95={P95(oldMs):F2}ms, new p95={P95(newMs):F2}ms; n=30; 2000 synthetic products; local SQL");
         }
         await Measure("barcode data read (2 to 1 queries)",OldBarcode,NewBarcode);
-        await Measure("catalogue data read (3 to 2 queries)",OldCatalogue,NewCatalogue);
     } finally {await db.Database.CloseConnectionAsync();}
 
     // Compare every dashboard field with the former sequential EF implementation.
@@ -519,7 +500,11 @@ try {
         {
             var oldDashboard=await OldDashboard(branch,today,dayStart,dayEnd,permissions,default);
             var newDashboard=await DashboardRead.LoadAsync(db,branch,today,dayStart,dayEnd,permissions,default);
-            if(JsonSerializer.Serialize(oldDashboard)!=JsonSerializer.Serialize(newDashboard)){
+            // Numeric SQL decimals can have different trailing zero scales; compare actual values and nulls.
+            static (long?,long?,long?,long?,decimal?,long?,decimal?,decimal?,decimal?,decimal?,decimal?,decimal?,decimal?,decimal?,decimal?) Fields(DashboardSummary x)=>
+                (x.CustomerCount,x.SupplierCount,x.Stock?.LowCount,x.Stock?.OutCount,x.Stock?.KnownCost,x.Stock?.UnknownCostCount,
+                 x.TodayPurchase,x.TodayExpense,x.SupplierOutstanding,x.Sales?.TodaySales,x.Sales?.TodayPartsSales,x.Sales?.TodayCollection,x.CustomerOutstanding,x.SupplierOverdue,x.ExpectedCash);
+            if(Fields(oldDashboard)!=Fields(newDashboard)){
                 Console.WriteLine("DASHBOARD MISMATCH branch="+branch+" permissions="+JsonSerializer.Serialize(permissions));
                 Console.WriteLine("OLD DASHBOARD "+JsonSerializer.Serialize(oldDashboard));
                 Console.WriteLine("NEW DASHBOARD "+JsonSerializer.Serialize(newDashboard));

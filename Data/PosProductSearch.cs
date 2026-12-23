@@ -65,19 +65,6 @@ internal static class PosProductSearch
     private static IQueryable<PosStockRow> Stock(AppDbContext db,int branchId) =>
         db.Database.SqlQuery<PosStockRow>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={branchId}");
 
-    public static IQueryable<PosCatalogItem> WithAvailability(AppDbContext db,IQueryable<PosCatalogItem> items,int branchId) =>
-        from item in items
-        join stock in Stock(db,branchId) on item.Id equals stock.ProductId into balances
-        from stock in balances.DefaultIfEmpty()
-        select new PosCatalogItem
-        {
-            Id=item.Id,Code=item.Code,Barcode=item.Barcode,ImageUrl=item.ImageUrl,
-            EnglishName=item.EnglishName,ArabicName=item.ArabicName,
-            OemNumber=item.OemNumber,AlternateNumber=item.AlternateNumber,
-            BrandName=item.BrandName,BrandArabic=item.BrandArabic,Name=item.Name,Brand=item.Brand,
-            Unit=item.Unit,Rate=item.Rate,Available=(decimal?)stock.Quantity??0m
-        };
-
     public static IQueryable<PosLookupItem> Lookup(AppDbContext db,int? id,string? barcode,int[] keys,bool batch,bool arabic,int branchId,bool inventory)
     {
         var products=db.Products.AsNoTracking();
@@ -100,14 +87,6 @@ internal static class PosProductSearch
                    Id=item.Id,Text=item.Text,Rate=item.Rate,Unit=item.Unit,UnitName=item.UnitName,
                    Barcode=item.Barcode,ImageUrl=item.ImageUrl,Available=(decimal?)stock.Quantity??0m
                };
-    }
-
-    // Limit to the requested ordered page before joining branch stock. Reapply the
-    // deterministic order to the outer result so the LEFT JOIN cannot reorder cards.
-    public static IQueryable<PosCatalogItem> Page(AppDbContext db,IQueryable<PosCatalogItem> items,string query,string[] terms,int skip,int take,int branchId,bool inventory)
-    {
-        var page=Order(items,query,terms).Skip(skip).Take(take);
-        return inventory?Order(WithAvailability(db,page,branchId),query,terms):page;
     }
 
     public static IOrderedQueryable<PosCatalogItem> Order(IQueryable<PosCatalogItem> items,string query,string[] terms)
@@ -145,7 +124,6 @@ internal sealed class PosCatalogItem
     public string? Brand { get; init; }
     public string Unit { get; init; }="";
     public decimal Rate { get; init; }
-    public decimal? Available { get; init; }
 }
 
 internal sealed class PosStockRow

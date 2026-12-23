@@ -14,6 +14,14 @@ namespace Garage_spare_parts.Controllers;
 public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesController> logger) : Controller
 {
     private int BranchId=>HttpContext.Session.GetInt32("BranchId")!.Value;
+    private sealed class PosAvailability
+    {
+        public int ProductId {get;set;}
+        public decimal Quantity {get;set;}
+    }
+    private async Task<Dictionary<int,decimal>> AvailableStock(int[] ids,CancellationToken ct)
+        =>await db.Database.SqlQuery<PosAvailability>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={BranchId}")
+            .Where(x=>ids.Contains(x.ProductId)).ToDictionaryAsync(x=>x.ProductId,x=>x.Quantity,ct);
     private static string QtyText(decimal quantity)=>Math.Max(0m,quantity).ToString("0.000",System.Globalization.CultureInfo.InvariantCulture);
     [HttpGet]
     public async Task<IActionResult> Index(string? q,int? customerId,string? invoiceNo,string? customerName,string? mobileNo,int page=1,CancellationToken ct=default)
@@ -320,11 +328,12 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         var count=await query.CountAsync(ct);
         var last=Math.Max(1,(int)(((long)count+size-1)/size));
         page=Math.Min(page,last);
+        var rows=await PosProductSearch.Order(query,q,terms).Skip((page-1)*size).Take(size+1).ToListAsync(ct);
         var inventory=(await access.SettingsAsync())!.Inventory;
-        var rows=await PosProductSearch.Page(db,query,q,terms,(page-1)*size,size,BranchId,inventory).ToListAsync(ct);
-        return Json(new {Page=page,LastPage=last,HasMore=page<last,Items=rows.Select(x=>new {
+        var balances=inventory?await AvailableStock(rows.Take(size).Select(x=>x.Id).ToArray(),ct):new Dictionary<int,decimal>();
+        return Json(new {Page=page,LastPage=last,HasMore=page<last,Items=rows.Take(size).Select(x=>new {
             x.Id,x.Code,x.Barcode,x.Name,x.Unit,x.Brand,PartNumber=x.Name,x.OemNumber,Rate=x.Rate.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),
-            Available=x.Available.HasValue?QtyText(x.Available.Value):null,
+            Available=inventory?QtyText(balances.GetValueOrDefault(x.Id)):null,
             Image=Url.Content(ProductImages.Resolve(env.WebRootPath,x.Id,x.ImageUrl))
         })});
     }
