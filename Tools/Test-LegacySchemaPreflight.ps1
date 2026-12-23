@@ -607,6 +607,36 @@ try {
     if(ProductListState.Create(" BAT ","INACTIVE",7) is not {Search:"BAT",Status:"inactive",Page:7}||ProductListState.Create(null,"bad",-1) is not {Status:"all",Page:1})throw new Exception("Item Master page state mismatch.");
     Console.WriteLine("PASS: Item Master status filtering on real SQL and normalized return state.");
 
+    var priceReceiptOrder=Id($"EXEC dbo.SavePurchaseDocument @Operation=1,{Common},@Kind=2,@Token={Token()},@SupplierId={supplier.Id},@DocumentDate={Q(date)},@Lines={Item(3,5)}");
+    var priceReceiptVersion=(byte[])Scalar($"SELECT RowVersion FROM dbo.PurchaseDocuments WHERE Id={priceReceiptOrder}")!;
+    Exec($"EXEC dbo.SavePurchaseDocument @Operation=2,{Common},@Id={priceReceiptOrder},@Version=0x{Convert.ToHexString(priceReceiptVersion)}");
+    var priceReceiptLine=Id($"SELECT Id FROM dbo.PurchaseLines WHERE DocumentId={priceReceiptOrder}");
+    var oldReceiptPrice=Convert.ToDecimal(Scalar($"SELECT SellingPrice FROM dbo.Products WHERE Id={product.Id}"));
+    var oldReceiptStock=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={product.Id}"));
+    var receiptPricePosting=new PurchasePosting(db);
+    ReceiptInput ReceiptWithPrice(string reference)=>new(){OrderId=priceReceiptOrder,Token=Guid.NewGuid(),SupplierReference=reference,Lines=[new(){OrderLineId=priceReceiptLine,Quantity=1}]};
+    var priceReceipt=ReceiptWithPrice("QA-PRICE-RECEIPT");
+    var postedPriceReceipt=await ReceivingPriceUpdates.PostAsync(db,user.Id,"Goods receipt",[new(product.Id,oldReceiptPrice,oldReceiptPrice+1)],()=>receiptPricePosting.ReceiveAsync(b1.Id,user.Id,priceReceipt,default),default,purchaseReceipt:true);
+    if(postedPriceReceipt<=0||Convert.ToDecimal(Scalar($"SELECT SellingPrice FROM dbo.Products WHERE Id={product.Id}"))!=oldReceiptPrice+1)throw new Exception("Goods receipt price update did not commit.");
+    Balance(b1.Id,oldReceiptStock+1);
+    var rollbackReceipt=ReceiptWithPrice("QA-PRICE-CONFLICT");
+    var receiptCountBefore=Id($"SELECT COUNT(*) FROM dbo.PurchaseReceipts WHERE OrderId={priceReceiptOrder}");
+    var receiptSeriesBefore=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=3");
+    try{
+        await ReceivingPriceUpdates.PostAsync(db,user.Id,"Goods receipt",[new(product.Id,oldReceiptPrice,oldReceiptPrice+2)],()=>receiptPricePosting.ReceiveAsync(b1.Id,user.Id,rollbackReceipt,default),default,purchaseReceipt:true);
+        throw new Exception("Stale price should reject receipt.");
+    }catch(ReceivingPriceConflict){}
+    if(Id($"SELECT COUNT(*) FROM dbo.PurchaseReceipts WHERE OrderId={priceReceiptOrder}")!=receiptCountBefore||Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=3")!=receiptSeriesBefore||Convert.ToDecimal(Scalar($"SELECT SellingPrice FROM dbo.Products WHERE Id={product.Id}"))!=oldReceiptPrice+1)throw new Exception("Price conflict did not roll back whole receipt.");
+    Balance(b1.Id,oldReceiptStock+1);
+    var plainPriceReceipt=ReceiptWithPrice("QA-NO-PRICE");
+    await ReceivingPriceUpdates.PostAsync(db,user.Id,"Goods receipt",[],()=>receiptPricePosting.ReceiveAsync(b1.Id,user.Id,plainPriceReceipt,default),default,purchaseReceipt:true);
+    Balance(b1.Id,oldReceiptStock+2);
+    Console.WriteLine("PASS: actual goods receipt + selling price update commits, stale price rolls back receipt/stock/series, ordinary receipt unchanged.");
+    var expectedCustomerCode=Convert.ToInt64(Scalar("SELECT COALESCE(MAX(TRY_CONVERT(bigint,Code)),0)+1 FROM dbo.Customers"));
+    if(await MasterCodes.NextCustomerAsync(db,default)!=expectedCustomerCode.ToString(System.Globalization.CultureInfo.InvariantCulture))throw new Exception("Customer next code skips a number.");
+    Console.WriteLine("PASS: automatic customer code increments by one.");
+
+
 
 
 

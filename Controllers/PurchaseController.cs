@@ -368,7 +368,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         if(!ModelState.IsValid) return View(new ReceiptEditor(order,input,lines));
         var changes=priceLines.Select(x=>new ReceivingPriceChange(products[x.OrderLineId],x.ExpectedSellingPrice!.Value,x.NewSellingPrice!.Value)).ToList();
         try {return RedirectToAction(nameof(ReceiptDetails),new {id=await ReceivingPriceUpdates.PostAsync(db,access.UserId!.Value,"Goods receipt",changes,
-            ()=>posting.ReceiveAsync(BranchId,access.UserId!.Value,input,ct),ct)});}
+            ()=>posting.ReceiveAsync(BranchId,access.UserId!.Value,input,ct),ct,purchaseReceipt:true)});}
         catch(ReceivingPriceConflict) {ModelState.AddModelError("",UiText.Pick("Selling price changed. Reopen the receipt and verify prices; nothing was posted.","تغير سعر البيع. أعد فتح الاستلام وتحقق من الأسعار؛ لم يتم الترحيل."));return View(new ReceiptEditor(order,input,lines));}
         catch(SqlException ex) when(ex.Number is >=51300 and <=51311 or >=51000 and <=51012 or 1205 or 1222 or 2601 or 2627 or 8115)
         {

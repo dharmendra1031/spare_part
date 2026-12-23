@@ -39,11 +39,11 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
             <div class="field"><label for="direct-net-sale">@UiText.Pick("Net Sale (KD)","صافي البيع (د.ك)")</label><input id="direct-net-sale" readonly data-direct-net-sale></div>
         }
         @if(modern){
-            <div class="field"><label asp-for="PaymentTerms">@(direct?UiText.Pick("Invoice Type","نوع الفاتورة"):UiText.Pick("Payment terms","شروط الدفع"))</label>
+            <div class="field"><label asp-for="PaymentTerms">@(direct?UiText.Pick("Supplier terms","شروط دفع المورد"):UiText.Pick("Payment terms","شروط الدفع"))</label>
                 <select asp-for="PaymentTerms" data-native-select required>
                     <option value="Credit">@UiText.Pick("Credit","آجل")</option><option value="Cash">@UiText.Pick("Cash","نقدي")</option>
                     @if(order && !string.IsNullOrWhiteSpace(Model.PaymentTerms) && Model.PaymentTerms is not ("Cash" or "Credit")){<option value="@Model.PaymentTerms">@Model.PaymentTerms</option>}
-                </select>
+                </select>@if(direct){<small class="muted">@UiText.Pick("Payment is recorded separately in Supplier Accounts.","يتم تسجيل الدفع بشكل منفصل في حسابات الموردين.")</small>}
             </div>
         }else{<div class="field"><label asp-for="PaymentTerms">@UiText.Pick("Payment terms","شروط الدفع")</label><input asp-for="PaymentTerms" maxlength="100"></div>}
         <div class="field wide"><label asp-for="Note">@UiText.Get("Notes")</label><textarea asp-for="Note" maxlength="500"></textarea></div>

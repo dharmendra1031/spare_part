@@ -17,12 +17,20 @@ public static class ReceivingPriceUpdates
         expected.Value>=0 && expected.Value==decimal.Round(expected.Value,3);
 
     public static async Task<int> PostAsync(AppDbContext db, int userId, string source,
-        IReadOnlyList<ReceivingPriceChange> changes, Func<Task<int>> post, CancellationToken ct,bool serializable=false)
+        IReadOnlyList<ReceivingPriceChange> changes, Func<Task<int>> post, CancellationToken ct,bool serializable=false,bool purchaseReceipt=false)
     {
         if(changes.Count==0) return await post();
-        await using var transaction=serializable
+        await using var transaction=serializable||purchaseReceipt
             ?await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable,ct)
             :await db.Database.BeginTransactionAsync(ct);
+        if(purchaseReceipt)
+            await db.Database.ExecuteSqlRawAsync("""
+                DECLARE @result int;
+                EXEC @result=sys.sp_getapplock @Resource=N'GarageERP:StockPosting',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000;
+                IF @result<0 THROW 51302,'Stock is busy. Retry.',1;
+                EXEC @result=sys.sp_getapplock @Resource=N'GarageERP:PurchaseDocuments',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000;
+                IF @result<0 THROW 51302,'Purchase is busy. Retry.',1;
+                """,ct);
         var id=await post();
         foreach(var change in changes.OrderBy(x=>x.ProductId))
         {

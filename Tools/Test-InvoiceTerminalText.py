@@ -10,3 +10,14 @@ for path in files:
     actual=" ".join(PdfReader(path).pages[0].extract_text().split())
     assert re.search(r"POS\s+Terminal\s*:\s*"+expected+r"\b",actual,re.I), (path.name,actual[:800])
     print("PASS saved POS terminal",expected,path.name)
+
+for path in files:
+    if "-settings-" not in path.name: continue
+    actual=" ".join(PdfReader(path).pages[0].extract_text().split())
+    grouped="-grouped-" in path.name
+    assert ("1,234.500" if grouped else "1234.500") in actual, (path.name,actual)
+    assert ("KD" if grouped else "KWD")+" " in actual, (path.name,actual)
+    assert ("ARABIC-PART-FIXTURE" in actual)==grouped, (path.name,actual)
+    assert bool(re.search(r"VAT\s*\(5\s*%\)",actual))==grouped, (path.name,actual)
+    assert ("61.725" in actual), (path.name,actual)
+    print("PASS static invoice settings",path.name)

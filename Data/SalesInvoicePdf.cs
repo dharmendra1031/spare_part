@@ -30,7 +30,7 @@ public static class SalesInvoicePdf
             }.Where(x=>x!=null))).Where(x=>x.Length>0));
             table.Rows.Add(line.ProductCode,line.ProductDescription??"",
                 line.UnitName??line.UnitCode,line.Quantity,line.Rate,line.Discount,line.TaxAmount,line.Total,
-                line.EnglishName ?? line.ProductName,line.ArabicName,
+                line.EnglishName ?? line.ProductName,preferences.ShowArabicName?line.ArabicName:null,
                 line.NetAmount,line.TaxRate,line.BrandEnglish,line.BrandArabic,
                 line.BatterySerial,line.InstallationDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),
                 line.WarrantyMonths,extraDetails,line.OldBatteryIdentity,line.OldBatteryQuantity,line.ExchangeCredit);
@@ -64,6 +64,10 @@ public static class SalesInvoicePdf
         header["MessageEn"] = preferences.InvoiceMessageEn ?? "";
         header["MessageAr"] = preferences.InvoiceMessageAr ?? "";
         header["PrintedBy"] = printedBy;
+        header["CurrencyLabel"] = preferences.CurrencyLabel=="KWD"?"KWD":"KD";
+        header["AmountFormat"] = preferences.GroupDigits?"#,##0.000":"0.000";
+        header["QuantityFormat"] = preferences.GroupDigits?"#,##0.###":"0.###";
+        header["ShowVatDetails"] = preferences.ShowVatDetails;
         header.Table.Rows.Add(header);
         using var report=new LocalReport();
         report.LoadReportDefinition(template);

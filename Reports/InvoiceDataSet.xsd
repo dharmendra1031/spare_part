@@ -52,5 +52,9 @@
   <xs:element name="MessageEn" type="xs:string" minOccurs="0" />
   <xs:element name="MessageAr" type="xs:string" minOccurs="0" />
   <xs:element name="PrintedBy" type="xs:string" minOccurs="0" />
+  <xs:element name="CurrencyLabel" type="xs:string" minOccurs="0" />
+  <xs:element name="AmountFormat" type="xs:string" minOccurs="0" />
+  <xs:element name="QuantityFormat" type="xs:string" minOccurs="0" />
+  <xs:element name="ShowVatDetails" type="xs:boolean" minOccurs="0" />
 </xs:sequence></xs:complexType></xs:element>
 </xs:choice></xs:complexType></xs:element></xs:schema>

@@ -124,6 +124,22 @@ foreach(var language in new[]{"en-KW","ar-KW"})
     File.WriteAllBytes(Path.Combine(output,$"{language}-multipage-A4.pdf"),pdf);
     Console.WriteLine($"PASS {language} multipage fixed A4 ({multipage.PageCount} pages)");
 }
+foreach(var language in new[]{"en-KW","ar-KW"})
+{
+    CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(language);
+    var line=new SaleLineRow{ProductCode="SET001",ProductName="SET-TEST",EnglishName="SET-TEST",ArabicName="ARABIC-PART-FIXTURE",
+        UnitName="PCS",UnitCode="1",Quantity=1m,Rate=1234.5m,NetAmount=1234.5m,TaxRate=5m,TaxAmount=61.725m};
+    var inv=new SaleInvoiceRow{Id=4,Number="SAMPLE-SETTINGS",Terminal=language=="en-KW"?"201":"101",PostedUtc=new DateTime(2026,12,21,0,0,0,DateTimeKind.Utc),Total=1296.225m,Paid=1296.225m};
+    var model=new SaleDetail(inv,new[]{line},new[]{new SalePaymentRow{PaymentCode="CASH",Amount=1296.225m}});
+    foreach(var grouped in new[]{true,false})
+    {
+        var prefs=new GeneralPreferences{CurrencyLabel=grouped?"KD":"KWD",GroupDigits=grouped,ShowArabicName=grouped,ShowVatDetails=grouped};
+        var pdf=SalesInvoicePdf.Render(model,branch,"Test",prefs);
+        using var document=PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(pdf),PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        if(document.PageCount!=1)throw new Exception("Settings invoice must fit A4.");
+        File.WriteAllBytes(Path.Combine(output,$"{language}-settings-{(grouped?"grouped":"plain")}-A4.pdf"),pdf);
+    }
+}
 Console.WriteLine($"PASS {count}/8 fixed A4 PDF geometry, signature and data-contract cases. Visual layout, font and physical printing still require inspection.");
 '@ | Set-Content -Path (Join-Path $temp 'Program.cs') -Encoding UTF8
 & dotnet run --project (Join-Path $temp 'InvoiceRenderTest.csproj') -c Release -- $temp

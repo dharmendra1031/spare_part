@@ -11,7 +11,7 @@ public static class MasterCodes
         var next = await db.Database.SqlQueryRaw<long>(
             "SELECT COALESCE(MAX(TRY_CONVERT(bigint, Code)), 0) + 1 AS [Value] FROM dbo.Customers")
             .SingleAsync(ct);
-        return (next + 1).ToString(CultureInfo.InvariantCulture);
+        return next.ToString(CultureInfo.InvariantCulture);
     }
     public static async Task<string> NextAsync(AppDbContext db,string scope,CancellationToken ct,LookupKind? kind=null)
     {
