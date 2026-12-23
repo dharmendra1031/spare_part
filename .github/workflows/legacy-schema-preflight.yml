@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/legacy-schema-preflight.yml'
       - 'Database/34_LegacyCleanupPreflight.sql'
+      - 'Database/35_LegacyCleanupCandidate.sql'
       - 'Tools/Test-LegacySchemaPreflight.ps1'
   workflow_dispatch:
 permissions:
@@ -31,7 +32,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Build full schema and inspect actual SQL objects
+      - name: Full-schema cleanup and real retail SQL lifecycle
         shell: pwsh
         run: ./Tools/Test-LegacySchemaPreflight.ps1
       - uses: actions/upload-artifact@v4

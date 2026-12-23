@@ -15,6 +15,7 @@ INSERT @legacy VALUES
 (N'JobInspections'),
 (N'JobMobileChargeTypes'),
 (N'JobPartReturns'),
+(N'JobPartsIssues'),
 (N'JobPhotos'),
 (N'JobQualityChecks'),
 (N'JobRequestedServices'),

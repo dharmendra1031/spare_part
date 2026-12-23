@@ -9,6 +9,7 @@ New-Item -ItemType Directory -Path $temp | Out-Null
 "@ | Set-Content (Join-Path $temp 'Contract.csproj')
 @'
 using Garage_spare_parts.Data;
+using Garage_spare_parts.Models;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
@@ -46,12 +47,96 @@ try {
     using(var reader=await command.ExecuteReaderAsync())while(await reader.ReadAsync())definitions[reader.GetString(0)]=reader.GetString(1);
     await File.WriteAllTextAsync(args[1],JsonSerializer.Serialize(definitions,new JsonSerializerOptions{WriteIndented=true}));
     Console.WriteLine("DEPENDENCY AUDIT PASS; no tables removed.");
+
+    // Populate representative retail rows before cleanup, then verify they survive.
+    var role=await db.Roles.SingleOrDefaultAsync(x=>x.NormalizedName=="ADMIN");
+    if(role is null){role=new Microsoft.AspNetCore.Identity.IdentityRole<int>("Admin"){NormalizedName="ADMIN"};db.Roles.Add(role);await db.SaveChangesAsync();}
+    var user=new AppUser{UserName="legacy-fixture",NormalizedUserName="LEGACY-FIXTURE",RoleId=role.Id,LockoutEnabled=true};
+    db.Users.Add(user);
+    var b1=new Branch{Code="91",Name="Fixture 1"}; var b2=new Branch{Code="92",Name="Fixture 2"};
+    db.Branches.AddRange(b1,b2);
+    var settings=await db.BusinessSettings.SingleOrDefaultAsync();
+    if(settings is null){settings=new BusinessSettings();db.BusinessSettings.Add(settings);}
+    settings.SpareParts=settings.Inventory=settings.Purchase=settings.Sales=settings.Customer=settings.Accounting=settings.EstimateQuotation=true;
+    settings.Garage=settings.NegativeStock=false;
+    var unit=new LookupItem{Kind=LookupKind.Unit,Code="QA-PCS",Name="Piece"};
+    var cash=new LookupItem{Kind=LookupKind.PaymentType,Code="CASH",Name="Cash"};
+    var category=new LookupItem{Kind=LookupKind.ProductCategory,Code="QA-CAT",Name="Fixture category"};
+    var supplier=new Supplier{Code="QASUP",Name="Fixture supplier"};
+    var customer=new Customer{Code="QACUS",Name="Fixture customer",Mobile="12345678"};
+    var expenseCategory=new LookupItem{Kind=LookupKind.ExpenseCategory,Code="QA-EXP",Name="Fixture expenses"};
+    // Fresh migrations may seed some lookups. Reuse an existing Cash row.
+    var existingCash=await db.Lookups.FirstOrDefaultAsync(x=>x.Kind==LookupKind.PaymentType&&x.Code=="CASH");
+    if(existingCash is not null)cash=existingCash;else db.Lookups.Add(cash);
+    db.Lookups.AddRange(unit,category,expenseCategory);db.Customers.Add(customer);db.Suppliers.Add(supplier);
+    await db.SaveChangesAsync();
+    foreach(var branch in new[]{b1,b2}){
+        db.GeneralPreferences.Add(new GeneralPreferences{BranchId=branch.Id});
+        db.DocumentSeries.AddRange(Enum.GetValues<DocumentKind>().Select(k=>MasterCodes.NewSeries(branch.Id,branch.Code,k)));
+    }
+    var terminal=new PosTerminal{BranchId=b1.Id,Code="9101",Name="Fixture POS"};
+    db.PosTerminals.Add(terminal);
+    var product=new Product{Code="QAPROD",Barcode="991234567",Name="Fixture battery",CategoryId=category.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=8};
+    db.Products.Add(product);
+    await db.SaveChangesAsync();
+    string Q(string s)=>"N'"+s.Replace("'","''")+"'";
+    string Token()=>Q(Guid.NewGuid().ToString());
+    string Item(decimal qty, decimal rate)=>Q(JsonSerializer.Serialize(new[]{new{ProductId=product.Id,Quantity=qty,Rate=rate,Discount=0,MasterRate=rate}}));
+    string Pay(decimal amount)=>Q(JsonSerializer.Serialize(new[]{new{PaymentTypeId=cash.Id,Amount=amount,CashReceived=amount}}));
+    object? Scalar(string sql){using var c=new SqlCommand(sql,sqlConnection);c.CommandTimeout=180;return c.ExecuteScalar();}
+    void Exec(string sql){using var c=new SqlCommand(sql,sqlConnection);c.CommandTimeout=180;c.ExecuteNonQuery();}
+    int Id(string sql)=>Convert.ToInt32(Scalar(sql));
+    void Balance(int branch,decimal expected){
+        var actual=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={branch} AND ProductId={product.Id}"));
+        if(actual!=expected)throw new Exception($"Stock expected {expected} but found {actual}.");
+    }
+    string Common=$"@BranchId={b1.Id},@UserId={user.Id}";
+    // Open stock and post a real cash sale before the schema change.
+    int Sale()=>Id($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={Item(1,8)},@Payments={Pay(8)},@ConfirmedTotal=8,@Counter=1");
+    Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Opening fixture',@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=product.Id,Quantity=10,CostAmount=50}})));
+    int originalSale=Sale();Balance(b1.Id,9);
+    string originalNumber=Convert.ToString(Scalar($"SELECT Number FROM dbo.SalesInvoices WHERE Id={originalSale}"))!;
+    var candidate=await File.ReadAllTextAsync(args[2]);
+    // Prove guard rejects nonempty legacy data and does not drop anything.
+    var profile=new PrintProfile{BranchId=b1.Id,Code="QA",Name="Guard test"};
+    db.PrintProfiles.Add(profile);await db.SaveChangesAsync();
+    try{Exec(candidate);throw new Exception("Nonempty legacy table guard did not reject.");}
+    catch(SqlException ex)when(ex.Number==52005){Console.WriteLine("NONEMPTY LEGACY GUARD PASS");}
+    if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=80)throw new Exception("Guard changed schema.");
+    db.PrintProfiles.Remove(profile);await db.SaveChangesAsync();
+    Exec(candidate);
+    if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=50)throw new Exception("Expected 50 business tables.");
+    if(Convert.ToString(Scalar($"SELECT Number FROM dbo.SalesInvoices WHERE Id={originalSale}"))!=originalNumber)throw new Exception("Existing invoice changed.");
+    Balance(b1.Id,9);
+    if(Id($"SELECT COUNT(*) FROM dbo.SalesPayments WHERE InvoiceId={originalSale}")!=1 || Id($"SELECT COUNT(*) FROM dbo.Products WHERE Id={product.Id}")!=1)throw new Exception("Retail records lost.");
+    Console.WriteLine("80 -> 50 TABLES; EXISTING RETAIL STOCK, SALE, PAYMENT AND PRODUCTS PRESERVED");
+    // Execute real stock transfer, damage, retail sale, refund, purchase and return paths.
+    Exec($"EXEC dbo.PostStockVoucher {Common},@DestinationId={b2.Id},@Kind=7,@Token={Token()},@Note=N'Transfer fixture',@Lines={Item(2,0)}");
+    Balance(b1.Id,7);Balance(b2.Id,2);
+    Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=6,@Token={Token()},@Note=N'Damage fixture',@Lines={Item(1,0)}");Balance(b1.Id,6);
+    var nextSale=Sale();Balance(b1.Id,5);
+    Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={nextSale},@Token={Token()},@Note=N'Return fixture',@ConfirmedRefund=8,@Confirmed=1,@ConfirmedReturnAmount=8");
+    Balance(b1.Id,6);
+    var date=DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd");
+    var order=Id($"EXEC dbo.SavePurchaseDocument @Operation=1,{Common},@Kind=2,@Token={Token()},@SupplierId={supplier.Id},@DocumentDate={Q(date)},@Lines={Item(3,5)}");
+    var version=(byte[])Scalar($"SELECT RowVersion FROM dbo.PurchaseDocuments WHERE Id={order}")!;
+    Exec($"EXEC dbo.SavePurchaseDocument @Operation=2,{Common},@Id={order},@Version=0x{Convert.ToHexString(version)}");
+    var orderLine=Id($"SELECT Id FROM dbo.PurchaseLines WHERE DocumentId={order}");
+    string Receive(decimal qty)=>Q(JsonSerializer.Serialize(new[]{new{OrderLineId=orderLine,Quantity=qty}}));
+    var receipt=Id($"EXEC dbo.PostPurchaseReceipt {Common},@OrderId={order},@Token={Token()},@SupplierReference=N'QA-GRN',@Lines={Receive(3)}");Balance(b1.Id,9);
+    var invoice=Id($"EXEC dbo.PostPurchaseInvoice {Common},@ReceiptId={receipt},@Token={Token()},@SupplierReference=N'QA-INV',@InvoiceDate={Q(date)},@ConfirmedTotal=15");
+    Exec($"EXEC dbo.PostPurchaseReturn {Common},@InvoiceId={invoice},@Token={Token()},@Note=N'Supplier return fixture',@Lines={Receive(1)},@ConfirmedTotal=5");
+    Balance(b1.Id,8);
+    Exec($"EXEC dbo.PostExpense {Common},@Token={Token()},@ExpenseDate={Q(date)},@CategoryId={expenseCategory.Id},@PaymentTypeId={cash.Id},@Amount=2,@Note=N'Fixture expense'");
+    Exec("SELECT TOP(1) * FROM dbo.NotificationEvents");
+    Console.WriteLine("RETAIL SQL LIFECYCLE PASS: transfer, damage, cash sale, return, purchase order/receipt/invoice/return, expense, notifications.");
+
 } finally {
     using var drop=new SqlCommand($"ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}];",master);
     await drop.ExecuteNonQueryAsync();
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs')
 try {
-    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json')
+    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/35_LegacyCleanupCandidate.sql')
     if($LASTEXITCODE -ne 0){throw 'Full-schema migration/dependency audit failed.'}
 } finally {Remove-Item -LiteralPath $temp -Recurse -Force}
