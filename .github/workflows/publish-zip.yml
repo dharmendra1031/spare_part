@@ -1,0 +1,71 @@
+name: Windows IIS publish ZIP
+on:
+  push:
+    branches: [development]
+    paths:
+      - '.github/workflows/publish-zip.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish, verify embedded reports and package deployment ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $publish = Join-Path $env:RUNNER_TEMP 'anwaar-publish'
+          $artifacts = Join-Path $env:RUNNER_TEMP 'anwaar-artifacts'
+          New-Item -ItemType Directory -Path $publish,$artifacts -Force | Out-Null
+          dotnet publish .\Garage_spare_parts.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=false -o $publish
+          if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
+          foreach ($required in @('Garage_spare_parts.exe','Garage_spare_parts.dll','web.config','wwwroot/css/voucher-item-grid.css','wwwroot/js/sales-quotation.js')) {
+            if (-not (Test-Path (Join-Path $publish $required))) { throw "Missing published file: $required" }
+          }
+          $assembly = [Reflection.Assembly]::LoadFile((Join-Path $publish 'Garage_spare_parts.dll'))
+          $resources = $assembly.GetManifestResourceNames()
+          [xml]$project = Get-Content .\Garage_spare_parts.csproj -Raw
+          $expected = @($project.Project.ItemGroup.EmbeddedResource | Where-Object { $_.Include -like 'Reports/*' } | ForEach-Object { 'Garage_spare_parts.' + $_.Include.Replace('/','.') })
+          foreach ($resource in $expected) {
+            if ($resource -notin $resources) { throw "Missing embedded report: $resource" }
+          }
+          Write-Host "PASS: $($expected.Count) embedded RDLC/XSD resources; Windows executable and IIS web.config present."
+          # This is an existing-server update. Never replace the site's live configuration or uploaded files.
+          Move-Item (Join-Path $publish 'appsettings.json') (Join-Path $publish 'appsettings.template.json')
+          Get-ChildItem $publish -Filter 'appsettings.*.json' | Where-Object { $_.Name -ne 'appsettings.template.json' } | Remove-Item
+          @(
+            'Anwaar Babjee - Windows x64 IIS publish'
+            "Commit: $env:GITHUB_SHA"
+            'Release; self-contained; not single-file; reports are embedded.'
+            'Preserve the live appsettings.json, uploads/product photos and existing data-protection keys.'
+            'Use appsettings.template.json only for a new installation; review database connection before use.'
+            'Before deploying: confirm database is upgraded to 114 migrations, take a verified backup, stop only the target web application, and verify the updated site.'
+            "Embedded report resources verified: $($expected.Count)"
+          ) | Set-Content (Join-Path $publish 'BUILD_INFO.txt') -Encoding UTF8
+          $zip = Join-Path $artifacts ("AnwaarBabjee-win-x64-" + $env:GITHUB_SHA.Substring(0,7) + ".zip")
+          [IO.Compression.ZipFile]::CreateFromDirectory($publish,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
+          $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $entries = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
+            foreach ($required in @('Garage_spare_parts.exe','Garage_spare_parts.dll','web.config','BUILD_INFO.txt','appsettings.template.json')) {
+              if ($required -notin $entries) { throw "ZIP missing: $required" }
+            }
+            if ('appsettings.json' -in $entries) { throw 'Live config overwrite risk' }
+          } finally { $archive.Dispose() }
+          Get-FileHash $zip -Algorithm SHA256 | Format-List
+          Write-Host "PASS: publish ZIP size $((Get-Item $zip).Length) bytes."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anwaar-babjee-windows-publish
+          path: ${{ runner.temp }}/anwaar-artifacts/*.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
