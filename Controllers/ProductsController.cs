@@ -10,21 +10,21 @@ namespace Garage_spare_parts.Controllers;
 [Authorize]
 public class ProductsController(AppDbContext db, AccessControl access, IWebHostEnvironment env, ILogger<ProductsController> logger) : Controller
 {
-    public async Task<IActionResult> Index(string? q, int page = 1, CancellationToken ct = default)
+    public async Task<IActionResult> Index(string? q, int page = 1, CancellationToken ct = default, string? status=null)
     {
         if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts, ct)) return NotFound();
         q = q?.Trim();
         if (q?.Length > 150) return BadRequest();
-        page = Math.Clamp(page, 1, 100000);
+        var state=ProductListState.Create(q,status,page);
         var arabic = UiText.Arabic;
-        var query = db.Products.AsNoTracking();
-        if (!string.IsNullOrEmpty(q)) query = query.Where(x => x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName != null && x.ArabicName.StartsWith(q)) || (x.Barcode != null && x.Barcode.StartsWith(q)) || (x.OemNumber != null && x.OemNumber.StartsWith(q)) || (x.AlternateNumber != null && x.AlternateNumber.StartsWith(q)));
+        var query=state.Apply(db.Products.AsNoTracking());
         var listQuery=query.OrderByDescending(x => x.Code).ThenByDescending(x => x.Id);
-        page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
+        page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,state.Page,ct);
+        ViewData["ProductListState"]=state with {Page=page};
         var rows=await listQuery.Skip((page-1)*10).Take(11)
             .Select(x => new MasterRow(x.Id, x.Code, arabic && x.ArabicName != null && x.ArabicName != "" ? x.ArabicName : x.Name, x.Barcode, x.Active) { ImageUrl=x.ImageUrl }).ToListAsync(ct);
         var displayRows=rows.Take(10).Select(x=>x with { ImageUrl=ProductImages.Resolve(env.WebRootPath,x.Id,x.ImageUrl) }).ToList();
-        return View("MasterIndex", new MasterList("Products", q, page, rows.Count > 10, displayRows));
+        return View("MasterIndex", new MasterList("Products", state.Search, page, rows.Count > 10, displayRows));
     }
 
     private async Task<BarcodeFormat> BranchBarcodeFormatAsync(CancellationToken ct)
@@ -35,9 +35,18 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         return format == "EAN13" ? BarcodeFormat.Ean13 : BarcodeFormat.Code128;
     }
 
-    [HttpGet]
-    public async Task<IActionResult> Edit(int id = 0, CancellationToken ct = default)
+    private ProductListState RememberList(string? returnQ,string? returnStatus,int returnPage)
     {
+        var state=ProductListState.Create(returnQ,returnStatus,returnPage);
+        ViewData["ProductListState"]=state;
+        return state;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(int id = 0, CancellationToken ct = default,
+        string? returnQ=null,string? returnStatus=null,int returnPage=1)
+    {
+        RememberList(returnQ,returnStatus,returnPage);
         if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts, ct)) return NotFound();
         var item = id == 0 ? new Product() : await db.Products.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         if(item == null) return NotFound();
@@ -47,8 +56,10 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
     }
 
     [HttpPost, RequestSizeLimit(9 * 1024 * 1024)]
-    public async Task<IActionResult> Edit(Product input, CancellationToken ct, bool printBarcode=false, IFormFile? photo=null)
+    public async Task<IActionResult> Edit(Product input, CancellationToken ct, bool printBarcode=false, IFormFile? photo=null,
+        string? returnQ=null,string? returnStatus=null,int returnPage=1)
     {
+        var state=RememberList(returnQ,returnStatus,returnPage);
         if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts, ct)) return NotFound();
         if (printBarcode && !await access.CanAsync("Products","Print")) return Forbid();
         input.SupplierId = null;
@@ -219,12 +230,16 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         TempData["Message"] = target.SellingPrice == 0
             ? UiText.Pick("Item saved. Set a positive selling price before using it in POS.", "تم حفظ الصنف. حدد سعر بيع موجباً قبل استخدامه في نقطة البيع.")
             : "Record saved.";
-        return printBarcode ? RedirectToAction(nameof(Barcode),new {id=input.Id,direct=true}) : RedirectToAction(nameof(Index));
+        return printBarcode
+            ? RedirectToAction(nameof(Barcode),new {id=input.Id,direct=true,returnQ=state.Search,returnStatus=state.Status,returnPage=state.Page})
+            : LocalRedirect(Url.Action(nameof(Index),"Products")!+state.QueryString());
     }
 
     [HttpGet]
-    public async Task<IActionResult> Barcode(int id,[FromServices] Branding branding,CancellationToken ct,bool direct=false)
+    public async Task<IActionResult> Barcode(int id,[FromServices] Branding branding,CancellationToken ct,bool direct=false,
+        string? returnQ=null,string? returnStatus=null,int returnPage=1)
     {
+        RememberList(returnQ,returnStatus,returnPage);
         var product=await db.Products.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==id,ct);
         if(product?.Barcode is not string barcode || !BarcodeNumbers.Valid(barcode,product.BarcodeFormat))
             return BadRequest(UiText.Pick("Save a valid product barcode first.","احفظ باركود صنف صالح أولاً."));
@@ -237,8 +252,10 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
     }
 
     [HttpPost]
-    public async Task<IActionResult> Barcode(BarcodeLabelInput input,[FromServices] Branding branding,CancellationToken ct)
+    public async Task<IActionResult> Barcode(BarcodeLabelInput input,[FromServices] Branding branding,CancellationToken ct,
+        string? returnQ=null,string? returnStatus=null,int returnPage=1)
     {
+        RememberList(returnQ,returnStatus,returnPage);
         var product=await db.Products.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==input.ProductId,ct);
         if(product?.Barcode is not string barcode || !BarcodeNumbers.Valid(barcode,product.BarcodeFormat))
             return BadRequest(UiText.Pick("Save a valid product barcode first.","احفظ باركود صنف صالح أولاً."));

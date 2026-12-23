@@ -3,6 +3,7 @@
 @{
     ViewData["InlineListPager"]=true;
     var module = Model.Kind == null ? ViewContext.RouteData.Values["controller"]?.ToString() ?? "" : "Lookup." + Model.Kind;
+    var productList=module=="Products"?ViewData["ProductListState"] as Garage_spare_parts.Data.ProductListState:null;
     var canAdd = await Access.CanAsync(module, "Add");
     var canEdit = await Access.CanAsync(module, "Edit");
     var canDelete = MasterDeleteTarget.Find(module)!=null && await Access.CanAsync(module,"Delete");
@@ -49,13 +50,21 @@
     "Products" => UiText.Pick("Product Master","بيانات الأصناف"),
     _ => UiText.Get(Model.Title)
 }; }
-<div class="page-heading"><div><p class="eyebrow">@UiText.Pick("MASTERS", "البيانات الأساسية")</p><h1>@ViewData["Title"]</h1></div><div class="master-heading-actions"><partial name="_BackToMaster" />@if (canAdd) { <a class="button primary" asp-action="Edit" asp-route-kind="@Model.Kind">@UiText.Pick("+ New", "+ جديد")</a> }</div></div>
+<div class="page-heading"><div><p class="eyebrow">@UiText.Pick("MASTERS", "البيانات الأساسية")</p><h1>@ViewData["Title"]</h1></div><div class="master-heading-actions"><partial name="_BackToMaster" />@if (canAdd) { <a class="button primary" asp-action="Edit" asp-route-kind="@Model.Kind" asp-route-returnQ="@(productList?.Search)" asp-route-returnStatus="@(productList?.Status)" asp-route-returnPage="@(productList?.Page)">@UiText.Pick("+ New", "+ جديد")</a> }</div></div>
 @if(TempData["MasterDeleteError"] is string deleteError){<p class="validation" role="alert">@deleteError</p>}
 @if(module=="Products"){<div class="form-actions"><a class="button secondary" asp-controller="ProductTools" asp-action="PriceChecker">@UiText.Pick("Price checker","فحص الأسعار")</a>@if(canAdd){<a class="button secondary" asp-controller="ProductTools" asp-action="Bulk">@UiText.Pick("Bulk Item Upload (Excel)","استيراد الأصناف من إكسل")</a>}</div>}
 <div class="form-panel">
     <form asp-action="Index" method="get" class="search-bar">
         @if (Model.Kind != null) { <input name="kind" type="hidden" value="@Model.Kind"> }
         <input type="search" name="q" value="@Model.Search" placeholder="@searchHint" maxlength="150" aria-label="@UiText.Pick("Search records", "بحث في السجلات")">
+        @if(productList is not null)
+        {
+            <select name="status" data-native-select class="button secondary" aria-label="@UiText.Pick("Item status","حالة الصنف")">
+                <option value="all" selected="@(productList.Status=="all")">@UiText.Pick("All","الكل")</option>
+                <option value="active" selected="@(productList.Status=="active")">@UiText.Pick("Active","نشط")</option>
+                <option value="inactive" selected="@(productList.Status=="inactive")">@UiText.Pick("Inactive","غير نشط")</option>
+            </select>
+        }
         <button class="button secondary" type="submit">@UiText.Pick("Search", "بحث")</button>
         <a class="button secondary" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Pick("Clear", "مسح")</a>
     </form>
@@ -65,7 +74,7 @@
             <tbody>
             @foreach (var row in Model.Rows)
             {
-                <tr><td><bdi dir="ltr">@row.Code</bdi></td><td dir="auto">@if(module=="Products" && row.ImageUrl is string image){<img src="@Url.Content(image)" alt="" width="42" height="42" loading="lazy" style="object-fit:contain;vertical-align:middle;margin-inline-end:.4rem" />}@row.Name</td>@if(showArabicName){<td dir="auto">@(string.IsNullOrWhiteSpace(row.ArabicName)?"—":row.ArabicName)</td>}<td dir="auto">@(string.IsNullOrWhiteSpace(row.Detail)?"—":row.Detail)</td>@if(showRate){<td><bdi>@(rates != null && rates.TryGetValue(row.Id, out var rate) && rate.HasValue ? rate.Value.ToString("0.000") : "—")</bdi></td>}<td>@(row.Active ? UiText.Pick("Active", "نشط") : UiText.Pick("Inactive", "غير نشط"))</td><td>@if (canEdit) { <a class="table-link" asp-action="Edit" asp-route-id="@row.Id" asp-route-kind="@Model.Kind">@UiText.Pick("Edit", "تعديل")</a> } @if(canDelete){<a class="table-link" asp-controller="MasterDelete" asp-action="Confirm" asp-route-module="@module" asp-route-id="@row.Id">@UiText.Pick("Delete","حذف")</a>} @if(canQuoteHistory){<a class="table-link" asp-controller="SalesQuotations" asp-action="Index" asp-route-customerId="@row.Id">@UiText.Pick("Quotations","عروض الأسعار")</a>} @if(canPrintBarcode && !string.IsNullOrEmpty(row.Detail)){<a class="table-link" asp-action="Barcode" asp-route-id="@row.Id" asp-route-direct="true">@UiText.Pick("Print barcode","طباعة الباركود")</a>}</td></tr>
+                <tr><td><bdi dir="ltr">@row.Code</bdi></td><td dir="auto">@if(module=="Products" && row.ImageUrl is string image){<img src="@Url.Content(image)" alt="" width="42" height="42" loading="lazy" style="object-fit:contain;vertical-align:middle;margin-inline-end:.4rem" />}@row.Name</td>@if(showArabicName){<td dir="auto">@(string.IsNullOrWhiteSpace(row.ArabicName)?"—":row.ArabicName)</td>}<td dir="auto">@(string.IsNullOrWhiteSpace(row.Detail)?"—":row.Detail)</td>@if(showRate){<td><bdi>@(rates != null && rates.TryGetValue(row.Id, out var rate) && rate.HasValue ? rate.Value.ToString("0.000") : "—")</bdi></td>}<td>@(row.Active ? UiText.Pick("Active", "نشط") : UiText.Pick("Inactive", "غير نشط"))</td><td>@if (canEdit) { <a class="table-link" asp-action="Edit" asp-route-id="@row.Id" asp-route-kind="@Model.Kind" asp-route-returnQ="@(productList?.Search)" asp-route-returnStatus="@(productList?.Status)" asp-route-returnPage="@(productList?.Page)">@UiText.Pick("Edit", "تعديل")</a> } @if(canDelete){<a class="table-link" asp-controller="MasterDelete" asp-action="Confirm" asp-route-module="@module" asp-route-id="@row.Id">@UiText.Pick("Delete","حذف")</a>} @if(canQuoteHistory){<a class="table-link" asp-controller="SalesQuotations" asp-action="Index" asp-route-customerId="@row.Id">@UiText.Pick("Quotations","عروض الأسعار")</a>} @if(canPrintBarcode && !string.IsNullOrEmpty(row.Detail)){<a class="table-link" asp-action="Barcode" asp-route-id="@row.Id" asp-route-direct="true" asp-route-returnQ="@(productList?.Search)" asp-route-returnStatus="@(productList?.Status)" asp-route-returnPage="@(productList?.Page)">@UiText.Pick("Print barcode","طباعة الباركود")</a>}</td></tr>
             }
             @if (Model.Rows.Count == 0) { <tr><td colspan="@(showRate || showArabicName ? 6 : 5)" class="empty">@UiText.Pick("No records found.", "لا توجد سجلات.")</td></tr> }
             </tbody>

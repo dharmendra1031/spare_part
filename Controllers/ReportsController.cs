@@ -375,10 +375,10 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
                 "application/pdf");
         }
         page=Math.Clamp(page,1,100000);
-        var total=await query.SumAsync(x=>x.NetAmount,ct);
+        var totals=await ReportAggregates.SummaryAsync(query,ct);
         var listQuery=ordered;
-        page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
+        page=ListPaging.Prepare(this,totals.Count,page);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        return View(new ReportSummaryPage(kind,first,last,page,rows.Count>10,rows.Take(10).ToList(),total));
+        return View(new ReportSummaryPage(kind,first,last,page,rows.Count>10,rows.Take(10).ToList(),totals.Amount));
     }
 }

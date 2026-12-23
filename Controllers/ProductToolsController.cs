@@ -49,12 +49,13 @@ public sealed class ProductToolsController(AppDbContext db,AccessControl access)
   var existingBarcodes=existing.Where(x=>x.Barcode!=null).ToLookup(x=>x.Barcode!,StringComparer.OrdinalIgnoreCase);
   var codeRows=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
   var barcodeRows=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
+  IReadOnlyList<string> autoCodes;
+  try { autoCodes=await MasterCodes.NextProductBatchAsync(db,rows.Count(r=>string.IsNullOrWhiteSpace(r.Item.Code)),codes,ct); }
+  catch(SqlException e) when(e.Number is 11728 or 11732 or 1205 or 1222) {return Failure("Automatic item code allocation failed. No items imported. Refresh and retry.");}
+  var autoIndex=0;
   foreach(var r in rows){
    var p=r.Item;
-   if(string.IsNullOrWhiteSpace(p.Code))
-   {
-    do {p.Code=await MasterCodes.NextAsync(db,"Products",ct);} while(codes.Contains(p.Code,StringComparer.OrdinalIgnoreCase)||codeRows.ContainsKey(p.Code));
-   }
+   if(string.IsNullOrWhiteSpace(p.Code))p.Code=autoCodes[autoIndex++];
    p.ArabicName=MasterCodes.Arabic(p.Name,p.ArabicName);
    int? L(string? code,LookupKind kind,int? parent=null){if(code==null)return null;return lookups.SingleOrDefault(x=>x.Kind==kind&&string.Equals(x.Code,code,StringComparison.OrdinalIgnoreCase)&&(parent==null||x.ParentId==parent))?.Id;}
    p.CategoryId=L(r.Category,LookupKind.ProductCategory)??0;p.UnitId=L(r.Unit,LookupKind.Unit)??0;

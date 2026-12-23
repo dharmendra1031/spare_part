@@ -33,6 +33,32 @@ public static class MasterCodes
             if(!exists)return code;
         }
     }
+    // Reserve exactly the number of missing codes on the same SQL sequence used by single-item entry.
+    // Sequence gaps after a failed import are intentional; product writes roll back atomically.
+    public static async Task<IReadOnlyList<string>> NextProductBatchAsync(AppDbContext db,int count,IEnumerable<string> reservedCodes,CancellationToken ct)
+    {
+        if(count<0 || count>1000) throw new ArgumentOutOfRangeException(nameof(count));
+        if(count==0)return [];
+        var reserved=new HashSet<string>(reservedCodes,StringComparer.OrdinalIgnoreCase);
+        var result=new List<string>(count);
+        while(result.Count<count)
+        {
+            var remaining=count-result.Count;
+            var values=await db.Database.SqlQueryRaw<long>("SELECT NEXT VALUE FOR dbo.SeqCode_Products AS [Value] FROM OPENJSON({0})",System.Text.Json.JsonSerializer.Serialize(Enumerable.Range(0,remaining))).ToListAsync(ct);
+            var candidates=values.OrderBy(v=>v).Select(v=>v.ToString(CultureInfo.InvariantCulture))
+                .Where(code=>!reserved.Contains(code)).ToArray();
+            if(candidates.Length==0)continue;
+            var occupied=await db.Database.SqlQueryRaw<string>("""
+                SELECT j.[value] AS [Value] FROM OPENJSON({0}) j
+                WHERE EXISTS(SELECT 1 FROM dbo.Products p WHERE p.Code=j.[value])
+                """,System.Text.Json.JsonSerializer.Serialize(candidates)).ToListAsync(ct);
+            var blocked=occupied.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach(var code in candidates)
+                if(!blocked.Contains(code) && reserved.Add(code))result.Add(code);
+        }
+        return result;
+    }
+
     // Read-only preview for the same fixed scopes used by NextAsync.
     // Opening/reloading a form does not consume a sequence value.
     public static Task<string> PreviewBranchAsync(AppDbContext db,CancellationToken ct)

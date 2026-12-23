@@ -747,27 +747,18 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
     {
         var settings=(await access.SettingsAsync())!;
         if(input.CorrectsInvoiceId.HasValue && ViewData["CorrectionNumber"] is null) ViewData["CorrectionNumber"]=await Invoices().Where(x=>x.Id==input.CorrectsInvoiceId.Value).Select(x=>x.Number).SingleOrDefaultAsync(ct);
-        var series=await db.DocumentSeries.AsNoTracking().SingleOrDefaultAsync(x=>x.BranchId==BranchId && x.Kind==DocumentKind.Invoice,ct);
-        ViewData["NextInvoiceNumber"]=series==null?null:series.Prefix+series.NextNumber.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(series.Digits,'0');
-        var terminal=await ActiveTerminals(ct);
-        var lookups=await CounterLookups(settings.Vat,ct);
-        var preferences=await db.GeneralPreferences.AsNoTracking().Where(x=>x.BranchId==BranchId)
-            .Select(x=>new{x.RequireCustomer,x.RequireCustomerMobile}).SingleOrDefaultAsync(ct);
-        var mobile=settings.Customer && preferences?.RequireCustomerMobile==true;
         var counter=ViewData["PosMode"] is null && !input.CorrectsInvoiceId.HasValue;
+        var setup=await PosSetupRead.LoadAsync(db,BranchId,settings.Vat,counter,UiText.Arabic,ct);
+        var series=setup.Series;
+        ViewData["NextInvoiceNumber"]=series==null?null:series.Prefix+series.NextNumber.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(series.Digits,'0');
+        var mobile=settings.Customer && setup.RequireCustomerMobile;
         if(counter)
         {
-            ViewData["PosBranchCode"]=await db.Branches.AsNoTracking().Where(b=>b.Id==BranchId && b.Active).Select(b=>b.Code).SingleAsync(ct);
-            var arabic=UiText.Arabic;
-            ViewData["PosFilterOptions"]=await db.Lookups.AsNoTracking()
-                .Where(x=>x.Active && (x.Kind==LookupKind.Brand || x.Kind==LookupKind.ProductCategory))
-                .OrderBy(x=>x.Name).ThenBy(x=>x.Id)
-                .Select(x=>new PosFilterOption(x.Id,x.Kind,arabic && x.ArabicName!=null && x.ArabicName!=""?x.ArabicName:x.Name))
-                .ToListAsync(ct);
+            ViewData["PosBranchCode"]=setup.BranchCode;
+            ViewData["PosFilterOptions"]=setup.FilterOptions;
         }
-        var customer=settings.Customer && (preferences?.RequireCustomer==true || mobile || ViewData["PosMode"] as string=="customer");
-        return new(input,settings,await access.CanAsync("Sales","Approve"),terminal,lookups.Where(x=>x.Kind==LookupKind.Tax).ToList(),
-            lookups.Where(x=>x.Kind==LookupKind.PaymentType).ToList(),customer,mobile);
+        var customer=settings.Customer && (setup.RequireCustomer || mobile || ViewData["PosMode"] as string=="customer");
+        return new(input,settings,await access.CanAsync("Sales","Approve"),setup.Terminals,setup.Lookups.Where(x=>x.Kind==LookupKind.Tax).ToList(),setup.Lookups.Where(x=>x.Kind==LookupKind.PaymentType).ToList(),customer,mobile);
     }
     private IQueryable<SaleInvoiceRow> FilterHistory(string? invoiceNo,string? customerName,string? mobileNo)
     {

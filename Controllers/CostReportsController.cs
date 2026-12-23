@@ -24,21 +24,20 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
             """).Where(x=>x.Code.StartsWith(q)||x.Name.StartsWith(q));
         if(unknownOnly) query=query.Where(x=>x.CostValue==null);
         var ordered=query.OrderBy(x=>x.Code).ThenBy(x=>x.ProductId);
-        var total=await query.SumAsync(x=>x.CostValue??0m,ct);
-        var unknown=await query.LongCountAsync(x=>x.CostValue==null,ct);
+        var totals=await ReportAggregates.ValuationAsync(query,ct);
         if(pdf)
         {
             var rows=await ordered.Take(1001).ToListAsync(ct);
             if(rows.Count>1000) return BadRequest(UiText.Pick("Narrow report filters.","ضيق مرشحات التقرير."));
             var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
             var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
-            return File(CostReportsPdf.Valuation(new(q,unknownOnly,1,false,rows,total,unknown),company,branch,User.Identity?.Name??""),"application/pdf");
+            return File(CostReportsPdf.Valuation(new(q,unknownOnly,1,false,rows,totals.Amount,totals.UnknownCount),company,branch,User.Identity?.Name??""),"application/pdf");
         }
         page=Math.Clamp(page,1,100000);
         var listQuery=ordered;
-        page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
+        page=ListPaging.Prepare(this,totals.Count,page);
         var data=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        return View(new StockValuePage(q,unknownOnly,page,data.Count>10,data.Take(10).ToList(),total,unknown));
+        return View(new StockValuePage(q,unknownOnly,page,data.Count>10,data.Take(10).ToList(),totals.Amount,totals.UnknownCount));
     }
     [HttpPost]
     public async Task<IActionResult> Baseline(CostBaselineInput input,CancellationToken ct)
@@ -80,19 +79,18 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
             ) x JOIN dbo.Products p ON p.Id=x.ProductId GROUP BY p.Id,p.Code,p.Name,p.ArabicName,x.Unit
             """);
         var ordered=query.OrderBy(x=>x.Code).ThenBy(x=>x.Unit).ThenBy(x=>x.ProductId);
-        var known=await query.Where(x=>x.Cost!=null).SumAsync(x=>x.Revenue-x.Cost!.Value,ct);
-        var unknown=await query.LongCountAsync(x=>x.Cost==null,ct);
+        var totals=await ReportAggregates.ProfitAsync(query,ct);
         if(pdf)
         {
             var rows=await ordered.Take(1001).ToListAsync(ct);
             if(rows.Count>1000) return BadRequest(UiText.Pick("Narrow report filters.","ضيق مرشحات التقرير."));
             var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
             var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
-            return File(CostReportsPdf.Profit(new(first,last,1,false,rows,known,unknown),company,branch,User.Identity?.Name??""),"application/pdf");
+            return File(CostReportsPdf.Profit(new(first,last,1,false,rows,totals.Amount,totals.UnknownCount),company,branch,User.Identity?.Name??""),"application/pdf");
         }
         page=Math.Clamp(page,1,100000);var listQuery=ordered;
-        page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
+        page=ListPaging.Prepare(this,totals.Count,page);
         var data=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        return View(new ProductProfitPage(first,last,page,data.Count>10,data.Take(10).ToList(),known,unknown));
+        return View(new ProductProfitPage(first,last,page,data.Count>10,data.Take(10).ToList(),totals.Amount,totals.UnknownCount));
     }
 }

@@ -7,6 +7,10 @@ public static class ListPaging
     public static async Task<int> PrepareAsync<T>(Controller controller,IQueryable<T> query,int page,CancellationToken ct)
     {
         var count=await query.CountAsync(ct);
+        return Prepare(controller,count,page);
+    }
+    public static int Prepare(Controller controller,int count,int page)
+    {
         var last=Math.Max(1,(int)(((long)count+PageSize-1)/PageSize));
         page=Math.Clamp(page,1,last);
         controller.ViewData["ListPage"]=page;

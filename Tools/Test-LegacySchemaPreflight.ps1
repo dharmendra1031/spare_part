@@ -4,10 +4,11 @@ $root=Split-Path $PSScriptRoot -Parent
 $project=[System.Security.SecurityElement]::Escape((Join-Path $root 'Garage_spare_parts.csproj'))
 $posSearch=[System.Security.SecurityElement]::Escape((Join-Path $root 'Data/PosProductSearch.cs'))
 $dashboardRead=[System.Security.SecurityElement]::Escape((Join-Path $root 'Data/DashboardRead.cs'))
+$posSetupRead=[System.Security.SecurityElement]::Escape((Join-Path $root 'Data/PosSetupRead.cs'))
 $temp=Join-Path ([IO.Path]::GetTempPath()) ('LegacyCleanup_'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp | Out-Null
 @"
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><ProjectReference Include="$project" /><Compile Include="$posSearch" Link="PosProductSearch.cs" /><Compile Include="$dashboardRead" Link="DashboardRead.cs" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><ProjectReference Include="$project" /><Compile Include="$posSearch" Link="PosProductSearch.cs" /><Compile Include="$dashboardRead" Link="DashboardRead.cs" /><Compile Include="$posSetupRead" Link="PosSetupRead.cs" /></ItemGroup></Project>
 "@ | Set-Content (Join-Path $temp 'Contract.csproj')
 @'
 using Garage_spare_parts.Data;
@@ -526,6 +527,87 @@ try {
         Console.WriteLine($"DASHBOARD PERF (7 to 1 SQL round trips per full-access branch): old p95={DashP95(oldDashMs):F2}ms, new p95={DashP95(newDashMs):F2}ms; n=30; local SQL");
     } finally {await db.Database.CloseConnectionAsync();}
     Console.WriteLine("DASHBOARD PARITY PASS: all totals, two branches, four permission masks and missing cash day.");
+
+    Exec($"UPDATE dbo.GeneralPreferences SET RequireCustomer=1,RequireCustomerMobile=1 WHERE BranchId={b2.Id}");
+    db.PosTerminals.Add(new PosTerminal{BranchId=b2.Id,Code="9201",Name="Second fixture counter"});
+    db.PosTerminals.Add(new PosTerminal{BranchId=b2.Id,Code="9202",Name="Disabled fixture counter",Active=false});
+    db.Lookups.AddRange(new LookupItem{Kind=LookupKind.Tax,Code="QA-POS-TAX",Name="POS Tax",Rate=5m},new LookupItem{Kind=LookupKind.Brand,Code="QA-POS-BRAND",Name="POS Brand",ArabicName="ماركة"},new LookupItem{Kind=LookupKind.Brand,Code="QA-POS-INACTIVE",Name="Disabled brand",Active=false});
+    await db.SaveChangesAsync();db.ChangeTracker.Clear();
+    async Task<PosSetupData> OldPosSetup(int branchId,bool vat,bool counter,bool arabic)
+    {
+        var series=await db.DocumentSeries.AsNoTracking().SingleOrDefaultAsync(x=>x.BranchId==branchId && x.Kind==DocumentKind.Invoice);
+        var terminals=await db.PosTerminals.AsNoTracking().Where(t=>t.BranchId==branchId && t.Active).OrderBy(t=>t.Code).Take(100).ToListAsync();
+        var lookups=await db.Lookups.AsNoTracking().Where(x=>x.Active && ((x.Kind==LookupKind.PaymentType && x.Code!="CREDIT") || (vat && x.Kind==LookupKind.Tax && x.Rate!=null))).OrderBy(x=>x.Code).Take(200).ToListAsync();
+        var pref=await db.GeneralPreferences.AsNoTracking().Where(x=>x.BranchId==branchId).Select(x=>new{x.RequireCustomer,x.RequireCustomerMobile}).SingleOrDefaultAsync();
+        string? branchCode=null;List<PosFilterOption> options=[];
+        if(counter){branchCode=await db.Branches.AsNoTracking().Where(x=>x.Id==branchId && x.Active).Select(x=>x.Code).SingleAsync();options=await db.Lookups.AsNoTracking().Where(x=>x.Active && (x.Kind==LookupKind.Brand || x.Kind==LookupKind.ProductCategory)).OrderBy(x=>x.Name).ThenBy(x=>x.Id).Select(x=>new PosFilterOption(x.Id,x.Kind,arabic && x.ArabicName!=null && x.ArabicName!=""?x.ArabicName:x.Name)).ToListAsync();}
+        return new(series,terminals,lookups,pref?.RequireCustomer==true,pref?.RequireCustomerMobile==true,branchCode,options);
+    }
+    async Task AssertSetup(int branchId,bool vat,bool counter,bool arabic)
+    {
+        var old=await OldPosSetup(branchId,vat,counter,arabic);var actual=await PosSetupRead.LoadAsync(db,branchId,vat,counter,arabic,default);
+        static string Fields(PosSetupData row)=>JsonSerializer.Serialize(new {row.Series,row.Terminals,Lookups=row.Lookups.OrderBy(x=>x.Id),row.RequireCustomer,row.RequireCustomerMobile,row.BranchCode,row.FilterOptions});
+        if(Fields(old)!=Fields(actual))throw new Exception("POS setup mismatch: "+Fields(old)+" != "+Fields(actual));
+        if(actual.Terminals.Any(x=>x.BranchId!=branchId || !x.Active) || actual.Lookups.Any(x=>!x.Active || x.Code=="CREDIT") || !vat && actual.Lookups.Any(x=>x.Kind==LookupKind.Tax) || !counter && (actual.BranchCode!=null || actual.FilterOptions.Count>0))throw new Exception("POS setup branch or filtered lookup leaked.");
+    }
+    foreach(var branchId in new[]{b1.Id,b2.Id})foreach(var vat in new[]{false,true})foreach(var counter in new[]{false,true})foreach(var arabic in new[]{false,true})await AssertSetup(branchId,vat,counter,arabic);
+    await AssertSetup(int.MaxValue,false,false,false);
+    Exec($"UPDATE dbo.DocumentSeries SET NextNumber=NextNumber+1 WHERE BranchId={b1.Id} AND Kind=7");await AssertSetup(b1.Id,true,true,false);
+    Console.WriteLine("POS SETUP PARITY PASS: 18 cases, two branches, VAT on/off, English/Arabic, counter/non-counter, missing preferences/series, live number changes and inactive data.");
+    await db.Database.OpenConnectionAsync();try {
+        async Task OldSetup(){await OldPosSetup(b1.Id,true,true,false);}async Task NewSetup(){await PosSetupRead.LoadAsync(db,b1.Id,true,true,false,default);}
+        for(int i=0;i<5;i++){await OldSetup();await NewSetup();}
+        var oldSetupMs=new List<double>();var newSetupMs=new List<double>();
+        async Task RecordSetup(Func<Task> path,List<double> samples){var sw=System.Diagnostics.Stopwatch.StartNew();await path();samples.Add(sw.Elapsed.TotalMilliseconds);}
+        for(int i=0;i<30;i++){if(i%2==0){await RecordSetup(OldSetup,oldSetupMs);await RecordSetup(NewSetup,newSetupMs);}else{await RecordSetup(NewSetup,newSetupMs);await RecordSetup(OldSetup,oldSetupMs);}}
+        double SetupP95(List<double> samples)=>samples.Order().ElementAt((int)Math.Ceiling(samples.Count*.95)-1);
+        Console.WriteLine($"POS SETUP PERF (6 to 1 SQL round trips): old p95={SetupP95(oldSetupMs):F2}ms, new p95={SetupP95(newSetupMs):F2}ms; n=30; local SQL");
+    } finally {await db.Database.CloseConnectionAsync();}
+    var excelExplicit=new[]{"0000001","700000001"};
+    await using(var excelTx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable))
+    {
+        var allocated=await MasterCodes.NextProductBatchAsync(db,425,excelExplicit,default);
+        if(allocated.Count!=425||allocated.Distinct().Count()!=425||allocated.Intersect(excelExplicit).Any()||allocated.Any(x=>!long.TryParse(x,out var n)||n<=0))throw new Exception("Batch SKU count, numeric or exclusion mismatch.");
+        var collision=await db.Products.AsNoTracking().AnyAsync(x=>allocated.Contains(x.Code));
+        if(collision)throw new Exception("Allocated SKU already exists.");
+        await excelTx.RollbackAsync();
+    }
+    var maxBatch=await MasterCodes.NextProductBatchAsync(db,1000,[],default);
+    if(maxBatch.Count!=1000||maxBatch.Distinct().Count()!=1000)throw new Exception("1000-item batch SKU allocation mismatch.");
+    if((await MasterCodes.NextProductBatchAsync(db,0,["000001"],default)).Count!=0)throw new Exception("Explicit-only SKU allocation changed.");
+    Console.WriteLine("PASS: 425/1000 item batch codes, uniqueness and existing/explicit exclusions.");
+
+    const string reportSource="""
+      (SELECT TOP(2000) CONVERT(int,ROW_NUMBER() OVER(ORDER BY a.n,b.n,c.n,d.n)) AS Id
+       FROM(VALUES(0),(1),(2),(3),(4),(5),(6),(7),(8),(9)) a(n)
+       CROSS JOIN(VALUES(0),(1),(2),(3),(4),(5),(6),(7),(8),(9)) b(n)
+       CROSS JOIN(VALUES(0),(1),(2),(3),(4),(5),(6),(7),(8),(9)) c(n)
+       CROSS JOIN(VALUES(0),(1),(2),(3),(4),(5),(6),(7),(8),(9)) d(n)
+       ORDER BY a.n,b.n,c.n,d.n) r
+      """;
+    var summarySource=db.Database.SqlQueryRaw<ReportSummaryRow>("SELECT Id,CONVERT(nvarchar(20),Id) Code,N'test' Name,CONVERT(bigint,1) DocumentCount,CONVERT(decimal(28,3),Id*1.234) GrossAmount,CONVERT(decimal(28,3),Id*0.567) ReversalAmount,CONVERT(decimal(28,3),CASE WHEN Id%3=0 THEN -Id*0.567 ELSE Id*1.234 END) NetAmount FROM "+reportSource);
+    var valuationSource=db.Database.SqlQueryRaw<StockValueRow>("SELECT Id ProductId,CONVERT(nvarchar(20),Id) Code,N'test' Name,N'PCS' Unit,CONVERT(decimal(28,3),Id) Quantity,CASE WHEN Id%3=0 THEN NULL ELSE CONVERT(decimal(28,3),Id*1.234) END CostValue,CONVERT(bigint,Id) LastMovementId FROM "+reportSource);
+    var profitSource=db.Database.SqlQueryRaw<ProductProfitRow>("SELECT Id ProductId,CONVERT(nvarchar(20),Id) Code,N'test' Name,N'PCS' Unit,CONVERT(decimal(28,3),CASE WHEN Id%2=0 THEN -Id*1.234 ELSE Id*1.234 END) Revenue,CASE WHEN Id%3=0 THEN NULL ELSE CONVERT(decimal(28,3),Id*0.567) END Cost,CONVERT(bigint,CASE WHEN Id%3=0 THEN 1 ELSE 0 END) UnknownLines FROM "+reportSource);
+    async Task<ReportTotals> BeforeSummary(IQueryable<ReportSummaryRow> q)=>new(await q.CountAsync(),await q.SumAsync(x=>x.NetAmount));
+    async Task<ReportTotals> BeforeValue(IQueryable<StockValueRow> q)=>new(await q.CountAsync(),await q.SumAsync(x=>x.CostValue??0m),await q.LongCountAsync(x=>x.CostValue==null));
+    async Task<ReportTotals> BeforeProfit(IQueryable<ProductProfitRow> q)=>new(await q.CountAsync(),await q.Where(x=>x.Cost!=null).SumAsync(x=>x.Revenue-x.Cost!.Value),await q.LongCountAsync(x=>x.Cost==null));
+    async Task VerifyReport(string label,Func<Task<ReportTotals>> before,Func<Task<ReportTotals>> after){var old=await before();var next=await after();if(old!=next)throw new Exception(label+" parity "+old+" vs "+next);}
+    foreach(var filter in new[]{0,20,1999,9999}){var s=summarySource.Where(x=>x.Id>filter);var v=valuationSource.Where(x=>x.ProductId>filter);var p=profitSource.Where(x=>x.ProductId>filter);await VerifyReport("Summary",()=>BeforeSummary(s),()=>ReportAggregates.SummaryAsync(s));await VerifyReport("Valuation",()=>BeforeValue(v),()=>ReportAggregates.ValuationAsync(v));await VerifyReport("Profit",()=>BeforeProfit(p),()=>ReportAggregates.ProfitAsync(p));}
+    var onlyUnknown=valuationSource.Where(x=>x.CostValue==null);await VerifyReport("Unknown cost",()=>BeforeValue(onlyUnknown),()=>ReportAggregates.ValuationAsync(onlyUnknown));
+    var onlyUnknownProfit=profitSource.Where(x=>x.Cost==null);await VerifyReport("Unknown profit",()=>BeforeProfit(onlyUnknownProfit),()=>ReportAggregates.ProfitAsync(onlyUnknownProfit));
+    var knownProfit=profitSource.Where(x=>x.Cost!=null);await VerifyReport("Known profit",()=>BeforeProfit(knownProfit),()=>ReportAggregates.ProfitAsync(knownProfit));
+    async Task BenchReport(string label,Func<Task<ReportTotals>> before,Func<Task<ReportTotals>> after){var old=new List<double>();var next=new List<double>();for(var i=0;i<30;i++){async Task M(Func<Task<ReportTotals>> run,List<double> result){var sw=System.Diagnostics.Stopwatch.StartNew();await run();result.Add(sw.Elapsed.TotalMilliseconds);}if(i%2==0){await M(before,old);await M(after,next);}else{await M(after,next);await M(before,old);}}static double P95(List<double> x)=>x.Order().ElementAt((int)Math.Ceiling(x.Count*.95)-1);Console.WriteLine($"{label}: fixture aggregate p95 {P95(old):F2} -> {P95(next):F2} ms");}
+    await BenchReport("Summary",()=>BeforeSummary(summarySource),()=>ReportAggregates.SummaryAsync(summarySource));await BenchReport("Valuation",()=>BeforeValue(valuationSource),()=>ReportAggregates.ValuationAsync(valuationSource));await BenchReport("Profit",()=>BeforeProfit(profitSource),()=>ReportAggregates.ProfitAsync(profitSource));Console.WriteLine("PASS: 15 SQL aggregate parity cases.");
+    foreach(var status in new[]{"all","active","inactive"})
+    {
+        var q=ProductListState.Create(null,status,7).Apply(db.Products.AsNoTracking());
+        var expected=status=="active"?await db.Products.CountAsync(x=>x.Active):status=="inactive"?await db.Products.CountAsync(x=>!x.Active):await db.Products.CountAsync();
+        if(await q.CountAsync()!=expected)throw new Exception("Item Master status filter mismatch.");
+    }
+    if(ProductListState.Create(" BAT ","INACTIVE",7) is not {Search:"BAT",Status:"inactive",Page:7}||ProductListState.Create(null,"bad",-1) is not {Status:"all",Page:1})throw new Exception("Item Master page state mismatch.");
+    Console.WriteLine("PASS: Item Master status filtering on real SQL and normalized return state.");
+
+
 
 
 

@@ -1,9 +1,15 @@
 @model BarcodeLabelPage
-@{ViewData["Title"]=UiText.Pick("Print barcode","طباعة الباركود");}
-<div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="Index">@UiText.Get("Back to list")</a></div>
+@{
+    ViewData["Title"]=UiText.Pick("Print barcode","طباعة الباركود");
+    var productList=ViewData["ProductListState"] as Garage_spare_parts.Data.ProductListState ?? Garage_spare_parts.Data.ProductListState.Create(null,null,1);
+}
+<div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" href="@(Url.Action("Index","Products")+productList.QueryString())">@UiText.Get("Back to list")</a></div>
 <form data-document-preview target="_blank" rel="noopener" asp-action="Barcode" method="post" class="form-panel" data-enter-next>
     <div asp-validation-summary="All" class="validation"></div>
     <input type="hidden" asp-for="Input.ProductId">
+    <input type="hidden" name="returnQ" value="@productList.Search">
+    <input type="hidden" name="returnStatus" value="@productList.Status">
+    <input type="hidden" name="returnPage" value="@productList.Page">
     <h2>@Model.Product.Code — @Model.Product.Name</h2>
     <p dir="ltr">@Model.Product.Barcode · @Model.Product.BarcodeFormat</p>
     <div class="form-grid">
