@@ -115,6 +115,43 @@ try {
         catch(SqlException ex)when(ex.Number==52005){Console.WriteLine("NONEMPTY LEGACY GUARD PASS");}
         if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=80)throw new Exception("Guard changed schema.");
         Exec("DELETE dbo.PrintProfiles WHERE Code=N'QA' AND Name=N'Guard test'");
+        // Reproduce the seven independently reviewed SQL Server/SSMS formatting variants.
+        // Only the declared identifier and trailing newline differ; reject every other definition.
+        var formattingVariants = new Dictionary<string,string>{
+            ["SaveSalesQuotation"]="AFE17513C96BCE823A5BF6F3FB7A0F24375343BD51EE1A08DEF1C1438867674D",
+            ["PostStockVoucherCore"]="0E878F6D85E5DA949A14FCA048435641358037BB328C8039FB7A2E69B746BB75",
+            ["PostSalesReturn"]="FA6177774C6AADBE46E954B88B9A9957D62CF308821E50D22C95CEA828E7CB59",
+            ["PostSalesInvoice"]="0FBA15CF86B1E181848F80F202DC9E697D17A4446B4B8628ACCF1AD5890F3E28",
+            ["PostSalesDelivery"]="E3EFECB1F7410968316839221AEA3E3CE4B5A330F7CFAC76D74F416C6FD190A1",
+            ["PostExpense"]="BA3DB37D3DDF53945F9AAB36D04FB71427E44B508578028D2B9CCBE68A5FE01B",
+            ["NotificationEvents"]="69F9E4019324305EA2461303437C492D5D758F07114A9B7AF868CBE7618EDC9F",
+        };
+        void RecreateModule(string module, string definition){
+            Exec($"DROP {(module=="NotificationEvents"?"VIEW":"PROCEDURE")} dbo.[{module}]");
+            Exec(definition);
+        }
+        string LegacyDefinition(string module)=>definitions[$"[dbo].[{module}]"].Replace("\r\n","\n");
+        string VariantDefinition(string module){
+            var original=LegacyDefinition(module);
+            if(module!="PostSalesInvoice" && module!="PostSalesReturn"){
+                var target="dbo."+module;
+                var at=original.IndexOf(target,StringComparison.Ordinal);
+                if(at<0 || at>original.IndexOf('\n'))throw new Exception("Unexpected original module header: "+module);
+                original=original.Remove(at,target.Length).Insert(at,$"[dbo].[{module}]");
+            }
+            return original+"\n";
+        }
+        RecreateModule("PostSalesInvoice",LegacyDefinition("PostSalesInvoice")+"\n-- UNREVIEWED DRIFT\n");
+        try { await db.GetService<IMigrator>().MigrateAsync("20261223120000_RetireLegacyWorkshop"); throw new Exception("Unexpected definition guard did not reject."); }
+        catch(SqlException ex) when(ex.Number==52007){Console.WriteLine("UNREVIEWED DEFINITION GUARD PASS");}
+        if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=80)throw new Exception("Definition guard changed schema.");
+        foreach(var pair in formattingVariants){
+            var variant=VariantDefinition(pair.Key);
+            RecreateModule(pair.Key,variant);
+            var actual=Convert.ToString(Scalar($"SELECT CONVERT(varchar(64),HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.{pair.Key}')),NCHAR(13)+NCHAR(10),NCHAR(10))),2)"));
+            if(actual!=pair.Value)throw new Exception($"Reviewed variant fingerprint mismatch: {pair.Key}: {actual}");
+        }
+        Console.WriteLine("ALL SEVEN REVIEWED SSMS DEFINITION FINGERPRINTS PASS");
         await db.GetService<IMigrator>().MigrateAsync("20261223120000_RetireLegacyWorkshop");
         if(!(await db.Database.GetAppliedMigrationsAsync()).SequenceEqual(known.TakeWhile(x=>string.CompareOrdinal(x,"20261223120000_RetireLegacyWorkshop")<=0)))throw new Exception("Final migration history is incomplete.");
         Console.WriteLine("FIRST CLEANUP EF MIGRATION CHAIN PASS ("+(107)+" migrations)");

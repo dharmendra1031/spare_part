@@ -56,7 +56,9 @@ INSERT @legacy VALUES
  OR EXISTS(SELECT 1 FROM dbo.PosTerminals WHERE A4ProfileId IS NOT NULL OR ReceiptProfileId IS NOT NULL OR BarcodeProfileId IS NOT NULL)
  THROW 52006,'Retail records still refer to legacy objects; nothing removed.',1;
 
- IF HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesInvoice')),NCHAR(13)+NCHAR(10),NCHAR(10)))<>0x9452A71B893E2D4C720BEED3FA031CAD137C9589B42D5C9B6ACA4EA5B5912940 OR OBJECT_ID(N'dbo.PostSalesInvoice') IS NULL THROW 52007,'Unexpected definition of PostSalesInvoice. Nothing removed.',1;
+ -- Both exact fingerprints per module were reviewed: original EF form and SSMS-scripted form
+ -- (bracketed module header and/or one trailing LF only; every body byte is identical).
+ IF ISNULL(HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesInvoice')),NCHAR(13)+NCHAR(10),NCHAR(10))),0x) NOT IN (0x9452A71B893E2D4C720BEED3FA031CAD137C9589B42D5C9B6ACA4EA5B5912940,0x0FBA15CF86B1E181848F80F202DC9E697D17A4446B4B8628ACCF1AD5890F3E28) THROW 52007,'Unexpected definition of PostSalesInvoice. Nothing removed.',1;
  EXEC(N'ALTER PROCEDURE dbo.PostSalesInvoice
  @BranchId int,@UserId int,@TerminalId int,@CustomerId int=NULL,@Token uniqueidentifier,
  @Lines nvarchar(max),@Payments nvarchar(max),@ConfirmedTotal decimal(28,9),@QuotationId int=NULL,@JobId int=NULL,@JobVersion binary(8)=NULL,@AdvanceId int=NULL,@AdvanceAmount decimal(28,9)=0,@CorrectsInvoiceId int=NULL,@CorrectionReturnToken uniqueidentifier=NULL,@CorrectionReason nvarchar(250)=NULL,@OriginalNetTotal decimal(28,9)=0,@OriginalPaid decimal(28,9)=0,@CorrectionConfirmed bit=0,@CorrectionRefunds nvarchar(max)=NULL,@Counter bit=0,@DraftId int=NULL,@DraftVersion binary(8)=NULL,@ExchangeProductId int=NULL,@ExchangeBrandId int=NULL,@ExchangeModel nvarchar(80)=NULL,@ExchangeCredit decimal(28,9)=NULL,@CoreCount int=1,@VehicleLabel nvarchar(150)=NULL,@ExchangeBrandName nvarchar(80)=NULL
@@ -327,7 +329,7 @@ UPDATE l SET ExtraBatteryUnits=(SELECT Units FROM @extraUnits e WHERE e.ProductI
  THROW;
  END CATCH;
 END');
- IF HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesReturn')),NCHAR(13)+NCHAR(10),NCHAR(10)))<>0x40E592F4AD1CB72831969BB20980EE46D583F6646F91D0F3654C1C875720F379 OR OBJECT_ID(N'dbo.PostSalesReturn') IS NULL THROW 52007,'Unexpected definition of PostSalesReturn. Nothing removed.',1;
+ IF ISNULL(HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesReturn')),NCHAR(13)+NCHAR(10),NCHAR(10))),0x) NOT IN (0x40E592F4AD1CB72831969BB20980EE46D583F6646F91D0F3654C1C875720F379,0xFA6177774C6AADBE46E954B88B9A9957D62CF308821E50D22C95CEA828E7CB59) THROW 52007,'Unexpected definition of PostSalesReturn. Nothing removed.',1;
  EXEC(N'ALTER PROCEDURE dbo.PostSalesReturn
  @BranchId int,@UserId int,@InvoiceId int,@Token uniqueidentifier,@Note nvarchar(250),
  @ConfirmedRefund decimal(28,9),@Confirmed bit,@Lines nvarchar(max)=NULL,@Refunds nvarchar(max)=NULL,@ConfirmedReturnAmount decimal(28,9)=NULL,@CancelInvoice bit=0,@Correction bit=0
@@ -479,7 +481,7 @@ BEGIN
  THROW;
  END CATCH;
 END');
- IF HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostStockVoucherCore')),NCHAR(13)+NCHAR(10),NCHAR(10)))<>0x3E9D06AB0FCC00A7E21247ECF69B6AB1FFE22359B0E5576A1069B821E3CD432F OR OBJECT_ID(N'dbo.PostStockVoucherCore') IS NULL THROW 52007,'Unexpected definition of PostStockVoucherCore. Nothing removed.',1;
+ IF ISNULL(HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostStockVoucherCore')),NCHAR(13)+NCHAR(10),NCHAR(10))),0x) NOT IN (0x3E9D06AB0FCC00A7E21247ECF69B6AB1FFE22359B0E5576A1069B821E3CD432F,0x0E878F6D85E5DA949A14FCA048435641358037BB328C8039FB7A2E69B746BB75) THROW 52007,'Unexpected definition of PostStockVoucherCore. Nothing removed.',1;
  EXEC(N'ALTER PROCEDURE dbo.PostStockVoucherCore
  @BranchId int, @DestinationId int=NULL, @Kind int, @UserId int,
  @Token uniqueidentifier, @Note nvarchar(250), @Lines nvarchar(max), @OriginalId int=NULL, @ReceiptId int=NULL, @VoucherId int OUTPUT, @ReturnId int=NULL, @SaleId int=NULL, @SalesReturnId int=NULL, @JobReturnIssueId int=NULL,@DeliveredReturnId int=NULL
@@ -700,7 +702,7 @@ BEGIN
  INSERT dbo.AccessLog(ActorId,TargetId,TargetType,Action,Details,ChangedUtc) VALUES(@UserId,@id,N''StockVoucher'',N''Stock movement posted'',@Note,SYSUTCDATETIME());
  SET @VoucherId=@id;
 END');
- IF HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesDelivery')),NCHAR(13)+NCHAR(10),NCHAR(10)))<>0x5D09089A23FF1AA6022D4AA3657967F8F0FA4E2211C77449E0D5A307067A156B OR OBJECT_ID(N'dbo.PostSalesDelivery') IS NULL THROW 52007,'Unexpected definition of PostSalesDelivery. Nothing removed.',1;
+ IF ISNULL(HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesDelivery')),NCHAR(13)+NCHAR(10),NCHAR(10))),0x) NOT IN (0x5D09089A23FF1AA6022D4AA3657967F8F0FA4E2211C77449E0D5A307067A156B,0xE3EFECB1F7410968316839221AEA3E3CE4B5A330F7CFAC76D74F416C6FD190A1) THROW 52007,'Unexpected definition of PostSalesDelivery. Nothing removed.',1;
  EXEC(N'ALTER PROCEDURE dbo.PostSalesDelivery
  @BranchId int,@UserId int,@InvoiceId int,@ReceivedBy nvarchar(150),@Note nvarchar(250),@Token uniqueidentifier,@OriginalId int=NULL
 AS
@@ -747,7 +749,7 @@ BEGIN
  THROW;
  END CATCH
 END');
- IF HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostExpense')),NCHAR(13)+NCHAR(10),NCHAR(10)))<>0x99D891C7DB75C6A604149CF6AE9B82282A0C384A32139FD6DB13B9F96FFD9401 OR OBJECT_ID(N'dbo.PostExpense') IS NULL THROW 52007,'Unexpected definition of PostExpense. Nothing removed.',1;
+ IF ISNULL(HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostExpense')),NCHAR(13)+NCHAR(10),NCHAR(10))),0x) NOT IN (0x99D891C7DB75C6A604149CF6AE9B82282A0C384A32139FD6DB13B9F96FFD9401,0xBA3DB37D3DDF53945F9AAB36D04FB71427E44B508578028D2B9CCBE68A5FE01B) THROW 52007,'Unexpected definition of PostExpense. Nothing removed.',1;
  EXEC(N'ALTER PROCEDURE dbo.PostExpense
              @BranchId int,@UserId int,@Token uniqueidentifier,@ExpenseDate date,
              @CategoryId int=NULL,@PaymentTypeId int=NULL,@Amount decimal(28,9)=NULL,
@@ -810,7 +812,7 @@ END');
              THROW;
              END CATCH;
             END');
- IF HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.SaveSalesQuotation')),NCHAR(13)+NCHAR(10),NCHAR(10)))<>0x1E96EB85DC4F2BE1A30D2678E03FFC092F04EE8D5FD8115B7126C650992BD6A1 OR OBJECT_ID(N'dbo.SaveSalesQuotation') IS NULL THROW 52007,'Unexpected definition of SaveSalesQuotation. Nothing removed.',1;
+ IF ISNULL(HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.SaveSalesQuotation')),NCHAR(13)+NCHAR(10),NCHAR(10))),0x) NOT IN (0x1E96EB85DC4F2BE1A30D2678E03FFC092F04EE8D5FD8115B7126C650992BD6A1,0xAFE17513C96BCE823A5BF6F3FB7A0F24375343BD51EE1A08DEF1C1438867674D) THROW 52007,'Unexpected definition of SaveSalesQuotation. Nothing removed.',1;
  EXEC(N'ALTER PROCEDURE dbo.SaveSalesQuotation
  @BranchId int,@UserId int,@Id int,@Action int,@Token uniqueidentifier=NULL,@Version binary(8)=NULL,
  @CustomerId int=NULL,@VehicleId int=NULL,@DocumentDate date=NULL,@ValidUntil date=NULL,
@@ -959,7 +961,7 @@ BEGIN
  THROW;
  END CATCH;
 END');
- IF HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.NotificationEvents')),NCHAR(13)+NCHAR(10),NCHAR(10)))<>0x53AB3C2B7C4227F09C62D676E6F615C4CA458863758F41C355C336D6FF38D8EB OR OBJECT_ID(N'dbo.NotificationEvents') IS NULL THROW 52007,'Unexpected definition of NotificationEvents. Nothing removed.',1;
+ IF ISNULL(HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.NotificationEvents')),NCHAR(13)+NCHAR(10),NCHAR(10))),0x) NOT IN (0x53AB3C2B7C4227F09C62D676E6F615C4CA458863758F41C355C336D6FF38D8EB,0x69F9E4019324305EA2461303437C492D5D758F07114A9B7AF868CBE7618EDC9F) THROW 52007,'Unexpected definition of NotificationEvents. Nothing removed.',1;
  EXEC(N'ALTER VIEW dbo.NotificationEvents AS
 SELECT i.BranchId,i.CustomerId,5 AS Kind,d.Id AS SourceId,d.PostedUtc AS EventUtc,CONVERT(nvarchar(150),i.Number) AS Reference FROM dbo.SalesDeliveries d JOIN dbo.SalesInvoices i ON i.Id=d.InvoiceId
 CROSS JOIN dbo.ModuleSettings m WHERE m.Id=1 AND m.Notifications=1 AND m.Customer=1 AND m.Sales=1 AND d.ReversedUtc IS NULL AND i.CustomerId IS NOT NULL
