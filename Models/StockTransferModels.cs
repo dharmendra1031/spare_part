@@ -20,6 +20,7 @@ public sealed record TransferEditorPage(StockInput Input,TransferStore From,
     string ExpectedNumber,DateTime PostingDate,bool BarcodeEnabled,bool CanViewCost,IReadOnlyList<TransferBrand> Brands);
 public sealed class TransferPrintLine
 {
+    public string? Barcode {get;set;}
     public string ItemCode {get;set;}="";
     public string Brand {get;set;}="";
     public string? BrandArabic {get;set;}

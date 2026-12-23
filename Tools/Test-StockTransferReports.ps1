@@ -22,7 +22,7 @@ var outDir=args[0];
 var company=new CompanyProfile{Name="Sample Battery Company",ArabicName="شركة بطاريات اختبار",Phone="87654321"};
 var source=new Branch{Code="S01",Name="First store",ArabicName="مخزن أول",Address="Kuwait"};
 var target=new Branch{Code="S02",Name="Second store",ArabicName="مخزن ثان"};
-var voucher=new StockVoucherRow{Kind=StockKind.Transfer,Number="STK000001",PostedUtc=new DateTime(2026,12,21,0,0,0,DateTimeKind.Utc),Note="Stock moved to second store",UserName="Manager"};
+var voucher=new StockVoucherRow{Kind=StockKind.Transfer,Number="TRF000001",PostedUtc=new DateTime(2026,12,21,0,0,0,DateTimeKind.Utc),Note="Stock moved to second store",UserName="Manager"};
 void Render(string name,IReadOnlyList<TransferPrintLine> rows,bool multiple=false,bool canViewCost=true)
 {
     var bytes=StockTransferPdf.Render(voucher,rows,company,source,target,"Test printer",canViewCost);
@@ -37,8 +37,8 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
 {
     CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
     CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("en-KW");
-    var a=new TransferPrintLine{ItemCode="001",Brand="VARTA",BrandArabic="فارتا",PartNumber="55D23L",ArabicPartNumber="بطارية 55D23L",Unit="PCS",Quantity=2m,LineCost=16.750m,SellingPrice=12m};
-    var b=new TransferPrintLine{ItemCode="002",Brand="ACDELCO",BrandArabic="ايه سي ديلكو",PartNumber="N50L",Unit="PCS",Quantity=3m,LineCost=35m,SellingPrice=15m};
+    var a=new TransferPrintLine{ItemCode="001",Barcode="6271101070153",Brand="VARTA",BrandArabic="فارتا",PartNumber="55D23L",ArabicPartNumber="بطارية 55D23L",Unit="PCS",Quantity=2m,LineCost=16.750m,SellingPrice=12m};
+    var b=new TransferPrintLine{ItemCode="002",Barcode="01200012204",Brand="ACDELCO",BrandArabic="ايه سي ديلكو",PartNumber="N50L",Unit="PCS",Quantity=3m,LineCost=35m,SellingPrice=15m};
     Render(lang+"-transfer-standard",new[]{a,b});
     Render(lang+"-transfer-no-cost",new[]{a,b},false,false);
     Render(lang+"-transfer-no-cost-multi",Enumerable.Range(1,60).Select(i=>new TransferPrintLine{ItemCode=$"I{i:000}",Brand="Sample Brand",PartNumber=$"PART-{i:000}",Unit="PCS",Quantity=2,LineCost=2,SellingPrice=2}).ToArray(),true,false);

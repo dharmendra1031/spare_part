@@ -72,6 +72,24 @@ public partial class InventoryController
         })});
     }
 
+    private async Task<byte[]> StockVoucherPdf(StockVoucherRow voucher,CompanyProfile? company,Branch branch,string printedBy,CancellationToken ct)
+    {
+        var canViewCost=await access.CanViewCostAsync();
+        // Scope to the already-authorized print branch. Posted movement is the cost source.
+        var lines=await Db.Database.SqlQuery<StockVoucherPrintLine>($"""
+            SELECT m.Id MovementId,p.Barcode,COALESCE(br.Name,N'') Brand,br.ArabicName BrandArabic,
+                p.Name PartNumber,p.ArabicName ArabicPartNumber,u.Code Unit,m.Quantity,
+                CASE WHEN {canViewCost}=1 THEN m.CostAmount ELSE CONVERT(decimal(18,3),NULL) END LineCost,p.SellingPrice SalePrice,
+                running.Quantity-m.Quantity BeforeQuantity,running.Quantity AfterQuantity
+            FROM dbo.StockMovements m JOIN dbo.Products p ON p.Id=m.ProductId
+            JOIN dbo.Lookups u ON u.Id=m.UnitId LEFT JOIN dbo.Lookups br ON br.Id=p.BrandId
+            OUTER APPLY(SELECT SUM(x.Quantity) Quantity FROM dbo.StockMovements x
+                WHERE x.BranchId=m.BranchId AND x.ProductId=m.ProductId AND x.Id<=m.Id) running
+            WHERE m.VoucherId={voucher.Id} AND m.BranchId={branch.Id}
+            """).OrderBy(x=>x.MovementId).ToListAsync(ct);
+        return StockVoucherPrintPdf.Render(voucher,lines,company,branch,null,printedBy,canViewCost);
+    }
+
     private async Task<byte[]> TransferPdf(StockVoucherRow voucher,CompanyProfile? company,string printedBy,CancellationToken ct)
     {
         // Source movement is the posted accounting value, not a recalculated master cost.
@@ -80,8 +98,8 @@ public partial class InventoryController
         var destination=await Db.Database.SqlQuery<int>($"SELECT DestinationId AS [Value] FROM dbo.StockVouchers WHERE Id={voucher.Id} AND Kind=7").SingleAsync(ct);
         var target=await Db.Branches.AsNoTracking().SingleAsync(b=>b.Id==destination,ct);
         var lines=await Db.Database.SqlQuery<TransferPrintLine>($"""
-            SELECT p.Code ItemCode,COALESCE(br.Name,N'') Brand,br.ArabicName BrandArabic,
-                p.Name PartNumber,p.ArabicName ArabicPartNumber,u.Name Unit,
+            SELECT p.Code ItemCode,p.Barcode,COALESCE(br.Name,N'') Brand,br.ArabicName BrandArabic,
+                p.Name PartNumber,p.ArabicName ArabicPartNumber,u.Code Unit,
                 ABS(m.Quantity) Quantity,CASE WHEN {canViewCost}=1 THEN ABS(m.CostAmount) ELSE CONVERT(decimal(18,3),NULL) END LineCost,p.SellingPrice
             FROM dbo.StockMovements m JOIN dbo.Products p ON p.Id=m.ProductId
             JOIN dbo.Lookups u ON u.Id=m.UnitId LEFT JOIN dbo.Lookups br ON br.Id=p.BrandId

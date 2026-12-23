@@ -9,6 +9,12 @@ on:
       - 'Views/Inventory/Transfer.cshtml'
       - 'Views/Inventory/Create.cshtml'
       - 'Data/StockTransferPdf.cs'
+      - 'Data/StockVoucherPrintPdf.cs'
+      - 'Reports/*Voucher*A4.rdlc'
+      - 'Reports/StockAdjustment*A4.rdlc'
+      - 'Reports/StockReversal*A4.rdlc'
+      - 'Reports/StockVoucherDataSet.xsd'
+      - 'Tools/Test-StockVoucherReports.ps1'
       - 'Data/StockPosting.cs'
       - 'Data/InventoryReportPdf.cs'
       - 'Models/StockModels.cs'
@@ -64,6 +70,7 @@ jobs:
           $env:TMP = $env:TEMP
           New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
           & ./Tools/Test-StockTransferReports.ps1
+          & ./Tools/Test-StockVoucherReports.ps1
       - uses: actions/upload-artifact@v4
         if: success()
         with:

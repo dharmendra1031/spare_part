@@ -240,14 +240,14 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         var reportBranch=branch ?? BranchId;
         var row=await Vouchers(reportBranch).SingleOrDefaultAsync(x=>x.Id==id,ct);
         if(row is null) return NotFound();
-        var movements=await Movements(reportBranch,includeRunning:true).Where(x=>x.VoucherId==id).OrderBy(x=>x.Id).ToListAsync(ct);
         db.AccessAudits.Add(new AccessAudit { ActorId=access.UserId, TargetId=id, TargetType="StockVoucher", Action="Stock print requested",
             Details=reportBranch.ToString(System.Globalization.CultureInfo.InvariantCulture), ChangedUtc=DateTime.UtcNow });
         await db.SaveChangesAsync(ct);
         var identity=await ReportIdentity(reportBranch,ct);
+        Response.Headers.CacheControl="no-store";
         if(row.Kind==StockKind.Transfer)
             return File(await TransferPdf(row,identity.Company,User.Identity?.Name??"",ct),"application/pdf");
-        return File(InventoryReportPdf.Voucher(row,movements,identity.Company,identity.Branch,User.Identity?.Name??""),"application/pdf");
+        return File(await StockVoucherPdf(row,identity.Company,identity.Branch,User.Identity?.Name??"",ct),"application/pdf");
     }
 
     [HttpPost,RequestFormLimits(ValueCountLimit=OpeningStockWorkbook.FormValueLimit)]
