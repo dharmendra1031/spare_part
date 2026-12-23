@@ -13,6 +13,7 @@ on:
       - 'Reports/InvoiceA4.rdlc'
       - 'Reports/InvoiceDataSet.xsd'
       - 'Tools/Test-InvoiceReports.ps1'
+      - 'Tools/Test-InvoiceTerminalText.py'
       - 'Controllers/SalesController.cs'
       - 'Controllers/ProductsController.cs'
       - 'Views/Sales/Details.cshtml'
@@ -42,6 +43,13 @@ jobs:
           $env:TMP = $env:TEMP
           New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
           & ./Tools/Test-InvoiceReports.ps1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify printed POS terminal text
+        run: |
+          python -m pip install --disable-pip-version-check pypdf
+          python Tools/Test-InvoiceTerminalText.py
       - uses: actions/upload-artifact@v4
         if: success()
         with:

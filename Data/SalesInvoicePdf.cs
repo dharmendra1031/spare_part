@@ -47,6 +47,7 @@ public static class SalesInvoicePdf
         header["PrintedOn"] = DateTime.UtcNow.AddHours(3);
         header["CustomerCode"] = customerCode ?? "";
         header["BranchCode"] = branch.Code;
+        header["PosTerminalCode"] = invoice.Terminal;
         header["Customer"] = invoice.CustomerName ?? "Walk-in / نقدي";
         header["Mobile"] = preferences.ShowCustomerMobile ? invoice.CustomerMobile ?? "" : "";
         header["CustomerAddress"] = customerAddress ?? "";

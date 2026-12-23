@@ -29,6 +29,10 @@ if(items.Descendants(ns+"TablixColumn").Count()!=7 ||
    !items.Descendants(ns+"Value").Any(x=>x.Value.Contains("Part No.")) ||
    !items.Descendants(ns+"Value").Any(x=>x.Value.Contains("Fields!Description.Value")))
     throw new Exception("Reference Part No./Description columns missing.");
+var posStrip=report.Descendants(ns+"Textbox").Single(x=>x.Attribute("Name")?.Value=="PosTerminalStrip");
+if(!posStrip.Descendants(ns+"Value").Any(x=>x.Value.Contains("Fields!PosTerminalCode.Value") && x.Value.Contains("POS Terminal:")) ||
+   !report.Descendants(ns+"Field").Any(x=>x.Attribute("Name")?.Value=="PosTerminalCode"))
+    throw new Exception("Static POS Terminal field missing from A4 RDLC.");
 CompanyLogoFiles.Configure(output);
 using var logo = new SkiaSharp.SKBitmap(84, 42);
 logo.Erase(SkiaSharp.SKColors.Teal);
@@ -44,7 +48,7 @@ foreach(var language in new[]{"en-KW","ar-KW"})
     foreach(var (scenario,paid,returned,returnedAmount) in cases)
     {
         var invoice = new SaleInvoiceRow { Id=1,Number="SAMPLE-ONLY",CustomerName="Sample customer",
-            CustomerMobile="12345678",Terminal="TEST",Cashier="Test",PostedUtc=new DateTime(2026,12,6,12,0,0,DateTimeKind.Utc),
+            CustomerMobile="12345678",Terminal=language=="en-KW"?"201":"101",Cashier="Test",PostedUtc=new DateTime(2026,12,6,12,0,0,DateTimeKind.Utc),
             Total=9.450m,Paid=paid,ReturnNumber=returnedAmount>0?"RETURN-ONLY":null,Returned=returned,ReturnedAmount=returnedAmount };
         var lines = new List<SaleLineRow>{new(){ProductCode="P001",ProductName=language=="ar-KW"?"قطعة غيار — وصف عربي طويل للاختبار":"Spare part — long test description",
             EnglishName="55D23L",ArabicName="55D23L بطارية",BrandEnglish="AcDelco",BrandArabic="ايه سي ديلكو",ProductDescription="Battery 12V 55Ah",UnitCode="1",UnitName="PCS",Quantity=2m,Rate=5m,Discount=1m,TaxRate=5m,NetAmount=9m,TaxAmount=.450m}};
@@ -89,7 +93,7 @@ foreach(var language in new[]{"en-KW","ar-KW"})
         OldBatteryIdentity="Other Brand / OLD-MODEL-77",OldBatteryQuantity=1,ExchangeCredit=5m,
         Quantity=2m,Rate=17.5m,Discount=7m,NetAmount=28m,TaxAmount=1.4m,TaxRate=5m
     };
-    var invoice=new SaleInvoiceRow{Id=3,Number="SAMPLE-EXCHANGE",PostedUtc=new DateTime(2026,12,21,0,0,0,DateTimeKind.Utc),Total=29.4m,Paid=29.4m};
+    var invoice=new SaleInvoiceRow{Id=3,Number="SAMPLE-EXCHANGE",Terminal=language=="en-KW"?"201":"101",PostedUtc=new DateTime(2026,12,21,0,0,0,DateTimeKind.Utc),Total=29.4m,Paid=29.4m};
     if(line.Quantity*line.Rate-(line.Discount-line.ExchangeCredit)-line.ExchangeCredit+line.TaxAmount!=invoice.Total)
         throw new Exception("Exchange discount must be subtracted exactly once.");
     var pdf=SalesInvoicePdf.Render(new SaleDetail(invoice,new[]{line},new[]{new SalePaymentRow{PaymentCode="CASH",Amount=29.4m}}),branch,"Test");
@@ -112,7 +116,7 @@ foreach(var language in new[]{"en-KW","ar-KW"})
         BrandEnglish="Sample brand",BrandArabic="علامة تجريبية",ProductDescription="Battery test description with a long part specification — بطارية تجريبية",
         UnitCode="1",UnitName="PCS",Quantity=1m,Rate=1m,NetAmount=1m
     }).ToArray();
-    var sample=new SaleInvoiceRow{Id=2,Number="SAMPLE-MULTIPAGE",PostedUtc=new DateTime(2026,12,21,0,0,0,DateTimeKind.Utc),Total=32m,Paid=32m};
+    var sample=new SaleInvoiceRow{Id=2,Number="SAMPLE-MULTIPAGE",Terminal=language=="en-KW"?"201":"101",PostedUtc=new DateTime(2026,12,21,0,0,0,DateTimeKind.Utc),Total=32m,Paid=32m};
     var pdf=SalesInvoicePdf.Render(new SaleDetail(sample,lines,Array.Empty<SalePaymentRow>()),branch,"Test");
     using var multipage=PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(pdf),PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
     if(multipage.PageCount<2 || multipage.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-210)>0.5 || Math.Abs(p.Height.Millimeter-297)>0.5))

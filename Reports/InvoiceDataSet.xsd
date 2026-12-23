@@ -35,6 +35,7 @@
   <xs:element name="PrintedOn" type="xs:dateTime" minOccurs="0" />
   <xs:element name="CustomerCode" type="xs:string" minOccurs="0" />
   <xs:element name="BranchCode" type="xs:string" minOccurs="0" />
+  <xs:element name="PosTerminalCode" type="xs:string" minOccurs="0" />
   <xs:element name="Customer" type="xs:string" minOccurs="0" />
   <xs:element name="Mobile" type="xs:string" minOccurs="0" />
   <xs:element name="CustomerAddress" type="xs:string" minOccurs="0" />
