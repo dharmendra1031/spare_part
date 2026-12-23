@@ -17,7 +17,15 @@ SET @sql=REPLACE(@sql,NCHAR(13)+NCHAR(10),NCHAR(10));
 WHILE LEFT(@sql,1) IN(N' ',NCHAR(9),NCHAR(10),NCHAR(13),NCHAR(65279)) SET @sql=STUFF(@sql,1,1,N'');
 IF UPPER(LEFT(@sql,15))=N'CREATE OR ALTER' SET @sql=STUFF(@sql,1,15,N'ALTER');
 ELSE IF UPPER(LEFT(@sql,7))=N'CREATE ' SET @sql=STUFF(@sql,1,6,N'ALTER');
-IF CHARINDEX(N'ALTER PROCEDURE DBO.{procedure.ToUpperInvariant()}',UPPER(@sql))<>1 AND CHARINDEX(N'ALTER PROC DBO.{procedure.ToUpperInvariant()}',UPPER(@sql))<>1 THROW 51906,'Unexpected posting procedure header.',1;
+-- Check only the declaration, not the procedure body. SSMS scripts may bracket either identifier.
+DECLARE @header nvarchar(512)=UPPER(LEFT(@sql,512));
+SET @header=REPLACE(REPLACE(REPLACE(@header,NCHAR(9),N' '),NCHAR(10),N' '),NCHAR(13),N' ');
+WHILE CHARINDEX(N'  ',@header)>0 SET @header=REPLACE(@header,N'  ',N' ');
+IF NOT EXISTS(SELECT 1 FROM (VALUES(N'ALTER PROCEDURE '),(N'ALTER PROC ')) p(Prefix)
+ CROSS JOIN (VALUES(N'DBO.{procedure.ToUpperInvariant()}'),(N'[DBO].{procedure.ToUpperInvariant()}'),(N'DBO.[{procedure.ToUpperInvariant()}]'),(N'[DBO].[{procedure.ToUpperInvariant()}]')) n(ObjectName)
+ WHERE LEFT(@header,LEN(p.Prefix+n.ObjectName))=p.Prefix+n.ObjectName
+ AND SUBSTRING(@header,LEN(p.Prefix+n.ObjectName)+1,1) IN(N' ',N'@',N'('))
+ THROW 51906,'Unexpected posting procedure header.',1;
 DECLARE @anchor nvarchar(max)=N'{Literal(anchor)}';
 IF DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql,@anchor,N''))<>DATALENGTH(@anchor) THROW 51906,'Unexpected posting procedure validation anchor.',1;
 SET @sql=REPLACE(@sql,@anchor,N'{Literal(statement)}'+NCHAR(10)+@anchor);

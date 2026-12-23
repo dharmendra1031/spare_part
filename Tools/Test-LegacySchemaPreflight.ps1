@@ -452,8 +452,26 @@ try {
         } finally {Exec("DROP PROCEDURE dbo.LegacySequenceGuardFixture");}
         await db.GetService<IMigrator>().MigrateAsync("20261223170000_RetireLegacySequences");
         if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223170000_RetireLegacySequences")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Sequence migration history incomplete.");
+        // Simulate SSMS-scripted posting procedure declarations; exact body and anchor are retained.
+        foreach(var pair in new Dictionary<string,string>{
+            ["SavePurchaseDocument"]="[dbo].SavePurchaseDocument",
+            ["PostPurchaseReceipt"]="dbo.[PostPurchaseReceipt]",
+            ["PostPurchaseReturn"]="[dbo].[PostPurchaseReturn]"
+        }){
+            var definition=Convert.ToString(Scalar($"SELECT OBJECT_DEFINITION(OBJECT_ID(N'dbo.{pair.Key}',N'P'))"))!.Replace("\r\n","\n");
+            var plain="dbo."+pair.Key;
+            int at=definition.IndexOf(plain,StringComparison.Ordinal);
+            if(at<0||at>definition.IndexOf('\n'))throw new Exception("Unexpected fixture purchase header: "+pair.Key);
+            var variant=definition.Remove(at,plain.Length).Insert(at,pair.Value);
+            Exec($"DROP PROCEDURE dbo.[{pair.Key}]");
+            Exec(variant);
+            var stored=Convert.ToString(Scalar($"SELECT OBJECT_DEFINITION(OBJECT_ID(N'dbo.{pair.Key}',N'P'))"))!;
+            if(!stored.Contains(pair.Value,StringComparison.Ordinal))throw new Exception("SSMS header fixture not reproduced.");
+        }
+        Console.WriteLine("VPS BRACKETED PURCHASE PROCEDURE HEADER FIXTURE READY");
         await db.GetService<IMigrator>().MigrateAsync("20261223180000_WholePieceValidation");
         if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223180000_WholePieceValidation")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Whole-piece migration history incomplete.");
+        Console.WriteLine("VPS BRACKETED PURCHASE HEADER MIGRATION PASS");
         await db.GetService<IMigrator>().MigrateAsync("20261223190000_DamageVoucherReferences");
         if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history incomplete.");
         if(Id("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.StockVouchers') AND name IN(N'DamageReferenceNumber',N'DamageReferenceDate',N'DamageInvoiceType')")!=3 ||
