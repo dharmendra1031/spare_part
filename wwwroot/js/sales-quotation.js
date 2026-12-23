@@ -49,7 +49,7 @@ if(typeof document!=='undefined') (() => {
         const result=quotationTotals(items,form.querySelector('[name="QuoteDiscount"]').value);
         for(const el of form.querySelectorAll('[data-quote-total]'))el.textContent=result?format(result[el.dataset.quoteTotal]):'—';
         rows.forEach((row,i)=>row.querySelector('[data-quote-line-total]').textContent=result?format(result.lines.get(Number(items[i].id))):'—');
-        document.getElementById('quote-preview-message').hidden=!!result;
+        document.getElementById('quote-preview-message').hidden=rows.length===0||!!result;
     }
     form.addEventListener('input',preview);
     form.addEventListener('change',preview);

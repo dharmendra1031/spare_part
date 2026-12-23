@@ -1,7 +1,7 @@
 /* Consistent transaction item-entry workspace. Only opt-in forms are affected. */
-.voucher-item-workspace{--ve-navy:#0f2742;--ve-green:#075c43;--ve-line:#d9e2eb;display:flex;flex-direction:column;gap:.5rem;padding:0!important;border:0!important;border-radius:0;background:white!important;min-width:0;min-height:0}
+.voucher-item-workspace{--ve-navy:#0f2742;--ve-green:#075c43;--ve-line:#d9e2eb;display:flex;flex-direction:column;align-items:stretch;inline-size:100%;gap:.5rem;padding:0!important;border:0!important;border-radius:0;background:white!important;min-width:0;min-height:0}
 .voucher-item-workspace>.validation:empty,.voucher-item-workspace>.validation-summary-valid{display:none}
-.voucher-item-workspace>.form-grid{flex:none;margin:0;gap:.4rem .65rem;padding:.65rem;border:1px solid var(--ve-line);border-radius:8px;background:white}
+.voucher-item-workspace>.form-grid{flex:none;inline-size:100%;margin:0;gap:.4rem .65rem;padding:.65rem;border:1px solid var(--ve-line);border-radius:8px;background:white}
 .voucher-item-workspace>.form-grid .field{margin:0;gap:.2rem;min-width:0}
 .voucher-item-workspace>.form-grid label{font-size:.76rem;font-weight:700;color:var(--ve-navy)}
 .voucher-item-workspace>.form-grid :is(input:not([type=hidden]),select,textarea){font-size:.84rem;min-height:2.05rem;height:2.05rem;padding:.25rem .45rem;border-color:#cbd6e2;border-radius:5px}
@@ -52,3 +52,9 @@ body:has(.voucher-item-workspace) .footer{display:none}
 }
 @media(min-width:901px) and (max-height:650px){.voucher-item-workspace{gap:.32rem!important}.voucher-item-workspace>.form-grid{padding:.4rem;gap:.25rem .4rem}.voucher-item-workspace>.form-grid label{font-size:.7rem}.voucher-item-workspace>.form-grid :is(input:not([type=hidden]),select,textarea){min-height:1.7rem;height:1.7rem;font-size:.78rem}.voucher-item-workspace .voucher-products-heading{padding:.28rem .55rem}.voucher-item-workspace .voucher-note textarea{height:1.8rem;min-height:1.8rem}.voucher-item-workspace .voucher-item-footer{padding:.35rem .45rem}}
 @media(max-width:900px){.voucher-item-workspace .voucher-product-grid{max-height:42vh}.voucher-item-workspace .voucher-item-footer{position:sticky;bottom:0;z-index:4}.voucher-item-workspace .voucher-item-footer .form-actions{margin-inline-start:0}.voucher-item-workspace .voucher-footer-totals{width:100%}}
+
+/* Sales quotation uses the same compact, full-width document header on desktop. */
+#quotation-form.voucher-item-workspace>.form-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#quotation-form.voucher-item-workspace>.form-grid .quotation-wide-field{grid-column:1/-1}
+@media(min-width:901px){#quotation-form.voucher-item-workspace>.form-grid{grid-template-columns:repeat(4,minmax(0,1fr))}#quotation-form.voucher-item-workspace>.form-grid .quotation-wide-field{grid-column:span 2}}
+@media(max-width:520px){#quotation-form.voucher-item-workspace>.form-grid{grid-template-columns:minmax(0,1fr)}}

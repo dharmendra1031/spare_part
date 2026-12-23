@@ -1,5 +1,6 @@
 # Browser layout fixture for the common voucher CSS. No database or production actions.
 from pathlib import Path
+import os
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parent.parent
 css=(root/'wwwroot/css/site.css').read_text(encoding='utf-8')+(root/'wwwroot/css/voucher-item-grid.css').read_text(encoding='utf-8')
@@ -23,25 +24,38 @@ def fixture(mode,rtl):
     if mode=='stock-in':cols.insert(-1,'Sale price')
     if mode=='stock-adjustment':cols.insert(5,'Before');cols.insert(7,'After')
     if taxes:cols.insert(-2,'VAT')
-    fields=['Type','Reason','Reference'] if stock else ['Customer / Supplier','Date','Valid until','Terms','Notes','Discount']
-    header=''.join('<div class="field"><label>'+v+'</label><input value="Sample"></div>' for v in fields)
+    fields=['Type','Reason','Reference'] if stock else ['Customer / Supplier','Date','Valid until','Quotation discount','Notes','Terms and conditions']
+    header=''.join('<div class="field'+(' quotation-wide-field' if mode.startswith('sales-quote') and v in ('Notes','Terms and conditions') else '')+'"><label>'+v+'</label>'+('<textarea>Sample</textarea>' if v in ('Notes','Terms and conditions') else '<input value="Sample">')+'</div>' for v in fields)
+    workspace_class=' transaction-workspace' if mode.startswith('sales-quote') else ''
     cells=''.join('<span>'+v+'</span>' for v in cols)
     sample=''.join('<span>'+('Invoice Item' if i==3 else '1')+'</span>' for i in range(len(cols)))
     picker='<span>1</span><div class="item-picker"><input placeholder="Barcode / search"><button type="button">🔍</button></div>'+''.join('<span></span>' for _ in range(len(cols)-2))
     return f'''<!doctype html><html dir="{"rtl" if rtl else "ltr"}"><head><style>{css}</style></head><body><div class="app"><aside class="sidebar"><div class="brand">Retail</div></aside><div class="workspace"><header class="topbar">Workspace</header><main class="content"><div class="page-heading"><h1>{mode}</h1><button>History</button></div>
-    <form id="{fid}" class="form-panel voucher-item-workspace"><div class="form-grid">{header}</div><div class="section-heading voucher-products-heading"><h2>Products</h2><button class="button secondary" type="button">+ New product (new tab)</button></div>
+    <form id="{fid}" class="form-panel voucher-item-workspace{workspace_class}"><div class="form-grid">{header}</div><div class="section-heading voucher-products-heading"><h2>Products</h2><button class="button secondary" type="button">+ New product (new tab)</button></div>
     <div class="{grid} voucher-product-grid"><div class="{row} {head}">{cells}</div><div id="rows"></div><div id="{entry}" class="{row}">{picker}</div></div>
     <div class="voucher-item-footer"><div class="voucher-footer-totals">Net: 0.000 KD</div><div class="form-actions"><button class="button primary" type="submit">Save</button><button type="button">Cancel</button></div></div></form></main></div></div></body></html>''',f'<div class="{row}">{sample}</div>'
 with sync_playwright() as p:
     browser=p.chromium.launch(channel='msedge',headless=True)
+    screenshots=Path(os.environ.get('RUNNER_TEMP',str(root)))/'quotation-layout'
+    screenshots.mkdir(parents=True,exist_ok=True)
     for width,height in [(1920,1080),(1366,768),(1008,561),(390,844)]:
-        for mode in ['stock-in','stock-out','stock-adjustment','purchase-quote','sales-quote-vat']:
+        for mode in ['stock-in','stock-out','stock-adjustment','purchase-quote','sales-quote','sales-quote-vat']:
             for rtl in [False,True]:
                 page=browser.new_page(viewport={'width':width,'height':height})
                 html,sample=fixture(mode,rtl);page.set_content(html)
                 grid=page.locator('.voucher-product-grid');entry=page.locator('#stock-input-row,#purchase-entry')
                 assert entry.evaluate("el=>el.closest('.voucher-product-grid')!==null")
                 assert grid.bounding_box()['y']<entry.bounding_box()['y']
+                form=page.locator('.voucher-item-workspace').bounding_box()
+                for selector in ['.form-grid','.voucher-products-heading','.voucher-product-grid','.voucher-item-footer']:
+                    box=page.locator(selector).bounding_box()
+                    assert abs(box['width']-form['width'])<=3,(width,height,mode,rtl,selector,box,form)
+                if mode.startswith('sales-quote') and width>=901:
+                    boxes=page.locator('.form-grid>.field').evaluate_all('els=>els.map(e=>({x:e.offsetLeft,y:e.offsetTop,w:e.offsetWidth}))')
+                    assert len(set(v['y'] for v in boxes[:4]))==1,(width,height,mode,rtl,boxes)
+                    assert len(set(v['x'] for v in boxes[:4]))==4
+                    assert boxes[4]['y']==boxes[5]['y'] and boxes[4]['w']>boxes[0]['w']
+                    if not rtl and mode=='sales-quote' and width in (1920,1008):page.screenshot(path=str(screenshots/f'sales-quotation-{width}.png'))
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2'),(width,height,mode,rtl)
                 page.locator('#rows').evaluate('(el,html)=>el.innerHTML=html.repeat(50)',sample)
                 assert grid.evaluate('el=>el.scrollHeight>el.clientHeight'),(width,height,mode,rtl)
@@ -49,6 +63,8 @@ with sync_playwright() as p:
                 if width>=901:
                     save=page.locator('.voucher-item-footer .primary').bounding_box()
                     assert save['y']+save['height']<=height+1,(width,height,mode,rtl,save)
+                    if mode.startswith('sales-quote'):
+                        assert page.locator('.content').evaluate('e=>e.scrollHeight <= e.clientHeight+2'),(width,height,mode,rtl,'outer scroll')
                 else:
                     page.locator('.voucher-item-footer .primary').scroll_into_view_if_needed()
                 print('PASS',width,height,mode,'RTL' if rtl else 'LTR','inline row, internal item scroll and Save accessible')

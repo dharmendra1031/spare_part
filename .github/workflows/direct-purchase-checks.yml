@@ -17,6 +17,8 @@ on:
       - 'wwwroot/css/site.css'
       - 'wwwroot/css/voucher-item-grid.css'
       - 'Views/Shared/_VoucherProductsHeading.cshtml'
+      - 'Views/Shared/_Sidebar.cshtml'
+      - 'wwwroot/js/sales-quotation.js'
       - 'Tools/Test-VoucherItemLayout.py'
       - 'Tools/Test-StandardStockPopup.py'
       - 'Views/PurchaseBilling/**'
@@ -76,3 +78,10 @@ jobs:
         run: python Tools/Test-StandardStockPopup.py
       - name: Stock and quotation common item row layout
         run: python Tools/Test-VoucherItemLayout.py
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: sales-quotation-layout-fixtures
+          path: ${{ runner.temp }}/quotation-layout/*.png
+          if-no-files-found: error
