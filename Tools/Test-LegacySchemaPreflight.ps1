@@ -519,7 +519,12 @@ try {
         {
             var oldDashboard=await OldDashboard(branch,today,dayStart,dayEnd,permissions,default);
             var newDashboard=await DashboardRead.LoadAsync(db,branch,today,dayStart,dayEnd,permissions,default);
-            if(JsonSerializer.Serialize(oldDashboard)!=JsonSerializer.Serialize(newDashboard))throw new Exception("Dashboard values or permission mask changed.");
+            if(JsonSerializer.Serialize(oldDashboard)!=JsonSerializer.Serialize(newDashboard)){
+                Console.WriteLine("DASHBOARD MISMATCH branch="+branch+" permissions="+JsonSerializer.Serialize(permissions));
+                Console.WriteLine("OLD DASHBOARD "+JsonSerializer.Serialize(oldDashboard));
+                Console.WriteLine("NEW DASHBOARD "+JsonSerializer.Serialize(newDashboard));
+                throw new Exception("Dashboard values or permission mask changed.");
+            }
             if(permissions==restricted && (newDashboard.Stock!=null || newDashboard.SupplierOutstanding!=null || newDashboard.CustomerOutstanding!=null || newDashboard.ExpectedCash!=null || newDashboard.Sales==null))throw new Exception("Dashboard data leakage.");
             if(permissions==cashOnly && (newDashboard.ExpectedCash.HasValue!=(branch==b1.Id)))throw new Exception("Missing cash day changed.");
         }
