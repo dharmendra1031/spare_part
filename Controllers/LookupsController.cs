@@ -15,8 +15,7 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
         if (!Enum.IsDefined(kind)) return false;
         if (kind is LookupKind.Unit or LookupKind.ProductCategory or LookupKind.ProductSubcategory or LookupKind.Brand)
             return await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts, ct);
-        if (kind is LookupKind.VehicleMake or LookupKind.VehicleModel)
-            return await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.Vehicle, ct);
+        if (kind is LookupKind.VehicleMake or LookupKind.VehicleModel) return false;
         return true;
     }
 
@@ -30,8 +29,6 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
         LookupKind.ProductCategory => "Product categories",
         LookupKind.Brand => "Brands",
         LookupKind.ProductSubcategory => "Product subcategories",
-        LookupKind.VehicleMake => "Vehicle makes",
-        LookupKind.VehicleModel => "Vehicle models",
         _ => "Lookup"
     };
 
@@ -54,7 +51,7 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
             ViewData["LookupRates"] = await query.Where(x => ids.Contains(x.Id))
                 .ToDictionaryAsync(x => x.Id, x => (decimal?)x.Rate, ct);
         }
-        return View("MasterIndex", new MasterList(Title(kind), q, page, rows.Count > 10, rows.Take(50).ToList(), kind.ToString()));
+        return View("MasterIndex", new MasterList(Title(kind), q, page, rows.Count > 10, rows.Take(10).ToList(), kind.ToString()));
     }
 
     [HttpGet]
@@ -80,7 +77,6 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
         var parentKind = input.Kind switch
         {
             LookupKind.ProductSubcategory => (LookupKind?)LookupKind.ProductCategory,
-            LookupKind.VehicleModel => LookupKind.VehicleMake,
             _ => null
         };
         if (parentKind == null) input.ParentId = null;

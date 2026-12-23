@@ -7,9 +7,9 @@
     @{
         var masterController = ViewContext.RouteData.Values["controller"]?.ToString();
         var masterAction = ViewContext.RouteData.Values["action"]?.ToString();
-        var masterPage = masterController is "Branches" or "Customers" or "Suppliers" or "Products" or "Lookups" or "Vehicles" or "Technicians" or "GarageServices" or "ServicePackages" or "ProductTools";
+        var masterPage = masterController is "Branches" or "Customers" or "Suppliers" or "Products" or "Lookups" or "ProductTools";
     }
-    @{ var pageHasMasterAction = (masterAction == "Index" && masterController is ("Branches" or "Customers" or "Suppliers" or "Products" or "Lookups" or "Vehicles" or "Technicians" or "GarageServices")) || (masterController == "Customers" && masterAction == "Edit") || (masterController == "Company" && masterAction == "Edit"); }
+    @{ var pageHasMasterAction = (masterAction == "Index" && masterController is ("Branches" or "Customers" or "Suppliers" or "Products" or "Lookups")) || (masterController == "Customers" && masterAction == "Edit") || (masterController == "Company" && masterAction == "Edit"); }
     @if (masterPage && !pageHasMasterAction && (masterAction is "Index" or "Edit" or "Bulk" or "PriceChecker") && User.Identity?.IsAuthenticated == true && await Access.CanSeeMastersAsync())
     {
         <a class="button secondary" asp-controller="Masters" asp-action="Index">@UiText.Pick("Back to Master","العودة إلى البيانات الأساسية")</a>

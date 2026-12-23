@@ -2,10 +2,6 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ ViewData["Title"] = Model.Id == 0 ? UiText.Get("New customer") : UiText.Get("Edit customer"); }
 <div class="page-heading"><h1>@ViewData["Title"]</h1><div class="master-heading-actions"><partial name="_BackToMaster" /><a class="button secondary" asp-action="Index">@UiText.Get("Back to list")</a></div></div>
-@if(Model.Id>0 && await Access.CanAsync("JobCards","View") && await Access.CanAsync("Reports","View") && (await Access.SettingsAsync())!.ServiceHistory)
-{
-    <div class="form-actions"><a class="button secondary" asp-controller="JobCards" asp-action="WorkshopReport" asp-route-history="true" asp-route-customerId="@Model.Id">@UiText.Pick("Service history","سجل الصيانة")</a></div>
-}
 @if(Model.Id>0 && (await Access.SettingsAsync())?.Notifications==true && await Access.IsAdminAsync() && await Access.CanAsync("Customers","Edit")){<div class="form-actions"><a class="button secondary" asp-controller="Notifications" asp-action="Consent" asp-route-id="@Model.Id">@UiText.Pick("Notification consent","موافقة الإشعارات")</a></div>}
 <form asp-action="Edit" method="post" class="form-panel customer-edit-form" data-enter-next data-master-keyboard>
     <div asp-validation-summary="All" class="validation"></div>

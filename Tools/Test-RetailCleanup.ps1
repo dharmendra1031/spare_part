@@ -30,6 +30,7 @@ if(typeof(SalesController).GetMethods().Any(m=>m.Name=="JobInvoice"))throw new E
 if(!typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="Retail") ||
    !typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="RetailRecord"))throw new Exception("Retail exchange route lost.");
 if(!typeof(SalesController).GetMethods().Any(m=>m.Name=="Create") || !typeof(PurchaseController).GetMethods().Any(m=>m.Name=="Direct"))throw new Exception("Retail transaction route missing.");
+if(typeof(DeliveryController).GetMethods().Where(m=>m.Name=="Index").SelectMany(m=>m.GetParameters()).Any(p=>p.Name=="workshop"))throw new Exception("Retired delivery mode still callable.");
 Console.WriteLine("PASS retail feature flags, retired controllers, permission restrictions and retail exchange/sale/purchase routes.");
 '@ | Set-Content (Join-Path $temp 'Program.cs')
 try {
@@ -44,5 +45,9 @@ try {
     if($menu -notmatch 'asp-controller="BatteryCores" asp-action="Retail"'){throw 'Retail old battery menu missing.'}
     $numbering=Get-Content -Raw (Join-Path $root 'Views/Operations/Index.cshtml')
     if($numbering -notmatch 'k=>k!=DocumentKind.JobCard'){throw 'Retired job-card numbering appears in settings.'}
-    Write-Host 'PASS retail settings and navigation source contracts.'
+    $login=Get-Content -Raw (Join-Path $root 'Views/Shared/_LoginLayout.cshtml')
+    if($login -match 'GARAGE & AUTO PARTS|Workshop service'){throw 'Retired login wording remains.'}
+    $dead=Get-ChildItem (Join-Path $root 'Views') -Recurse -Filter '*.cshtml' | Select-String 'asp-controller="(JobCards|GarageServices|Vehicles|Technicians|ServicePackages|ServiceReports|Warranty|Commission|JobMargin|DeliveredParts)"'
+    if($dead){throw "Retired view link remains: $($dead.Path)"}
+    Write-Host 'PASS retail settings, login and navigation source contracts.'
 }finally{Remove-Item -LiteralPath $temp -Recurse -Force}

@@ -28,8 +28,8 @@ using(var workbook=new ClosedXML.Excel.XLWorkbook(new MemoryStream(ProductWorkbo
  using var ms=new MemoryStream();workbook.SaveAs(ms);ms.Position=0;var errors=new List<string>();var products=ProductWorkbook.Read(ms,BarcodeFormat.Code128,errors);
  if(errors.Count!=0 || products.Single().Item.Code!="0001" || products.Single().Item.Barcode!="000123" || products.Single().Item.SellingPrice!=2.345m)throw new Exception("Workbook import contract failed.");
  ws.Cell(2,9).Clear();using var missingSubcategory=new MemoryStream();workbook.SaveAs(missingSubcategory);missingSubcategory.Position=0;
- errors.Clear();var rejected=ProductWorkbook.Read(missingSubcategory,BarcodeFormat.Code128,errors);
- if(rejected.Count!=0 || !errors.Any(x=>x.Contains("SubcategoryCode is required")))throw new Exception("Mandatory subcategory import contract failed.");
+ errors.Clear();var optional=ProductWorkbook.Read(missingSubcategory,BarcodeFormat.Code128,errors);
+ if(errors.Count!=0 || optional.Count!=1 || optional[0].Subcategory!=null)throw new Exception("Optional subcategory import contract failed.");
 }
 var costLine=new StockLineInput{Quantity=20,UnitCost=5};
 if(!costLine.CalculateCostAmount() || costLine.CostAmount!=100)throw new Exception("Stock unit cost calculation failed.");
