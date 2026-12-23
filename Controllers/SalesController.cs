@@ -67,6 +67,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         var original=await ReturnData(id,ct);
         if(original is null)return NotFound();
         var invoice=original.Invoice;
+        if(invoice.HasWarranty || invoice.HasExchange)return Conflict(UiText.Pick("Warranty or exchange invoice cannot be corrected. Original records are retained.","لا يمكن تصحيح فاتورة الضمان أو الاستبدال. تبقى السجلات الأصلية محفوظة."));
         if(!invoice.CanCorrect)return Conflict(UiText.Pick("Invoice cannot be corrected. Check delivery, returns and paid invoice settings.","لا يمكن تصحيح الفاتورة. تحقق من التسليم والمرتجعات وإعدادات المدفوع."));
         var lines=await db.Database.SqlQuery<SaleLineInput>($"""
             SELECT l.ProductId,l.Quantity,l.Rate,l.Discount,l.TaxId
@@ -204,11 +205,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
             ModelState.AddModelError("",UiText.Pick("Credit sales require enabled Accounting, Customer and Sales.","يتطلب البيع الآجل تفعيل المحاسبة والعملاء والمبيعات."));
             return await PosSaveFailure(input,ajax,ct);
         }
-        var fractionalIds=input.Lines.Where(l=>l.Quantity!=decimal.Truncate(l.Quantity)).Select(l=>l.ProductId).Distinct().ToArray();
-        if(fractionalIds.Length>0 && await (from p in db.Products.AsNoTracking()
-            join u in db.Lookups.AsNoTracking() on p.UnitId equals u.Id
-            where fractionalIds.Contains(p.Id) && u.Kind==LookupKind.Unit && (u.Code.ToUpper()=="PCS" || u.Name.Trim().ToUpper()=="PCS" || u.Name.Trim().ToUpper()=="PIECE" || u.Name.Trim().ToUpper()=="PIECES")
-            select p.Id).AnyAsync(ct))
+        if(await PieceQuantityRules.HasFractionalPieceAsync(db,input.Lines.Select(x=>(x.ProductId,x.Quantity)),ct))
         {
             ModelState.AddModelError("",UiText.Pick("Enter a whole quantity for PCS items.","أدخل كمية صحيحة للأصناف بالقطعة."));
             return await PosSaveFailure(input,ajax,ct);
@@ -629,6 +626,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
     {
         var model=await ReturnData(id,ct);
         if(model is null) return NotFound();
+        if(model.Invoice.HasExchange)return Conflict(UiText.Pick("Exchange invoices need a separate old-battery return process.","تحتاج فواتير الاستبدال إلى إجراء مستقل لإرجاع البطارية القديمة."));
         if(!full) return View(model);
         if(!model.Invoice.CanCancel)return Conflict(UiText.Pick("Invoice cannot be cancelled. Check delivery, returns and paid invoice settings.","لا يمكن إلغاء الفاتورة. تحقق من التسليم والمرتجعات وإعدادات المدفوع."));
         var selected=model.Lines.Where(x=>x.Remaining>0).Select(x=>new ReturnQuantity {LineId=x.LineId,Quantity=x.Remaining}).ToList();
@@ -642,6 +640,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         if(!ModelState.IsValid || lines.Count is <1 or >100 || lines.Any(x=>x.Quantity<0 || x.Quantity!=decimal.Round(x.Quantity,3))) return BadRequest();
         var model=await ReturnData(id,ct);
         if(model is null) return NotFound();
+        if(model.Invoice.HasExchange)return Conflict(UiText.Pick("Exchange invoices need a separate old-battery return process.","تحتاج فواتير الاستبدال إلى إجراء مستقل لإرجاع البطارية القديمة."));
         var selected=lines.Where(x=>x.Quantity>0).ToList();
         if(selected.Count==0 || selected.Select(x=>x.LineId).Distinct().Count()!=selected.Count) return BadRequest();
         decimal value=0;
@@ -660,10 +659,11 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
     {
         if(!ModelState.IsValid || !confirmed || token==Guid.Empty || string.IsNullOrWhiteSpace(note) || note.Length>250 ||
             lines.Count is <1 or >100 || refunds.Count>100 || refunds.Any(x=>x.Amount<0 || x.Amount!=decimal.Round(x.Amount,3))) return BadRequest();
-        if(!await Invoices().AnyAsync(x=>x.Id==id,ct)) return NotFound();
+        var original=await Invoices().SingleOrDefaultAsync(x=>x.Id==id,ct);
+        if(original is null)return NotFound();
+        if(original.HasExchange)return Conflict(UiText.Pick("Exchange invoices need a separate old-battery return process.","تحتاج فواتير الاستبدال إلى إجراء مستقل لإرجاع البطارية القديمة."));
         if(cancelInvoice)
         {
-            var original=await Invoices().SingleAsync(x=>x.Id==id,ct);
             if(!original.CanCancel)return Conflict();
             var actual=await ReturnData(id,ct);
             if(actual is null || refunds.Sum(x=>x.Amount)!=confirmedRefund || actual.Tenders.Count!=refunds.Count || actual.Tenders.Any(t=>!refunds.Any(r=>r.PaymentTypeId==t.PaymentTypeId && r.PaymentCode==t.PaymentCode && r.Amount==t.Amount))) return Conflict(UiText.Pick("Confirm the complete actual refund by original methods.","أكد رد المبلغ كاملاً بطرق الدفع الأصلية."));
@@ -784,6 +784,8 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         CONVERT(bit,CASE WHEN r.Number IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dbo.SalesLines sl WHERE sl.InvoiceId=i.Id AND sl.Quantity>COALESCE((SELECT SUM(x.Quantity) FROM dbo.SalesReturnLines x WHERE x.InvoiceId=i.Id AND x.LineId=sl.Id),0)) THEN 1 ELSE 0 END) Returned,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.AccessLog al WHERE al.TargetType=N'SalesInvoice' AND al.TargetId=i.Id AND al.Action=N'Invoice cancelled') THEN 1 ELSE 0 END) Cancelled,
         CONVERT(bit,0) Delivered,
+        CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=i.Id AND c.RequestToken=i.RequestToken) THEN 1 ELSE 0 END) HasExchange,
+        CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.SalesLines w WHERE w.InvoiceId=i.Id AND (w.BatterySerial IS NOT NULL OR w.InstallationDate IS NOT NULL OR w.WarrantyMonths IS NOT NULL OR (NULLIF(LTRIM(RTRIM(w.ExtraBatteryUnits)),N'') IS NOT NULL AND (ISJSON(w.ExtraBatteryUnits)<>1 OR EXISTS(SELECT 1 FROM OPENJSON(CASE WHEN ISJSON(w.ExtraBatteryUnits)=1 THEN w.ExtraBatteryUnits ELSE N'[]' END)))))) THEN 1 ELSE 0 END) HasWarranty,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.SalesQuotations q WHERE q.InvoiceId=i.Id) THEN 1 ELSE 0 END) QuotationLinked,
         CONVERT(bit,COALESCE((SELECT g.AllowPaidInvoiceEditCancel FROM dbo.GeneralPreferences g WHERE g.BranchId=i.BranchId),0)) AllowPaidInvoiceEditCancel
         FROM dbo.SalesInvoices i JOIN dbo.PosTerminals t ON t.Id=i.TerminalId JOIN dbo.Users u ON u.UserId=i.UserId

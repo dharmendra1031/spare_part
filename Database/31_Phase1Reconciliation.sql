@@ -1,3 +1,5 @@
+-- HISTORICAL ONLY; NOT CURRENT RETAIL SCHEMA. DO NOT RUN ON THE APPLICATION DATABASE.
+-- See DATABASE_SETUP.md and Database/46_RetailDatabaseAudit.sql.
 -- Phase 1 verification on the existing named database. SELECT only; no fixtures, no posting, no DDL.
 SET NOCOUNT ON;
 IF DB_NAME()<>N'Garage_spare_parts' THROW 52900,'Select the existing Garage_spare_parts database first.',1;

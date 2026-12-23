@@ -1,3 +1,5 @@
+-- HISTORICAL ONLY; NOT CURRENT RETAIL SCHEMA. DO NOT RUN ON THE APPLICATION DATABASE.
+-- See DATABASE_SETUP.md and Database/46_RetailDatabaseAudit.sql.
 -- Read-only acceptance of the sole existing Garage_spare_parts database.
 -- No seed data, credentials, sample transactions or destructive operations.
 SET NOCOUNT ON;

@@ -47,7 +47,8 @@
     </section>
 }
 
-@if(!Model.Invoice.Cancelled && !Model.Invoice.Returned && Model.Invoice.AdvanceAllocated==0 && await Access.CanAsync("Sales","Post") && await Access.CanAsync("Sales","Reverse") && ((await Access.SettingsAsync())!.SpareParts))
+@if(Model.Invoice.HasExchange){<p class="notice">@UiText.Pick("Exchange returns require a separate old-battery return process.","تحتاج فواتير الاستبدال إلى إجراء مستقل لإرجاع البطارية القديمة.")</p>}
+@if(!Model.Invoice.HasExchange && !Model.Invoice.Cancelled && !Model.Invoice.Returned && Model.Invoice.AdvanceAllocated==0 && await Access.CanAsync("Sales","Post") && await Access.CanAsync("Sales","Reverse") && ((await Access.SettingsAsync())!.SpareParts))
 {
     <a class="button secondary" asp-action="PartialReturn" asp-route-id="@Model.Invoice.Id">@UiText.Pick("Full / partial sales return","مرتجع مبيعات كامل / جزئي")</a>
 }

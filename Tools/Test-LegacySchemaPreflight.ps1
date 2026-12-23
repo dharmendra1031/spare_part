@@ -116,8 +116,8 @@ try {
         if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=80)throw new Exception("Guard changed schema.");
         Exec("DELETE dbo.PrintProfiles WHERE Code=N'QA' AND Name=N'Guard test'");
         await db.GetService<IMigrator>().MigrateAsync("20261223120000_RetireLegacyWorkshop");
-        if(!(await db.Database.GetAppliedMigrationsAsync()).SequenceEqual(known.Take(known.Length-4)))throw new Exception("Final migration history is incomplete.");
-        Console.WriteLine("FIRST CLEANUP EF MIGRATION CHAIN PASS ("+(known.Length-4)+" migrations)");
+        if(!(await db.Database.GetAppliedMigrationsAsync()).SequenceEqual(known.TakeWhile(x=>string.CompareOrdinal(x,"20261223120000_RetireLegacyWorkshop")<=0)))throw new Exception("Final migration history is incomplete.");
+        Console.WriteLine("FIRST CLEANUP EF MIGRATION CHAIN PASS ("+(107)+" migrations)");
     } finally {
         await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=NULL");
         await db.Database.CloseConnectionAsync();
@@ -176,7 +176,7 @@ try {
         if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=50)throw new Exception("Optional guard changed schema.");
         Exec("DELETE dbo.SalesDrafts"); // only the disposable guard fixture row
         await db.GetService<IMigrator>().MigrateAsync("20261223130000_RetireOptionalRetail");
-        if(!known.Take(known.Length-3).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final EF migration history is incomplete.");
+        if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223130000_RetireOptionalRetail")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final EF migration history is incomplete.");
     } finally {
         await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=NULL");
         await db.Database.CloseConnectionAsync();
@@ -209,7 +209,7 @@ try {
     Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={warrantySale},@Token={Token()},@Note=N'Warranty fixture sale return',@ConfirmedRefund=8,@Confirmed=1,@ConfirmedReturnAmount=8");
     Balance(b1.Id,stockBefore-1);
     Console.WriteLine("POST-CLEANUP PRODUCT WARRANTY CLAIM, CANCEL AND REFUND PASS");
-    Console.WriteLine("SECOND CLEANUP EF MIGRATION CHAIN PASS ("+(known.Length-3)+" migrations)");
+    Console.WriteLine("SECOND CLEANUP EF MIGRATION CHAIN PASS ("+(108)+" migrations)");
     Console.WriteLine("50 -> 45 TABLES; EXISTING RETAIL STOCK, SALE, PAYMENT AND PRODUCTS PRESERVED; POST-CLEANUP SALE, RETURN, DAMAGE PASS");
     using(var warranty=new SqlCommand(await File.ReadAllTextAsync(args[4]),sqlConnection))
     using(var rd=warranty.ExecuteReader()){
@@ -241,7 +241,7 @@ try {
         Exec($"DELETE dbo.PartWarrantyTerms WHERE LineId={warrantyLine}");
         Exec($"UPDATE dbo.Products SET WarrantyDays=0 WHERE Id={product.Id}");
         await db.GetService<IMigrator>().MigrateAsync("20261223140000_RetireStandaloneWarranty");
-        if(!known.Take(known.Length-2).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final POS warranty migration history is incomplete.");
+        if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223140000_RetireStandaloneWarranty")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final POS warranty migration history is incomplete.");
     } finally {
         await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=NULL");
         await db.Database.CloseConnectionAsync();
@@ -261,7 +261,7 @@ try {
     if(Id($"SELECT COUNT(*) FROM dbo.SalesLines WHERE InvoiceId={ordinarySale} AND BatterySerial IS NULL AND WarrantyMonths IS NULL")!=1)throw new Exception("Ordinary sale acquired a phantom warranty.");
     Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={ordinarySale},@Token={Token()},@Note=N'Ordinary fixture return',@ConfirmedRefund=16,@Confirmed=1,@ConfirmedReturnAmount=16");
     Balance(b1.Id,beforePosOnly);
-    Console.WriteLine("THIRD CLEANUP EF MIGRATION CHAIN PASS ("+(known.Length-2)+" migrations)");
+    Console.WriteLine("THIRD CLEANUP EF MIGRATION CHAIN PASS ("+(109)+" migrations)");
     Console.WriteLine("45 -> 43 TABLES; POS BATTERY SERIALS, INSTALLATION DATE, WARRANTY MONTHS, ORDINARY SALE AND RETURNS PASS");
     using(var residual=new SqlCommand(await File.ReadAllTextAsync(args[6]),sqlConnection))
     using(var rd=residual.ExecuteReader()){
@@ -301,7 +301,7 @@ try {
         catch(SqlException ex)when(ex.Number==52031){Console.WriteLine("PRINTER PERMISSION EXPLICIT GUARD PASS");}
         await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=1");
         await db.GetService<IMigrator>().MigrateAsync("20261223150000_RetirePrinterPermissions");
-        if(!known.Take(known.Length-1).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history incomplete.");
+        if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223150000_RetirePrinterPermissions")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history incomplete.");
     } finally {
         await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=NULL");
         await db.Database.CloseConnectionAsync();
@@ -316,21 +316,21 @@ try {
     var afterCleanupSale=Sale();Balance(b1.Id,priorStock-1);
     Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={afterCleanupSale},@Token={Token()},@Note=N'Post-printer-cleanup return',@ConfirmedRefund=8,@Confirmed=1,@ConfirmedReturnAmount=8");
     Balance(b1.Id,priorStock);
-    Console.WriteLine("FOURTH CLEANUP EF MIGRATION CHAIN PASS ("+(known.Length-1)+" migrations)");
+    Console.WriteLine("FOURTH CLEANUP EF MIGRATION CHAIN PASS ("+(110)+" migrations)");
     Console.WriteLine("43 TABLES RETAINED; 23 PERMISSION MODULES, 18 DOCUMENT SERIES PER NEW BRANCH, ACTIVE GRANTS, POS SALE/RETURN PASS");
     var beforeFinalInvoices=Id("SELECT COUNT(*) FROM dbo.SalesInvoices");
     await db.Database.OpenConnectionAsync();
     try {
-        try { await db.GetService<IMigrator>().MigrateAsync(); throw new Exception("Missing residual explicit approval."); }
+        try { await db.GetService<IMigrator>().MigrateAsync("20261223160000_RetireResidualWorkshopColumns"); throw new Exception("Missing residual explicit approval."); }
         catch(SqlException ex)when(ex.Number==52041){Console.WriteLine("RESIDUAL EXPLICIT GUARD PASS");}
         await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=1");
         // Confirm that an unexpected legacy value prevents all DDL.
         Exec($"UPDATE dbo.Products SET VehicleCompatibility=N'legacy test' WHERE Id={product.Id}");
-        try{await db.GetService<IMigrator>().MigrateAsync();throw new Exception("Residual nonempty guard failed.");}
+        try{await db.GetService<IMigrator>().MigrateAsync("20261223160000_RetireResidualWorkshopColumns");throw new Exception("Residual nonempty guard failed.");}
         catch(SqlException ex)when(ex.Number==52043){Console.WriteLine("RESIDUAL NONEMPTY GUARD PASS");}
         Exec($"UPDATE dbo.Products SET VehicleCompatibility=NULL WHERE Id={product.Id}");
-        await db.GetService<IMigrator>().MigrateAsync();
-        if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Residual migration history incomplete.");
+        await db.GetService<IMigrator>().MigrateAsync("20261223160000_RetireResidualWorkshopColumns");
+        if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223160000_RetireResidualWorkshopColumns")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Residual migration history incomplete.");
     } finally {
         await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=NULL");
         await db.Database.CloseConnectionAsync();
@@ -358,8 +358,71 @@ try {
     Balance(b1.Id,priorStock);
     Exec($"EXEC dbo.PostExpense {Common},@Token={Token()},@ExpenseDate={Q(date)},@CategoryId={expenseCategory.Id},@PaymentTypeId={cash.Id},@Amount=2,@Note=N'Final residual cleanup expense'");
     Console.WriteLine("POS WARRANTY, QUOTATION TO INVOICE, EXPENSE AND RETURNS PASS");
-    Console.WriteLine("FINAL EF MIGRATION CHAIN PASS ("+known.Length+" migrations)");
+    Console.WriteLine("RESIDUAL EF MIGRATION CHAIN PASS (111 migrations)");
     Console.WriteLine("RESIDUAL COLUMN CLEANUP PASS: 43 TABLES; MODULE FLAGS 39 -> 16 COLUMNS; RETAIL SETTINGS, PRODUCT, STOCK, SALE/RETURN PRESERVED");
+
+    const string obsoleteSeq="N'SeqCode_GarageServices',N'SeqCode_Lookup10',N'SeqCode_Lookup9',N'SeqCode_ServicePackages',N'SeqCode_Technicians'";
+    string sequenceSnapshot="SELECT STRING_AGG(CONVERT(nvarchar(max),CONCAT(name,N':',CONVERT(nvarchar(100),current_value),N':',CONVERT(nvarchar(100),last_used_value))),N';') WITHIN GROUP(ORDER BY name) FROM sys.sequences WHERE schema_id=SCHEMA_ID(N'dbo') AND name NOT IN("+obsoleteSeq+")";
+    var activeSequenceBefore=Convert.ToString(Scalar(sequenceSnapshot));
+    var sequenceInvoiceCount=Id("SELECT COUNT(*) FROM dbo.SalesInvoices");
+    var sequenceStock=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={product.Id}"));
+    if(Id("SELECT COUNT(*) FROM sys.sequences WHERE schema_id=SCHEMA_ID(N'dbo') AND name IN("+obsoleteSeq+")")!=5)throw new Exception("Expected five old sequences before migration.");
+    await db.Database.OpenConnectionAsync();
+    try {
+        try {await db.GetService<IMigrator>().MigrateAsync("20261223170000_RetireLegacySequences");throw new Exception("Sequence cleanup lacked explicit guard.");}
+        catch(SqlException ex)when(ex.Number==52051){Console.WriteLine("SEQUENCE EXPLICIT APPROVAL GUARD PASS");}
+        await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=1");
+        Exec("CREATE PROCEDURE dbo.LegacySequenceGuardFixture AS SELECT NEXT VALUE FOR dbo.SeqCode_Technicians AS Value");
+        try {
+            try {await db.GetService<IMigrator>().MigrateAsync("20261223170000_RetireLegacySequences");throw new Exception("Sequence dependency guard failed.");}
+            catch(SqlException ex)when(ex.Number==52055){Console.WriteLine("SEQUENCE DEPENDENCY GUARD PASS");}
+            if(Id("SELECT COUNT(*) FROM sys.sequences WHERE schema_id=SCHEMA_ID(N'dbo') AND name IN("+obsoleteSeq+")")!=5)throw new Exception("Guard dropped a sequence.");
+        } finally {Exec("DROP PROCEDURE dbo.LegacySequenceGuardFixture");}
+        await db.GetService<IMigrator>().MigrateAsync("20261223170000_RetireLegacySequences");
+        if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223170000_RetireLegacySequences")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Sequence migration history incomplete.");
+        await db.GetService<IMigrator>().MigrateAsync("20261223180000_WholePieceValidation");
+        if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history incomplete.");
+    } finally {
+        await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=NULL");
+        await db.Database.CloseConnectionAsync();
+    }
+    if(Id("SELECT COUNT(*) FROM sys.sequences WHERE schema_id=SCHEMA_ID(N'dbo') AND name IN("+obsoleteSeq+")")!=0 || Convert.ToString(Scalar(sequenceSnapshot))!=activeSequenceBefore || Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=43 || Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=sequenceInvoiceCount)throw new Exception("Sequence cleanup changed active sequences or retail data.");
+    Balance(b1.Id,sequenceStock);
+    Console.WriteLine("FINAL EF MIGRATION CHAIN PASS ("+known.Length+" migrations); 5 retired sequences removed, active sequence values and retail data intact.");
+
+    void RequireRejectWhole(string sql,int number){try{Exec(sql);throw new Exception($"Expected SQL rejection {number}");}catch(SqlException ex) when(ex.Number==number){}}
+    var priorPieceBalance=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={product.Id}"));
+    RequireRejectWhole($"EXEC dbo.PostStockVoucher {Common},@Kind=2,@Token={Token()},@Note=N'Fractional PCS fixture',@Lines={Item(0.5m,8)}",51007);
+    RequireRejectWhole($"EXEC dbo.SavePurchaseDocument @Operation=1,{Common},@Kind=2,@Token={Token()},@SupplierId={supplier.Id},@DocumentDate={Q(date)},@Lines={Item(0.5m,5)}",51212);
+    var pieceOrder=Id($"EXEC dbo.SavePurchaseDocument @Operation=1,{Common},@Kind=2,@Token={Token()},@SupplierId={supplier.Id},@DocumentDate={Q(date)},@Lines={Item(2,5)}");
+    var pieceVersion=(byte[])Scalar($"SELECT RowVersion FROM dbo.PurchaseDocuments WHERE Id={pieceOrder}")!;
+    Exec($"EXEC dbo.SavePurchaseDocument @Operation=2,{Common},@Id={pieceOrder},@Version=0x{Convert.ToHexString(pieceVersion)}");
+    var pieceOrderLine=Id($"SELECT Id FROM dbo.PurchaseLines WHERE DocumentId={pieceOrder}");
+    var pieceReceive=Q(JsonSerializer.Serialize(new[]{new{OrderLineId=pieceOrderLine,Quantity=0.5m}}));
+    RequireRejectWhole($"EXEC dbo.PostPurchaseReceipt {Common},@OrderId={pieceOrder},@Token={Token()},@SupplierReference=N'QA-PCS-FRACTION',@Lines={pieceReceive}",51307);
+    RequireRejectWhole($"EXEC dbo.PostPurchaseReturn {Common},@InvoiceId={invoice},@Token={Token()},@Note=N'Fractional PCS return',@Lines={Receive(0.5m)},@ConfirmedTotal=2.5",51501);
+    RequireRejectWhole($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={Item(0.5m,8)},@Payments={Pay(4)},@ConfirmedTotal=4,@Counter=1",51701);
+    RequireRejectWhole($"EXEC dbo.SaveSalesQuotation {Common},@Id=0,@Action=0,@Token={Token()},@CustomerId={customer.Id},@DocumentDate={Q(date)},@ValidUntil={Q(DateTime.UtcNow.AddHours(3).AddDays(7).ToString("yyyy-MM-dd"))},@Lines={Item(0.5m,8)}",52405);
+    var protectedSale=Id($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={batteryJson.Replace("QA-POS-00","QA-GUARD-00")},@Payments={Pay(16)},@ConfirmedTotal=16,@Counter=1");
+    var guardedLine=Id($"SELECT Id FROM dbo.SalesLines WHERE InvoiceId={protectedSale}");
+    var guardedPartial=Q(JsonSerializer.Serialize(new[]{new{LineId=guardedLine,Quantity=0.5m}}));
+    RequireRejectWhole($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={protectedSale},@Token={Token()},@Note=N'Fractional PCS sale return',@ConfirmedRefund=4,@Confirmed=1,@ConfirmedReturnAmount=4,@Lines={guardedPartial},@Refunds=N'[]'",51909);
+    var originalRefunds=Q(JsonSerializer.Serialize(new[]{new{PaymentTypeId=cash.Id,PaymentCode="CASH",Amount=16m}}));
+    RequireRejectWhole($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={Item(2,8)},@Payments={Pay(16)},@ConfirmedTotal=16,@CorrectsInvoiceId={protectedSale},@CorrectionReturnToken={Token()},@CorrectionReason=N'Warranty replacement test',@OriginalNetTotal=16,@OriginalPaid=16,@CorrectionConfirmed=1,@CorrectionRefunds={originalRefunds}",51910);
+    RequireRejectWhole($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={batteryJson.Replace("QA-POS-002","QA-POS-001")},@Payments={Pay(16)},@ConfirmedTotal=16,@Counter=1",51712);
+    Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={protectedSale},@Token={Token()},@Note=N'Ordinary warranty return remains valid',@ConfirmedRefund=16,@Confirmed=1,@ConfirmedReturnAmount=16");
+    Balance(b1.Id,priorPieceBalance);
+    var origCredit=Id("SELECT CONVERT(int,CreditSales) FROM dbo.ModuleSettings WHERE Id=1");var origAccounting=Id("SELECT CONVERT(int,Accounting) FROM dbo.ModuleSettings WHERE Id=1");
+    Exec("UPDATE dbo.ModuleSettings SET CreditSales=1,Accounting=0 WHERE Id=1");
+    RequireRejectWhole($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={Item(1,8)},@Payments=N'[]',@ConfirmedTotal=8,@Counter=1",51710);
+    Exec($"UPDATE dbo.ModuleSettings SET CreditSales={origCredit},Accounting={origAccounting} WHERE Id=1");
+    var fracUnit=new LookupItem{Kind=LookupKind.Unit,Code="QA-FRAC",Name="Kilogram"};db.Lookups.Add(fracUnit);await db.SaveChangesAsync();
+    var fracProduct=new Product{Code="QA-FRAC-PROD",Name="Fractional fixture item",CategoryId=category.Id,UnitId=fracUnit.Id,PurchasePrice=5,SellingPrice=8};db.Products.Add(fracProduct);await db.SaveChangesAsync();
+    var fracLine=Q(JsonSerializer.Serialize(new[]{new{ProductId=fracProduct.Id,Quantity=0.5m}}));
+    Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Non-piece fractional opening allowed',@Lines={fracLine}");
+    if(Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={fracProduct.Id}"))!=0.5m)throw new Exception("Fractional nonPCS stock was modified");
+    Console.WriteLine("PASS: PCS posting/receipt/return/quote guards, warranty correction protection, duplicate serial validation, credit Accounting gate, nonPCS fractional balance");
+
     // Measure actual read path after all migrations, with a larger synthetic catalogue.
     var perfProducts=Enumerable.Range(1,2000).Select(i=>new Product{
         Code=$"SPEED-{i:D5}",Name=$"Speed fixture battery {i:D5}",ArabicName=$"بطارية {i:D5}",Barcode=$"770{i:D9}",
@@ -654,6 +717,14 @@ try {
     await accSettingsController.Modules(invalidAccounting,default);
     if(accSettingsController.ModelState.IsValid||!await db.BusinessSettings.AsNoTracking().AnyAsync(x=>x.Accounting))throw new Exception("Accounting toggle did not protect outstanding supplier balance.");
     Console.WriteLine("PASS settings dependencies and real SQL inventory/accounting transition guards.");
+    using(var retailAudit = new SqlCommand(await File.ReadAllTextAsync(args[9]),sqlConnection)){
+        retailAudit.CommandTimeout=180;using var ar=await retailAudit.ExecuteReaderAsync();
+        do{while(await ar.ReadAsync()){
+            if(ar.FieldCount>=2 && ar.GetName(0)=="CheckName" && Convert.ToInt64(ar.GetValue(1))!=0)throw new Exception("Retail database audit issue: "+ar.GetString(0)+" "+ar.GetValue(1));
+            if(ar.GetName(0)=="RetiredSequence")throw new Exception("Sequence still present.");
+        }}while(await ar.NextResultAsync());
+    }
+    Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on 113-migration fixture");
 
 
 
@@ -674,6 +745,6 @@ try {
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs')
 try {
-    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/37_OptionalRetailPreflight.sql') (Join-Path $env:RUNNER_TEMP 'retail-sql-definitions.json') (Join-Path $root 'Database/40_PosWarrantyPreflight.sql') (Join-Path $env:RUNNER_TEMP 'pos-warranty-sql-definitions.json') (Join-Path $root 'Database/43_ResidualColumnsPreflight.sql') (Join-Path $env:RUNNER_TEMP 'residual-sql-definitions.json') (Join-Path $root 'Controllers/CostReportsController.cs')
+    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/37_OptionalRetailPreflight.sql') (Join-Path $env:RUNNER_TEMP 'retail-sql-definitions.json') (Join-Path $root 'Database/40_PosWarrantyPreflight.sql') (Join-Path $env:RUNNER_TEMP 'pos-warranty-sql-definitions.json') (Join-Path $root 'Database/43_ResidualColumnsPreflight.sql') (Join-Path $env:RUNNER_TEMP 'residual-sql-definitions.json') (Join-Path $root 'Controllers/CostReportsController.cs') (Join-Path $root 'Database/46_RetailDatabaseAudit.sql')
     if($LASTEXITCODE -ne 0){throw 'Full-schema migration/dependency audit failed.'}
 } finally {Remove-Item -LiteralPath $temp -Recurse -Force}

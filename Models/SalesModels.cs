@@ -80,9 +80,11 @@ public class SaleInvoiceRow
     public bool Cancelled { get; set; }
     public bool Delivered { get; set; }
     public bool QuotationLinked { get; set; }
+    public bool HasExchange { get; set; }
+    public bool HasWarranty { get; set; }
     public bool AllowPaidInvoiceEditCancel { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCancel => !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && (Paid==0 || AllowPaidInvoiceEditCancel);
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCorrect => CanCancel && ReturnNumber is null && !QuotationLinked;
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCancel => !HasExchange && !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && (Paid==0 || AllowPaidInvoiceEditCancel);
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCorrect => !HasWarranty && CanCancel && ReturnNumber is null && !QuotationLinked;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal NetTotal=>Total-ReturnedAmount;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal Due=>NetTotal-Paid;
 }

@@ -1,3 +1,5 @@
+-- HISTORICAL ONLY; NOT CURRENT RETAIL SCHEMA. DO NOT RUN ON THE APPLICATION DATABASE.
+-- See DATABASE_SETUP.md and Database/46_RetailDatabaseAudit.sql.
 -- Read-only; no fixtures. Run after WorkshopBilling (migration 43).
 USE [Garage_spare_parts];
 GO

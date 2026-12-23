@@ -150,6 +150,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
            input.Lines.Select(x=>x.ProductId).Distinct().Count()!=input.Lines.Count ||
            (input.Kind==StockKind.Transfer ? !input.DestinationId.HasValue || input.DestinationId==BranchId : input.DestinationId.HasValue))
             ModelState.AddModelError("",UiText.Pick("Check voucher type, destination and unique product quantities.","تحقق من نوع السند والفرع والكميات دون تكرار الأصناف."));
+        if(ModelState.IsValid && await PieceQuantityRules.HasFractionalPieceAsync(db,input.Lines.Select(x=>(x.ProductId,x.Quantity)),ct))ModelState.AddModelError("",UiText.Pick("Enter a whole quantity for PCS items.","أدخل كمية صحيحة للأصناف بالقطعة."));
         var priceLines=input.Lines.Where(x=>x.NewSellingPrice.HasValue).ToList();
         if(priceLines.Count>0 && (input.Kind!=StockKind.Opening || !await access.CanAsync("Products","Edit"))) return Forbid();
         if(priceLines.Any(x=>!ReceivingPriceUpdates.Valid(x.NewSellingPrice,x.ExpectedSellingPrice)))
@@ -361,7 +362,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         51004=>UiText.Pick("User or branch access denied.","لا توجد صلاحية للمستخدم أو الفرع."),
         51005=>UiText.Pick("Already posted. Check history.","تم الترحيل مسبقاً. راجع السجل."),
         51006=>UiText.Pick("Voucher cannot be reversed.","لا يمكن عكس السند."),
-        51007=>UiText.Pick("Enter unique active products and positive quantities.","أدخل أصنافاً نشطة دون تكرار وكميات موجبة."),
+        51007=>UiText.Pick("Enter unique active products and positive quantities (whole quantities for PCS).","أدخل أصنافاً نشطة دون تكرار وكميات موجبة."),
         51008=>UiText.Pick("Opening stock requires zero remaining stock and no previous movements except fully reversed opening entries. Use Stock In or Adjustment for other stock.","يتطلب الرصيد الافتتاحي مخزوناً صفرياً وعدم وجود حركات سابقة باستثناء الأرصدة الافتتاحية المعكوسة بالكامل. استخدم إدخال المخزون أو التسوية."),
         51009=>UiText.Pick("Product unit differs from existing stock.","وحدة الصنف تختلف عن المخزون الحالي."),
         51010=>UiText.Pick("Insufficient available stock.","المخزون المتاح غير كافٍ."),

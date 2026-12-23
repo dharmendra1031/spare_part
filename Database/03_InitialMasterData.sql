@@ -1,3 +1,5 @@
+-- HISTORICAL ONLY; NOT CURRENT RETAIL SCHEMA. DO NOT RUN ON THE APPLICATION DATABASE.
+-- See DATABASE_SETUP.md and Database/46_RetailDatabaseAudit.sql.
 -- Run 02_CreateSchema.sql first. Development fixtures use --initialize-development.
 USE [Garage_spare_parts];
 GO

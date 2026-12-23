@@ -85,6 +85,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         if(input.Id<0 || input.Lines.Count>100) return BadRequest();
         var version=Decode(input.Version);
         ValidatePurchase(input,version);
+        if(ModelState.IsValid && await PieceQuantityRules.HasFractionalPieceAsync(db,input.Lines.Select(x=>(x.ProductId,x.Quantity)),ct))ModelState.AddModelError("",UiText.Pick("Enter a whole quantity for PCS items.","أدخل كمية صحيحة للأصناف بالقطعة."));
         if(input.Kind==PurchaseKind.Order && input.DirectStoreId.HasValue && input.DirectStoreId!=BranchId) return Forbid();
         if(!ModelState.IsValid) return await OrderEditor(input,ct);
         try {return RedirectToAction(nameof(Details),new {id=await posting.SaveAsync(1,BranchId,access.UserId!.Value,input,version,ct)});}
@@ -159,6 +160,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         if(input.PaymentTerms is not ("Cash" or "Credit"))
             ModelState.AddModelError(nameof(input.PaymentTerms),UiText.Pick("Select Cash or Credit.","اختر نقدي أو آجل."));
         ValidatePurchase(input,null);
+        if(ModelState.IsValid && await PieceQuantityRules.HasFractionalPieceAsync(db,input.Lines.Select(x=>(x.ProductId,x.Quantity)),ct))ModelState.AddModelError("",UiText.Pick("Enter a whole quantity for PCS items.","أدخل كمية صحيحة للأصناف بالقطعة."));
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var reference=input.SupplierReference?.Trim()??"";
         var total=input.DirectTotal.GetValueOrDefault();

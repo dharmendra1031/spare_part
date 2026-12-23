@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Garage_spare_parts.Data;
 public static class MasterCodes
 {
-    public static bool Automatic(LookupKind kind) => kind is not (LookupKind.PaymentType or LookupKind.Unit);
+    public static bool Automatic(LookupKind kind) => kind is not (LookupKind.PaymentType or LookupKind.Unit or LookupKind.VehicleMake or LookupKind.VehicleModel);
     public static string Arabic(string name,string? arabic) => string.IsNullOrWhiteSpace(arabic) ? name.Trim() : arabic.Trim();
     public static async Task<string> NextCustomerAsync(AppDbContext db, CancellationToken ct)
     {
@@ -18,7 +18,7 @@ public static class MasterCodes
         // Identifiers are limited to the following fixed names and enum values.
         var table=scope switch
         {
-            "Branches" or "Customers" or "Suppliers" or "Products" or "Technicians" or "GarageServices" or "ServicePackages" => scope,
+            "Branches" or "Customers" or "Suppliers" or "Products" => scope,
             "Lookups" when kind.HasValue && Enum.IsDefined(kind.Value) && Automatic(kind.Value) => scope,
             _ => throw new ArgumentOutOfRangeException(nameof(scope))
         };
@@ -69,7 +69,7 @@ public static class MasterCodes
         if (scope == "Customers") return await NextCustomerAsync(db, ct);
         var table=scope switch
         {
-            "Branches" or "Customers" or "Suppliers" or "Products" or "Technicians" or "GarageServices" or "ServicePackages" => scope,
+            "Branches" or "Customers" or "Suppliers" or "Products" => scope,
             "Lookups" when kind.HasValue && Enum.IsDefined(kind.Value) && Automatic(kind.Value) => scope,
             _ => throw new ArgumentOutOfRangeException(nameof(scope))
         };

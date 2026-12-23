@@ -1,6 +1,4 @@
--- READ ONLY. Run on the existing Garage_spare_parts database, not master.
-USE [Garage_spare_parts];
-GO
+-- READ ONLY: select the configured application database; never switch database implicitly.
 SET NOCOUNT ON;
 SELECT DB_NAME() AS DatabaseName;
 DECLARE @expected TABLE (Ordinal int PRIMARY KEY, MigrationId nvarchar(150) NOT NULL UNIQUE);
@@ -79,7 +77,45 @@ INSERT @expected VALUES
 (72,N'20261212012000_CompleteServiceTaskCatalog'),
 (73,N'20261212013000_UserProfileDetails'),
 (74,N'20261212014000_RolePermissionMatrix'),
-(75,N'20261212015000_SparseRolePermissions');
+(75,N'20261212015000_SparseRolePermissions'),
+(76,N'20261213073000_CustomerArabicName'),
+(77,N'20261213074000_AutoProductSubcategory'),
+(78,N'20261213075000_SupplierTechnicianArabicNames'),
+(79,N'20261213080000_ReopenReversedOpeningStock'),
+(80,N'20261214080000_PartialStockReversal'),
+(81,N'20261214100000_PosInvoiceCorrections'),
+(82,N'20261214100500_ConfirmInvoiceCorrectionTenders'),
+(83,N'20261214183000_PosCashReceived'),
+(84,N'20261218090000_UserCivilId'),
+(85,N'20261219130000_ProductImageUrl'),
+(86,N'20261219160000_BranchLogoPath'),
+(87,N'20261220110000_ProductOriginCountry'),
+(88,N'20261220120000_CounterPaymentTypeDefaults'),
+(89,N'20261220121000_CounterPosWorkflow'),
+(90,N'20261220122000_CounterExchangePermission'),
+(91,N'20261220140000_CounterBatteryUnits'),
+(92,N'20261220150000_CounterCustomerTransaction'),
+(93,N'20261220160000_CounterExchangeBrandName'),
+(94,N'20261220170000_RetailBatteryWithoutMasterFlag'),
+(95,N'20261220180000_OneRetailBatteryPerInvoice'),
+(96,N'20261220190000_DirectPurchaseTransaction'),
+(97,N'20261220200000_ProductDescription'),
+(98,N'20261221090000_RetailPieceUnitName'),
+(99,N'20261221100000_InvoiceProductDescription'),
+(100,N'20261221110000_BulkOpeningStock'),
+(101,N'20261221120000_OptionalExchangeBrand'),
+(102,N'20261221130000_RetailExchangeIdentityIndex'),
+(103,N'20261222100000_TransferVoucherSeries'),
+(104,N'20261223090000_IndependentDocumentSeries'),
+(105,N'20261223100000_RetireWorkshopSettings'),
+(106,N'20261223110000_FixedRetailMode'),
+(107,N'20261223120000_RetireLegacyWorkshop'),
+(108,N'20261223130000_RetireOptionalRetail'),
+(109,N'20261223140000_RetireStandaloneWarranty'),
+(110,N'20261223150000_RetirePrinterPermissions'),
+(111,N'20261223160000_RetireResidualWorkshopColumns'),
+(112,N'20261223170000_RetireLegacySequences'),
+(113,N'20261223180000_WholePieceValidation');
 IF OBJECT_ID(N'dbo.__EFMigrationsHistory',N'U') IS NULL
 BEGIN
  SELECT N'Missing migration history: schema review required' AS Diagnosis;
@@ -105,7 +141,7 @@ FROM sys.tables t JOIN sys.columns c ON c.object_id=t.object_id
 WHERE t.name IN(N'Users',N'Roles',N'AspNetUsers',N'AspNetRoles',N'UserBranches',N'StockBalances',N'StockVouchers',N'StockMovements',N'ModuleSettings',N'SupplierPayments')
 ORDER BY t.name,c.column_id;
 SELECT name AS ProcedureName FROM sys.procedures WHERE is_ms_shipped=0 ORDER BY name;
-SELECT name AS ProjectDatabase FROM sys.databases WHERE name LIKE N'Garage[_]spare[_]parts%' ORDER BY name;
+SELECT DB_NAME() AS ProjectDatabase;
 
 -- Reversal constraints and procedure dependencies for the deployed schema.
 SELECT t.name AS TableName, c.name AS ColumnName, TYPE_NAME(c.user_type_id) AS DataType,
