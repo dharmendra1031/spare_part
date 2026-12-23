@@ -32,12 +32,13 @@ async function run(source) {
             "sale-catalog-prev":pageButton(),"sale-catalog-next":pageButton(),"sale-catalog-page":{}});
         if(counterSetup){
             const input={value:"",focus(){focus.push("product-search");},select(){},addEventListener(n,fn){this[n]=fn;}};
-            const dialog={open:false,showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},
+            const dialogBrand={value:"",dataset:{dialogFilter:"brandId"}},dialogCategory={value:"",dataset:{dialogFilter:"categoryId"}};
+            const dialog={open:false,querySelectorAll:key=>key==="[data-dialog-filter]"?[dialogBrand,dialogCategory]:[],showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},
                 addEventListener(n,fn){this["on"+n]=fn;}};
             const trigger={click(){this.handler?.();},addEventListener(n,fn){this.handler=fn;}};
             const exchangeProduct={dataset:{selected:""},options:[{value:""}],value:"",
                 replaceChildren(...opts){this.options=opts;this.value=opts[0].value;}};
-            Object.assign(els,{"pos-product-search-dialog":dialog,"pos-product-query":input,"pos-open-product-search":trigger,
+            Object.assign(els,{"pos-product-search-dialog":dialog,"pos-dialog-brand":dialogBrand,"pos-dialog-category":dialogCategory,"pos-product-query":input,"pos-open-product-search":trigger,
                 "pos-exchange-panel":{},"pos-exchange-choice":{},"pos-exchange-enabled":{checked:false},"pos-exchange-fields":{},"pos-exchange-product":exchangeProduct,
                 "pos-filter-brand":{value:"",dataset:{filter:"brandId"}},"pos-filter-category":{value:"",dataset:{filter:"categoryId"}},"pos-exchange-rate":{value:"0"},"pos-exchange-brand":{value:"Brand not in Product Master"},"sale-exchange-total":{},"pos-exchange-summary":{}});
         }
@@ -68,7 +69,7 @@ async function run(source) {
         }
         const doc={getElementById:id=>els[id]??null,activeElement:scan,createElement:tag=>tag==="button"?input():{}};
         scan.focus=()=>focus.push("barcode");
-        const window={jQuery:node=>({on(name,...args){if(node===customer)customer[name]=args.at(-1);},trigger(name){if(node===customer)customer[name]?.();}}),focusNext:(field,open,direction)=>moves.push(direction)};
+        const window={jQuery:node=>({on(name,...args){if(node===customer)customer[name]=args.at(-1);else if(node.dataset?.filter||node.dataset?.dialogFilter)node[name]=args.at(-1);},trigger(name){if(node===customer)customer[name]?.();}}),focusNext:(field,open,direction)=>moves.push(direction)};
         const Option=function(text,value){this.value=value;};
         const RequestUrl=function(path){this.path=path;this.searchParams=new Map();Object.defineProperty(this,"href",{get:()=>path+"?"+[...this.searchParams].map(([k,v])=>k+"="+v).join("&")});};
         new Function("document","window","fetch","location","URL","Option","AbortController","clearTimeout","setTimeout",source)(doc,window,fetch,{origin:"http://localhost"},RequestUrl,Option,class{constructor(){this.signal={}}abort(){}},()=>{},inline?fn=>fn():()=>{});
@@ -245,6 +246,9 @@ async function run(source) {
             eq(s.catalogQueries[0].get("q"),"N-150H");
             eq(s.catalogQueries[0].get("brandId"),"5");eq(s.catalogQueries[0].get("categoryId"),"14");
             eq(s.catalogQueries[0].get("page"),"1");
+            eq(s.els["pos-dialog-brand"].value,"5");eq(s.els["pos-dialog-category"].value,"14");
+            s.els["pos-dialog-brand"].value="7";s.els["pos-dialog-brand"].change();await s.flush();
+            eq(s.els["pos-filter-brand"].value,"7");eq(s.catalogQueries.at(-1).get("brandId"),"7");eq(s.catalogQueries.at(-1).get("categoryId"),"14");eq(s.catalogQueries.at(-1).get("page"),"1");
             s.els["pos-product-search-dialog"].close();s.scan.value="123";s.enter();
             eq(s.requests[0].barcode,"123");s.complete(0);await s.flush();eq(s.select.value,"1");
         },
