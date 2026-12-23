@@ -77,7 +77,7 @@ public partial class InventoryController
         var canViewCost=await access.CanViewCostAsync();
         // Scope to the already-authorized print branch. Posted movement is the cost source.
         var lines=await Db.Database.SqlQuery<StockVoucherPrintLine>($"""
-            SELECT m.Id MovementId,p.Barcode,COALESCE(br.Name,N'') Brand,br.ArabicName BrandArabic,
+            SELECT m.Id MovementId,p.Code ItemCode,p.Barcode,COALESCE(br.Name,N'') Brand,br.ArabicName BrandArabic,
                 p.Name PartNumber,p.ArabicName ArabicPartNumber,u.Code Unit,m.Quantity,
                 CASE WHEN {canViewCost}=1 THEN m.CostAmount ELSE CONVERT(decimal(18,3),NULL) END LineCost,p.SellingPrice SalePrice,
                 running.Quantity-m.Quantity BeforeQuantity,running.Quantity AfterQuantity
@@ -100,9 +100,12 @@ public partial class InventoryController
         var lines=await Db.Database.SqlQuery<TransferPrintLine>($"""
             SELECT p.Code ItemCode,p.Barcode,COALESCE(br.Name,N'') Brand,br.ArabicName BrandArabic,
                 p.Name PartNumber,p.ArabicName ArabicPartNumber,u.Code Unit,
-                ABS(m.Quantity) Quantity,CASE WHEN {canViewCost}=1 THEN ABS(m.CostAmount) ELSE CONVERT(decimal(18,3),NULL) END LineCost,p.SellingPrice
+                ABS(m.Quantity) Quantity,CASE WHEN {canViewCost}=1 THEN ABS(m.CostAmount) ELSE CONVERT(decimal(18,3),NULL) END LineCost,p.SellingPrice,
+                running.Quantity-m.Quantity BeforeQuantity,running.Quantity AfterQuantity
             FROM dbo.StockMovements m JOIN dbo.Products p ON p.Id=m.ProductId
             JOIN dbo.Lookups u ON u.Id=m.UnitId LEFT JOIN dbo.Lookups br ON br.Id=p.BrandId
+            OUTER APPLY(SELECT SUM(x.Quantity) Quantity FROM dbo.StockMovements x
+                WHERE x.BranchId=m.BranchId AND x.ProductId=m.ProductId AND x.Id<=m.Id) running
             WHERE m.VoucherId={voucher.Id} AND m.BranchId={voucher.BranchId} AND m.Quantity<0
             """).OrderBy(x=>x.ItemCode).ToListAsync(ct);
         return StockTransferPdf.Render(voucher,lines,company,source,target,printedBy,canViewCost);

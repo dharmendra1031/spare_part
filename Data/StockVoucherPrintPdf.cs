@@ -8,6 +8,7 @@ namespace Garage_spare_parts.Data;
 public sealed class StockVoucherPrintLine
 {
     public long MovementId { get; set; }
+    public string? ItemCode { get; set; }
     public string? Barcode { get; set; }
     public string? Brand { get; set; }
     public string? BrandArabic { get; set; }
@@ -68,7 +69,7 @@ public static class StockVoucherPrintPdf
             decimal? netSale=line.SalePrice is decimal rate?decimal.Round(qty*rate,3,MidpointRounding.AwayFromZero):null;
             if(totalCost.HasValue&&netCost.HasValue)totalCost+=netCost;
             if(saleTotal.HasValue&&netSale.HasValue)saleTotal+=netSale;
-            details.Rows.Add(i+1,line.Barcode??"",Two(line.Brand,line.BrandArabic),Two(line.PartNumber,line.ArabicPartNumber),
+            details.Rows.Add(i+1,line.ItemCode??"",line.Barcode??"",Two(line.Brand,line.BrandArabic),Two(line.PartNumber,line.ArabicPartNumber),
                 line.Unit,qty,(object?)unitCost??DBNull.Value,(object?)line.SalePrice??DBNull.Value,(object?)netCost??DBNull.Value,
                 (object?)netSale??DBNull.Value,Qty(line.BeforeQuantity)+"\n"+Qty(line.AfterQuantity));
         }

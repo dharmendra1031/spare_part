@@ -28,6 +28,8 @@ public sealed class TransferPrintLine
     public string? ArabicPartNumber {get;set;}
     public string Unit {get;set;}="";
     public decimal Quantity {get;set;}
+    public decimal? BeforeQuantity {get;set;}
+    public decimal? AfterQuantity {get;set;}
     public decimal? LineCost {get;set;}
     public decimal SellingPrice {get;set;}
 }

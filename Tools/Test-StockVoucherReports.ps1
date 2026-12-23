@@ -25,11 +25,11 @@ var outDir=args[0];
 var company=new CompanyProfile{Name="Sample Battery Company",ArabicName="شركة بطاريات اختبار",Phone="87654321"};
 var source=new Branch{Code="101",Name="First store",ArabicName="المخزن الأول",Address="Kuwait"};
 var target=new Branch{Code="201",Name="Second store",ArabicName="المخزن الثاني"};
-void Render(string file,StockKind kind,IReadOnlyList<StockVoucherPrintLine> rows,bool cost,bool multi=false,bool references=true)
+void Render(string file,StockKind kind,IReadOnlyList<StockVoucherPrintLine> rows,bool cost,bool multi=false,bool references=true,bool longHeader=false)
 {
     var voucher=new StockVoucherRow{Kind=kind,Number=kind.ToString().ToUpperInvariant()+"-000001",
-        PostedUtc=new DateTime(2026,12,23,8,0,0,DateTimeKind.Utc),UserName="Sample operator",Note="Check condition of returned batteries",
-        ReferenceNumber=references?"REF-771":null,ReferenceDate=references?new DateOnly(2026,12,22):null,ReferenceInvoiceType=references?"Cash":null,
+        PostedUtc=new DateTime(2026,12,23,8,0,0,DateTimeKind.Utc),UserName="Sample operator",Note=longHeader?string.Concat(Enumerable.Repeat("Damage description ",13)).Trim():"Check condition of returned batteries",
+        ReferenceNumber=references?(longHeader?string.Concat(Enumerable.Repeat("REF-123456",10)):"REF-771"):null,ReferenceDate=references?new DateOnly(2026,12,22):null,ReferenceInvoiceType=references?"Cash":null,
         OriginalNumber=kind==StockKind.Reversal?"DMG-000031":null,SourceReference="SRC-123"};
     var bytes=StockVoucherPrintPdf.Render(voucher,rows,company,source,kind==StockKind.Transfer?target:null,"Sample operator",cost);
     if(bytes.Length<100||System.Text.Encoding.ASCII.GetString(bytes,0,4)!="%PDF")throw new Exception("Invalid PDF.");
@@ -47,8 +47,8 @@ foreach(var language in new[]{"en-KW","ar-KW"})
     {
         var qty=kind is StockKind.Out or StockKind.Damage or StockKind.AdjustmentOut or StockKind.Reversal?-1m:1m;
         var rows=new[]{
-            new StockVoucherPrintLine{Barcode="6271101070153",Brand="VARTA",BrandArabic="فارتا",PartNumber="55D23L",ArabicPartNumber="بطارية 55D23L",Unit="PCS",Quantity=qty*2,LineCost=16.750m,SalePrice=12m,BeforeQuantity=8,AfterQuantity=8+qty*2},
-            new StockVoucherPrintLine{Barcode="01200012204",Brand="ACDELCO",BrandArabic="ايه سي ديلكو",PartNumber="N50L",Unit="PCS",Quantity=qty*3,LineCost=35m,SalePrice=15m,BeforeQuantity=10,AfterQuantity=10+qty*3}
+            new StockVoucherPrintLine{ItemCode="ITEM-VARTA",Barcode="6271101070153",Brand="VARTA",BrandArabic="فارتا",PartNumber="55D23L",ArabicPartNumber="بطارية 55D23L",Unit="PCS",Quantity=qty*2,LineCost=16.750m,SalePrice=12m,BeforeQuantity=8,AfterQuantity=8+qty*2},
+            new StockVoucherPrintLine{ItemCode="ITEM-ACDELCO",Barcode="01200012204",Brand="ACDELCO",BrandArabic="ايه سي ديلكو",PartNumber="N50L",Unit="PCS",Quantity=qty*3,LineCost=35m,SalePrice=15m,BeforeQuantity=10,AfterQuantity=10+qty*3}
         };
         foreach(var cost in new[]{true,false})
             Render(language+"-"+kind+(cost?"-cost":"-no-cost"),kind,rows,cost);
@@ -56,7 +56,8 @@ foreach(var language in new[]{"en-KW","ar-KW"})
     var many=Enumerable.Range(1,60).Select(i=>new StockVoucherPrintLine{Barcode=$"B{i:000}",Brand="Sample brand",PartNumber=$"PART-{i:000}",Unit="PCS",Quantity=-2,LineCost=2,SalePrice=2,BeforeQuantity=5,AfterQuantity=3}).ToArray();
     Render(language+"-damage-multi",StockKind.Damage,many,true,true);
     Render(language+"-damage-multi-no-cost",StockKind.Damage,many,false,true);
-    Render(language+"-damage-unknown",StockKind.Damage,new[]{new StockVoucherPrintLine{Barcode="UNKNOWN",PartNumber="OLD-PART",Unit="PCS",Quantity=-1,LineCost=null,SalePrice=null}},true,false,false);
+    Render(language+"-damage-long-header",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="LONG-ITEM",Barcode="1234567890123",PartNumber="LONG-PART",Unit="PCS",Quantity=-1,LineCost=5,SalePrice=8,BeforeQuantity=5,AfterQuantity=4}},true,false,true,true);
+    Render(language+"-damage-unknown",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="LEGACY-ONLY",PartNumber="OLD-PART",Unit="PCS",Quantity=-1,LineCost=null,SalePrice=null}},true,false,false);
 }
 '@ | Set-Content -Path (Join-Path $temp 'Program.cs') -Encoding UTF8
 & dotnet run --project (Join-Path $temp 'StockVoucherRenderTest.csproj') -c Release -- $temp

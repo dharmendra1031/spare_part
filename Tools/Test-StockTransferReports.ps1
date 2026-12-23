@@ -37,8 +37,8 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
 {
     CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
     CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("en-KW");
-    var a=new TransferPrintLine{ItemCode="001",Barcode="6271101070153",Brand="VARTA",BrandArabic="فارتا",PartNumber="55D23L",ArabicPartNumber="بطارية 55D23L",Unit="PCS",Quantity=2m,LineCost=16.750m,SellingPrice=12m};
-    var b=new TransferPrintLine{ItemCode="002",Barcode="01200012204",Brand="ACDELCO",BrandArabic="ايه سي ديلكو",PartNumber="N50L",Unit="PCS",Quantity=3m,LineCost=35m,SellingPrice=15m};
+    var a=new TransferPrintLine{ItemCode="001",Barcode="6271101070153",Brand="VARTA",BrandArabic="فارتا",PartNumber="55D23L",ArabicPartNumber="بطارية 55D23L",Unit="PCS",Quantity=2m,BeforeQuantity=8m,AfterQuantity=6m,LineCost=16.750m,SellingPrice=12m};
+    var b=new TransferPrintLine{ItemCode="002",Barcode="01200012204",Brand="ACDELCO",BrandArabic="ايه سي ديلكو",PartNumber="N50L",Unit="PCS",Quantity=3m,BeforeQuantity=10m,AfterQuantity=7m,LineCost=35m,SellingPrice=15m};
     Render(lang+"-transfer-standard",new[]{a,b});
     Render(lang+"-transfer-no-cost",new[]{a,b},false,false);
     Render(lang+"-transfer-no-cost-multi",Enumerable.Range(1,60).Select(i=>new TransferPrintLine{ItemCode=$"I{i:000}",Brand="Sample Brand",PartNumber=$"PART-{i:000}",Unit="PCS",Quantity=2,LineCost=2,SellingPrice=2}).ToArray(),true,false);
