@@ -9,6 +9,13 @@ on:
       - 'Data/PermissionFilter.cs'
       - 'Models/PurchaseModels.cs'
       - 'Views/Purchase/**'
+      - 'Views/SalesQuotations/**'
+      - 'Views/Shared/_TransactionProductDialog.cshtml'
+      - 'Views/Inventory/Create.cshtml'
+      - 'Controllers/InventoryController.cs'
+      - 'wwwroot/js/stock.js'
+      - 'wwwroot/css/site.css'
+      - 'Tools/Test-StandardStockPopup.py'
       - 'Views/PurchaseBilling/**'
       - 'wwwroot/js/direct-purchase-lookup.js'
       - 'wwwroot/js/direct-purchase-totals.js'
@@ -45,6 +52,8 @@ jobs:
         run: node Tools/Test-DirectPurchaseTotals.cjs
       - name: Purchase barcode regression
         run: node Tools/Test-PurchaseScan.cjs
+      - name: Quotation totals regression
+        run: node Tools/Test-QuotationTotals.cjs
 
   responsive-layout:
     runs-on: windows-latest
@@ -60,3 +69,5 @@ jobs:
         run: python -m pip install playwright
       - name: Direct Purchase responsive layout
         run: python Tools/Test-DirectPurchaseLayout.py
+      - name: Standard stock lookup click and scan guard
+        run: python Tools/Test-StandardStockPopup.py

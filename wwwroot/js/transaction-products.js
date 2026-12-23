@@ -18,7 +18,7 @@
    for(const [key,value] of Object.entries(params))url.searchParams.set(key,String(value));
    if(dialog.dataset.pickerStock==="true" && params.page){
      const store=document.getElementById("DirectStoreId")?.value;
-     if(store){url.searchParams.set("includeStock","true");url.searchParams.set("storeId",store);}
+     url.searchParams.set("includeStock","true");if(store)url.searchParams.set("storeId",store);
    }
    return url;
  }
@@ -86,13 +86,17 @@
       data.items.forEach((item,i)=>{
         const tr=document.createElement("tr");
         const showStock=dialog.dataset.pickerStock==="true";
-        const values=[(p-1)*40+i+1,item.barcode,(dialog.dataset.pickerBrand==="true"||lines.dataset.showBrand==="true")?item.brand:item.code,item.name,item.unit,item.rate];
-        if(showStock)values.push(item.availableStock??"—",item.salePrice??"—");
+        const purchase=lines.dataset.source==="PurchaseProduct";
+        const showCost=dialog.dataset.pickerCost==="true"||purchase;
+        const values=[(p-1)*40+i+1,item.barcode,(dialog.dataset.pickerBrand==="true"||lines.dataset.showBrand==="true")?item.brand:item.code,item.name,item.unit];
+        if(showStock){if(showCost)values.push(purchase?item.rate:item.costPrice??"—");values.push(item.availableStock??"—",item.salePrice??"—");}
+        else values.push(item.rate);
+        const stockIndex=showCost?6:5;
         for(const [j,value] of values.entries()){
           const td=document.createElement("td");
           if(j===3){const button=document.createElement("button");button.type="button";button.className="stock-result-select";button.textContent=value||"";td.append(button);}
           else td.textContent=value??"";
-          if(showStock&&j===6&&item.availableStock!=null&&Number(item.availableStock)<=0){td.className="purchase-out-of-stock";td.textContent=String(value)+" · "+dialog.dataset.outOfStock;}
+          if(showStock&&j===stockIndex&&item.availableStock!=null&&Number(item.availableStock)<=0){td.className="purchase-out-of-stock";td.textContent=String(value)+" · "+dialog.dataset.outOfStock;}
           tr.append(td);
         }
         tr.addEventListener("click",()=>{

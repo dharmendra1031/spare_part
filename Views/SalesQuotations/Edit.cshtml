@@ -14,12 +14,18 @@
 <div class="field"><label asp-for="Note">@UiText.Get("Notes")</label><textarea asp-for="Note" maxlength="500"></textarea></div>
 <div class="field"><label asp-for="Terms">@UiText.Pick("Terms and conditions","الشروط والأحكام")</label><textarea asp-for="Terms" maxlength="500"></textarea></div>
 </div>
-<div class="section-heading"><h2>@UiText.Get("Products")</h2><button type="button" class="button secondary" id="purchase-add">@UiText.Pick("Add row","إضافة سطر")</button></div>
+<div class="section-heading"><h2>@UiText.Get("Products")</h2></div>
     <div class="transaction-item-grid @((taxes.Count>0 || Model.Lines.Any(l=>l.TaxId.HasValue))?"has-item-tax":"")">
         <div class="transaction-item-row transaction-item-head" aria-hidden="true"><span>#</span><span>@UiText.Pick("Barcode / search","الباركود / البحث")</span><span>@UiText.Get("Code")</span><span>@UiText.Get("Product")</span><span>@UiText.Get("Unit")</span><span>@UiText.Pick("Qty","الكمية")</span><span>@UiText.Pick("Rate (KD)","السعر (د.ك)")</span><span>@UiText.Pick("Discount (KD)","الخصم (د.ك)")</span><span class="item-tax-cell">@UiText.Pick("Tax / VAT","الضريبة")</span><span>@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</span><span></span></div>
         <div id="purchase-lines" data-product-grid data-source="QuoteProduct" data-url="@Url.Action("ProductGrid","References")" data-barcode-enabled="@(settings.BarcodeScanning.ToString().ToLowerInvariant())" data-price-url="@Url.Action("Item")"
              data-duplicate="@UiText.Pick("Product already added.","الصنف مضاف بالفعل.")" data-required="@UiText.Pick("Select a product.","اختر صنفاً.")" data-error="@UiText.Pick("Unable to load products. Try again.","تعذر تحميل الأصناف. حاول مرة أخرى.")">
-@for(var i=0;i<Model.Lines.Count;i++){<partial name="_Line" model="new SalesQuotationLineEditor(i.ToString(System.Globalization.CultureInfo.InvariantCulture),Model.Lines[i],taxes,canDiscount)" />}
+@{var selectedLines=Model.Lines.Where(x=>x.ProductId>0).ToList();}
+@for(var i=0;i<selectedLines.Count;i++){<partial name="_Line" model="new SalesQuotationLineEditor(i.ToString(System.Globalization.CultureInfo.InvariantCulture),selectedLines[i],taxes,canDiscount)" />}
+        </div>
+        <div class="transaction-item-row" id="purchase-entry" data-retry="@UiText.Pick("Retry","إعادة المحاولة")" data-dismiss="@UiText.Pick("Skip scan","تخطي المسح")" data-pending="@UiText.Pick("Wait for barcode scans to finish.","انتظر حتى يكتمل مسح الباركود.")" data-limit="@UiText.Pick("Maximum 100 products per document.","الحد الأقصى 100 صنف لكل مستند.")">
+            <span data-entry-seq>@(Model.Lines.Count(x=>x.ProductId>0)+1)</span>
+            <div class="item-picker"><input type="text" data-entry-barcode data-enter-native maxlength="150" autocomplete="off" aria-label="@UiText.Pick("Add product by barcode or search","إضافة صنف بالباركود أو البحث")" placeholder="@UiText.Pick("Barcode / search","الباركود / البحث")"><button type="button" class="button secondary" data-entry-search aria-label="@UiText.Get("Search")" title="@UiText.Get("Search")"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button></div>
+            <span></span><span></span><span></span><span></span><span></span><span></span><span class="item-tax-cell"></span><span></span><span></span>
         </div>
     </div>
 <template id="purchase-template"><partial name="_Line" model='new SalesQuotationLineEditor("__index__",new SalesQuotationLineInput(),taxes,canDiscount)' /></template>
@@ -34,5 +40,6 @@
 <p class="validation" data-product-grid-error role="alert" hidden></p>
 <div class="form-actions"><button class="button primary" type="submit">@UiText.Pick("Save draft","حفظ مسودة")</button><a class="button secondary" asp-action="Index">@UiText.Get("Cancel")</a></div>
 </form>
+@{ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;}
 <partial name="_TransactionProductDialog" model="false" />
 @section Scripts {<script src="~/js/purchase.js" asp-append-version="true" defer></script><script src="~/js/sales-quotation.js" asp-append-version="true" defer></script><script src="~/js/transaction-products.js" asp-append-version="true" defer></script>}

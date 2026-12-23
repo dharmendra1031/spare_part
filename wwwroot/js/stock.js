@@ -14,6 +14,8 @@
     const branch = destination.querySelector("select");
     let index = lines.children.length;
     const inbound=()=>['1','2','4'].includes(kind.value);
+    const checkOutgoingStock=()=>!inbound()&&form.dataset.negativeStock!=="true";
+    const unavailable=item=>item.currentQuantity!=null&&Number(item.currentQuantity)<=0;
     const adjustment=()=>['4','5'].includes(kind.value);
     const priceVisible=()=>['1','2'].includes(kind.value);
     const priceEditable=()=>kind.value==="1"&&form.dataset.canPrice==="true";
@@ -166,6 +168,7 @@
             if(response.status===404 && fromScan && dialog){openProductSearch(scanned);return;}
             if(!response.ok)throw Error("lookup");
             const item=await response.json(),id=String(item.id);
+            if(checkOutgoingStock()&&unavailable(item)){showError(form.dataset.outOfStock);return;}
             if(!/^\d+$/.test(id)||Number(id)<=0||typeof item.text!=="string")throw Error("lookup");
             const cost=item.unitCost==null?null:milli(item.unitCost);if(cost!==null&&cost>max)throw Error("range");
             let row=[...lines.children].find(r=>fields(r).product?.value===id);
@@ -225,10 +228,15 @@
             searchPage=page;searchHasMore=result.hasMore===true;searchPageLabel.textContent=String(page);
             result.items.forEach((item,i)=>{
                 const row=document.createElement("tr");row.dataset.productId=String(item.id);
-                for(const [j,value] of [(page-1)*40+i+1,item.barcode,item.code,item.name,item.unit,item.unitCost,item.salePrice].entries()){
+                const values=[(page-1)*40+i+1,item.barcode,item.brand||item.code,item.name,item.unit];
+                const showCost=form.dataset.showPickerCost==="true";if(showCost)values.push(item.unitCost??"—");values.push(item.currentQuantity??"—",item.salePrice??"—");
+                const out=unavailable(item),blocked=out&&checkOutgoingStock();
+                if(blocked){row.dataset.stockBlocked="true";row.setAttribute("aria-disabled","true");}
+                for(const [j,value] of values.entries()){
                     const td=document.createElement("td");
-                    if(j===3){const b=document.createElement("button");b.type="button";b.className="stock-result-select";b.textContent=value??"";td.append(b);}
+                    if(j===3){const b=document.createElement("button");b.type="button";b.className="stock-result-select";b.textContent=value??"";b.disabled=blocked;td.append(b);}
                     else td.textContent=value??"";
+                    if(j===(showCost?6:5)&&out){td.className="purchase-out-of-stock";td.textContent=String(value)+" · "+form.dataset.outOfStock;}
                     row.append(td);
                 }
                 searchResults.append(row);
@@ -249,7 +257,7 @@
         searchQuery.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();loadProducts(1);}});
         searchPrev.addEventListener("click",()=>{if(searchPage>1)loadProducts(searchPage-1);});
         searchNext.addEventListener("click",()=>{if(searchHasMore)loadProducts(searchPage+1);});
-        searchResults.addEventListener("click",e=>{const row=e.target.closest("[data-product-id]");if(row&&!adding){dialog.close();addProduct({id:row.dataset.productId});}});
+        searchResults.addEventListener("click",e=>{const row=e.target.closest("[data-product-id]");if(row&&!adding){if(row.dataset.stockBlocked==="true"){searchMessage(form.dataset.outOfStock);return;}dialog.close();addProduct({id:row.dataset.productId});}});
         dialog.addEventListener("close",()=>{clearTimeout(searchTimer);searchRequest?.abort();++searchVersion;if(scan&&!scan.disabled&&document.activeElement===document.body)scan.focus();});
     }
     lines.addEventListener("click", event => {

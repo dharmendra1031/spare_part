@@ -93,7 +93,7 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
     <div class="form-actions"><button class="button primary" type="submit" data-busy-text="@UiText.Pick("Saving…","جارٍ الحفظ…")">@(direct?UiText.Pick("Save purchase","حفظ الشراء"):UiText.Pick("Save draft","حفظ مسودة"))</button><a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Get("Cancel")</a></div>
     </div>
 </form>
-@{ViewData["OrderPickerBrand"]=modern;ViewData["PurchasePickerStock"]=modern;}
+@{ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;}
 <partial name="_TransactionProductDialog" model="true" />
 @if(modern){
 <dialog id="direct-lookup-dialog" class="stock-product-dialog" aria-labelledby="direct-lookup-title"

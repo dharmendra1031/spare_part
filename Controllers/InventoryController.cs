@@ -60,7 +60,9 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
     private async Task<IActionResult> StockEditor(StockInput input,CancellationToken ct)
     {
         if(input.Kind==StockKind.Transfer)return await TransferEditor(input,ct);
-        ViewData["BarcodeEnabled"]=(await access.SettingsAsync())!.BarcodeScanning;
+        var settings=(await access.SettingsAsync())!;
+        ViewData["BarcodeEnabled"]=settings.BarcodeScanning;
+        ViewData["NegativeStock"]=settings.NegativeStock;
         ViewData["CanEditSellingPrice"]=await access.CanAsync("Products","Edit");
         var ids=input.Lines.Select(x=>x.ProductId).Distinct().ToArray();
         var arabic=UiText.Arabic;
@@ -84,22 +86,29 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         var canViewCost=await access.CanViewCostAsync();
         var rows=await (from p in db.Products.AsNoTracking()
             join u in db.Lookups.AsNoTracking() on p.UnitId equals u.Id
+            join b in db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Brand) on p.BrandId equals (int?)b.Id into brands
+            from brand in brands.DefaultIfEmpty()
             where p.Active && (q=="" || p.Code.StartsWith(q) || p.Name.Contains(q) ||
                 (p.ArabicName!=null && p.ArabicName.Contains(q)) ||
                 (p.Barcode!=null && p.Barcode.StartsWith(q)) ||
                 (p.OemNumber!=null && p.OemNumber.StartsWith(q)) ||
-                (p.AlternateNumber!=null && p.AlternateNumber.StartsWith(q)))
+                (p.AlternateNumber!=null && p.AlternateNumber.StartsWith(q)) || (brand!=null && (brand.Name.Contains(q)||(brand.ArabicName!=null&&brand.ArabicName.Contains(q)))))
             orderby p.Code,p.Id
-            select new StockProductOption {Id=p.Id,Code=p.Code,Barcode=p.Barcode??"",
+            select new {Id=p.Id,Code=p.Code,Barcode=p.Barcode??"",Brand=brand==null?"":arabic&&brand.ArabicName!=null&&brand.ArabicName!=""?brand.ArabicName:brand.Name,
                 Name=arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name,
                 Unit=u.Code,PurchasePrice=canViewCost?p.PurchasePrice:0m,SellingPrice=p.SellingPrice})
             .Skip((page-1)*size).Take(size+1).ToListAsync(ct);
+        var ids=rows.Take(size).Select(x=>x.Id).ToArray();
+        var balances=ids.Length==0?new Dictionary<int,decimal>():await db.Database.SqlQuery<StockPickerBalance>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={BranchId}")
+            .Where(x=>ids.Contains(x.ProductId)).ToDictionaryAsync(x=>x.ProductId,x=>x.Quantity,ct);
         var culture=System.Globalization.CultureInfo.InvariantCulture;
         return Json(new {hasMore=rows.Count>size,items=rows.Take(size).Select(x=>new {
-            x.Id,x.Code,x.Barcode,x.Name,x.Unit,
+            x.Id,x.Code,x.Barcode,x.Brand,x.Name,x.Unit,currentQuantity=balances.GetValueOrDefault(x.Id).ToString("0.000",culture),
             unitCost=canViewCost?x.PurchasePrice.ToString("0.000",culture):null,
             salePrice=x.SellingPrice.ToString("0.000",culture)})});
     }
+
+    private sealed class StockPickerBalance {public int ProductId {get;set;} public decimal Quantity {get;set;}}
 
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
     public async Task<IActionResult> ItemCost(int? id,string? barcode,CancellationToken ct,StockKind? kind=null)

@@ -22,7 +22,11 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
         if(settings?.SpareParts!=true) return NotFound();
         if(exactBarcode && settings.BarcodeScanning!=true) return Forbid();
         var purchase=source=="PurchaseProduct";
-        if(includeStock && (!purchase || !storeId.HasValue || storeId.Value<=0 || !await access.CanUseBranchAsync(storeId.Value)))return Forbid();
+        var activeBranch=includeStock?HttpContext.Session.GetInt32("BranchId"):null;
+        var stockBranch=storeId??activeBranch;
+        if(includeStock && (!stockBranch.HasValue || stockBranch.Value<=0 || (!purchase && stockBranch!=activeBranch) || !await access.CanUseBranchAsync(stockBranch.Value)))return Forbid();
+        var quoteCost=includeStock && !purchase && await access.CanViewCostAsync();
+
         var arabic=UiText.Arabic;
         const int size=40;
         var rows=await (from p in db.Products.AsNoTracking()
@@ -36,20 +40,20 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
                 (p.ArabicName!=null && p.ArabicName.Contains(q)) ||
                 (p.Barcode!=null && p.Barcode.StartsWith(q)) ||
                 (p.OemNumber!=null && p.OemNumber.StartsWith(q)) ||
-                (p.AlternateNumber!=null && p.AlternateNumber.StartsWith(q)) || (purchase && brand!=null && (brand.Name.Contains(q)||(brand.ArabicName!=null&&brand.ArabicName.Contains(q)))))
+                (p.AlternateNumber!=null && p.AlternateNumber.StartsWith(q)) || (brand!=null && (brand.Name.Contains(q)||(brand.ArabicName!=null&&brand.ArabicName.Contains(q)))))
             orderby p.Code,p.Id
             select new {p.Id,p.Code,p.Barcode,Name=arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name,
-                Brand=brand==null?"":arabic&&brand.ArabicName!=null&&brand.ArabicName!=""?brand.ArabicName:brand.Name,Unit=purchase?u.Name:u.Code,Rate=purchase?p.PurchasePrice:p.SellingPrice,p.SellingPrice})
+                Brand=brand==null?"":arabic&&brand.ArabicName!=null&&brand.ArabicName!=""?brand.ArabicName:brand.Name,Unit=purchase?u.Name:u.Code,Rate=purchase?p.PurchasePrice:p.SellingPrice,p.SellingPrice,Cost=quoteCost?(decimal?)p.PurchasePrice:null})
             .Skip((page-1)*size).Take(size+1).ToListAsync(ct);
         var balances=new Dictionary<int,decimal>();
-        if(includeStock){
+        if(includeStock && settings.Inventory){
             var ids=rows.Take(size).Select(x=>x.Id).ToArray();
-            if(ids.Length>0)balances=await db.Database.SqlQuery<PurchasePickerBalance>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={storeId!.Value}")
+            if(ids.Length>0)balances=await db.Database.SqlQuery<PurchasePickerBalance>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={stockBranch!.Value}")
                 .Where(x=>ids.Contains(x.ProductId)).ToDictionaryAsync(x=>x.ProductId,x=>x.Quantity,ct);
         }
         var culture=System.Globalization.CultureInfo.InvariantCulture;
         return Json(new {hasMore=rows.Count>size,items=rows.Take(size).Select(x=>new {
-            x.Id,x.Code,x.Barcode,x.Name,x.Brand,x.Unit,rate=x.Rate.ToString("0.000",culture),salePrice=x.SellingPrice.ToString("0.000",culture),availableStock=includeStock?balances.GetValueOrDefault(x.Id).ToString("0.000",culture):null})});
+            x.Id,x.Code,x.Barcode,x.Name,x.Brand,x.Unit,rate=x.Rate.ToString("0.000",culture),salePrice=x.SellingPrice.ToString("0.000",culture),costPrice=x.Cost?.ToString("0.000",culture),availableStock=includeStock&&settings.Inventory?balances.GetValueOrDefault(x.Id).ToString("0.000",culture):null})});
     }
 
     private sealed class PurchasePickerBalance { public int ProductId {get;set;} public decimal Quantity {get;set;} }

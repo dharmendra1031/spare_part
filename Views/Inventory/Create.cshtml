@@ -1,4 +1,5 @@
 @model StockInput
+@inject Garage_spare_parts.Data.AccessControl StockAccess
 @{ViewData["Title"]=UiText.Pick("New","جديد")+" — "+StockText.Name(Model.Kind);
     var products=(Dictionary<int,StockProductOption>)ViewData["StockProducts"]!;
     var barcodeEnabled=ViewData["BarcodeEnabled"] is true;
@@ -7,10 +8,11 @@
     var priceVisible=Model.Kind is StockKind.Opening or StockKind.In;
     var canPrice=ViewData["CanEditSellingPrice"] is true;
     var priceEdit=canPrice && Model.Kind==StockKind.Opening;
+    var canViewCost=await StockAccess.CanViewCostAsync();
 }
 <div class="page-heading"><h1>@ViewData["Title"]</h1><partial name="_Navigation" /></div>
 <form asp-action="Create" method="post" class="form-panel @(adjustment?"stock-adjustment-form":"")" data-enter-next id="stock-form" data-can-price="@canPrice.ToString().ToLowerInvariant()" data-cost-url="@Url.Action("ItemCost","Inventory")" data-product-url="@Url.Action("ProductSearch","Inventory")" data-barcode-enabled="@barcodeEnabled.ToString().ToLowerInvariant()"
-      data-item-error="@UiText.Pick("Product not found. Check the barcode or search again.","الصنف غير موجود. تحقق من الباركود أو أعد البحث.")"
+      data-negative-stock="@((ViewData["NegativeStock"] is true).ToString().ToLowerInvariant())" data-out-of-stock="@UiText.Pick("Out of stock","نفد المخزون")" data-stock-insufficient="@UiText.Pick("Insufficient available stock.","المخزون المتاح غير كافٍ")" data-show-picker-cost="@canViewCost.ToString().ToLowerInvariant()" data-item-error="@UiText.Pick("Product not found. Check the barcode or search again.","الصنف غير موجود. تحقق من الباركود أو أعد البحث.")"
       data-opening-exists="@UiText.Pick("Stock history exists. Use Stock In.","توجد حركة مخزون سابقة. استخدم إدخال المخزون.")"
       data-duplicate="@UiText.Pick("Product already added.","الصنف مضاف بالفعل.")"
       data-opening-switch="@UiText.Pick("Remove the products before switching to Opening stock.","أزل الأصناف قبل التبديل إلى الرصيد الافتتاحي.")"
@@ -90,9 +92,9 @@
         data-loading="@UiText.Pick("Loading…","جار التحميل…")"
         data-error="@UiText.Pick("Unable to load products. Try again.","تعذر تحميل الأصناف. حاول مرة أخرى.")">
     <div class="stock-dialog-heading"><h2 id="stock-product-title">@UiText.Pick("Select product","اختر صنفاً")</h2><button type="button" id="stock-search-close" class="button secondary" aria-label="@UiText.Get("Close")">×</button></div>
-    <div class="stock-dialog-search"><input id="stock-search-query" type="search" maxlength="150" autocomplete="off" aria-label="@UiText.Get("Search")" placeholder="@UiText.Pick("Part Number, code, barcode or OEM","رقم القطعة أو الرمز أو الباركود أو رقم المصنع")"><button type="button" id="stock-search-go" class="button primary">@UiText.Get("Search")</button></div>
+    <div class="stock-dialog-search"><input id="stock-search-query" type="search" maxlength="150" autocomplete="off" aria-label="@UiText.Get("Search")" placeholder="@UiText.Pick("Brand, Part Number, code, barcode or OEM","رقم القطعة أو الرمز أو الباركود أو رقم المصنع")"><button type="button" id="stock-search-go" class="button primary">@UiText.Get("Search")</button></div>
     <p id="stock-search-status" role="status" aria-live="polite" hidden></p>
-    <div class="table-scroll stock-dialog-results"><table class="data-table"><thead><tr><th>#</th><th>@UiText.Get("Barcode")</th><th>@UiText.Get("Code")</th><th>@UiText.Get("Product")</th><th>@UiText.Get("Unit")</th><th>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</th><th>@UiText.Pick("Sale price (KD)","سعر البيع (د.ك)")</th></tr></thead><tbody id="stock-search-results"></tbody></table></div>
+    <div class="table-scroll stock-dialog-results"><table class="data-table"><thead><tr><th>#</th><th>@UiText.Get("Barcode")</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part Number","رقم القطعة")</th><th>@UiText.Get("Unit")</th>@if(canViewCost){<th>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</th>}<th>@UiText.Pick("Available Stock","المخزون المتاح")</th><th>@UiText.Pick("Sale price (KD)","سعر البيع (د.ك)")</th></tr></thead><tbody id="stock-search-results"></tbody></table></div>
     <div class="pager"><button type="button" id="stock-search-prev" class="button secondary" disabled>@UiText.Pick("Previous","السابق")</button><span id="stock-search-page">1</span><button type="button" id="stock-search-next" class="button secondary" disabled>@UiText.Pick("Next","التالي")</button></div>
 </dialog>
 @section Scripts { <script src="~/js/stock.js" asp-append-version="true" defer></script> }
