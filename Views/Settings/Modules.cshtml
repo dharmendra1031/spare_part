@@ -22,7 +22,6 @@
                 <label class="setting-row"><span>@UiText.Get("Customer")</span><input asp-for="Customer" type="checkbox"></label>
                 <label class="setting-row"><span>@UiText.Get("Accounting")</span><input asp-for="Accounting" type="checkbox"></label>
                 <label class="setting-row"><span>@UiText.Get("Reports")</span><input asp-for="Reports" type="checkbox"></label>
-                <label class="setting-row"><span>@UiText.Get("WhatsApp / SMS")</span><input asp-for="Notifications" type="checkbox"></label>
             </div>
         </section>
         <section class="module-panel module-parts" data-module-group="parts">
@@ -40,4 +39,3 @@
     <script src="~/js/module-settings.js" asp-append-version="true" defer></script>
 }
 
-@if((await Access.SettingsAsync())?.Notifications==true && await Access.IsAdminAsync()){<div class="form-actions"><a class="button secondary" asp-controller="Notifications" asp-action="Index">@UiText.Pick("Notification channels and queue","قنوات الإشعارات وقائمة الإرسال")</a></div>}

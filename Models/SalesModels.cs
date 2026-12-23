@@ -140,13 +140,6 @@ public class SalePaymentRow
     public decimal? ChangeAmount { get; set; }
 }
 public record SaleDetail(SaleInvoiceRow Invoice,IReadOnlyList<SaleLineRow> Lines,IReadOnlyList<SalePaymentRow> Payments);
-public sealed class PosDraftRow
-{
-    public int Id { get; set; }
-    public string Payload { get; set; } = "";
-    public byte[] RowVersion { get; set; } = [];
-    public DateTime UpdatedUtc { get; set; }
-}
 public record SaleHistory(string Search,int Page,bool HasNext,IReadOnlyList<SaleInvoiceRow> Rows,int? CustomerId);
 
 public class SaleReceiptInput

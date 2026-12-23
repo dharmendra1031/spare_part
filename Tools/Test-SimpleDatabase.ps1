@@ -65,7 +65,8 @@ if(migrationChain.Length<106 || migrationChain.Distinct().Count()!=migrationChai
    !migrationChain.Contains("20261218090000_UserCivilId") ||
    !migrationChain.Contains("20261223090000_IndependentDocumentSeries") ||
    !migrationChain.Contains("20261223110000_FixedRetailMode") ||
-   !migrationChain.Contains("20261223120000_RetireLegacyWorkshop"))
+   !migrationChain.Contains("20261223120000_RetireLegacyWorkshop") ||
+   !migrationChain.Contains("20261223130000_RetireOptionalRetail"))
     throw new Exception("Unexpected migration chain.");
 var matrixEntity=db.Model.FindEntityType(typeof(RolePermissionRow))!;
 if(matrixEntity.GetTableName()!="RolePermissions" || matrixEntity.FindPrimaryKey()!.Properties.Select(x=>x.Name).SequenceEqual(new[]{"RoleId","ModuleId"})!=true ||
@@ -499,19 +500,6 @@ foreach(var marker in new[]{"CK_JobServiceChecks_Structured","RequireStructuredC
 var notifySql=db.GetService<IMigrator>().GenerateScript("20261210018000_StructuredServiceChecks","20261210019000_NotificationQueue",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"NotificationConsents","UX_NotificationQueue_Event","CREATE OR ALTER VIEW dbo.NotificationRecipients","CREATE OR ALTER PROCEDURE dbo.EnqueueNotifications","CREATE OR ALTER PROCEDURE dbo.ClaimNotification","CREATE OR ALTER PROCEDURE dbo.FinishNotification","e.EventUtc>=e.EnabledUtc"})
  if(!notifySql.Contains(marker,StringComparison.Ordinal))throw new Exception("Notification contract missing "+marker);
-if(NotificationGateway.Recipient(1,"12345678")!="+96512345678"||NotificationGateway.Recipient(2,"123")!=null||NotificationGateway.Recipient(3,"bad email")!=null)
- throw new Exception("Notification recipient validation failed.");
-var notifyKey=Guid.Parse("a0154b62-4b9d-4a7a-845c-f645b2a974ff");
-var notifyRow=new NotificationDelivery{Channel=1,Kind=4,Arabic=true,Recipient="12345678",Reference="JOB-TEST",RequestKey=notifyKey};
-var fakeOptions=new NotificationGatewayOptions(new Uri("https://example.invalid/notifications"),"offline-test-token");
-foreach(var c in new[]{(Code:200,Reference:"test-ref",Expected:2),(Code:429,Reference:"",Expected:0),(Code:400,Reference:"",Expected:3),(Code:200,Reference:"",Expected:3),(Code:503,Reference:"",Expected:0)})
-{
- using var handler=new OfflineNotificationHandler(c.Code,c.Reference,notifyKey);
- using var client=new System.Net.Http.HttpClient(handler);
- var result=NotificationGateway.SendAsync(client,fakeOptions,notifyRow,CancellationToken.None).GetAwaiter().GetResult();
- if(result.Status!=c.Expected||!handler.Checked||(c.Expected==2&&result.ProviderReference!="test-ref"))
-    throw new Exception("Notification mock gateway contract failed.");
-}
 var mobileChargesSql=db.GetService<IMigrator>().GenerateScript("20261210019000_NotificationQueue","20261210020000_MobileChargeClassification",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.MobileServiceChargeTypes","CREATE TABLE dbo.JobMobileChargeTypes","CREATE OR ALTER TRIGGER dbo.CaptureMobileChargeType","COALESCE(t.ChargeType,0)"})
  if(!mobileChargesSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Mobile charge contract missing "+marker);
@@ -532,30 +520,7 @@ foreach(var marker in new[]{"CREATE TABLE dbo.JobRequestedServices","ComplaintRe
 var receiptSql=db.GetService<IMigrator>().GenerateScript("20261210022000_JobIntakePlanning","20261210023000_NotificationDeliveryReceipts",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"DeliveryStatus int NULL","CK_NotificationQueue_DeliveryStatus","IX_NotificationQueue_DeliveryPoll"})
  if(!receiptSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Notification receipt contract missing "+marker);
-if(NotificationGateway.ParseDeliveryStatus("delivered")!=1||NotificationGateway.ParseDeliveryStatus("undeliverable")!=2||NotificationGateway.ParseDeliveryStatus("pending")!=0||NotificationGateway.ParseDeliveryStatus("accepted")!=null)
- throw new Exception("Provider acceptance must not be interpreted as delivery.");
-Console.WriteLine("PASS: 83 migrations including numeric master codes, company logo paths, job intake, notification delivery receipts and previous contracts; no SQL connection or external messaging.");
-
-sealed class OfflineNotificationHandler(int code,string reference,Guid key):System.Net.Http.HttpMessageHandler
-{
- public bool Checked{get;private set;}
- protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken ct)
- {
-  if(request.Method!=System.Net.Http.HttpMethod.Post||request.RequestUri?.Host!="example.invalid"||
-   request.Headers.Authorization?.Scheme!="Bearer"||request.Headers.Authorization?.Parameter!="offline-test-token"||
-   !request.Headers.TryGetValues("Idempotency-Key",out var keys)||keys.Single()!=key.ToString("D"))
-   throw new Exception("Notification mock request headers.");
-  using var doc=System.Text.Json.JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
-  var root=doc.RootElement;
-  if(root.GetProperty("recipient").GetString()!="+96512345678"||root.GetProperty("templateKey").GetString()!="garage-event-4"||
-   root.GetProperty("language").GetString()!="ar"||root.GetProperty("reference").GetString()!="JOB-TEST")
-   throw new Exception("Notification mock request body.");
-  Checked=true;
-  var response=new System.Net.Http.HttpResponseMessage((System.Net.HttpStatusCode)code);
-  if(reference.Length>0)response.Headers.Add("X-Message-Id",reference);
-  return response;
- }
-}
+Console.WriteLine("PASS: historical migration and active retail contracts; no SQL connection or external messaging.");
 
 sealed class OfflineRoleManager(IServiceProvider services) : UserManager<AppUser>(
     services.GetRequiredService<IUserStore<AppUser>>(),

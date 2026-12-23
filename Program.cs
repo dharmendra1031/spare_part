@@ -27,9 +27,6 @@ builder.Services.AddSession(options =>
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
 builder.Services.AddScoped<AccessControl>();
-builder.Services.AddHttpClient("NotificationGateway",client=>client.Timeout=TimeSpan.FromSeconds(15))
-    .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false});
-builder.Services.AddHostedService<NotificationWorker>();
 builder.Services.AddScoped<StockPosting>();
 builder.Services.AddScoped<PurchasePosting>();
 builder.Services.AddScoped<Branding>();

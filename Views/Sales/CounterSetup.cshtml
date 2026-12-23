@@ -2,7 +2,6 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{
     ViewData["Title"]=UiText.Pick("Choose your billing counter","اختر نقطة البيع");
-    var draftId=ViewData["DraftId"] as int?;
 }
 <h1>@ViewData["Title"]</h1>
 @if(ViewData["WalkInAllowed"] is bool walkIn)
@@ -23,7 +22,6 @@ else
 {
     <form asp-action="CounterSetup" method="post" class="form-panel" data-enter-next>
         <p>@UiText.Pick("Choose once for this session. The sales screen will use this counter.","اختر مرة واحدة لهذه الجلسة. ستستخدم شاشة المبيعات نقطة البيع هذه.")</p>
-        <input type="hidden" name="draftId" value="@draftId">
         <div class="field">
             <label for="counter-setup-id">@UiText.Pick("Billing counter","نقطة البيع")</label>
             <select id="counter-setup-id" name="terminalId" required>

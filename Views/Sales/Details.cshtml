@@ -3,10 +3,6 @@
 @{ViewData["Title"]=Model.Invoice.Number;}
 <div class="page-heading"><h1>@UiText.Pick("Sales invoice","فاتورة مبيعات") @Model.Invoice.Number</h1><div class="form-actions"><a class="button secondary" asp-action="Index">@UiText.Pick("History","السجل")</a>@if((await Access.SettingsAsync())!.SpareParts && await Access.CanAsync("Sales","Add") && await Access.CanAsync("Sales","Post")){<a class="button primary" asp-action="Create">@UiText.Pick("New invoice","فاتورة جديدة")</a>}</div></div>
 @if(TempData["SalesError"] is string error){<p class="validation" role="alert">@error</p>}
-@if(!Model.Invoice.JobCardId.HasValue && (await Access.SettingsAsync())!.SpareParts)
-{
-<div class="form-actions"><a class="button secondary" asp-controller="Delivery" asp-action="Details" asp-route-id="@Model.Invoice.Id">@UiText.Pick("Delivery confirmation / history","تأكيد / سجل التسليم")</a></div>
-}
 @if(!Model.Invoice.JobCardId.HasValue && (await Access.SettingsAsync()) is {SpareParts:true,Sales:true}){<div class="form-actions"><a class="button secondary" asp-controller="BatteryCores" asp-action="Retail" asp-route-invoiceId="@Model.Invoice.Id">@UiText.Pick("Old battery receipt / custody","استلام وحيازة البطارية القديمة")</a></div>}
 @if((await Access.SettingsAsync()) is {SpareParts:true,Warranty:true}){<div class="form-actions"><a class="button secondary" asp-controller="PartWarranty" asp-action="Index" asp-route-invoiceId="@Model.Invoice.Id">@UiText.Pick("Part warranty","ضمان القطع")</a></div>}
 <section class="form-panel">

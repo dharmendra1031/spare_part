@@ -7,6 +7,8 @@ on:
       - 'Database/34_LegacyCleanupPreflight.sql'
       - 'Database/35_RetireLegacyWorkshop.sql'
       - 'Database/37_OptionalRetailPreflight.sql'
+      - 'Database/38_RetireOptionalRetail.sql'
+      - 'Migrations/20261223130000_RetireOptionalRetail.cs'
       - 'Migrations/20261223120000_RetireLegacyWorkshop.cs'
       - 'Data/AppDbContext.cs'
       - 'Data/DatabaseInitialization.cs'

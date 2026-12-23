@@ -22,10 +22,10 @@
 {
     <p class="notice" role="status">
         @(Model.Terminals.Count==0?UiText.Pick("An active counter is needed to start billing.","يلزم وجود نقطة بيع نشطة لبدء الفوترة."):UiText.Pick("Choose your counter once before billing.","اختر نقطة البيع مرة واحدة قبل الفوترة."))
-        <a asp-action="CounterSetup" asp-route-draftId="@input.DraftId">@UiText.Pick("Counter setup","إعداد نقطة البيع")</a>
+        <a asp-action="CounterSetup">@UiText.Pick("Counter setup","إعداد نقطة البيع")</a>
     </p>
 }
-<form asp-action="Create" asp-route-mode="@mode" method="post" class="form-panel transaction-workspace @(simpleCounter ? "pos-simple-counter" : "")" data-enter-next id="sales-form" data-counter-ready="@counterReady.ToString().ToLowerInvariant()" data-default-cash="@(simpleCounter && !input.DraftId.HasValue && Context.Request.Method == "GET" ? "true" : "false")" data-item-url="@Url.Action("Item")"
+<form asp-action="Create" asp-route-mode="@mode" method="post" class="form-panel transaction-workspace @(simpleCounter ? "pos-simple-counter" : "")" data-enter-next id="sales-form" data-counter-ready="@counterReady.ToString().ToLowerInvariant()" data-default-cash="@(simpleCounter && Context.Request.Method == "GET" ? "true" : "false")" data-item-url="@Url.Action("Item")"
     data-save-error="@(input.CorrectsInvoiceId.HasValue?UiText.Pick("Unable to confirm correction. Check sales history and reconcile actual funds before retrying. Do not refund twice.","تعذر تأكيد التصحيح. تحقق من سجل المبيعات وطابق المبالغ الفعلية قبل المحاولة. لا ترد المبلغ مرتين."):UiText.Pick("Unable to confirm invoice posting. Check sales history before retrying; your cart is retained.","تعذر تأكيد ترحيل الفاتورة. راجع سجل المبيعات قبل إعادة المحاولة؛ تم الاحتفاظ بالسلة."))"
     data-error="@UiText.Pick("Item unavailable or invalid amounts. Check the invoice.","الصنف غير متاح أو المبالغ غير صالحة. تحقق من الفاتورة.")"
     data-pos-mode="@mode" data-barcode-not-found="@UiText.Pick("Barcode not found. Check the barcode and try again.","الباركود غير موجود. تحقق منه وحاول مرة أخرى.")"
@@ -40,7 +40,7 @@
     data-available="@UiText.Pick("Available","المتاح")"
     data-out-of-stock="@UiText.Pick("Out of stock","نفد المخزون")"
     data-zero-total="@UiText.Pick("Amount due must be above zero. Check discount and exchange.","يجب أن يكون الإجمالي أكبر من صفر. راجع الخصم والاستبدال.")"
-    data-draft-error="@UiText.Pick("Could not load all items. Reopen the draft or check the missing items.","تعذر تحميل كل الأصناف. أعد فتح المسودة أو تحقق من الأصناف الناقصة.")"
+    data-draft-error="@UiText.Pick("Could not load all items. Check the missing items.","تعذر تحميل كل الأصناف. أعد فتح المسودة أو تحقق من الأصناف الناقصة.")"
     data-scan-busy="@UiText.Pick("Wait for items to finish loading.","انتظر اكتمال تحميل الأصناف.")"
     data-invalid="@UiText.Pick("Check duplicate items, quantities, discount, payment totals and credit/split settings.","تحقق من تكرار الأصناف والكميات والخصم ومبالغ الدفع وإعدادات الآجل والتجزئة.")"
     data-whole-qty="@UiText.Pick("Enter a whole quantity for PCS items.","أدخل كمية صحيحة للأصناف بالقطعة.")"
@@ -52,11 +52,6 @@
     data-require-customer="@Model.RequireCustomer.ToString().ToLowerInvariant()" data-credit="@Model.Settings.CreditSales.ToString().ToLowerInvariant()" data-split="@Model.Settings.SplitPayment.ToString().ToLowerInvariant()">
     <div asp-validation-summary="All" class="validation"></div>
     <input type="hidden" name="Token" value="@input.Token">
-    @if(simpleCounter)
-    {
-        <input type="hidden" name="DraftId" value="@input.DraftId">
-        <input type="hidden" name="DraftVersion" value="@input.DraftVersion">
-    }
     @if(input.CorrectsInvoiceId.HasValue){
         <div class="notice pos-correction-banner">
             <strong>@UiText.Pick("Edit invoice — replacement with audited reversal","تصحيح الفاتورة — استبدال بعكس مدقق") @ViewData["CorrectionNumber"]</strong>
@@ -147,18 +142,6 @@
             <button type="button" class="button secondary" id="saved-battery-open">@UiText.Pick("Old battery · last invoice","بطارية قديمة · الفاتورة السابقة")</button>
         }
         @if(canViewSales && !simpleCounter){<div class="pos-previous"><a class="button secondary" asp-action="Index" target="_blank" rel="noopener">@UiText.Pick("Sales history","سجل المبيعات")</a></div>}
-        @if(simpleCounter && ViewData["CounterDrafts"] is IReadOnlyList<PosDraftRow> drafts && drafts.Count>0)
-        {
-            <details class="pos-draft-list">
-                <summary>@UiText.Pick("Unposted drafts","المسودات غير المرحلة") (@drafts.Count)</summary>
-                <ul>
-                    @foreach(var draft in drafts)
-                    {
-                        <li><a asp-action="Create" asp-route-draftId="@draft.Id">@UiText.Pick("Open draft","فتح المسودة") #@draft.Id · @draft.UpdatedUtc.AddHours(3).ToString("dd-MM HH:mm")</a></li>
-                    }
-                </ul>
-            </details>
-        }
         </div>
         <div id="pos-historical-customer" hidden></div>
         <div class="form-grid pos-customer-fields @(canViewSales && Model.Settings.Customer ? "pos-two-fields" : "")">
@@ -221,7 +204,7 @@
 
                 </div>
                 <div class="field"><label for="pos-exchange-model">@UiText.Pick("Old battery name / model (optional)","اسم أو طراز البطارية القديمة (اختياري)")</label><input id="pos-exchange-model" name="OldBatteryModel" value="@input.OldBatteryModel" maxlength="80"></div>
-                @* Keep the capacity recorded in older drafts. *@
+                @* Retain a submitted optional capacity value after validation. *@
                 @if(input.OldBatteryCapacityAh.HasValue)
                 {
                     <input id="pos-capacity" type="hidden" name="OldBatteryCapacityAh" value="@input.OldBatteryCapacityAh">
@@ -232,7 +215,7 @@
                            value="@(input.OldBatteryUnitRate?.ToString("0.000",culture))">
                     @if(input.OldBatteryReceived && !input.OldBatteryUnitRate.HasValue && input.OldBatteryCredit>0)
                     {
-                        <small>@UiText.Pick("Previous draft total (KD). Enter a new price for one old battery.","إجمالي الاستبدال السابق في المسودة (د.ك). أدخل سعر البطارية الواحدة.") <bdi>@input.OldBatteryCredit.ToString("0.000",culture)</bdi></small>
+                        <small>@UiText.Pick("Previous exchange total (KD). Enter a new price for one old battery.","إجمالي الاستبدال السابق في المسودة (د.ك). أدخل سعر البطارية الواحدة.") <bdi>@input.OldBatteryCredit.ToString("0.000",culture)</bdi></small>
                     }
                 </div>
             </fieldset>

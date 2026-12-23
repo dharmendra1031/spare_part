@@ -49,6 +49,7 @@ public class BusinessSettings
     public void RetireWorkshop()
     {
         SpareParts=true;
+        Notifications=false;
         Garage=Vehicle=JobCard=VehicleInspection=CustomerApproval=TechnicianAssignment=ServiceHistory=PhotoUpload=AutoDeductParts=false;
         ComplaintRequired=CompletionTimeEnabled=false;
         GeneralService=Mechanical=Electrical=ComputerDiagnosis=AirConditioning=TyreWheel=Battery=BodyPaint=WashDetailing=MobileGarage=false;

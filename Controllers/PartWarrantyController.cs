@@ -43,8 +43,7 @@ public sealed class PartWarrantyController(AppDbContext db,AccessControl access)
                 x.StartUtc,DATEADD(day,w.WarrantyDays,x.StartUtc) ExpiresUtc,
                 CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.SalesReturnLines r WHERE r.LineId=l.Id) THEN 1 ELSE 0 END) Returned,a.Status ClaimStatus,CONVERT(decimal(28,3),COALESCE(q.Quantity,0)) ClaimedQuantity
             FROM dbo.PartWarrantyTerms w JOIN dbo.SalesLines l ON l.Id=w.LineId JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId
-            LEFT JOIN dbo.SalesDeliveries d ON d.InvoiceId=i.Id AND d.ReversedUtc IS NULL
-            CROSS APPLY(SELECT CASE WHEN i.JobCardId IS NULL THEN i.PostedUtc ELSE d.PostedUtc END StartUtc) x
+            CROSS APPLY(SELECT i.PostedUtc StartUtc) x
             OUTER APPLY(SELECT TOP(1) Status FROM dbo.PartWarrantyClaims c WHERE c.LineId=l.Id AND c.Status IN(1,2,4) ORDER BY CASE WHEN c.Status IN(1,2) THEN 0 ELSE 1 END,c.Id DESC) a
             OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),c.Quantity)) Quantity FROM dbo.PartWarrantyClaims c WHERE c.LineId=l.Id AND c.Status IN(1,2,4)) q
             WHERE i.BranchId={BranchId}

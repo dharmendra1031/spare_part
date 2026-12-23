@@ -35,7 +35,6 @@
             <a class="nav-link" asp-controller="Settings" asp-action="Modules">@UiText.Pick("Business Module Settings", "إعدادات وحدات الأعمال")</a>
             <a class="nav-link" asp-controller="Operations" asp-action="Index">@UiText.Pick("Currency / Number Format / Invoice Settings", "إعدادات العملة والترقيم والطباعة")</a>
         }
-        @if (await Access.IsAdminAsync() && (await Access.SettingsAsync())?.Notifications==true){<a class="nav-link" asp-controller="Notifications" asp-action="Index">@UiText.Pick("WhatsApp / SMS / Email Notifications","إشعارات واتساب والرسائل والبريد")</a>}
         @if (await Access.CanSeeMastersAsync())
         {
             <a class="nav-link" data-nav-standalone data-search-keywords="@UiText.Pick("Master Setup branch customer supplier payment tax discount expense unit category brand subcategory product price checker bulk Excel","إعداد البيانات الأساسية الفروع العملاء الموردين الدفع الضريبة الخصم المصروفات الوحدات الفئات العلامات الأصناف الأسعار إكسل")" asp-controller="Masters" asp-action="Index">@UiText.Pick("Master Setup", "البيانات الأساسية")</a>
@@ -55,7 +54,7 @@
                 <a class="nav-link" asp-controller="Sales" asp-action="Index" asp-route-workflow="refund">@UiText.Pick("Refund","رد مبلغ")</a>
             }
             @if(await Access.CanAsync("SalesQuotations","View")){<a class="nav-link" asp-controller="SalesQuotations" asp-action="Index">@UiText.Pick("Sales Quotations","عروض أسعار المبيعات")</a>}
-            @if(await Access.CanAsync("Sales","View")){@if((await Access.SettingsAsync())!.SpareParts){<a class="nav-link" asp-controller="Delivery" asp-action="Index">@UiText.Pick("Delivery","التسليم")</a><a class="nav-link" asp-controller="BatteryCores" asp-action="Retail">@UiText.Pick("Retail Old Battery Returns","مرتجعات البطاريات القديمة للبيع")</a>@if((await Access.SettingsAsync())!.Warranty){<a class="nav-link" asp-controller="PartWarranty" asp-action="Index">@UiText.Pick("Warranty Claims","مطالبات الضمان")</a>}}}
+            @if(await Access.CanAsync("Sales","View")){@if((await Access.SettingsAsync())!.SpareParts){<a class="nav-link" asp-controller="BatteryCores" asp-action="Retail">@UiText.Pick("Retail Old Battery Returns","مرتجعات البطاريات القديمة للبيع")</a>@if((await Access.SettingsAsync())!.Warranty){<a class="nav-link" asp-controller="PartWarranty" asp-action="Index">@UiText.Pick("Warranty Claims","مطالبات الضمان")</a>}}}
         }
         @if(await Access.CanAsync("CustomerAccounts","View") || await Access.CanAsync("Customers","View"))
         {

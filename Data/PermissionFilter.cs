@@ -99,8 +99,8 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
             allowed = await access.CanAsync("Company", "Settings");
         else if (controller == "Settings" && action == "Modules")
             allowed = await access.CanAsync("Settings", "Settings");
-        else if (controller == "Notifications")
-            allowed = action is ("Index" or "Configure" or "Consent" or "Enqueue" or "Retry") && await access.IsAdminAsync() && (await access.SettingsAsync())?.Notifications==true;
+        else if (controller is "Notifications" or "Delivery")
+            allowed = false;
         else if (controller == "PartWarranty")
             allowed = (await access.SettingsAsync()) is {SpareParts:true,Warranty:true} &&
                 (action is ("Index" or "Details" or "Claim") && await access.CanAsync("Sales","View") || action=="Terms" && await access.IsAdminAsync() && await access.CanAsync("Products","Edit"));
@@ -120,10 +120,6 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
                 "Print" => await access.CanAsync("SalesQuotations","Print"),
                 _ => false
             };
-        else if (controller == "Delivery")
-            allowed = await access.CanAsync("Sales","View") && (action is ("Index" or "Details") || action=="Print" && await access.CanAsync("Reports","Print") ||
-                action=="Confirm" && await access.CanAsync("Sales","Post") ||
-                action=="Reverse" && await access.CanAsync("Sales","Post") && await access.CanAsync("Sales","Reverse"));
         else if (controller == "Sales")
             allowed = action switch
             {
@@ -201,6 +197,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
                 "Index" or "Details" => await access.CanAsync("Expenses","View"),
                 "Create" => await access.CanAsync("Expenses","Add") && await access.CanAsync("Expenses","Post"),
                 "Reverse" => await access.CanAsync("Expenses","Reverse") && await access.CanAsync("Expenses","Post"),
+                "Attribute" => await access.CanAsync("Expenses","View") && await access.CanAsync("Expenses","Post") && await access.CanAsync("JobCards","View") && await access.CanAsync("Sales","View") && await access.CanAsync("Reports","View"),
                 _ => false
             };
         else if (controller == "References" && action == "ProductGrid")

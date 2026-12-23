@@ -95,30 +95,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
             }
         }
         var input=new SaleInput {Token=Guid.NewGuid()};
-        if(string.IsNullOrEmpty(mode))
-        {
-            var drafts=CounterDrafts();
-            ViewData["CounterDrafts"]=await drafts.OrderByDescending(x=>x.UpdatedUtc).Take(20).ToListAsync(ct);
-            if(draftId is int requestedDraft)
-            {
-                var draft=await drafts.SingleOrDefaultAsync(x=>x.Id==requestedDraft,ct);
-                if(draft==null)return NotFound();
-                input=JsonSerializer.Deserialize<SaleInput>(draft.Payload)??throw new InvalidOperationException("Invalid saved draft.");
-                if(input.OldBatteryReceived && string.IsNullOrWhiteSpace(input.OldBatteryBrandName) && input.OldBatteryBrandId is int legacyBrandId)
-                    input.OldBatteryBrandName=await db.Lookups.AsNoTracking().Where(x=>x.Id==legacyBrandId && x.Kind==LookupKind.Brand)
-                        .Select(x=>x.Name).SingleOrDefaultAsync(ct);
-                // A multi-unit draft must be repriced explicitly before posting.
-                if(input.OldBatteryReceived)
-                {
-                    if(input.OldBatteryQuantity!=1)input.OldBatteryUnitRate=null;
-                    else input.OldBatteryUnitRate??=input.OldBatteryCredit;
-                    input.OldBatteryQuantity=1;
-                }
-                input.DraftId=draft.Id;
-                input.DraftVersion=Convert.ToBase64String(draft.RowVersion);
-            }
-        }
-        else if(draftId.HasValue)return BadRequest();
+        if(draftId.HasValue)return BadRequest();
         var editor=await Editor(input,ct);
         if(!editor.Terminals.Any(t=>t.Id==input.TerminalId))
         {
@@ -131,7 +108,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
     [HttpGet]
     public async Task<IActionResult> CounterSetup(int? draftId,CancellationToken ct)
     {
-        ViewData["DraftId"]=draftId;
+        if(draftId.HasValue)return BadRequest();
         var settings=await access.SettingsAsync();
         var activeCodes=(await CounterLookups(settings?.Vat==true,ct))
             .Where(x=>x.Kind==LookupKind.PaymentType).Select(x=>x.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -144,13 +121,14 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
     [HttpPost]
     public async Task<IActionResult> CounterSetup(int terminalId,int? draftId,CancellationToken ct)
     {
+        if(draftId.HasValue)return BadRequest();
         if(!ModelState.IsValid || terminalId<=0 || !await db.PosTerminals.AsNoTracking().AnyAsync(t=>t.Id==terminalId && t.BranchId==BranchId && t.Active,ct))
         {
             TempData["CounterSetupError"]=UiText.Pick("Select an active counter for this branch.","اختر نقطة بيع نشطة لهذا الفرع.");
-            return RedirectToAction(nameof(CounterSetup),new{draftId});
+            return RedirectToAction(nameof(CounterSetup));
         }
         HttpContext.Session.SetInt32("PosTerminalId",terminalId);
-        return RedirectToAction(nameof(Create),new{draftId});
+        return RedirectToAction(nameof(Create));
     }
     private Task<List<PosTerminal>> ActiveTerminals(CancellationToken ct)=>db.PosTerminals.AsNoTracking()
         .Where(t=>t.BranchId==BranchId && t.Active).OrderBy(t=>t.Code).Take(100).ToListAsync(ct);
@@ -164,10 +142,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         var counter=string.IsNullOrEmpty(mode)&&!input.CorrectsInvoiceId.HasValue;
         if(!counter && input.Lines.Any(x=>x.ExtraUnits.Count>0))return BadRequest();
         if(print && !await access.CanAsync("Sales","Print")) return Forbid();
-        if(saveDraft || ((input.DraftId.HasValue || input.OldBatteryReceived) && !counter)) return BadRequest();
-        var draftVersion=new byte[8];
-        if(input.DraftId.HasValue && (input.DraftId<=0 || !Convert.TryFromBase64String(input.DraftVersion??"",draftVersion,out var versionLength) || versionLength!=8))
-            return BadRequest();
+        if(saveDraft || input.DraftId.HasValue || !string.IsNullOrEmpty(input.DraftVersion) || (input.OldBatteryReceived && !counter)) return BadRequest();
         input.CounterName=input.CounterName?.Trim();
         input.CounterMobile=input.CounterMobile?.Trim();
         var hasContact=!string.IsNullOrEmpty(input.CounterName) || !string.IsNullOrEmpty(input.CounterMobile);
@@ -297,8 +272,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
                 Amount("@ConfirmedTotal",input.ConfirmedTotal),Param("@CorrectsInvoiceId",SqlDbType.Int,input.CorrectsInvoiceId),
                 Param("@CorrectionReturnToken",SqlDbType.UniqueIdentifier,input.CorrectsInvoiceId.HasValue?(Guid?)Guid.NewGuid():null),
                 Param("@CorrectionReason",SqlDbType.NVarChar,input.CorrectionReason?.Trim(),250),Amount("@OriginalNetTotal",input.OriginalNetTotal),Amount("@OriginalPaid",input.OriginalPaid),Param("@CorrectionConfirmed",SqlDbType.Bit,input.CorrectionConfirmed),Param("@CorrectionRefunds",SqlDbType.NVarChar,input.CorrectsInvoiceId.HasValue?JsonSerializer.Serialize(input.OriginalRefunds):null,-1),
-                Param("@Counter",SqlDbType.Bit,counter),Param("@DraftId",SqlDbType.Int,input.DraftId),
-                Param("@DraftVersion",SqlDbType.Binary,input.DraftId.HasValue?draftVersion:null,8),
+                Param("@Counter",SqlDbType.Bit,counter),
                 Param("@CoreCount",SqlDbType.Int,1),
                 Param("@ExchangeProductId",SqlDbType.Int,input.OldBatteryReceived?input.OldBatteryProductId:null),
                 Param("@ExchangeBrandName",SqlDbType.NVarChar,input.OldBatteryReceived?input.OldBatteryBrandName:null,80),
@@ -320,13 +294,13 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         catch(SqlException ex) when(ex.Number is >=51700 and <=51712 or >=51900 and <=51910 or >=51000 and <=51012 or 1205 or 1222 or 2601 or 2627 or 8115)
         {
             ModelState.AddModelError("",ex.Number switch {
-                51906 or 51907=>UiText.Pick("Original invoice changed, is delivered, is already returned, or paid correction is disabled. Nothing was posted.","تغيرت الفاتورة الأصلية أو تم تسليمها أو إرجاعها أو التصحيح المدفوع غير مفعل. لم يتم الترحيل."),
+                51906 or 51907=>UiText.Pick("Original invoice changed, is already returned, or paid correction is disabled. Nothing was posted.","تغيرت الفاتورة الأصلية أو تم تسليمها أو إرجاعها أو التصحيح المدفوع غير مفعل. لم يتم الترحيل."),
                 51910=>UiText.Pick("Warranty or linked transaction blocks correction. Nothing was posted.","يمنع الضمان أو مستند مرتبط التصحيح. لم يتم الترحيل."),
                 51705=>UiText.Pick("Invoice already posted. Check history.","تم ترحيل الفاتورة. راجع السجل."),
                 51707 or 51709=>UiText.Pick("Price or total changed. Refresh the product and verify payment.","تغير السعر أو الإجمالي. حدث الصنف وتحقق من الدفع."),
                 51706=>UiText.Pick("Select an active customer with the required name and eight-digit mobile.","اختر عميلاً نشطاً بالاسم والجوال المطلوب من ٨ أرقام."),
                 51710=>UiText.Pick("Check payment amounts and credit/split settings.","تحقق من مبالغ الدفع وإعدادات الآجل والدفع المجزأ."),
-                51712=>UiText.Pick("Check the battery details, exchange amount or draft status. Nothing was posted.","تحقق من بيانات البطارية ومبلغ الاستبدال أو حالة المسودة. لم يرحل شيء."),
+                51712=>UiText.Pick("Check the battery details or exchange amount. Nothing was posted.","تحقق من بيانات البطارية ومبلغ الاستبدال أو حالة المسودة. لم يرحل شيء."),
                 51010=>UiText.Pick("Insufficient stock.","المخزون غير كاف."),
                 51704 or 51004=>UiText.Pick("Check sales permission, branch and terminal.","تحقق من صلاحية البيع والفرع والجهاز."),
                 51711 or 51011=>UiText.Pick("Configure document numbering.","اضبط ترقيم المستندات."),
@@ -336,13 +310,6 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
             return await PosSaveFailure(input,ajax,ct);
         }
     }
-    private IQueryable<PosDraftRow> CounterDrafts() => db.Database.SqlQuery<PosDraftRow>($"""
-        SELECT d.Id,d.Payload,d.RowVersion,d.UpdatedUtc
-        FROM dbo.SalesDrafts d
-        WHERE d.BranchId={BranchId} AND d.UserId={access.UserId!.Value}
-          AND NOT EXISTS (SELECT 1 FROM dbo.SalesInvoices i WHERE i.RequestToken=d.RequestToken)
-        """);
-
     private async Task<IActionResult> PosSaveFailure(SaleInput input,bool ajax,CancellationToken ct)
     {
         if(ajax) return BadRequest(new {errors=ModelState.Values.SelectMany(v=>v.Errors)
@@ -834,7 +801,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         CONVERT(decimal(18,3),COALESCE(rl.Amount,0)) ReturnedAmount,
         CONVERT(bit,CASE WHEN r.Number IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dbo.SalesLines sl WHERE sl.InvoiceId=i.Id AND sl.Quantity>COALESCE((SELECT SUM(x.Quantity) FROM dbo.SalesReturnLines x WHERE x.InvoiceId=i.Id AND x.LineId=sl.Id),0)) THEN 1 ELSE 0 END) Returned,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.AccessLog al WHERE al.TargetType=N'SalesInvoice' AND al.TargetId=i.Id AND al.Action=N'Invoice cancelled') THEN 1 ELSE 0 END) Cancelled,
-        CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.SalesDeliveries d WHERE d.InvoiceId=i.Id AND d.ReversedUtc IS NULL) THEN 1 ELSE 0 END) Delivered,
+        CONVERT(bit,0) Delivered,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.SalesQuotations q WHERE q.InvoiceId=i.Id) THEN 1 ELSE 0 END) QuotationLinked,
         CONVERT(bit,COALESCE((SELECT g.AllowPaidInvoiceEditCancel FROM dbo.GeneralPreferences g WHERE g.BranchId=i.BranchId),0)) AllowPaidInvoiceEditCancel
         FROM dbo.SalesInvoices i JOIN dbo.PosTerminals t ON t.Id=i.TerminalId JOIN dbo.Users u ON u.UserId=i.UserId

@@ -101,17 +101,17 @@ try {
     // Prove direct EF updates cannot drop any table without explicit approval.
     await db.Database.OpenConnectionAsync();
     try {
-        try { await db.GetService<IMigrator>().MigrateAsync(); throw new Exception("Missing explicit opt-in guard."); }
+        try { await db.GetService<IMigrator>().MigrateAsync("20261223120000_RetireLegacyWorkshop"); throw new Exception("Missing explicit opt-in guard."); }
         catch(SqlException ex)when(ex.Number==52001){Console.WriteLine("EXPLICIT MIGRATION GUARD PASS");}
         await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=1");
         Exec($"INSERT dbo.PrintProfiles(BranchId,Code,Name,Kind,Copies,Active) VALUES({b1.Id},N'QA',N'Guard test',0,1,1)");
-        try { await db.GetService<IMigrator>().MigrateAsync(); throw new Exception("Nonempty legacy table guard did not reject."); }
+        try { await db.GetService<IMigrator>().MigrateAsync("20261223120000_RetireLegacyWorkshop"); throw new Exception("Nonempty legacy table guard did not reject."); }
         catch(SqlException ex)when(ex.Number==52005){Console.WriteLine("NONEMPTY LEGACY GUARD PASS");}
         if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=80)throw new Exception("Guard changed schema.");
         Exec("DELETE dbo.PrintProfiles WHERE Code=N'QA' AND Name=N'Guard test'");
-        await db.GetService<IMigrator>().MigrateAsync();
-        if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history is incomplete.");
-        Console.WriteLine("FINAL EF MIGRATION CHAIN PASS ("+known.Length+" migrations)");
+        await db.GetService<IMigrator>().MigrateAsync("20261223120000_RetireLegacyWorkshop");
+        if(!(await db.Database.GetAppliedMigrationsAsync()).SequenceEqual(known.Take(known.Length-1)))throw new Exception("Final migration history is incomplete.");
+        Console.WriteLine("FIRST CLEANUP EF MIGRATION CHAIN PASS ("+(known.Length-1)+" migrations)");
     } finally {
         await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=NULL");
         await db.Database.CloseConnectionAsync();
@@ -155,6 +155,57 @@ try {
     using(var reader=command.ExecuteReader())while(reader.Read())retained[reader.GetString(0)]=reader.GetString(1);
     await File.WriteAllTextAsync(args[3],JsonSerializer.Serialize(retained,new JsonSerializerOptions{WriteIndented=true}));
     Console.WriteLine("OPTIONAL FEATURE DEPENDENCY AUDIT PASS");
+
+    // Apply the next migration after testing the existing 50-table state.
+    var existingSaleNumber=Convert.ToString(Scalar($"SELECT Number FROM dbo.SalesInvoices WHERE Id={originalSale}"))!;
+    var stockBefore=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={product.Id}"));
+    await db.Database.OpenConnectionAsync();
+    try {
+        try { await db.GetService<IMigrator>().MigrateAsync(); throw new Exception("Missing optional cleanup explicit approval guard."); }
+        catch(SqlException ex)when(ex.Number==52011){Console.WriteLine("OPTIONAL EXPLICIT GUARD PASS");}
+        await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=1");
+        Exec($"INSERT dbo.SalesDrafts(BranchId,UserId,RequestToken,Payload,UpdatedUtc) VALUES({b1.Id},{user.Id},{Token()},N'{{}}',SYSUTCDATETIME())");
+        try { await db.GetService<IMigrator>().MigrateAsync(); throw new Exception("Nonempty optional table guard failed."); }
+        catch(SqlException ex)when(ex.Number==52012){Console.WriteLine("OPTIONAL NONEMPTY GUARD PASS");}
+        if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=50)throw new Exception("Optional guard changed schema.");
+        Exec("DELETE dbo.SalesDrafts"); // only the disposable guard fixture row
+        await db.GetService<IMigrator>().MigrateAsync();
+        if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final EF migration history is incomplete.");
+    } finally {
+        await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=NULL");
+        await db.Database.CloseConnectionAsync();
+    }
+    if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=45)throw new Exception("Expected exactly 45 business tables.");
+    if(Convert.ToString(Scalar($"SELECT Number FROM dbo.SalesInvoices WHERE Id={originalSale}"))!=existingSaleNumber)throw new Exception("Existing invoice changed.");
+    Balance(b1.Id,stockBefore);
+    if(Id($"SELECT COUNT(*) FROM dbo.SalesPayments WHERE InvoiceId={originalSale}")!=1 || Id($"SELECT COUNT(*) FROM dbo.Products WHERE Id={product.Id}")!=1)throw new Exception("Retail data lost.");
+    var afterSale=Sale();Balance(b1.Id,stockBefore-1);
+    Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={afterSale},@Token={Token()},@Note=N'Post-cleanup return',@ConfirmedRefund=8,@Confirmed=1,@ConfirmedReturnAmount=8");
+    Balance(b1.Id,stockBefore);
+    Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=6,@Token={Token()},@Note=N'Post-cleanup damage',@Lines={Item(1,0)}");
+    Balance(b1.Id,stockBefore-1);
+
+    // Prove the retired draft request cannot be posted and product warranty still works.
+    try {
+        Exec($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={Item(1,8)},@Payments={Pay(8)},@ConfirmedTotal=8,@Counter=1,@DraftId=1");
+        throw new Exception("Retired draft unexpectedly posted.");
+    } catch(SqlException ex)when(ex.Number==51712){Console.WriteLine("RETIRED DRAFT SQL REJECTION PASS");}
+    Balance(b1.Id,stockBefore-1);
+    Exec("UPDATE dbo.ModuleSettings SET Warranty=1 WHERE Id=1");
+    Exec($"UPDATE dbo.Products SET WarrantyDays=365 WHERE Id={product.Id}");
+    var warrantySale=Sale();Balance(b1.Id,stockBefore-2);
+    var warrantyLine=Id($"SELECT Id FROM dbo.SalesLines WHERE InvoiceId={warrantySale}");
+    Exec($"EXEC dbo.RecordPartWarrantyClaim {Common},@LineId={warrantyLine},@Action=1,@Note=N'Retail warranty fixture',@Token={Token()},@Quantity=1");
+    var claimId=Id($"SELECT Id FROM dbo.PartWarrantyClaims WHERE LineId={warrantyLine} AND Status=1");
+    var claimVersion=(byte[])Scalar($"SELECT RowVersion FROM dbo.PartWarrantyClaims WHERE Id={claimId}")!;
+    Exec($"EXEC dbo.RecordPartWarrantyClaim {Common},@LineId={warrantyLine},@Action=6,@Note=N'Cancel fixture claim',@Id={claimId},@Version=0x{Convert.ToHexString(claimVersion)}");
+    if(Id($"SELECT COUNT(*) FROM dbo.PartWarrantyClaims WHERE Id={claimId} AND Status=6")!=1)throw new Exception("Warranty cancellation failed.");
+    Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={warrantySale},@Token={Token()},@Note=N'Warranty fixture sale return',@ConfirmedRefund=8,@Confirmed=1,@ConfirmedReturnAmount=8");
+    Balance(b1.Id,stockBefore-1);
+    Console.WriteLine("POST-CLEANUP PRODUCT WARRANTY CLAIM, CANCEL AND REFUND PASS");
+    Console.WriteLine("FINAL EF MIGRATION CHAIN PASS ("+known.Length+" migrations)");
+    Console.WriteLine("50 -> 45 TABLES; EXISTING RETAIL STOCK, SALE, PAYMENT AND PRODUCTS PRESERVED; POST-CLEANUP SALE, RETURN, DAMAGE PASS");
+
 
 
 } finally {
