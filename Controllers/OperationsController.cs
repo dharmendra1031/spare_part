@@ -48,8 +48,13 @@ public class OperationsController(AppDbContext db, AccessControl access) : Contr
     public async Task<IActionResult> Series(DocumentSeries input, CancellationToken ct)
     {
         if (!ModelState.IsValid || !Enum.IsDefined(input.Kind)) return BadRequest(ModelState);
-        if((input.Kind is DocumentKind.Stock or DocumentKind.StockTransfer) && await db.DocumentSeries.AnyAsync(x=>x.BranchId==BranchId && x.Kind!=input.Kind && (x.Kind==DocumentKind.Stock || x.Kind==DocumentKind.StockTransfer) && x.Prefix==input.Prefix,ct))
-            return BadRequest(UiText.Pick("Stock and transfer prefixes must be different.","يجب أن تختلف بادئات المخزون والتحويل."));
+        if (input.NextNumber>=999999999) return BadRequest(UiText.Pick("Numbering range exhausted.","نفد نطاق الترقيم."));
+        await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable,ct);
+        if(!await MasterDuplicateRules.LockAsync(db,"DocumentSeries",ct))
+            return Conflict(UiText.Pick("Numbering is busy. Please retry.","الترقيم مشغول. حاول مرة أخرى."));
+        var series=await db.DocumentSeries.AsNoTracking().Where(x=>x.BranchId==BranchId && x.Kind!=input.Kind).Select(x=>x.Prefix).ToListAsync(ct);
+        if(series.Any(prefix=>DocumentNumbering.PrefixesOverlap(prefix,input.Prefix)))
+            return BadRequest(UiText.Pick("Document prefixes must not overlap.","يجب ألا تتداخل بادئات المستندات."));
         var row = await db.DocumentSeries.FindAsync([BranchId, input.Kind], ct);
         if (row is null)
         {
@@ -62,10 +67,20 @@ public class OperationsController(AppDbContext db, AccessControl access) : Contr
             if (!MatchVersion(row, input.RowVersion)) return Conflict();
             if (input.NextNumber < row.NextNumber) return BadRequest(UiText.Get("The next number cannot be decreased."));
         }
+        var previous=new {row.Prefix,row.NextNumber,row.Digits};
+        var max=await db.Database.SqlQueryRaw<int>(
+            "SELECT COALESCE(MAX(TRY_CONVERT(int,SUBSTRING(n.Number,LEN(@prefix)+1,32))),0) AS Value FROM ("+
+            DocumentNumbering.IssuedNumbersSql+
+            ") n WHERE n.BranchId=@branch AND LEFT(n.Number,LEN(@prefix))=@prefix",
+            new SqlParameter("@prefix",input.Prefix),new SqlParameter("@branch",BranchId)).SingleAsync(ct);
+        if(max>=input.NextNumber)
+            return BadRequest(UiText.Pick("The next number conflicts with previously issued documents.","الرقم التالي يتعارض مع مستندات صادرة سابقًا."));
         row.Prefix = input.Prefix;
         row.Digits = input.Digits;
         row.NextNumber = input.NextNumber;
-        return await SaveAsync("Document numbering saved", ct);
+        var result=await SaveAsync("Document numbering saved",ct,System.Text.Json.JsonSerializer.Serialize(new {Kind=input.Kind.ToString(),Previous=previous,Current=new {row.Prefix,row.NextNumber,row.Digits}}));
+        if(result is RedirectToActionResult) await tx.CommitAsync(ct);
+        return result;
     }
 
     [HttpPost]

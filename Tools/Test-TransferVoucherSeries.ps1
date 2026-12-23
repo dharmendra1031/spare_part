@@ -17,6 +17,9 @@ var builder=new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("T
 if(builder.DataSource!="localhost,1433"||builder.InitialCatalog!="master")throw new Exception("Only CI-local SQL is permitted.");
 if(!AccessControl.IsManagerCostRole("MANAGER") || !AccessControl.IsManagerCostRole("BRANCH MANAGER") || AccessControl.IsManagerCostRole("CASHIER") || AccessControl.IsManagerCostRole("STOREKEEPER") || AccessControl.IsManagerCostRole(null))throw new Exception("Cost role allow-list contract.");
 if((int)DocumentKind.StockTransfer!=12 || MasterCodes.NewSeries(2,"2",DocumentKind.StockTransfer).Prefix!="TRF-2-")throw new Exception("New branch number series contract.");
+var defaults=Enum.GetValues<DocumentKind>().Select(k=>MasterCodes.NewSeries(2,"2",k).Prefix).ToArray();
+if(defaults.Length!=19 || defaults.Distinct().Count()!=19 || !defaults.Contains("DMG-2-") || !defaults.Contains("INV-2-"))throw new Exception("Independent numbering defaults missing.");
+if(!DocumentNumbering.PrefixesOverlap("INV-","INV-01") || DocumentNumbering.PrefixesOverlap("INV-1-","INV-2-"))throw new Exception("Prefix collision guard.");
 using var db=new SqlConnection(builder.ConnectionString);
 for(int i=0;;i++){try{db.Open();break;}catch(SqlException)when(i<30){Thread.Sleep(2000);}}
 void Execute(string sql){using var cmd=new SqlCommand(sql,db);cmd.ExecuteNonQuery();}
@@ -33,6 +36,17 @@ CREATE TABLE dbo.UserBranches(UserId int,BranchId int,PRIMARY KEY(UserId,BranchI
 CREATE TABLE dbo.DocumentSeries(BranchId int,Kind int,Prefix nvarchar(16),NextNumber int,Digits int,RowVersion rowversion,PRIMARY KEY(BranchId,Kind));
 CREATE TABLE dbo.StockVouchers(Id int IDENTITY PRIMARY KEY,BranchId int,DestinationId int NULL,Kind int,Number nvarchar(32),UNIQUE(BranchId,Number));
 CREATE TABLE dbo.StockBalances(BranchId int,ProductId int,Quantity decimal(18,3),PRIMARY KEY(BranchId,ProductId));
+CREATE TABLE dbo.PurchaseDocuments(BranchId int,Number nvarchar(32));
+CREATE TABLE dbo.PurchaseReceipts(BranchId int,Number nvarchar(32));
+CREATE TABLE dbo.PurchaseInvoices(BranchId int,Number nvarchar(32));
+CREATE TABLE dbo.PurchaseReturns(BranchId int,Number nvarchar(32));
+CREATE TABLE dbo.SalesQuotations(BranchId int,Number nvarchar(32));
+CREATE TABLE dbo.SalesInvoices(Id int PRIMARY KEY,BranchId int,Number nvarchar(32));
+CREATE TABLE dbo.SalesReturns(BranchId int,Number nvarchar(32));
+CREATE TABLE dbo.JobCards(BranchId int,Number nvarchar(32));
+CREATE TABLE dbo.SupplierPayments(BranchId int,Number nvarchar(32));
+CREATE TABLE dbo.Expenses(BranchId int,Number nvarchar(32));
+CREATE TABLE dbo.SalesPayments(InvoiceId int,ReceiptNumber nvarchar(32));
 INSERT dbo.Branches VALUES(1,N'1',1),(2,N'2',1),(3,N'3',0);
 INSERT dbo.UserBranches VALUES(7,1);
 INSERT dbo.DocumentSeries(BranchId,Kind,Prefix,NextNumber,Digits) VALUES(1,0,N'STK',15,6),(2,0,N'STK',1,6);
@@ -51,8 +65,8 @@ BEGIN
  IF @UserId<>7 THROW 51004,'Stock permission denied.',1;
  IF @Kind=7 AND (@DestinationId IS NULL OR @DestinationId=@BranchId) THROW 51001,'Invalid stock voucher.',1;
  DECLARE @delta TABLE(BranchId int,ProductId int,Quantity decimal(18,3));
- INSERT @delta VALUES(@BranchId,10,-@Qty);
- IF @Kind IN(7,8) INSERT @delta VALUES(@DestinationId,10,@Qty);
+ INSERT @delta VALUES(@BranchId,10,CASE WHEN @Kind IN(1,2,4) THEN @Qty ELSE -@Qty END);
+ IF @Kind IN(7,8) AND @DestinationId IS NOT NULL INSERT @delta VALUES(@DestinationId,10,@Qty);
  IF EXISTS(SELECT 1 FROM @delta d LEFT JOIN dbo.Branches b ON b.Id=d.BranchId AND b.Active=1 WHERE b.Id IS NULL OR (@admin=0 AND NOT EXISTS(SELECT 1 FROM dbo.UserBranches ub WHERE ub.UserId=@UserId AND ub.BranchId=d.BranchId)))
     THROW 51004,'Branch access denied.',1;
  IF (@negative=0 OR @ReturnId IS NOT NULL) AND EXISTS(SELECT 1 FROM @delta d LEFT JOIN dbo.StockBalances b ON b.BranchId=d.BranchId AND b.ProductId=d.ProductId WHERE COALESCE(b.Quantity,0)+d.Quantity<0)
@@ -90,6 +104,20 @@ END
  Equal("SELECT Number FROM dbo.StockVouchers WHERE Id=1","STK000014");
  Equal("SELECT NextNumber FROM dbo.DocumentSeries WHERE Kind=12 AND BranchId=1","2");
  Equal("SELECT NextNumber FROM dbo.DocumentSeries WHERE Kind=0 AND BranchId=1","16");
+ Execute("INSERT dbo.DocumentSeries(BranchId,Kind,Prefix,NextNumber,Digits) VALUES(1,2,N'PUR',10,6),(1,5,N'PUR',3,6); INSERT dbo.StockVouchers(BranchId,Kind,Number) VALUES(1,6,N'DMG-1-000005');");
+ var independent=new IndependentDocumentSeries();
+ Execute(independent.UpOperations.OfType<SqlOperation>().Single().Sql);
+ Equal("SELECT COUNT(*) FROM dbo.DocumentSeries WHERE BranchId=1","19");
+ Equal("SELECT COUNT(DISTINCT Prefix) FROM dbo.DocumentSeries WHERE BranchId=1","19");
+ Equal("SELECT Prefix FROM dbo.DocumentSeries WHERE BranchId=1 AND Kind=2","PO-1-");
+ Equal("SELECT Prefix FROM dbo.DocumentSeries WHERE BranchId=1 AND Kind=5","PUR-RET-1-");
+ Equal("SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId=1 AND Kind=5","3");
+ Execute("UPDATE dbo.StockBalances SET Quantity=100 WHERE BranchId=1");
+ Execute("EXEC dbo.PostStockVoucherCore 1,NULL,1,7,1; EXEC dbo.PostStockVoucherCore 1,NULL,2,7,1; EXEC dbo.PostStockVoucherCore 1,NULL,4,7,1; EXEC dbo.PostStockVoucherCore 1,NULL,5,7,1; EXEC dbo.PostStockVoucherCore 1,NULL,6,7,1; EXEC dbo.PostStockVoucherCore 1,NULL,3,7,1; EXEC dbo.PostStockVoucherCore 1,2,7,7,1; EXEC dbo.PostStockVoucherCore 1,NULL,8,7,1;");
+ Equal("SELECT COUNT(*) FROM dbo.StockVouchers WHERE Number IN(N'OPN-1-000001',N'REC-1-000001',N'ADJ-IN-1-000001',N'ADJ-OUT-1-000001',N'DMG-1-000006',N'OUT-1-000016',N'TRF-1-000002',N'REV-1-000001')","8");
+ Equal("SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId=2 AND Kind=17","1");
+ Equal("SELECT Number FROM dbo.StockVouchers WHERE Id=1","STK000014");
+ Console.WriteLine("PASS independent stock document series, inherited counters, historical prefix collision prevention and two-branch separation.");
  Console.WriteLine("PASS SQL migration fixture: historical number preserved, separate branch series, authorized source only, active destination transfer, insufficient stock block, no generic authorization bypass.");
 }finally{db.ChangeDatabase("master");Execute("DROP DATABASE ["+database+"]");}
 '@ | Set-Content (Join-Path $temp 'Program.cs')

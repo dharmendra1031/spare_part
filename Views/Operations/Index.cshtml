@@ -90,7 +90,7 @@
                 @foreach(var kind in Enum.GetValues<DocumentKind>())
                 {
                     var item = Model.Series.SingleOrDefault(x => x.Kind == kind);
-                    <tr><td>@UiText.Get(kind.ToString())</td><td dir="ltr">@(item?.Prefix ?? "—")</td><td>@(item?.NextNumber ?? 1)</td><td>@(item?.Digits ?? 6)</td>
+                    <tr><td>@Garage_spare_parts.Data.DocumentNumbering.Name(kind)</td><td dir="ltr">@(item?.Prefix ?? "—")</td><td>@(item?.NextNumber ?? 1)</td><td>@(item?.Digits ?? 6)</td>
                         <td><button type="button" class="button @(item==null?"primary":"secondary")" data-ops-open="series-@kind">@(item==null?UiText.Pick("Add","إضافة"):UiText.Pick("Edit","تعديل"))</button></td>
                     </tr>
                 }
@@ -109,9 +109,9 @@
         {
             <form asp-action="Series" method="post" class="ops-record" data-enter-next data-master-keyboard>
                 <div class="ops-grid">
-                    <div class="field"><label for="new-series-kind">@UiText.Pick("Document type","نوع المستند")</label><select id="new-series-kind" name="Kind" required><option value="">@UiText.Get("Select")</option>@foreach(var kind in missingSeries){<option value="@kind">@UiText.Get(kind.ToString())</option>}</select></div>
+                    <div class="field"><label for="new-series-kind">@UiText.Pick("Document type","نوع المستند")</label><select id="new-series-kind" name="Kind" required><option value="">@UiText.Get("Select")</option>@foreach(var kind in missingSeries){<option value="@kind">@Garage_spare_parts.Data.DocumentNumbering.Name(kind)</option>}</select></div>
                     <div class="field"><label for="new-series-prefix">@UiText.Pick("Prefix","البادئة")</label><input id="new-series-prefix" name="Prefix" pattern="[A-Z0-9\\-]+" maxlength="16" required></div>
-                    <div class="field"><label for="new-series-next">@UiText.Pick("Next number","الرقم التالي")</label><input id="new-series-next" name="NextNumber" type="number" min="1" max="999999999" value="1" required></div>
+                    <div class="field"><label for="new-series-next">@UiText.Pick("Next number","الرقم التالي")</label><input id="new-series-next" name="NextNumber" type="number" min="1" max="999999998" value="1" required></div>
                     <div class="field"><label for="new-series-digits">@UiText.Pick("Digits","عدد الأرقام")</label><input id="new-series-digits" name="Digits" type="number" min="3" max="9" value="6" required></div>
                 </div>
                 <div class="ops-actions"><button type="button" class="button secondary" data-ops-cancel>@UiText.Get("Cancel")</button><button class="button primary" type="submit">@UiText.Pick("Save","حفظ")</button></div>
@@ -122,13 +122,13 @@
     {
         var row = Model.Series.SingleOrDefault(x => x.Kind == kind);
         <div data-ops-editor="series-@kind" hidden>
-            <div class="ops-list-heading"><h2>@(row==null?UiText.Pick("Add numbering","إضافة الترقيم"):UiText.Pick("Edit numbering","تعديل الترقيم")) — @UiText.Get(kind.ToString())</h2></div>
+            <div class="ops-list-heading"><h2>@(row==null?UiText.Pick("Add numbering","إضافة الترقيم"):UiText.Pick("Edit numbering","تعديل الترقيم")) — @Garage_spare_parts.Data.DocumentNumbering.Name(kind)</h2></div>
             <form asp-action="Series" method="post" class="ops-record" data-enter-next data-master-keyboard>
                 <input type="hidden" name="Kind" value="@kind">
                 <input type="hidden" name="RowVersion" value="@Version(row?.RowVersion)">
                 <div class="ops-grid">
                     <div class="field"><label>@UiText.Pick("Prefix", "البادئة")<input name="Prefix" value="@row?.Prefix" pattern="[A-Z0-9\-]+" maxlength="16" required></label></div>
-                    <div class="field"><label>@UiText.Pick("Next number", "الرقم التالي")<input name="NextNumber" type="number" min="1" max="999999999" value="@(row?.NextNumber ?? 1)" required></label></div>
+                    <div class="field"><label>@UiText.Pick("Next number", "الرقم التالي")<input name="NextNumber" type="number" min="1" max="999999998" value="@(row?.NextNumber ?? 1)" required></label></div>
                     <div class="field"><label>@UiText.Pick("Digits", "عدد الأرقام")<input name="Digits" type="number" min="3" max="9" value="@(row?.Digits ?? 6)" required></label></div>
                 </div>
                 <div class="ops-actions"><button type="button" class="button secondary" data-ops-cancel>@UiText.Get("Cancel")</button><button class="button primary" type="submit">@UiText.Pick("Save","حفظ")</button></div>
