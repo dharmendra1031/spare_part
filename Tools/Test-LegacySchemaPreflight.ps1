@@ -115,7 +115,7 @@ try {
         catch(SqlException ex)when(ex.Number==52005){Console.WriteLine("NONEMPTY LEGACY GUARD PASS");}
         if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=80)throw new Exception("Guard changed schema.");
         Exec("DELETE dbo.PrintProfiles WHERE Code=N'QA' AND Name=N'Guard test'");
-        // Reproduce the seven independently reviewed SQL Server/SSMS formatting variants.
+        // Reproduce the seven observed formatting variants plus canonical equivalents for subsequent guards.
         // Only the declared identifier and trailing newline differ; reject every other definition.
         var formattingVariants = new Dictionary<string,string>{
             ["SaveSalesQuotation"]="AFE17513C96BCE823A5BF6F3FB7A0F24375343BD51EE1A08DEF1C1438867674D",
@@ -125,9 +125,26 @@ try {
             ["PostSalesDelivery"]="E3EFECB1F7410968316839221AEA3E3CE4B5A330F7CFAC76D74F416C6FD190A1",
             ["PostExpense"]="BA3DB37D3DDF53945F9AAB36D04FB71427E44B508578028D2B9CCBE68A5FE01B",
             ["NotificationEvents"]="69F9E4019324305EA2461303437C492D5D758F07114A9B7AF868CBE7618EDC9F",
+            ["RecordPartWarrantyClaim"]="4073697EBA2A9AF32A168CAAA44C0CEB29C895476376EBED3DA82B2AE3B15B22",
+            ["ClaimNotification"]="57B9CFCA522AB6F504FAA95B75F916B06A31A91F0EE77DF9A5C1EC82BDAD2569",
+            ["EnqueueNotifications"]="C55D3F69715D847D28639569FAD394C277ED18398470C0AC8DBD001F7FFEFBE1",
+            ["FinishNotification"]="5D1FDA23F6E718BBC60EB531964B68F61C408EAE3A2DB8A662554FF4474B25D8",
+            ["SaveCounterPosDraft"]="267BE450EE0B30A265F9A44F0AD59A97AD393BE46343E61AC4A77CFE0F2BCF35",
+            ["NotificationRecipients"]="5A7B2BD4484B97AF9F00BA4F5D20B61AC942BB4BF7451AD2512103ECBB992824",
+            ["BatteryCoreWarrantyReversal"]="C7B747E33E66589A4D5DEEF1D06861A6B05F6E5C553197593B8916C82118FCB0",
+            ["CapturePartWarranty"]="203D5D4AECE179CBCC089B2B8779BA03D4C4D54B36B8A6E97CB6E541F9BE4A29",
+            ["ProtectPartWarrantySalesReturn"]="CB677AF3122EE10B0726857CC5C597A5A149615AB5C378623DC92C6854C78F3A",
+            ["ProtectWarrantyStockReversal"]="BD98B0867F0B0AB56827863F485C5FBAE0EBF845E599FC24FB4AA9D4EED884E9",
+            ["PostAdvanceAllocation"]="6E294C50E4A838BBD5B96877B7EE01D96F4EB8235EDD832946D2CEB28D85FE49",
+            ["PostCashDay"]="04C5F829BDA202D055EDC81B8B08E779B14FC20FBACF2171E2E62C0304E82C76",
+            ["PostCustomerReceipt"]="888A11EF89CE9C0CF9D9731A7DBDA1CBDD1F5C17870619F112EFEF2942E17420",
+            ["PostPartyAccountEntry"]="16B0C3CB382516A426ED2F9A97DA32E05F84D2F03B312D5E30A2B81F763BBBED",
+            ["RecordRetailBatteryCore"]="DAC738D009440D11AD2B7FC7A281B8444B8C60AF6703040536BB6901132C19D9",
         };
         void RecreateModule(string module, string definition){
-            Exec($"DROP {(module=="NotificationEvents"?"VIEW":"PROCEDURE")} dbo.[{module}]");
+            string kind=definition.Contains(" TRIGGER dbo."+module)||definition.Contains(" TRIGGER [dbo].["+module+"]")?"TRIGGER":
+                definition.Contains(" VIEW dbo."+module)||definition.Contains(" VIEW [dbo].["+module+"]")?"VIEW":"PROCEDURE";
+            Exec($"DROP {kind} dbo.[{module}]");
             Exec(definition);
         }
         string LegacyDefinition(string module)=>definitions[$"[dbo].[{module}]"].Replace("\r\n","\n");
@@ -138,6 +155,11 @@ try {
                 var at=original.IndexOf(target,StringComparison.Ordinal);
                 if(at<0 || at>original.IndexOf('\n'))throw new Exception("Unexpected original module header: "+module);
                 original=original.Remove(at,target.Length).Insert(at,$"[dbo].[{module}]");
+                if(original.StartsWith("CREATE TRIGGER ",StringComparison.Ordinal)){
+                    var lineEnd=original.IndexOf('\n');
+                    var header=System.Text.RegularExpressions.Regex.Replace(original[..lineEnd],@"(?<= ON )dbo\.(\w+)", "[dbo].[$1]");
+                    original=header+original[lineEnd..];
+                }
             }
             return original+"\n";
         }
@@ -151,7 +173,7 @@ try {
             var actual=Convert.ToString(Scalar($"SELECT CONVERT(varchar(64),HASHBYTES('SHA2_256',REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'dbo.{pair.Key}')),NCHAR(13)+NCHAR(10),NCHAR(10))),2)"));
             if(actual!=pair.Value)throw new Exception($"Reviewed variant fingerprint mismatch: {pair.Key}: {actual}");
         }
-        Console.WriteLine("ALL SEVEN REVIEWED SSMS DEFINITION FINGERPRINTS PASS");
+        Console.WriteLine("ALL REVIEWED AND CANONICAL FORMATTING VARIANT FINGERPRINTS PASS");
         await db.GetService<IMigrator>().MigrateAsync("20261223120000_RetireLegacyWorkshop");
         if(!(await db.Database.GetAppliedMigrationsAsync()).SequenceEqual(known.TakeWhile(x=>string.CompareOrdinal(x,"20261223120000_RetireLegacyWorkshop")<=0)))throw new Exception("Final migration history is incomplete.");
         Console.WriteLine("FIRST CLEANUP EF MIGRATION CHAIN PASS ("+(107)+" migrations)");
