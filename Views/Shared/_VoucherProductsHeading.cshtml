@@ -1,0 +1,7 @@
+@inject Garage_spare_parts.Data.AccessControl ProductAccess
+<div class="section-heading voucher-products-heading">
+    <h2>@UiText.Get("Products")</h2>
+    @if(await ProductAccess.CanAsync("Products","Add")){
+        <a class="button secondary" asp-controller="Products" asp-action="Edit" target="_blank" rel="noopener">@UiText.Pick("+ New product (new tab)","+ صنف جديد (علامة تبويب جديدة)")</a>
+    }
+</div>

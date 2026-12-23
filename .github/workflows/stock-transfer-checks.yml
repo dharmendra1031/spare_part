@@ -14,6 +14,8 @@ on:
       - 'Models/StockModels.cs'
       - 'Migrations/20261223190000_DamageVoucherReferences.cs'
       - 'wwwroot/css/damage-voucher.css'
+      - 'wwwroot/css/voucher-item-grid.css'
+      - 'Views/Shared/_VoucherProductsHeading.cshtml'
       - 'Data/PermissionFilter.cs'
       - 'Data/AccessControl.cs'
       - 'Data/MasterCodes.cs'

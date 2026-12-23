@@ -15,6 +15,9 @@ on:
       - 'Controllers/InventoryController.cs'
       - 'wwwroot/js/stock.js'
       - 'wwwroot/css/site.css'
+      - 'wwwroot/css/voucher-item-grid.css'
+      - 'Views/Shared/_VoucherProductsHeading.cshtml'
+      - 'Tools/Test-VoucherItemLayout.py'
       - 'Tools/Test-StandardStockPopup.py'
       - 'Views/PurchaseBilling/**'
       - 'wwwroot/js/direct-purchase-lookup.js'
@@ -71,3 +74,5 @@ jobs:
         run: python Tools/Test-DirectPurchaseLayout.py
       - name: Standard stock lookup click and scan guard
         run: python Tools/Test-StandardStockPopup.py
+      - name: Stock and quotation common item row layout
+        run: python Tools/Test-VoucherItemLayout.py
