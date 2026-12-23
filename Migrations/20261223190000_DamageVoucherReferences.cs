@@ -10,7 +10,7 @@ public sealed class DamageVoucherReferences : Migration
     {
         migrationBuilder.Sql("""
 ALTER TABLE dbo.StockVouchers ADD DamageReferenceNumber nvarchar(100) NULL,DamageReferenceDate date NULL,DamageInvoiceType nvarchar(6) NULL;
-ALTER TABLE dbo.StockVouchers WITH CHECK ADD CONSTRAINT CK_StockVouchers_DamageReferences CHECK ((Kind=6 AND (DamageInvoiceType IS NULL OR DamageInvoiceType IN (N'Cash',N'Credit'))) OR (DamageReferenceNumber IS NULL AND DamageReferenceDate IS NULL AND DamageInvoiceType IS NULL));
+EXEC(N'ALTER TABLE dbo.StockVouchers WITH CHECK ADD CONSTRAINT CK_StockVouchers_DamageReferences CHECK ((Kind=6 AND (DamageInvoiceType IS NULL OR DamageInvoiceType IN (N''Cash'',N''Credit''))) OR (DamageReferenceNumber IS NULL AND DamageReferenceDate IS NULL AND DamageInvoiceType IS NULL));');
 """);
     }
     protected override void Down(MigrationBuilder migrationBuilder)
