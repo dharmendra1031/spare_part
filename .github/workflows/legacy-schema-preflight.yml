@@ -19,6 +19,8 @@ on:
       - 'Migrations/20261223130000_RetireOptionalRetail.cs'
       - 'Migrations/20261223120000_RetireLegacyWorkshop.cs'
       - 'Data/AppDbContext.cs'
+      - 'Data/PosProductSearch.cs'
+      - 'Controllers/SalesController.cs'
       - 'Data/DatabaseInitialization.cs'
       - 'Tools/Test-LegacySchemaPreflight.ps1'
   workflow_dispatch:

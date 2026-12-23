@@ -2,10 +2,11 @@
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 $project=[System.Security.SecurityElement]::Escape((Join-Path $root 'Garage_spare_parts.csproj'))
+$posSearch=[System.Security.SecurityElement]::Escape((Join-Path $root 'Data/PosProductSearch.cs'))
 $temp=Join-Path ([IO.Path]::GetTempPath()) ('LegacyCleanup_'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp | Out-Null
 @"
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><ProjectReference Include="$project" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><ProjectReference Include="$project" /><Compile Include="$posSearch" Link="PosProductSearch.cs" /></ItemGroup></Project>
 "@ | Set-Content (Join-Path $temp 'Contract.csproj')
 @'
 using Garage_spare_parts.Data;
@@ -357,6 +358,59 @@ try {
     Console.WriteLine("POS WARRANTY, QUOTATION TO INVOICE, EXPENSE AND RETURNS PASS");
     Console.WriteLine("FINAL EF MIGRATION CHAIN PASS ("+known.Length+" migrations)");
     Console.WriteLine("RESIDUAL COLUMN CLEANUP PASS: 43 TABLES; MODULE FLAGS 39 -> 16 COLUMNS; RETAIL SETTINGS, PRODUCT, STOCK, SALE/RETURN PRESERVED");
+    // Measure actual read path after all migrations, with a larger synthetic catalogue.
+    var perfProducts=Enumerable.Range(1,2000).Select(i=>new Product{
+        Code=$"SPEED-{i:D5}",Name=$"Speed fixture battery {i:D5}",ArabicName=$"بطارية {i:D5}",Barcode=$"770{i:D9}",
+        CategoryId=category.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=8
+    }).ToArray();
+    db.Products.AddRange(perfProducts);await db.SaveChangesAsync();db.ChangeTracker.Clear();
+    var empty=perfProducts[0];
+    var lookupActual=await PosProductSearch.Lookup(db,null,product.Barcode,[],false,false,b1.Id,true).SingleAsync();
+    if(lookupActual.Id!=product.Id || lookupActual.Available!=priorStock || lookupActual.Rate!=8)throw new Exception("Barcode lookup stock/rate mismatch.");
+    var other=await PosProductSearch.Lookup(db,product.Id,null,[],false,false,b2.Id,true).SingleAsync();
+    if(other.Available!=2m)throw new Exception("Branch stock leaked or changed.");
+    var batch=await PosProductSearch.Lookup(db,null,null,[product.Id,empty.Id],true,false,b1.Id,true).ToListAsync();
+    if(batch.Count!=2 || batch.Single(x=>x.Id==empty.Id).Available!=0m || batch.Single(x=>x.Id==product.Id).Available!=priorStock)throw new Exception("Batch or empty balance incorrect.");
+    if((await PosProductSearch.Lookup(db,empty.Id,null,[],false,true,b1.Id,false).SingleAsync()).Available!=null)throw new Exception("Inventory-disabled lookup changed.");
+    var search="Speed fixture";var terms=PosProductSearch.Terms(search);
+    var catalogue=PosProductSearch.Items(db,search,terms,false,null,category.Id);
+    var oldRows=await PosProductSearch.Order(catalogue,search,terms).Skip(30).Take(30).ToListAsync();
+    var newRows=await PosProductSearch.Order(PosProductSearch.WithAvailability(db,catalogue,b1.Id),search,terms).Skip(30).Take(30).ToListAsync();
+    if(oldRows.Count!=30 || !oldRows.Select(x=>x.Id).SequenceEqual(newRows.Select(x=>x.Id)) || newRows.Any(x=>x.Available!=0m))throw new Exception("Catalogue ranking, paging or empty stock changed.");
+    var byCode=PosProductSearch.Items(db,product.Barcode!,PosProductSearch.Terms(product.Barcode!),false);
+    var exactPage=await PosProductSearch.Order(PosProductSearch.WithAvailability(db,byCode,b1.Id),product.Barcode!,PosProductSearch.Terms(product.Barcode!)).Take(30).ToListAsync();
+    if(exactPage.First().Id!=product.Id || exactPage.First().Available!=priorStock)throw new Exception("Exact barcode catalogue ordering or stock changed.");
+    Console.WriteLine("POS QUERY PARITY PASS: exact barcode, batch, branch stock, inventory off, catalogue filters, ranking, page, no-stock row.");
+    // Same open SQL connection, warm each query. Benchmark read-only; not a production network SLA.
+    await db.Database.OpenConnectionAsync();
+    try {
+        async Task OldBarcode(){
+            var row=await PosProductSearch.Lookup(db,null,product.Barcode,[],false,false,b1.Id,false).SingleAsync();
+            var available=await db.Database.SqlQuery<decimal>($"SELECT Quantity AS [Value] FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={row.Id}").SingleOrDefaultAsync();
+        }
+        async Task NewBarcode(){await PosProductSearch.Lookup(db,null,product.Barcode,[],false,false,b1.Id,true).SingleAsync();}
+        async Task OldCatalogue(){
+            await catalogue.CountAsync();
+            var rows=await PosProductSearch.Order(catalogue,search,terms).Take(30).ToListAsync();
+            var ids=rows.Select(x=>x.Id).ToArray();
+            await db.Database.SqlQuery<PosStockRow>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id}").Where(x=>ids.Contains(x.ProductId)).ToListAsync();
+        }
+        async Task NewCatalogue(){
+            await catalogue.CountAsync();
+            await PosProductSearch.Order(PosProductSearch.WithAvailability(db,catalogue,b1.Id),search,terms).Take(30).ToListAsync();
+        }
+        async Task Measure(string label,Func<Task> oldPath,Func<Task> newPath){
+            for(int i=0;i<5;i++){await oldPath();await newPath();}
+            var oldMs=new List<double>();var newMs=new List<double>();
+            async Task Record(Func<Task> path,List<double> samples){var sw=System.Diagnostics.Stopwatch.StartNew();await path();samples.Add(sw.Elapsed.TotalMilliseconds);}
+            for(int i=0;i<30;i++){if(i%2==0){await Record(oldPath,oldMs);await Record(newPath,newMs);}else{await Record(newPath,newMs);await Record(oldPath,oldMs);}}
+            double P95(List<double> samples)=>samples.Order().ElementAt((int)Math.Ceiling(samples.Count*.95)-1);
+            Console.WriteLine($"POS PERF {label}: old p95={P95(oldMs):F2}ms, new p95={P95(newMs):F2}ms; n=30; 2000 synthetic products; local SQL");
+        }
+        await Measure("barcode data read (2 to 1 queries)",OldBarcode,NewBarcode);
+        await Measure("catalogue data read (3 to 2 queries)",OldCatalogue,NewCatalogue);
+    } finally {await db.Database.CloseConnectionAsync();}
+
 
 
 

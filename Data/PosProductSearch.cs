@@ -60,6 +60,48 @@ internal static class PosProductSearch
         return items;
     }
 
+    // Branch-scoped, read-only balance. LEFT JOIN retains products with no stock row.
+    // Current availability is read in the same statement as the product, never cached.
+    private static IQueryable<PosStockRow> Stock(AppDbContext db,int branchId) =>
+        db.Database.SqlQuery<PosStockRow>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={branchId}");
+
+    public static IQueryable<PosCatalogItem> WithAvailability(AppDbContext db,IQueryable<PosCatalogItem> items,int branchId) =>
+        from item in items
+        join stock in Stock(db,branchId) on item.Id equals stock.ProductId into balances
+        from stock in balances.DefaultIfEmpty()
+        select new PosCatalogItem
+        {
+            Id=item.Id,Code=item.Code,Barcode=item.Barcode,ImageUrl=item.ImageUrl,
+            EnglishName=item.EnglishName,ArabicName=item.ArabicName,
+            OemNumber=item.OemNumber,AlternateNumber=item.AlternateNumber,
+            BrandName=item.BrandName,BrandArabic=item.BrandArabic,Name=item.Name,Brand=item.Brand,
+            Unit=item.Unit,Rate=item.Rate,Available=(decimal?)stock.Quantity??0m
+        };
+
+    public static IQueryable<PosLookupItem> Lookup(AppDbContext db,int? id,string? barcode,int[] keys,bool batch,bool arabic,int branchId,bool inventory)
+    {
+        var products=db.Products.AsNoTracking();
+        products=batch ? products.Where(p=>keys.Contains(p.Id)) :
+            id.HasValue ? products.Where(p=>p.Id==id) : products.Where(p=>p.Barcode==barcode);
+        var items=from p in products
+                  join unit in db.Lookups.AsNoTracking() on p.UnitId equals unit.Id
+                  where p.Active && unit.Active && unit.Kind==LookupKind.Unit
+                  select new PosLookupItem
+                  {
+                      Id=p.Id,Text=(arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name)+" ("+unit.Name+")",
+                      Rate=p.SellingPrice,Unit=unit.Code,UnitName=unit.Name,Barcode=p.Barcode,ImageUrl=p.ImageUrl
+                  };
+        if(!inventory)return items;
+        return from item in items
+               join stock in Stock(db,branchId) on item.Id equals stock.ProductId into balances
+               from stock in balances.DefaultIfEmpty()
+               select new PosLookupItem
+               {
+                   Id=item.Id,Text=item.Text,Rate=item.Rate,Unit=item.Unit,UnitName=item.UnitName,
+                   Barcode=item.Barcode,ImageUrl=item.ImageUrl,Available=(decimal?)stock.Quantity??0m
+               };
+    }
+
     public static IOrderedQueryable<PosCatalogItem> Order(IQueryable<PosCatalogItem> items,string query,string[] terms)
     {
         if(terms.Length==0) return items.OrderBy(x=>x.Name).ThenBy(x=>x.Id);
@@ -95,4 +137,23 @@ internal sealed class PosCatalogItem
     public string? Brand { get; init; }
     public string Unit { get; init; }="";
     public decimal Rate { get; init; }
+    public decimal? Available { get; init; }
+}
+
+internal sealed class PosStockRow
+{
+    public int ProductId { get; set; }
+    public decimal Quantity { get; set; }
+}
+
+internal sealed class PosLookupItem
+{
+    public int Id { get; init; }
+    public string Text { get; init; }="";
+    public decimal Rate { get; init; }
+    public string Unit { get; init; }="";
+    public string UnitName { get; init; }="";
+    public string? Barcode { get; init; }
+    public string? ImageUrl { get; init; }
+    public decimal? Available { get; init; }
 }

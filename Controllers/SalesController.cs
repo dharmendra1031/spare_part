@@ -14,14 +14,6 @@ namespace Garage_spare_parts.Controllers;
 public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesController> logger) : Controller
 {
     private int BranchId=>HttpContext.Session.GetInt32("BranchId")!.Value;
-    private sealed class PosAvailability
-    {
-        public int ProductId {get;set;}
-        public decimal Quantity {get;set;}
-    }
-    private async Task<Dictionary<int,decimal>> AvailableStock(int[] ids,CancellationToken ct)
-        =>await db.Database.SqlQuery<PosAvailability>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={BranchId}")
-            .Where(x=>ids.Contains(x.ProductId)).ToDictionaryAsync(x=>x.ProductId,x=>x.Quantity,ct);
     private static string QtyText(decimal quantity)=>Math.Max(0m,quantity).ToString("0.000",System.Globalization.CultureInfo.InvariantCulture);
     [HttpGet]
     public async Task<IActionResult> Index(string? q,int? customerId,string? invoiceNo,string? customerName,string? mobileNo,int page=1,CancellationToken ct=default)
@@ -328,12 +320,12 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         var count=await query.CountAsync(ct);
         var last=Math.Max(1,(int)(((long)count+size-1)/size));
         page=Math.Min(page,last);
-        var rows=await PosProductSearch.Order(query,q,terms).Skip((page-1)*size).Take(size+1).ToListAsync(ct);
         var inventory=(await access.SettingsAsync())!.Inventory;
-        var balances=inventory?await AvailableStock(rows.Take(size).Select(x=>x.Id).ToArray(),ct):new Dictionary<int,decimal>();
-        return Json(new {Page=page,LastPage=last,HasMore=page<last,Items=rows.Take(size).Select(x=>new {
+        var pageQuery=inventory?PosProductSearch.WithAvailability(db,query,BranchId):query;
+        var rows=await PosProductSearch.Order(pageQuery,q,terms).Skip((page-1)*size).Take(size).ToListAsync(ct);
+        return Json(new {Page=page,LastPage=last,HasMore=page<last,Items=rows.Select(x=>new {
             x.Id,x.Code,x.Barcode,x.Name,x.Unit,x.Brand,PartNumber=x.Name,x.OemNumber,Rate=x.Rate.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),
-            Available=inventory?QtyText(balances.GetValueOrDefault(x.Id)):null,
+            Available=x.Available.HasValue?QtyText(x.Available.Value):null,
             Image=Url.Content(ProductImages.Resolve(env.WebRootPath,x.Id,x.ImageUrl))
         })});
     }
@@ -358,25 +350,14 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         else if(id.HasValue==!string.IsNullOrWhiteSpace(barcode))return BadRequest();
         var settings=await access.SettingsAsync();
         if(barcode!=null && (settings?.BarcodeScanning!=true || barcode.Length>64)) return Forbid();
-        var arabic=UiText.Arabic;
-        var products=db.Products.AsNoTracking();
-        var keys=requested.ToArray();
-        products=batch ? products.Where(p=>keys.Contains(p.Id)) :
-            id.HasValue ? products.Where(p=>p.Id==id) : products.Where(p=>p.Barcode==barcode);
-        var query=from p in products
-                  join unit in db.Lookups.AsNoTracking() on p.UnitId equals unit.Id
-                  where p.Active && unit.Active && unit.Kind==LookupKind.Unit
-                  select new {p.Id,Text=(arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name)+" ("+unit.Name+")",
-                    Rate=p.SellingPrice,Unit=unit.Code,UnitName=unit.Name,p.Barcode,p.ImageUrl};
+        var query=PosProductSearch.Lookup(db,id,barcode,requested.ToArray(),batch,UiText.Arabic,BranchId,settings?.Inventory==true);
         var rows=await query.Take(batch?100:2).ToListAsync(ct);
         if(!batch && rows.Count!=1)return NotFound();
-        var balances=settings?.Inventory==true && rows.Count>0
-            ?await AvailableStock(rows.Select(x=>x.Id).ToArray(),ct):null;
         var result=rows.Select(item=>new {
             item.Id,item.Text,item.Unit,WholePiece=IsWholePiece(item.Unit,item.UnitName),item.Barcode,
             Image=Url.Content(ProductImages.Resolve(env.WebRootPath,item.Id,item.ImageUrl)),
             Rate=item.Rate.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),
-            Available=balances==null?null:QtyText(balances.GetValueOrDefault(item.Id))
+            Available=item.Available.HasValue?QtyText(item.Available.Value):null
         }).ToArray();
         return batch?Json(result):Json(result[0]);
     }
