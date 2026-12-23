@@ -80,10 +80,20 @@ with sync_playwright() as p:
     pg.evaluate('window.noReloadMarker=123')
     pg.evaluate("()=>{sessionStorage.setItem('unloads','0');window.addEventListener('beforeunload',()=>sessionStorage.setItem('unloads',String(Number(sessionStorage.getItem('unloads'))+1)));}")
     def scan():
-        pg.locator('#sale-catalog-search').fill('123')
-        pg.locator('#sale-catalog-search').press('Enter')
-        expect(pg.locator('#sale-total')).to_have_value('10.000')
-        expect(pg.locator('#sale-save')).to_be_enabled()
+        pg.bring_to_front()
+        expect(pg.locator('#pos-invoice-dialog')).not_to_be_visible()
+        expect(pg.locator('#pos-invoice-results')).to_be_empty()
+        scanner=pg.locator('#sale-catalog-search')
+        scanner.click()
+        expect(scanner).to_be_focused()
+        scanner.fill('123')
+        scanner.press('Enter')
+        try:
+            expect(pg.locator('#sale-total')).to_have_value('10.000')
+            expect(pg.locator('#sale-save')).to_be_enabled()
+        except AssertionError:
+            print('SCAN DIAGNOSTIC',state,errors,pg.evaluate("()=>({active:document.activeElement?.id,scanner:document.getElementById('sale-catalog-search')?.value,error:document.getElementById('sale-error')?.textContent,form:{...document.getElementById('sales-form').dataset},lines:document.getElementById('sale-lines').innerHTML})"))
+            raise
     def fresh(sid):
         expect(pg.locator('[name=Token]')).to_have_value(f'token-{sid}')
         expect(pg.locator('[name=__RequestVerificationToken]')).to_have_value(f'csrf-{sid}')
@@ -113,6 +123,7 @@ with sync_playwright() as p:
         pg.locator('#sale-save-print').click()
     popup.value.wait_for_url('https://pos.example/Sales/Print')
     popup.value.close()
+    pg.bring_to_front()
     fresh(2)
     assert len(state['prints'])==1 and 'csrf-1' in state['prints'][0]
     pg.locator('#pos-find-invoice').click()
