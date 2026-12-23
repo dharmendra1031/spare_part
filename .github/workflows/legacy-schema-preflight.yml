@@ -8,6 +8,7 @@ on:
       - 'Database/35_RetireLegacyWorkshop.sql'
       - 'Database/37_OptionalRetailPreflight.sql'
       - 'Database/38_RetireOptionalRetail.sql'
+      - 'Database/40_PosWarrantyPreflight.sql'
       - 'Migrations/20261223130000_RetireOptionalRetail.cs'
       - 'Migrations/20261223120000_RetireLegacyWorkshop.cs'
       - 'Data/AppDbContext.cs'
@@ -48,4 +49,5 @@ jobs:
           path: |
             ${{ runner.temp }}/legacy-sql-definitions.json
             ${{ runner.temp }}/retail-sql-definitions.json
+            ${{ runner.temp }}/pos-warranty-sql-definitions.json
           retention-days: 3

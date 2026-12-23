@@ -205,6 +205,20 @@ try {
     Console.WriteLine("POST-CLEANUP PRODUCT WARRANTY CLAIM, CANCEL AND REFUND PASS");
     Console.WriteLine("FINAL EF MIGRATION CHAIN PASS ("+known.Length+" migrations)");
     Console.WriteLine("50 -> 45 TABLES; EXISTING RETAIL STOCK, SALE, PAYMENT AND PRODUCTS PRESERVED; POST-CLEANUP SALE, RETURN, DAMAGE PASS");
+    using(var warranty=new SqlCommand(await File.ReadAllTextAsync(args[4]),sqlConnection))
+    using(var rd=warranty.ExecuteReader()){
+        do {while(rd.Read()){
+            var row=new Dictionary<string,object?>();
+            for(int i=0;i<rd.FieldCount;i++)row[rd.GetName(i)]=rd.IsDBNull(i)?null:rd.GetValue(i);
+            Console.WriteLine("WARRANTY: "+JsonSerializer.Serialize(row));
+        }}while(rd.NextResult());
+    }
+    var posOnly=new SortedDictionary<string,string>();
+    using(var command=new SqlCommand("SELECT QUOTENAME(OBJECT_SCHEMA_NAME(object_id))+'.'+QUOTENAME(OBJECT_NAME(object_id)),definition FROM sys.sql_modules WHERE definition IS NOT NULL",sqlConnection))
+    using(var reader=command.ExecuteReader())while(reader.Read())posOnly[reader.GetString(0)]=reader.GetString(1);
+    await File.WriteAllTextAsync(args[5],JsonSerializer.Serialize(posOnly,new JsonSerializerOptions{WriteIndented=true}));
+    Console.WriteLine("POS WARRANTY DEPENDENCY AUDIT PASS");
+
 
 
 
@@ -214,6 +228,6 @@ try {
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs')
 try {
-    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/37_OptionalRetailPreflight.sql') (Join-Path $env:RUNNER_TEMP 'retail-sql-definitions.json')
+    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/37_OptionalRetailPreflight.sql') (Join-Path $env:RUNNER_TEMP 'retail-sql-definitions.json') (Join-Path $root 'Database/40_PosWarrantyPreflight.sql') (Join-Path $env:RUNNER_TEMP 'pos-warranty-sql-definitions.json')
     if($LASTEXITCODE -ne 0){throw 'Full-schema migration/dependency audit failed.'}
 } finally {Remove-Item -LiteralPath $temp -Recurse -Force}
