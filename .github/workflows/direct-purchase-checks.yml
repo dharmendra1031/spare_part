@@ -18,6 +18,8 @@ on:
       - 'wwwroot/js/purchase.js'
       - 'Tools/Test-DirectPurchaseLookup.cjs'
       - 'Tools/Test-PurchaseScan.cjs'
+      - 'wwwroot/css/direct-purchase-premium.css'
+      - 'Tools/Test-DirectPurchaseLayout.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,3 +45,18 @@ jobs:
         run: node Tools/Test-DirectPurchaseTotals.cjs
       - name: Purchase barcode regression
         run: node Tools/Test-PurchaseScan.cjs
+
+  responsive-layout:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test driver (use installed Edge)
+        run: python -m pip install playwright
+      - name: Direct Purchase responsive layout
+        run: python Tools/Test-DirectPurchaseLayout.py
