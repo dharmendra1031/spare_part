@@ -372,6 +372,7 @@ namespace Garage_spare_parts.Migrations
                     b.ToTable("DocumentSeries", t =>
                         {
                             t.HasCheckConstraint("CK_DocumentSeries_Numbering", "[NextNumber] BETWEEN 1 AND 999999999 AND [Digits] BETWEEN 3 AND 9");
+                            t.HasCheckConstraint("CK_DocumentSeries_RetailKind", "[Kind]<>9");
                         });
                 });
 
@@ -385,11 +386,7 @@ namespace Garage_spare_parts.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("LabelHeightMm")
-                        .HasColumnType("int");
 
-                    b.Property<int>("LabelWidthMm")
-                        .HasColumnType("int");
 
                     b.Property<string>("Language")
                         .IsRequired()
@@ -580,33 +577,19 @@ namespace Garage_spare_parts.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
-                    b.Property<int?>("A4ProfileId")
-                        .HasColumnType("int");
 
-                    b.Property<int?>("ReceiptProfileId")
-                        .HasColumnType("int");
 
-                    b.Property<int?>("BarcodeProfileId")
-                        .HasColumnType("int");
 
-                    b.Property<bool>("PreferReceipt")
-                        .HasColumnType("bit");
 
-                    b.Property<bool>("A4Landscape")
-                        .HasColumnType("bit");
 
-                    b.Property<bool>("AutoPrint")
-                        .HasColumnType("bit");
 
-                    b.Property<bool>("AskBeforePrint")
-                        .HasColumnType("bit");
 
                     b.HasKey("Id");
 
                     b.HasIndex("BranchId", "Code")
                         .IsUnique();
 
-                    b.ToTable("PosTerminals", t=>t.HasCheckConstraint("CK_PosTerminals_RetailOnly", "A4ProfileId IS NULL AND ReceiptProfileId IS NULL AND BarcodeProfileId IS NULL"));
+                    b.ToTable("PosTerminals");
                 });
 
 
@@ -874,7 +857,7 @@ namespace Garage_spare_parts.Migrations
                     b.Property<string>("ModuleCode").IsRequired().HasMaxLength(80).HasColumnType("nvarchar(80)").UseCollation("Latin1_General_100_BIN2");
                     b.HasKey("ModuleId").HasName("PK_PermissionModules");
                     b.HasAlternateKey("ModuleCode").HasName("UQ_PermissionModules_Code");
-                    b.ToTable("PermissionModules",t=>t.HasCheckConstraint("CK_PermissionModules_FixedCode","(ModuleId=1 AND ModuleCode=N'Company' AND DATALENGTH(ModuleCode)=14) OR (ModuleId=2 AND ModuleCode=N'Branches' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=3 AND ModuleCode=N'Customers' AND DATALENGTH(ModuleCode)=18) OR (ModuleId=4 AND ModuleCode=N'Suppliers' AND DATALENGTH(ModuleCode)=18) OR (ModuleId=5 AND ModuleCode=N'Lookup.PaymentType' AND DATALENGTH(ModuleCode)=36) OR (ModuleId=6 AND ModuleCode=N'Lookup.Tax' AND DATALENGTH(ModuleCode)=20) OR (ModuleId=7 AND ModuleCode=N'Lookup.Discount' AND DATALENGTH(ModuleCode)=30) OR (ModuleId=8 AND ModuleCode=N'Lookup.ExpenseCategory' AND DATALENGTH(ModuleCode)=44) OR (ModuleId=9 AND ModuleCode=N'Lookup.Unit' AND DATALENGTH(ModuleCode)=22) OR (ModuleId=10 AND ModuleCode=N'Lookup.ProductCategory' AND DATALENGTH(ModuleCode)=44) OR (ModuleId=11 AND ModuleCode=N'Lookup.ProductSubcategory' AND DATALENGTH(ModuleCode)=50) OR (ModuleId=12 AND ModuleCode=N'Lookup.Brand' AND DATALENGTH(ModuleCode)=24) OR (ModuleId=13 AND ModuleCode=N'Products' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=14 AND ModuleCode=N'Sales' AND DATALENGTH(ModuleCode)=10) OR (ModuleId=15 AND ModuleCode=N'SalesQuotations' AND DATALENGTH(ModuleCode)=30) OR (ModuleId=16 AND ModuleCode=N'CustomerAccounts' AND DATALENGTH(ModuleCode)=32) OR (ModuleId=17 AND ModuleCode=N'Inventory' AND DATALENGTH(ModuleCode)=18) OR (ModuleId=18 AND ModuleCode=N'Purchase' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=19 AND ModuleCode=N'SupplierAccounts' AND DATALENGTH(ModuleCode)=32) OR (ModuleId=20 AND ModuleCode=N'Expenses' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=21 AND ModuleCode=N'CashBook' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=22 AND ModuleCode=N'Reports' AND DATALENGTH(ModuleCode)=14) OR (ModuleId=23 AND ModuleCode=N'Lookup.VehicleMake' AND DATALENGTH(ModuleCode)=36) OR (ModuleId=24 AND ModuleCode=N'Lookup.VehicleModel' AND DATALENGTH(ModuleCode)=38) OR (ModuleId=25 AND ModuleCode=N'Vehicles' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=26 AND ModuleCode=N'Technicians' AND DATALENGTH(ModuleCode)=22) OR (ModuleId=27 AND ModuleCode=N'GarageServices' AND DATALENGTH(ModuleCode)=28) OR (ModuleId=28 AND ModuleCode=N'JobCards' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=29 AND ModuleCode=N'Settings' AND DATALENGTH(ModuleCode)=16)"));
+                    b.ToTable("PermissionModules",t=>t.HasCheckConstraint("CK_PermissionModules_FixedCode","(ModuleId=1 AND ModuleCode=N'Company' AND DATALENGTH(ModuleCode)=14) OR (ModuleId=2 AND ModuleCode=N'Branches' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=3 AND ModuleCode=N'Customers' AND DATALENGTH(ModuleCode)=18) OR (ModuleId=4 AND ModuleCode=N'Suppliers' AND DATALENGTH(ModuleCode)=18) OR (ModuleId=5 AND ModuleCode=N'Lookup.PaymentType' AND DATALENGTH(ModuleCode)=36) OR (ModuleId=6 AND ModuleCode=N'Lookup.Tax' AND DATALENGTH(ModuleCode)=20) OR (ModuleId=7 AND ModuleCode=N'Lookup.Discount' AND DATALENGTH(ModuleCode)=30) OR (ModuleId=8 AND ModuleCode=N'Lookup.ExpenseCategory' AND DATALENGTH(ModuleCode)=44) OR (ModuleId=9 AND ModuleCode=N'Lookup.Unit' AND DATALENGTH(ModuleCode)=22) OR (ModuleId=10 AND ModuleCode=N'Lookup.ProductCategory' AND DATALENGTH(ModuleCode)=44) OR (ModuleId=11 AND ModuleCode=N'Lookup.ProductSubcategory' AND DATALENGTH(ModuleCode)=50) OR (ModuleId=12 AND ModuleCode=N'Lookup.Brand' AND DATALENGTH(ModuleCode)=24) OR (ModuleId=13 AND ModuleCode=N'Products' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=14 AND ModuleCode=N'Sales' AND DATALENGTH(ModuleCode)=10) OR (ModuleId=15 AND ModuleCode=N'SalesQuotations' AND DATALENGTH(ModuleCode)=30) OR (ModuleId=16 AND ModuleCode=N'CustomerAccounts' AND DATALENGTH(ModuleCode)=32) OR (ModuleId=17 AND ModuleCode=N'Inventory' AND DATALENGTH(ModuleCode)=18) OR (ModuleId=18 AND ModuleCode=N'Purchase' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=19 AND ModuleCode=N'SupplierAccounts' AND DATALENGTH(ModuleCode)=32) OR (ModuleId=20 AND ModuleCode=N'Expenses' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=21 AND ModuleCode=N'CashBook' AND DATALENGTH(ModuleCode)=16) OR (ModuleId=22 AND ModuleCode=N'Reports' AND DATALENGTH(ModuleCode)=14) OR (ModuleId=29 AND ModuleCode=N'Settings' AND DATALENGTH(ModuleCode)=16)"));
                 });
             modelBuilder.Entity("Garage_spare_parts.Models.RolePermissionRow", b =>
                 {
@@ -894,7 +877,7 @@ namespace Garage_spare_parts.Migrations
                     b.Property<bool>("CanSettings").ValueGeneratedOnAdd().HasColumnType("bit").HasDefaultValue(false);
                     b.HasKey("RoleId","ModuleId").HasName("PK_RolePermissions_Matrix");
                     b.HasIndex("ModuleId").HasDatabaseName("IX_RPM_ModuleId");
-                    b.ToTable("RolePermissions",t=>{t.HasCheckConstraint("CK_RPM_AllowedActions","(CanView=0 OR ModuleId IN(2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28)) AND (CanAdd=0 OR ModuleId IN(2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18,20,21,23,24,25,26,27,28)) AND (CanEdit=0 OR ModuleId IN(2,3,4,5,6,7,8,9,10,11,12,13,15,18,23,24,25,26,27,28)) AND (CanDelete=0 OR ModuleId IN(2,3,4,5,6,7,8,9,10,11,12,13,23,24,25,26,27)) AND (CanApprove=0 OR ModuleId IN(14,15,16,17,18,19,21,28)) AND (CanPost=0 OR ModuleId IN(14,16,17,18,19,20,21)) AND (CanReverse=0 OR ModuleId IN(14,16,17,18,19,20)) AND (CanPrint=0 OR ModuleId IN(13,14,15,16,17,18,19,20,21,22)) AND (CanReceive=0 OR ModuleId IN(18)) AND (CanExport=0 OR ModuleId IN(22)) AND (CanConsolidated=0 OR ModuleId IN(22)) AND (CanSettings=0 OR ModuleId IN(1,29))");t.HasCheckConstraint("CK_RPM_NonEmpty","CanView=1 OR CanAdd=1 OR CanEdit=1 OR CanDelete=1 OR CanApprove=1 OR CanPost=1 OR CanReverse=1 OR CanPrint=1 OR CanReceive=1 OR CanExport=1 OR CanConsolidated=1 OR CanSettings=1");});
+                    b.ToTable("RolePermissions",t=>{t.HasCheckConstraint("CK_RPM_AllowedActions","(CanView=0 OR ModuleId IN(2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22)) AND (CanAdd=0 OR ModuleId IN(2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18,20,21)) AND (CanEdit=0 OR ModuleId IN(2,3,4,5,6,7,8,9,10,11,12,13,15,18)) AND (CanDelete=0 OR ModuleId IN(2,3,4,5,6,7,8,9,10,11,12,13)) AND (CanApprove=0 OR ModuleId IN(14,15,16,17,18,19,21)) AND (CanPost=0 OR ModuleId IN(14,16,17,18,19,20,21)) AND (CanReverse=0 OR ModuleId IN(14,16,17,18,19,20)) AND (CanPrint=0 OR ModuleId IN(13,14,15,16,17,18,19,20,21,22)) AND (CanReceive=0 OR ModuleId IN(18)) AND (CanExport=0 OR ModuleId IN(22)) AND (CanConsolidated=0 OR ModuleId IN(22)) AND (CanSettings=0 OR ModuleId IN(1,29))");t.HasCheckConstraint("CK_RPM_NonEmpty","CanView=1 OR CanAdd=1 OR CanEdit=1 OR CanDelete=1 OR CanApprove=1 OR CanPost=1 OR CanReverse=1 OR CanPrint=1 OR CanReceive=1 OR CanExport=1 OR CanConsolidated=1 OR CanSettings=1");});
                 });
 
             modelBuilder.Entity("Garage_spare_parts.Data.AppUser", b =>

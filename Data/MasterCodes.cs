@@ -87,7 +87,7 @@ public static class MasterCodes
     public static void AddBranchDefaults(AppDbContext db,Branch branch)
     {
         db.GeneralPreferences.Add(new GeneralPreferences{BranchId=branch.Id});
-        db.DocumentSeries.AddRange(Enum.GetValues<DocumentKind>().Select(kind=>NewSeries(branch.Id,branch.Code,kind)));
+        db.DocumentSeries.AddRange(Enum.GetValues<DocumentKind>().Where(kind=>kind!=DocumentKind.JobCard).Select(kind=>NewSeries(branch.Id,branch.Code,kind)));
         db.PosTerminals.Add(new PosTerminal{BranchId=branch.Id,Code=branch.Code+"01",Name="POS "+branch.Code+"01"});
 
     }

@@ -60,7 +60,7 @@ internal static class DevelopmentSetup
         if (!await db.GeneralPreferences.AnyAsync(x => x.BranchId == branch.Id))
             db.GeneralPreferences.Add(new GeneralPreferences { BranchId = branch.Id });
         var kinds = await db.DocumentSeries.Where(x => x.BranchId == branch.Id).Select(x => x.Kind).ToListAsync();
-        foreach (var kind in Enum.GetValues<DocumentKind>().Except(kinds))
+        foreach (var kind in Enum.GetValues<DocumentKind>().Where(k=>k!=DocumentKind.JobCard).Except(kinds))
             db.DocumentSeries.Add(MasterCodes.NewSeries(branch.Id,branch.Code.All(char.IsAsciiDigit)&&branch.Code.Length<=10?branch.Code:branch.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),kind));
         if (!await db.PosTerminals.AnyAsync(x => x.BranchId == branch.Id))
             db.PosTerminals.Add(new PosTerminal { BranchId = branch.Id, Code = branch.Code+"01", Name = "Development POS" });

@@ -17,8 +17,8 @@ var builder=new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("T
 if(builder.DataSource!="localhost,1433"||builder.InitialCatalog!="master")throw new Exception("Only CI-local SQL is permitted.");
 if(!AccessControl.IsManagerCostRole("MANAGER") || !AccessControl.IsManagerCostRole("BRANCH MANAGER") || AccessControl.IsManagerCostRole("CASHIER") || AccessControl.IsManagerCostRole("STOREKEEPER") || AccessControl.IsManagerCostRole(null))throw new Exception("Cost role allow-list contract.");
 if((int)DocumentKind.StockTransfer!=12 || MasterCodes.NewSeries(2,"2",DocumentKind.StockTransfer).Prefix!="TRF-2-")throw new Exception("New branch number series contract.");
-var defaults=Enum.GetValues<DocumentKind>().Select(k=>MasterCodes.NewSeries(2,"2",k).Prefix).ToArray();
-if(defaults.Length!=19 || defaults.Distinct().Count()!=19 || !defaults.Contains("DMG-2-") || !defaults.Contains("INV-2-"))throw new Exception("Independent numbering defaults missing.");
+var defaults=Enum.GetValues<DocumentKind>().Where(k=>k!=DocumentKind.JobCard).Select(k=>MasterCodes.NewSeries(2,"2",k).Prefix).ToArray();
+if(defaults.Length!=18 || defaults.Distinct().Count()!=18 || !defaults.Contains("DMG-2-") || !defaults.Contains("INV-2-"))throw new Exception("Independent numbering defaults missing.");
 if(!DocumentNumbering.PrefixesOverlap("INV-","INV-01") || DocumentNumbering.PrefixesOverlap("INV-1-","INV-2-"))throw new Exception("Prefix collision guard.");
 using var db=new SqlConnection(builder.ConnectionString);
 for(int i=0;;i++){try{db.Open();break;}catch(SqlException)when(i<30){Thread.Sleep(2000);}}

@@ -50,12 +50,6 @@ public static class PermissionCatalog
         new("Expenses", "Expenses", ["View", "Add", "Post", "Reverse", "Print"]),
         new("CashBook", "Daily cash book", ["View","Add","Post","Approve","Print"]),
         new("Reports", "Reports", ["View", "Print", "Export", "Consolidated"]),
-        new("Lookup.VehicleMake", "Vehicle makes", MasterCrud),
-        new("Lookup.VehicleModel", "Vehicle models", MasterCrud),
-        new("Vehicles", "Vehicle master", MasterCrud),
-        new("Technicians", "Technicians", MasterCrud),
-        new("GarageServices", "Garage service master", MasterCrud),
-        new("JobCards", "Job cards", ["View", "Add", "Edit", "Approve"]),
         new("Settings", "Business module settings", ["Settings"])
     ];
 

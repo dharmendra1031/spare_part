@@ -67,13 +67,17 @@ if(migrationChain.Length<106 || migrationChain.Distinct().Count()!=migrationChai
    !migrationChain.Contains("20261223110000_FixedRetailMode") ||
    !migrationChain.Contains("20261223120000_RetireLegacyWorkshop") ||
    !migrationChain.Contains("20261223130000_RetireOptionalRetail") ||
-   !migrationChain.Contains("20261223140000_RetireStandaloneWarranty"))
+   !migrationChain.Contains("20261223140000_RetireStandaloneWarranty") ||
+   !migrationChain.Contains("20261223150000_RetirePrinterPermissions"))
     throw new Exception("Unexpected migration chain.");
 var matrixEntity=db.Model.FindEntityType(typeof(RolePermissionRow))!;
 if(matrixEntity.GetTableName()!="RolePermissions" || matrixEntity.FindPrimaryKey()!.Properties.Select(x=>x.Name).SequenceEqual(new[]{"RoleId","ModuleId"})!=true ||
    matrixEntity.GetProperties().Count(x=>x.ClrType==typeof(bool))!=12 ||
    db.Model.FindEntityType(typeof(PermissionModule))!.GetTableName()!="PermissionModules")
     throw new Exception("Permission matrix mapping.");
+if(PermissionMatrix.ModuleIds.Count!=23 || PermissionMatrix.ModuleIds.Values.Any(id=>id>=23&&id<=28))throw new Exception("Retired permission modules remain.");
+foreach(var retired in new[]{"A4ProfileId","ReceiptProfileId","BarcodeProfileId","PreferReceipt","A4Landscape","AutoPrint","AskBeforePrint"})
+ if(db.Model.FindEntityType(typeof(PosTerminal))?.FindProperty(retired)!=null)throw new Exception("Retired printer field still mapped: "+retired);
 var allPermissions=PermissionCatalog.Rows.SelectMany(m=>m.Actions.Select(a=>m.Module+"."+a)).ToArray();
 if(PermissionMatrix.ModuleIds.Count!=PermissionCatalog.Rows.Length || PermissionMatrix.ModuleIds.Values.Distinct().Count()!=PermissionCatalog.Rows.Length)
     throw new Exception("Stable module IDs.");

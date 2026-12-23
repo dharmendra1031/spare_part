@@ -11,6 +11,8 @@ on:
       - 'Database/40_PosWarrantyPreflight.sql'
       - 'Database/41_RetireStandaloneWarranty.sql'
       - 'Database/43_ResidualColumnsPreflight.sql'
+      - 'Database/44_RetirePrinterPermissions.sql'
+      - 'Migrations/20261223150000_RetirePrinterPermissions.cs'
       - 'Migrations/20261223140000_RetireStandaloneWarranty.cs'
       - 'Migrations/20261223130000_RetireOptionalRetail.cs'
       - 'Migrations/20261223120000_RetireLegacyWorkshop.cs'

@@ -82,8 +82,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         builder.Entity<GeneralPreferences>().HasKey(x => x.BranchId);
         builder.Entity<GeneralPreferences>().Property(x => x.BranchId).ValueGeneratedNever();
         builder.Entity<GeneralPreferences>().HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<DocumentSeries>().ToTable(t=>t.HasCheckConstraint("CK_DocumentSeries_RetailKind", "[Kind]<>9"));
         builder.Entity<DocumentSeries>().HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
-        builder.Entity<PosTerminal>().ToTable(t=>t.HasCheckConstraint("CK_PosTerminals_RetailOnly", "A4ProfileId IS NULL AND ReceiptProfileId IS NULL AND BarcodeProfileId IS NULL"));
         builder.Entity<PosTerminal>().HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<DocumentSeries>().ToTable(t => t.HasCheckConstraint("CK_DocumentSeries_Numbering", "[NextNumber] BETWEEN 1 AND 999999999 AND [Digits] BETWEEN 3 AND 9"));
         builder.Entity<UserBranch>().HasIndex(x => new { x.UserId, x.BranchId }).IsUnique();
