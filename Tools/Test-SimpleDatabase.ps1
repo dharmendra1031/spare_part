@@ -98,7 +98,7 @@ var autoSetting=new BusinessSettings{SpareParts=true,AutoCreateProductSubcategor
 autoSetting.NormalizeFeatureDependencies();
 if(!autoSetting.AutoCreateProductSubcategory)throw new Exception("Parts mode must preserve auto subcategory.");
 autoSetting.SpareParts=false;autoSetting.NormalizeFeatureDependencies();
-if(autoSetting.AutoCreateProductSubcategory)throw new Exception("Disabled parts must disable auto subcategory.");
+if(!autoSetting.SpareParts || !autoSetting.AutoCreateProductSubcategory)throw new Exception("Retail product management must remain enabled.");
 var sparsePermissionSql=db.GetService<IMigrator>().GenerateScript("20261212014000_RolePermissionMatrix","20261212015000_SparseRolePermissions",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"DELETE FROM dbo.RolePermissions","CanView=0 AND CanAdd=0 AND CanEdit=0 AND CanDelete=0 AND CanApprove=0 AND CanPost=0 AND CanReverse=0 AND CanPrint=0 AND CanReceive=0 AND CanExport=0 AND CanConsolidated=0 AND CanSettings=0","CK_RPM_NonEmpty","CanView=1 OR CanAdd=1 OR CanEdit=1 OR CanDelete=1 OR CanApprove=1 OR CanPost=1 OR CanReverse=1 OR CanPrint=1 OR CanReceive=1 OR CanExport=1 OR CanConsolidated=1 OR CanSettings=1"})
  if(!sparsePermissionSql.Contains(marker))throw new Exception("Missing sparse permission migration contract "+marker);
@@ -116,18 +116,10 @@ foreach(var mobile in new[]{"12345678","1234567","123456789","12ab5678"})
 }
 foreach(var mode in new[]{(false,false),(true,false),(false,true),(true,true)})
 {
- var s=new BusinessSettings{SpareParts=mode.Item1,Garage=mode.Item2,Inventory=true,Purchase=true,Sales=true,Customer=true,JobCard=true,Accounting=true,Reports=true,GeneralService=true,TechnicianAssignment=true,BarcodeScanning=true,Vehicle=true,ServiceHistory=true,VehicleInspection=true,AutoDeductParts=true};
+ var s=new BusinessSettings{SpareParts=mode.Item1,Garage=mode.Item2,Inventory=true,Purchase=true,Sales=true,Customer=true,JobCard=true,Accounting=true,Reports=true,GeneralService=true,TechnicianAssignment=true,BarcodeScanning=true,Vehicle=true,EstimateQuotation=true};
  s.NormalizeFeatureDependencies();
- if(PermissionCatalog.Enabled("Products",s)!=mode.Item1||PermissionCatalog.Enabled("Inventory",s)!=mode.Item1||PermissionCatalog.Enabled("Purchase",s)!=mode.Item1||
-    PermissionCatalog.Enabled("JobCards",s)!=mode.Item2||PermissionCatalog.Enabled("GarageServices",s)!=mode.Item2||
-    PermissionCatalog.Enabled("Sales",s)!=(mode.Item1||mode.Item2)||s.BarcodeScanning!=mode.Item1||s.TechnicianAssignment!=mode.Item2||
-    s.AutoDeductParts!=(mode.Item1&&mode.Item2)||s.EnabledServices().Length!=(mode.Item2?1:0))
-  throw new Exception("Module dependency contract failed for "+mode);
- s.Reports=false;
- if(PermissionCatalog.Enabled("Reports",s))throw new Exception("Reports OFF must deny even admin grants.");
- s.Customer=false;s.NormalizeFeatureDependencies();
- if(PermissionCatalog.Enabled("JobCards",s)||s.TechnicianAssignment||s.ServiceHistory||s.VehicleInspection)
-  throw new Exception("Customer OFF must deny dependent job features.");
+ if(!s.SpareParts || s.Garage || !PermissionCatalog.Enabled("Products",s) || !PermissionCatalog.Enabled("SalesQuotations",s) || PermissionCatalog.Enabled("JobCards",s) || PermissionCatalog.Enabled("Vehicles",s))throw new Exception("Retired modes affect retail operation.");
+ s.Reports=false;if(PermissionCatalog.Enabled("Reports",s))throw new Exception("Reports OFF must deny admin access.");
 }
 var masterContacts=new[]{new Customer{Id=1,Mobile="12345678"},new Customer{Id=2,Mobile="87654321",Active=false},new Customer{Id=3}}.AsQueryable();
 if(!MasterDuplicateRules.Customers(masterContacts,0,"12345678").Any()||MasterDuplicateRules.Customers(masterContacts,1,"12345678").Any()||
@@ -159,9 +151,7 @@ if(AuditDisplay.Summary("{\"OldRoles\":[\"Accountant\"],\"Role\":\"Cashier\"}")?
     throw new Exception("Readable audit history contract.");
 var taskCatalogSql=db.GetService<IMigrator>().GenerateScript("20261212011000_SequentialPartWarrantyClaims","20261212012000_CompleteServiceTaskCatalog",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var task in new (int Module,string Code)[]{(1,"periodic"),(2,"brake-pad"),(3,"inspection"),(5,"inspection"),(5,"gas-check"),(6,"repair"),(8,"damage-assessment"),(8,"full-paint"),(8,"paint-match"),(9,"polish"),(9,"interior-detail"),(9,"exterior-detail")})
- if(!ServiceCheckCatalog.Components(task.Module).Any(c=>c.Code==task.Code)||!ServiceCheckCatalog.TryReadings(new JobServiceCheckInput{Module=task.Module,Component=task.Code},out _)||!taskCatalogSql.Contains(task.Code))throw new Exception("Missing explicit service task: "+task.Code);
-var workload=new TechnicianWorkloadRow{Code="1",Name="Test",AssignedJobs=4,AwaitingWork=1,InService=1,WaitingParts=1,Finishing=1,RunningSessions=1};
-if(workload.Cells().Length!=TechnicianWorkloadRow.Headers().Length || workload.Cells()[2]!="4")throw new Exception("Workload export contract.");
+ if(!taskCatalogSql.Contains(task.Code))throw new Exception("Missing historical service task migration marker: "+task.Code);
 var sequentialWarrantySql=db.GetService<IMigrator>().GenerateScript("20261212010000_RetailBatteryCore","20261212011000_SequentialPartWarrantyClaims",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"DROP INDEX UX_PartWarrantyClaims_Active","WHERE Status<3","CREATE OR ALTER PROCEDURE dbo.RecordPartWarrantyClaim","Claim quantity exceeds remaining original warranty quantity","Status IN(1,2,4)"})
  if(!sequentialWarrantySql.Contains(marker,StringComparison.Ordinal))throw new Exception("Sequential warranty contract missing "+marker);
@@ -244,7 +234,6 @@ var estimateSql=db.GetService<IMigrator>().GenerateScript("20261207123000_JobCar
 if(!estimateSql.Contains("CREATE TABLE dbo.JobEstimateLines") || !estimateSql.Contains("CREATE PROCEDURE dbo.UpdateJobEstimate") || !estimateSql.Contains("UX_JobEstimateLines_Service")) throw new Exception("Job estimate contract missing.");
 var inspectionSql=db.GetService<IMigrator>().GenerateScript("20261207131000_JobCardEstimate","20261207135000_JobInspection");
 if(!inspectionSql.Contains("CREATE TABLE dbo.JobInspections") || !inspectionSql.Contains("CREATE TABLE dbo.JobPhotos") || !inspectionSql.Contains("CREATE PROCEDURE dbo.SaveJobInspection")) throw new Exception("Inspection contract missing.");
-if(!JobInspectionItem.Valid(Enumerable.Range(1,13).Select(i=>new JobInspectionItem{Item=i,Result=3}).ToArray()) || JobInspectionItem.Valid(Enumerable.Repeat(new JobInspectionItem{Item=1,Result=1},13).ToArray()) || JobInspectionItem.Valid([])) throw new Exception("Inspection validation contract failed.");
 var quoteSql=db.GetService<IMigrator>().GenerateScript("20261207135000_JobInspection","20261208120000_SparePartsQuotations");
 foreach(var name in new[]{"CREATE TABLE dbo.SalesQuotations","CREATE TABLE dbo.SalesQuotationLines","CREATE PROCEDURE dbo.SaveSalesQuotation","UX_SalesQuotations_Token","SalesQuotations.Approve"})
     if(!quoteSql.Contains(name)) throw new Exception("Quotation migration contract missing: "+name);
@@ -252,8 +241,8 @@ if(quoteSql.Contains("EXEC dbo.PostSalesInvoice") || quoteSql.Contains("EXEC dbo
     throw new Exception("Quotation must not post an invoice or stock.");
 var quoteSettings=new BusinessSettings{SpareParts=true,Sales=true,Customer=true,EstimateQuotation=true};
 if(!PermissionCatalog.Enabled("SalesQuotations",quoteSettings) || !PermissionCatalog.Valid("SalesQuotations.Approve")) throw new Exception("Quotation grants unavailable.");
-quoteSettings.SpareParts=false;
-if(PermissionCatalog.Enabled("SalesQuotations",quoteSettings)) throw new Exception("Disabled Spare Parts must block quotations.");
+quoteSettings.EstimateQuotation=false;
+if(PermissionCatalog.Enabled("SalesQuotations",quoteSettings)) throw new Exception("Disabled quotations must be blocked.");
 var conversionSql=db.GetService<IMigrator>().GenerateScript("20261208120000_SparePartsQuotations","20261208124500_QuotationConversion");
 foreach(var name in new[]{"ALTER PROCEDURE dbo.PostSalesInvoice","UX_SalesQuotations_Invoice","@QuotationId int=NULL","q.Status=2 AND q.InvoiceId IS NULL","Discount+QuoteDiscount","EXEC dbo.PostStockVoucherCore","UPDATE dbo.SalesQuotations SET InvoiceId=@id"})
     if(!conversionSql.Contains(name)) throw new Exception("Quotation conversion contract missing: "+name);
@@ -349,67 +338,21 @@ if(!fully.Returned || fully.Due!=0m) throw new Exception("Full return balance mi
 var issueSql=db.GetService<IMigrator>().GenerateScript("20261208190000_PartialSalesReturns","20261208193000_JobPartsIssue");
 foreach(var marker in new[]{"CREATE TABLE dbo.JobPartsIssues","UQ_JobPartsIssues_Voucher","ALTER PROCEDURE dbo.PostStockVoucherCore","ALTER PROCEDURE dbo.UpdateJobEstimate","@Action=14","@autoDeduct=0","INSERT dbo.JobPartsIssues","dbo.JobPartsIssues WHERE StockVoucherId=@OriginalId","@VoucherId=@stockId OUTPUT"})
     if(!issueSql.Contains(marker)) throw new Exception("Job parts issue contract missing: "+marker);
-if(!Validator.TryValidateProperty(14,new ValidationContext(new JobWorkflowInput()){MemberName="Action"},new List<ValidationResult>()) ||
-   Validator.TryValidateProperty(15,new ValidationContext(new JobWorkflowInput()){MemberName="Action"},new List<ValidationResult>()))
-    throw new Exception("Job issue action validation failed.");
 // Phase 01: exercise the actual permission catalog in memory, not a mock of its rules.
 static void Phase01Gate(BusinessSettings settings, string module, bool expected)
 {
     if(PermissionCatalog.Enabled(module,settings)!=expected)
         throw new Exception("Phase 01 mode gate mismatch: "+module);
 }
-var phase01Spare=new BusinessSettings{SpareParts=true,Garage=false,Inventory=true,Purchase=true,Sales=true,Customer=true,Accounting=true,EstimateQuotation=true,Vehicle=false,JobCard=true,GeneralService=true};
-var phase01Garage=new BusinessSettings{SpareParts=false,Garage=true,Inventory=true,Purchase=true,Sales=true,Customer=true,Accounting=true,EstimateQuotation=true,Vehicle=true,JobCard=true,Mechanical=true};
-var phase01Both=new BusinessSettings{SpareParts=true,Garage=true,Inventory=true,Purchase=true,Sales=true,Customer=true,Accounting=true,EstimateQuotation=true,Vehicle=true,JobCard=true,Mechanical=true};
-foreach(var phase01Mode in new[]{(Settings:phase01Spare,Parts:true,Garage:false),(Settings:phase01Garage,Parts:false,Garage:true),(Settings:phase01Both,Parts:true,Garage:true)})
-{
-    foreach(var phase01Module in new[]{"Products","Purchase","Inventory","SalesQuotations","SupplierAccounts"})
-        Phase01Gate(phase01Mode.Settings,phase01Module,phase01Mode.Parts);
-    foreach(var phase01Module in new[]{"Sales","CustomerAccounts","CashBook"})
-        Phase01Gate(phase01Mode.Settings,phase01Module,phase01Mode.Parts||phase01Mode.Garage);
-    foreach(var phase01Module in new[]{"JobCards","GarageServices","Technicians","Vehicles"})
-        Phase01Gate(phase01Mode.Settings,phase01Module,phase01Mode.Garage);
-    if(phase01Mode.Settings.EnabledServices().Length!=(phase01Mode.Garage?1:0))
-        throw new Exception("Phase 01 garage service parent gate mismatch.");
-}
-var phase01Categories=new (string Property,GarageServiceModule Service)[]
-{
-    (nameof(BusinessSettings.GeneralService),GarageServiceModule.GeneralService),
-    (nameof(BusinessSettings.Mechanical),GarageServiceModule.Mechanical),
-    (nameof(BusinessSettings.Electrical),GarageServiceModule.Electrical),
-    (nameof(BusinessSettings.ComputerDiagnosis),GarageServiceModule.ComputerDiagnosis),
-    (nameof(BusinessSettings.AirConditioning),GarageServiceModule.AirConditioning),
-    (nameof(BusinessSettings.TyreWheel),GarageServiceModule.TyreWheel),
-    (nameof(BusinessSettings.Battery),GarageServiceModule.Battery),
-    (nameof(BusinessSettings.BodyPaint),GarageServiceModule.BodyPaint),
-    (nameof(BusinessSettings.WashDetailing),GarageServiceModule.WashDetailing),
-    (nameof(BusinessSettings.MobileGarage),GarageServiceModule.MobileGarage)
-};
-foreach(var phase01Category in phase01Categories)
-{
-    var phase01Settings=new BusinessSettings{Garage=true};
-    typeof(BusinessSettings).GetProperty(phase01Category.Property)!.SetValue(phase01Settings,true);
-    if(!phase01Settings.EnabledServices().SequenceEqual(new[]{phase01Category.Service}))
-        throw new Exception("Phase 01 individual service gate mismatch: "+phase01Category.Property);
-    Phase01Gate(phase01Settings,"GarageServices",true);
-    phase01Settings.Garage=false;
-    Phase01Gate(phase01Settings,"GarageServices",false);
-    if(phase01Settings.EnabledServices().Length!=0)
-        throw new Exception("Phase 01 disabled garage exposes service: "+phase01Category.Property);
-}
-phase01Both.Inventory=false;
-Phase01Gate(phase01Both,"Inventory",false);
-Phase01Gate(phase01Both,"Sales",true);
-phase01Both.Accounting=false;
-Phase01Gate(phase01Both,"CustomerAccounts",false);
-Phase01Gate(phase01Both,"SupplierAccounts",false);
-phase01Both.EstimateQuotation=false;
-Phase01Gate(phase01Both,"SalesQuotations",false);
-phase01Both.Reports=false;
-Phase01Gate(phase01Both,"Reports",false);
-phase01Both.JobCard=false;
-Phase01Gate(phase01Both,"JobCards",false);
-Console.WriteLine("PASS: Phase 01 offline mode gates, 3 configurations, 10 individual service categories and feature dependencies. No SQL, HTTP or transaction acceptance.");
+var retailMode=new BusinessSettings{SpareParts=false,Garage=true,Inventory=true,Purchase=true,Sales=true,Customer=true,Accounting=true,EstimateQuotation=true,Reports=true};
+ retailMode.NormalizeFeatureDependencies();
+ foreach(var module in new[]{"Products","Purchase","Inventory","SalesQuotations","SupplierAccounts","Sales","CustomerAccounts","CashBook","Reports"})Phase01Gate(retailMode,module,true);
+ foreach(var module in new[]{"JobCards","GarageServices","Technicians","Vehicles","Lookup.VehicleMake","Lookup.VehicleModel"})Phase01Gate(retailMode,module,false);
+ retailMode.Inventory=false;Phase01Gate(retailMode,"Inventory",false);Phase01Gate(retailMode,"Sales",true);
+ retailMode.Accounting=false;Phase01Gate(retailMode,"CustomerAccounts",false);Phase01Gate(retailMode,"SupplierAccounts",false);
+ retailMode.EstimateQuotation=false;Phase01Gate(retailMode,"SalesQuotations",false);
+ retailMode.Reports=false;Phase01Gate(retailMode,"Reports",false);
+ Console.WriteLine("PASS fixed retail permissions and module dependencies.");
 var revisionSql=db.GetService<IMigrator>().GenerateScript("20261208193000_JobPartsIssue","20261209113000_QuotationRevisionDiscount",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"RevisionOfId","UX_SalesQuotations_Revision","CK_SalesQuotations_Status","@discountFils","PriorNumerator","Quotation cancelled","Quotation has a revision and cannot be changed"})
     if(!revisionSql.Contains(marker)) throw new Exception("Revision migration contract missing: "+marker);
@@ -446,7 +389,7 @@ foreach(var master in new[]{"Branches","Customers","Suppliers","Products","Looku
     if(!PermissionCatalog.Valid(master+".Delete")) throw new Exception("Missing master deactivation permission: "+master);
 foreach(var posted in new[]{"Sales","Purchase","Inventory","CustomerAccounts","SupplierAccounts","Expenses","CashBook","Reports","JobCards"})
     if(PermissionCatalog.Valid(posted+".Delete")) throw new Exception("Posted history must not have physical delete grants: "+posted);
-foreach(var master in new[]{"Branches","Customers","Suppliers","Products","Vehicles","Technicians","GarageServices","Lookup.PaymentType","Lookup.Tax","Lookup.Discount","Lookup.ExpenseCategory","Lookup.Unit","Lookup.ProductCategory","Lookup.ProductSubcategory","Lookup.Brand","Lookup.VehicleMake","Lookup.VehicleModel"})
+foreach(var master in new[]{"Branches","Customers","Suppliers","Products","Lookup.PaymentType","Lookup.Tax","Lookup.Discount","Lookup.ExpenseCategory","Lookup.Unit","Lookup.ProductCategory","Lookup.ProductSubcategory","Lookup.Brand"})
     if(MasterDeleteTarget.Find(master)==null || !PermissionCatalog.Valid(master+".Delete")) throw new Exception("Master delete route/permission missing: "+master);
 foreach(var invalid in new[]{"Sales","Users","Roles","Company","Lookup.1","Lookup.999","Products;DROP TABLE"})
     if(MasterDeleteTarget.Find(invalid)!=null) throw new Exception("Unsafe delete target: "+invalid);
@@ -473,12 +416,6 @@ foreach(var (constraintScript,variable) in new[]{(revisionSql,"@dropStatusSql"),
 var qualitySql=db.GetService<IMigrator>().GenerateScript("20261209223000_CashMovementReports","20261209233000_JobQualityChecks",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.JobQualityChecks","CREATE PROCEDURE dbo.RecordJobQuality","JobCards.Approve","A passed quality checklist is required","Quality failed - rework","GROUP BY ProductId FOR JSON PATH"})
     if(!qualitySql.Contains(marker)) throw new Exception("Job quality contract missing: "+marker);
-if(new JobQualityRow{WorkVerified=true,SafetyVerified=true,ConditionVerified=true}.Passed ||
-   !new JobQualityRow{WorkVerified=true,SafetyVerified=true,ConditionVerified=true,FinalInspection=true}.Passed)
-    throw new Exception("Quality pass rule failed.");
-if(WorkshopReportPage.StatusRange("open")!=(1,10) || WorkshopReportPage.StatusRange("pending")!=(1,7) ||
-   WorkshopReportPage.StatusRange("completed")!=(8,11) || WorkshopReportPage.StatusRange("delivered")!=(11,11))
-    throw new Exception("Workshop status grouping contract failed.");
 var servicesSql=db.GetService<IMigrator>().GenerateScript("20261209233000_JobQualityChecks","20261209234000_WorkshopServiceRecords",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.MobileDispatches","CREATE TABLE dbo.JobDiagnosticRecords","CREATE PROCEDURE dbo.UpdateMobileDispatch","CREATE PROCEDURE dbo.RecordJobDiagnostic","Record mobile dispatch and arrival before starting service","A passed quality checklist is required","SET CompletedUtc=SYSUTCDATETIME()"})
     if(!servicesSql.Contains(marker)) throw new Exception("Workshop service records contract missing: "+marker);
@@ -500,42 +437,24 @@ foreach(var marker in new[]{"CREATE TABLE dbo.JobPartReturns","CREATE VIEW dbo.J
 var warrantyCancellationSql=db.GetService<IMigrator>().GenerateScript("20261210003000_MultipleJobPartsMovements","20261210004000_WarrantyClaimCancellation",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CK_JobWarrantyClaims_StatusRange","Status BETWEEN 1 AND 5","Status<>3 AND Status<>5","ALTER TRIGGER dbo.ProtectClaimedWarrantyReturn","ALTER PROCEDURE dbo.RecordWarrantyClaim","@Action=5 AND @state IN(1,2)","Cancel the unworked repeat job first.","Warranty claim cancelled","dbo.TechnicianWorkSessions","dbo.JobPartsIssues","dbo.SalesInvoices","EXEC sys.sp_executesql @dropRangeSql"})
     if(!warrantyCancellationSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Warranty cancellation contract missing "+marker);
-if(new TechnicianPerformanceRow{WorkSeconds=5400}.Hours!=1.5m ||
-    new TechnicianPerformanceRow{WorkSeconds=0}.Hours!=0m)
-    throw new Exception("Technician performance recorded hours conversion failed.");
 var technicianAccountSql=db.GetService<IMigrator>().GenerateScript("20261210004000_WarrantyClaimCancellation","20261210005000_TechnicianAccounts",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"ADD UserId int NULL","FK_Technicians_User","UX_Technicians_User","ALTER PROCEDURE dbo.RecordTechnicianWork","Technician can only record time on assigned jobs.","ALTER PROCEDURE dbo.UpdateJobEstimate","Technician can only update assigned service work.","Issue approved parts before technician completion.","UserId=@UserId AND Active=1"})
     if(!technicianAccountSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Technician account contract missing "+marker);
-if(Enumerable.Range(1,14).Where(TechnicianJobRow.AllowsAction).SequenceEqual(new[]{7,8,9,10})==false)
-    throw new Exception("Technician workflow action scope failed.");
-foreach(var module in Enumerable.Range(1,10).Where(JobServiceCheckRow.Supported))
-{
- var components=ServiceCheckCatalog.Components(module);var fields=ServiceCheckCatalog.Fields(module);
- if(components.Count==0||fields.Count==0||components.Select(c=>c.Code).Distinct().Count()!=components.Count||fields.Select(f=>f.Key).Distinct().Count()!=fields.Count)
-  throw new Exception("Incomplete specialized catalog "+module);
- foreach(var component in components)
-  if(!ServiceCheckCatalog.TryReadings(new JobServiceCheckInput{Module=module,Component=component.Code},out _))throw new Exception("Invalid specialized component "+component.Code);
-}
 var specializedSql=db.GetService<IMigrator>().GenerateScript("20261210005000_TechnicianAccounts","20261210006000_SpecializedServiceChecks",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"RequireServiceChecks","DEFAULT(0)","DEFAULT(1)","CREATE TABLE dbo.JobServiceChecks","CREATE PROCEDURE dbo.RecordJobServiceCheck","Technician can only record assigned work.","Complete specialized service checks","Record before and after diagnostic scans.","ALTER PROCEDURE dbo.UpdateJobEstimate"})
     if(!specializedSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Specialized service contract missing "+marker);
-if(!Enumerable.Range(1,10).Where(JobServiceCheckRow.Supported).SequenceEqual(new[]{1,2,3,5,6,7,8,9}))throw new Exception("Specialized module scope.");
 var bookingSql=db.GetService<IMigrator>().GenerateScript("20261210006000_SpecializedServiceChecks","20261210007000_ServiceBookings",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.ServiceBookings","UX_ServiceBookings_OpenSlot","CREATE PROCEDURE dbo.RecordServiceBooking","ALTER PROCEDURE dbo.SaveJobCard","@BookingVersion","Booking changed, converted, cancelled or disabled.","Booking converted"})
     if(!bookingSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Booking contract missing "+marker);
 var technicianCostSql=db.GetService<IMigrator>().GenerateScript("20261210007000_ServiceBookings","20261210008000_TechnicianHourlyCost",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"ALTER TABLE dbo.Technicians ADD HourlyCost","ALTER TABLE dbo.TechnicianWorkSessions ADD HourlyCost","ALTER PROCEDURE dbo.RecordTechnicianWork","StartedUtc,StartedBy,HourlyCost","SELECT @JobId,@tech,@now,@UserId,HourlyCost"})
     if(!technicianCostSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Technician cost contract missing "+marker);
-if(new TechnicianCostRow{KnownCost=1.234m,UnknownSessions=0}.Cost!=1.234m || new TechnicianCostRow{KnownCost=1.234m,UnknownSessions=1}.Cost!=null)
-    throw new Exception("Unknown technician cost must not become zero or known.");
 var maintenanceSql=db.GetService<IMigrator>().GenerateScript("20261210008000_TechnicianHourlyCost","20261210009000_MaintenancePlans",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.MaintenancePlans","CREATE PROCEDURE dbo.RecordMaintenancePlan","UX_MaintenancePlans_CompletedJob","Close the previous open maintenance plan","Enter a later delivered general service job","Maintenance completed"})
     if(!maintenanceSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Maintenance contract missing "+marker);
 var partWarrantyCommissionSql=db.GetService<IMigrator>().GenerateScript("20261210009000_MaintenancePlans","20261210010000_PartWarrantyCommission",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.PartWarrantyTerms","CREATE TRIGGER dbo.CapturePartWarranty","CREATE TRIGGER dbo.CaptureJobCommission","CREATE TABLE dbo.JobCommissionTerms"})
     if(!partWarrantyCommissionSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Warranty/commission contract missing "+marker);
-if(new JobMarginRow{Revenue=10m,PartsCost=3m,LabourCost=2m}.DirectMargin!=5m || new JobMarginRow{Revenue=10m,PartsCost=3m}.DirectMargin!=null)
-    throw new Exception("Job margin must retain unknown cost.");
 var partReplacementSql=db.GetService<IMigrator>().GenerateScript("20261210010000_PartWarrantyCommission","20261210011000_PartWarrantyReplacement",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.PartWarrantyClaims","CREATE PROCEDURE dbo.RecordPartWarrantyClaim","CREATE TRIGGER dbo.ProtectWarrantyStockReversal","CREATE TRIGGER dbo.ProtectPartWarrantySalesReturn","GarageERP:StockPosting","GarageERP:SalesDocuments","@Kind=3","@Kind=8","@OriginalId=@original","@Quantity>@sold","b.Quantity>=@qty","ReverseToken=@Token"})
     if(!partReplacementSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Part replacement contract missing "+marker);
@@ -557,7 +476,7 @@ var optionalVehicleSql=db.GetService<IMigrator>().GenerateScript("20261210014000
 foreach(var marker in new[]{"ALTER COLUMN VehicleId int NULL","CK_JobCards_VehicleFields","@vehicleEnabled","ALTER PROCEDURE dbo.SaveJobCard"})
     if(!optionalVehicleSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Optional vehicle contract missing "+marker);
 var vehicleOff=new BusinessSettings{Garage=true,JobCard=true,Customer=true,Vehicle=false};
-Phase01Gate(vehicleOff,"JobCards",true);
+ Phase01Gate(vehicleOff,"JobCards",false);
 Phase01Gate(vehicleOff,"Vehicles",false);
 var deliveredReturnSql=db.GetService<IMigrator>().GenerateScript("20261210015000_OptionalJobVehicle","20261210016000_DeliveredPartReturns",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.DeliveredPartReturns","CREATE PROCEDURE dbo.RecordDeliveredPartReturn","@DeliveredReturnId","@restored+@Quantity>@creditQty","ProtectDeliveredPartHandover","ALTER PROCEDURE dbo.PostStockVoucherCore"})
@@ -565,15 +484,9 @@ foreach(var marker in new[]{"CREATE TABLE dbo.DeliveredPartReturns","CREATE PROC
 var attributionSql=db.GetService<IMigrator>().GenerateScript("20261210016000_DeliveredPartReturns","20261210017000_WorkshopExpenseAttribution",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.WorkshopExpenseAttributions","CREATE PROCEDURE dbo.RecordWorkshopExpenseAttribution","UX_WorkshopExpenseAttributions_Active","@GarageAmount>@amount","CommissionApprovals"})
  if(!attributionSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Expense attribution contract missing "+marker);
-var marginWithExpense=new JobMarginRow{Revenue=100m,PartsCost=20m,LabourCost=10m,ApprovedCommission=5m,WarrantyPartsCost=2m,WarrantyLabourCost=3m,AttributedExpense=4m};
-if(marginWithExpense.NetAfterAttribution!=56m)throw new Exception("Wrong attributed job margin.");
 var structuredSql=db.GetService<IMigrator>().GenerateScript("20261210017000_WorkshopExpenseAttribution","20261210018000_StructuredServiceChecks",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CK_JobServiceChecks_Structured","RequireStructuredChecks","ALTER PROCEDURE dbo.RecordJobServiceCheck","Complete passing final tests for each checked service and component.","Record an after-scan for every diagnosed system."})
  if(!structuredSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Structured check contract missing "+marker);
-var acCheck=new JobServiceCheckInput{Module=5,Component="refill",Readings=new(){["gasGrams"]="450.250",["ventC"]="5.5"}};
-if(!ServiceCheckCatalog.TryReadings(acCheck,out _) || ServiceCheckCatalog.TryReadings(new JobServiceCheckInput{Module=5,Component="alignment"},out _)
- || ServiceCheckCatalog.TryReadings(new JobServiceCheckInput{Module=5,Component="refill",Readings=new(){["gasGrams"]="-1"}},out _))
- throw new Exception("Specialized measurement validation failed.");
 var notifySql=db.GetService<IMigrator>().GenerateScript("20261210018000_StructuredServiceChecks","20261210019000_NotificationQueue",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"NotificationConsents","UX_NotificationQueue_Event","CREATE OR ALTER VIEW dbo.NotificationRecipients","CREATE OR ALTER PROCEDURE dbo.EnqueueNotifications","CREATE OR ALTER PROCEDURE dbo.ClaimNotification","CREATE OR ALTER PROCEDURE dbo.FinishNotification","e.EventUtc>=e.EnabledUtc"})
  if(!notifySql.Contains(marker,StringComparison.Ordinal))throw new Exception("Notification contract missing "+marker);
@@ -599,8 +512,8 @@ if(dependentOff.GeneralService||dependentOff.VehicleInspection||dependentOff.Ser
  throw new Exception("Dependent feature normalization failed.");
 var garageOnlyFeatures=new BusinessSettings{Garage=true,SpareParts=false,Customer=true,Vehicle=false,JobCard=true,Sales=true,Mechanical=true,TechnicianAssignment=true,PhotoUpload=true,SplitPayment=true,Warranty=true,VehicleInspection=true,ServiceHistory=true,AutoDeductParts=true};
 garageOnlyFeatures.NormalizeFeatureDependencies();
-if(!garageOnlyFeatures.Mechanical||!garageOnlyFeatures.TechnicianAssignment||!garageOnlyFeatures.PhotoUpload||!garageOnlyFeatures.SplitPayment||!garageOnlyFeatures.Warranty||garageOnlyFeatures.VehicleInspection||garageOnlyFeatures.ServiceHistory||garageOnlyFeatures.AutoDeductParts)
- throw new Exception("Garage-only feature normalization failed.");
+ if(garageOnlyFeatures.Mechanical||garageOnlyFeatures.TechnicianAssignment||garageOnlyFeatures.PhotoUpload||!garageOnlyFeatures.SplitPayment||!garageOnlyFeatures.Warranty||garageOnlyFeatures.VehicleInspection||garageOnlyFeatures.ServiceHistory||garageOnlyFeatures.AutoDeductParts||!garageOnlyFeatures.SpareParts)
+  throw new Exception("Retired flags must not alter retail warranty or split payment.");
 var supplementSql=db.GetService<IMigrator>().GenerateScript("20261210020000_MobileChargeClassification","20261210021000_SupplementalWorkshopJobs",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.JobSupplementLinks","ALTER PROCEDURE dbo.SaveJobCard","@OriginalJobId","@ReturnLineId","Supplemental job created","ProtectSupplementSourceDelivery","j.Status<>12"})
  if(!supplementSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Supplemental job contract missing "+marker);

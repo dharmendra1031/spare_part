@@ -286,34 +286,6 @@ public class PostedReturn
 }
 public record PostedReturnDetail(PostedReturn Header,IReadOnlyList<PostedReturnLine> Lines,IReadOnlyList<ReturnTender> Refunds);
 
-public sealed class JobInvoiceInput
-{
-    [Range(1,int.MaxValue)] public int JobId {get;set;}
-    public byte[]? Version {get;set;}
-    [BindRequired] public Guid Token {get;set;}
-    [Range(1,int.MaxValue)] public int TerminalId {get;set;}
-    [Range(typeof(decimal),"0.001","999999999999999.999")] public decimal ConfirmedTotal {get;set;}
-    public int? AdvanceId {get;set;}
-    [Range(typeof(decimal),"0","999999999999999.999")] public decimal AdvanceAmount {get;set;}
-    public bool Confirmed {get;set;}
-    public List<SalePaymentInput> Payments {get;set;}=[];
-}
-public sealed class JobInvoiceHeader
-{
-    public int Id {get;set;} public int CustomerId {get;set;} public string Number {get;set;}="";
-    public string Customer {get;set;}=""; public string Vehicle {get;set;}="";
-    public int Status {get;set;} public byte[] RowVersion {get;set;}=[];
-}
-public sealed class JobInvoiceAdvance
-{
-    public int Id {get;set;} public decimal Available {get;set;} public DateTime PostedUtc {get;set;}
-}
-public sealed record JobInvoiceEditor(JobInvoiceHeader Job,IReadOnlyList<JobEstimateLine> Lines,IReadOnlyList<PosTerminal> Terminals,
-    IReadOnlyList<LookupItem> PaymentTypes,IReadOnlyList<JobInvoiceAdvance> Advances,bool Credit,bool Split)
-{
-    public decimal Total=>Lines.Sum(l=>l.NetAmount+l.TaxAmount);
-}
-
 public record PosFilterOption(int Id,LookupKind Kind,string Name);
 
 public sealed class CounterProductTerms

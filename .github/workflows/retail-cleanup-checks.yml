@@ -12,6 +12,8 @@ on:
       - 'Views/Shared/_Sidebar.cshtml'
       - 'Views/Masters/**'
       - 'Tools/Test-RetailCleanup.ps1'
+      - 'Tools/Test-SimpleDatabase.ps1'
+      - 'Migrations/20261223110000_FixedRetailMode.cs'
       - 'Migrations/20261223100000_RetireWorkshopSettings.cs'
   workflow_dispatch:
 permissions:
@@ -32,3 +34,6 @@ jobs:
       - name: Retail only feature and route contract
         shell: pwsh
         run: ./Tools/Test-RetailCleanup.ps1
+      - name: Database and migration source contracts
+        shell: pwsh
+        run: ./Tools/Test-SimpleDatabase.ps1

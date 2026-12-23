@@ -41,33 +41,9 @@ public class ExpensesController(AppDbContext db,AccessControl access) : Controll
             return await OperationalDocumentPdf.ExportAsync(db,BranchId,access.UserId,User.Identity?.Name??"","Expense",id,
                 (company,branch,user)=>OperationalDocumentPdf.Expense(row,company,branch,user),ct);
         }
-        if(await access.CanAsync("JobCards","View")&&await access.CanAsync("Sales","View")&&await access.CanAsync("Reports","View")&&row.OriginalNumber==null)
-        {
-            ViewData["Attribution"]=await db.Database.SqlQuery<WorkshopExpenseAttributionRow>($"""
-                SELECT a.Id,a.Scope,i.Number InvoiceNumber,a.GarageAmount,a.Note FROM dbo.WorkshopExpenseAttributions a
-                JOIN dbo.Expenses e ON e.Id=a.ExpenseId AND e.BranchId={BranchId}
-                LEFT JOIN dbo.SalesInvoices i ON i.Id=a.InvoiceId AND i.BranchId=e.BranchId
-                WHERE a.ExpenseId={id} AND a.RevokedUtc IS NULL
-                """).SingleOrDefaultAsync(ct);
-            ViewData["CanAttribute"]=!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM dbo.CommissionApprovals WHERE ExpenseId={id} OR ReverseExpenseId={id}").AnyAsync(ct);
-        }
         return View(row);
     }
 
-    [HttpPost,ValidateAntiForgeryToken]
-    public async Task<IActionResult> Attribute(int id,int scope,decimal garageAmount,string? invoiceNumber,string? note,bool confirmed,int? revokeId,CancellationToken ct)
-    {
-        if(!await access.CanAsync("Expenses","View")||!await access.CanAsync("Expenses","Post")||!await access.CanAsync("Expenses",revokeId.HasValue?"Reverse":"Add")||
-           !await access.CanAsync("JobCards","View")||!await access.CanAsync("Sales","View")||!await access.CanAsync("Reports","View"))return Forbid();
-        if(!ModelState.IsValid||id<=0||!confirmed||string.IsNullOrWhiteSpace(note)||note.Length>250||invoiceNumber?.Length>32||revokeId is <=0||
-           (!revokeId.HasValue&&(scope is <1 or >4||garageAmount<0||garageAmount!=decimal.Round(garageAmount,3))))return BadRequest();
-        try
-        {
-            await db.Database.ExecuteSqlInterpolatedAsync($"EXEC dbo.RecordWorkshopExpenseAttribution @BranchId={BranchId},@UserId={access.UserId!.Value},@ExpenseId={id},@Scope={scope},@GarageAmount={garageAmount},@InvoiceNumber={invoiceNumber},@Note={note.Trim()},@RevokeId={revokeId}",ct);
-        }
-        catch(SqlException e) when(Known(e)){TempData["AttributionError"]=UiText.Pick("Classification rejected. Check amount, invoice, permissions and current classification.","رفض التصنيف. تحقق من المبلغ والفاتورة والصلاحيات والتصنيف الحالي.");}
-        return RedirectToAction(nameof(Details),new{id});
-    }
     private IQueryable<ExpenseRow> Rows()=>db.Database.SqlQuery<ExpenseRow>($"""
             SELECT e.Id,e.Number,e.CategoryId,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(c.ArabicName,N''),c.Name) ELSE c.Name END Category,
             CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END PaymentType,

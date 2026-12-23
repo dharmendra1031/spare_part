@@ -6,10 +6,10 @@ public sealed record MasterDeleteTarget(string Module,string Controller,string T
     public static MasterDeleteTarget? Find(string? module)
     {
         if (module is "PosTerminals") return new(module,"Operations",module);
-        if (module is "Branches" or "Customers" or "Suppliers" or "Products" or "Vehicles" or "Technicians" or "GarageServices")
+        if (module is "Branches" or "Customers" or "Suppliers" or "Products")
             return new(module,module,module);
         if (module?.StartsWith("Lookup.",StringComparison.Ordinal)==true &&
-            Enum.TryParse<LookupKind>(module[7..],out var kind) && Enum.IsDefined(kind) &&
+            Enum.TryParse<LookupKind>(module[7..],out var kind) && Enum.IsDefined(kind) && kind is not (LookupKind.VehicleMake or LookupKind.VehicleModel) &&
             module==PermissionCatalog.Lookup(kind))
             return new(module,"Lookups","Lookups",kind);
         return null;

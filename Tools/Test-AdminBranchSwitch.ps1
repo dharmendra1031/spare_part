@@ -89,14 +89,14 @@ Check(!await Valid("Admin",cashier),"Cashier token cannot switch Admin branch");
 var action=typeof(AccountController).GetMethod(nameof(AccountController.SwitchBranch))!;
 Check(action.GetCustomAttributes(typeof(AuthorizeAttribute),false).Cast<AuthorizeAttribute>().Single().Roles=="Admin" &&
       action.IsDefined(typeof(HttpPostAttribute),false) && action.IsDefined(typeof(ValidateAntiForgeryTokenAttribute),false),"Switch POST requires Admin and antiforgery");
-var a=new DashboardSummary(null,null,new StockDashboardRow{LowCount=1,OutCount=2,KnownCost=24.125m,UnknownCostCount=1},7.125m,3m,5m,new SalesDashboardRow{TodaySales=10.125m,TodayPartsSales=9m,TodayCollection=8m},2m,1m,11.125m,new GarageDashboardRow{OpenJobs=1,Pending=1},new WorkshopRevenueDashboard(3m,2m,1m),1.5m,1);
-var b=new DashboardSummary(null,null,new StockDashboardRow{LowCount=2,OutCount=3,KnownCost=1.875m,UnknownCostCount=2},2.875m,1m,6m,new SalesDashboardRow{TodaySales=4.875m,TodayPartsSales=4m,TodayCollection=1m},3m,2m,1.875m,new GarageDashboardRow{OpenJobs=2,Pending=2},new WorkshopRevenueDashboard(1m,2m,3m),.5m,2);
+var a=new DashboardSummary(null,null,new StockDashboardRow{LowCount=1,OutCount=2,KnownCost=24.125m,UnknownCostCount=1},7.125m,3m,5m,new SalesDashboardRow{TodaySales=10.125m,TodayPartsSales=9m,TodayCollection=8m},2m,1m,11.125m);
+var b=new DashboardSummary(null,null,new StockDashboardRow{LowCount=2,OutCount=3,KnownCost=1.875m,UnknownCostCount=2},2.875m,1m,6m,new SalesDashboardRow{TodaySales=4.875m,TodayPartsSales=4m,TodayCollection=1m},3m,2m,1.875m);
 var total=DashboardConsolidation.Combine(new[]{a,b},100,12);
 Check(total.CustomerCount==100&&total.SupplierCount==12,"Shared master counts counted once");
 Check(total.Stock is {LowCount:3,OutCount:5,KnownCost:26m,UnknownCostCount:3},"Branch-item and known/unknown stock totals");
 Check(total.Sales is {TodaySales:15m,TodayPartsSales:13m,TodayCollection:9m} && total.TodayPurchase==10m && total.TodayExpense==4m,"Exact financial sums");
 Check(total.SupplierOutstanding==11m && total.SupplierOverdue==3m && total.CustomerOutstanding==5m,"Outstanding sums");
-Check(total.ExpectedCash==13m && total.Garage?.OpenJobs==3 && total.WorkshopRevenue?.Total==12m && total.TodayTechnicianHours==2m && total.DueMaintenance==3,"Cash and workshop sums");
+Check(total.ExpectedCash==13m,"Cash sums");
 Check(DashboardConsolidation.Combine(new[]{a,b with {ExpectedCash=null}},100,12).ExpectedCash==null,"Missing cash day does not become zero");
 Check(DashboardConsolidation.Combine(Array.Empty<DashboardSummary>(),100,12).Stock==null,"Empty scope has no fabricated stock");
 sealed class FixtureSessionFeature:ISessionFeature

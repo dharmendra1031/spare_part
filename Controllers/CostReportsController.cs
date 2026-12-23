@@ -11,54 +11,6 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
     private int BranchId=>HttpContext.Session.GetInt32("BranchId")!.Value;
     private async Task<bool> CanPrint()=>await access.CanAsync("Inventory","Print") && await access.CanAsync("Reports","Print");
     [HttpGet]
-    public async Task<IActionResult> TechnicianCost(DateOnly? from=null,DateOnly? to=null,int page=1,string? output=null,CancellationToken ct=default)
-    {
-        if(!await access.CanAsync("JobCards","View")||!await access.CanAsync("Expenses","View")||!await access.CanAsync("Reports","View")||(await access.SettingsAsync())?.TechnicianAssignment!=true)return Forbid();
-        if(output=="pdf"&&!await access.CanAsync("Reports","Print")||output=="csv"&&!await access.CanAsync("Reports","Export"))return Forbid();
-        var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
-        var first=from??today.AddDays(1-today.Day);var last=to??today;
-        if(!ModelState.IsValid||first.Year<1900||first>last||last>today||last.DayNumber-first.DayNumber>366||output is not (null or "pdf" or "csv"))return BadRequest();
-        var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);var end=last.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
-        var query=db.Database.SqlQuery<TechnicianCostRow>($"""
-            SELECT t.Id TechnicianId,t.Code,t.Name,SUM(q.Seconds) WorkSeconds,
-                CONVERT(decimal(28,3),SUM(COALESCE(q.Cost,0))) KnownCost,COUNT_BIG(*)-COUNT_BIG(q.Cost) UnknownSessions
-            FROM dbo.TechnicianWorkSessions w JOIN dbo.JobCards j ON j.Id=w.JobCardId JOIN dbo.Technicians t ON t.Id=w.TechnicianId
-            CROSS APPLY(SELECT DATEDIFF_BIG(second,w.StartedUtc,w.EndedUtc) Seconds,
-                CONVERT(decimal(28,3),ROUND(CONVERT(decimal(19,0),DATEDIFF_BIG(second,w.StartedUtc,w.EndedUtc))*w.HourlyCost/3600,3)) Cost) q
-            WHERE j.BranchId={BranchId} AND w.EndedUtc>={start} AND w.EndedUtc<{end}
-            GROUP BY t.Id,t.Code,t.Name
-            """);
-        var ordered=query.OrderBy(x=>x.Code).ThenBy(x=>x.TechnicianId);
-        var total=await query.SumAsync(x=>x.KnownCost,ct);
-        var unknown=await query.SumAsync(x=>x.UnknownSessions,ct);
-        if(output!=null)
-        {
-            var rows=await ordered.Take(1001).ToListAsync(ct);
-            if(rows.Count>1000)return BadRequest(UiText.Pick("Narrow report filters.","ضيق مرشحات التقرير."));
-            var result=new TechnicianCostPage(first,last,1,false,rows,total,unknown);
-            Response.Headers.CacheControl="no-store";
-            if(output=="csv")
-            {
-                var csv=new System.Text.StringBuilder();
-                csv.AppendLine(string.Join(",",new[]{UiText.Get("Code"),UiText.Pick("Technician","الفني"),UiText.Pick("Hours","الساعات"),UiText.Pick("Known cost (KD)","التكلفة المعروفة (د.ك)"),UiText.Pick("Unknown sessions","جلسات مجهولة"),UiText.Pick("Total cost (KD)","إجمالي التكلفة (د.ك)")}.Select(ReportCsv.Cell)));
-                foreach(var row in rows)csv.AppendLine(string.Join(",",new[]{row.Code,row.Name,row.Hours.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),row.KnownCost.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),row.UnknownSessions.ToString(System.Globalization.CultureInfo.InvariantCulture),row.Cost?.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture)??""}.Select(ReportCsv.Cell)));
-                return File(new System.Text.UTF8Encoding(true).GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv.ToString())).ToArray(),"text/csv; charset=utf-8","technician-cost.csv");
-            }
-            var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
-            var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
-            var data=rows.Select(r=>new object[]{r.Code,r.Name,UiText.Pick("Unknown sessions","جلسات مجهولة")+": "+r.UnknownSessions,r.Hours,r.KnownCost,(object?)r.Cost??DBNull.Value});
-            return File(SupplierStatementPdf.RenderTable(UiText.Pick("Technician direct labour cost","تكلفة العمل المباشرة للفني"),first.ToString("dd-MM-yyyy")+" – "+last.ToString("dd-MM-yyyy"),
-                UiText.Pick("Known subtotal (KD)","المجموع المعروف (د.ك)")+": "+total.ToString("N3")+" | "+UiText.Pick("Unknown sessions","جلسات مجهولة")+": "+unknown,result.Scope,
-                [UiText.Get("Code"),UiText.Get("Name"),UiText.Pick("Unknown sessions","جلسات مجهولة"),UiText.Pick("Hours","الساعات"),UiText.Pick("Known cost (KD)","التكلفة المعروفة (د.ك)"),UiText.Pick("Total cost (KD)","إجمالي التكلفة (د.ك)")],data,company,branch,User.Identity?.Name??""),"application/pdf");
-        }
-        page=Math.Clamp(page,1,100000);
-        var listQuery=ordered;
-        page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
-        var list=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        return View(new TechnicianCostPage(first,last,page,list.Count>10,list.Take(10).ToList(),total,unknown));
-    }
-
-    [HttpGet]
     public async Task<IActionResult> Valuation(string? q,bool unknownOnly=false,int page=1,bool pdf=false,CancellationToken ct=default)
     {
         q=q?.Trim()??"";

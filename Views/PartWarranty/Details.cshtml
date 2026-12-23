@@ -5,7 +5,7 @@
 <section class="form-panel">
 @if(TempData["ClaimError"] is string error){<p class="validation" role="alert">@error</p>}
 <p><a asp-controller="Sales" asp-action="Details" asp-route-id="@w.InvoiceId">@w.InvoiceNumber</a> — @w.Customer</p>
-<h2>@w.ProductCode — @w.ProductName</h2><p>@w.Quantity.ToString("N3") | @w.WarrantyDays @UiText.Pick("days","أيام") | @MobileDispatchRow.LocalTime(w.ExpiresUtc) | @w.Coverage</p>
+<h2>@w.ProductCode — @w.ProductName</h2><p>@w.Quantity.ToString("N3") | @w.WarrantyDays @UiText.Pick("days","أيام") | @KuwaitTime.Format(w.ExpiresUtc) | @w.Coverage</p>
 <div class="responsive-grid"><div><strong>@UiText.Pick("Claimed quantity","الكمية المطالب بها")</strong><p>@w.ClaimedQuantity.ToString("N3")</p></div><div><strong>@UiText.Pick("Remaining claim quantity","كمية الضمان المتبقية")</strong><p>@w.RemainingClaimQuantity.ToString("N3")</p></div></div>
 @if(w.CanClaim&&await Access.CanAsync("Sales","Add")){
 <form asp-action="Claim" method="post" class="form-grid" data-enter-next>
@@ -15,10 +15,10 @@
 <div><button class="button primary" type="submit">@UiText.Pick("Record claim","تسجيل المطالبة")</button></div></form>}
 @foreach(var claim in Model.Claims){
 <section class="form-panel"><h3>#@claim.Id — @PartWarrantyClaimRow.Label(claim.Status)</h3>
-<p>@MobileDispatchRow.LocalTime(claim.ReportedUtc) | @UiText.Get("Quantity"): @claim.Quantity.ToString("N3")</p><p>@claim.Complaint</p><p>@claim.DecisionNote</p>
+<p>@KuwaitTime.Format(claim.ReportedUtc) | @UiText.Get("Quantity"): @claim.Quantity.ToString("N3")</p><p>@claim.Complaint</p><p>@claim.DecisionNote</p>
 @if(claim.Status==4 && (await Access.SettingsAsync())?.Battery==true && await Access.CanAsync("JobCards","Edit") && decide){<a class="button secondary" asp-controller="BatteryCores" asp-action="Index" asp-route-claimId="@claim.Id">@UiText.Pick("Track old battery (battery job only)","تتبع البطارية القديمة (عمل بطارية فقط)")</a>}
 @if(claim.StockVoucherId.HasValue){
-<p>@UiText.Pick("Replacement stock voucher","سند صرف البديل"): @claim.StockNumber | @MobileDispatchRow.LocalTime(claim.ReplacedUtc)</p>
+<p>@UiText.Pick("Replacement stock voucher","سند صرف البديل"): @claim.StockNumber | @KuwaitTime.Format(claim.ReplacedUtc)</p>
 <p>@UiText.Pick("Defective / replacement identity","هوية التالف والبديل"): @claim.DefectiveIdentity / @claim.ReplacementIdentity</p><p>@claim.ReplacementNote</p>
 @if(Model.ShowCost){<p>@UiText.Pick("Replacement carrying cost (KD)","تكلفة البديل الدفترية (د.ك)"): @(claim.ReplacementCost?.ToString("N3")??UiText.Pick("Unknown","مجهول"))</p>}}
 @if(claim.ReverseVoucherId.HasValue){<p>@UiText.Pick("Reversal stock voucher","سند العكس"): @claim.ReverseNumber</p><p>@claim.ReversalNote</p>}

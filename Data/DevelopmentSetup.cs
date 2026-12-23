@@ -53,15 +53,9 @@ internal static class DevelopmentSetup
             throw new InvalidOperationException("The existing development branch is inactive.");
         if (!await db.UserBranches.AnyAsync(x => x.UserId == user.Id))
             db.UserBranches.Add(new UserBranch { BranchId = branch.Id, UserId = user.Id });
-        // Local fixture setup supports retail only; legacy Combined maps to spare parts.
+        // This application has one retail workflow, not selectable business modes.
         if (!await db.BusinessSettings.AnyAsync())
-        {
-            var mode = configuration["DatabaseSetup:InitialBusinessMode"] ?? "Unconfigured";
-            if (mode is not ("Unconfigured" or "GarageOnly" or "SparePartsOnly" or "Combined"))
-                throw new InvalidOperationException("Invalid InitialBusinessMode.");
-            var parts = mode is "SparePartsOnly" or "Combined";
-            db.BusinessSettings.Add(new BusinessSettings { SpareParts=parts });
-        }
+            db.BusinessSettings.Add(new BusinessSettings { SpareParts=true,EstimateQuotation=true });
 
         if (!await db.GeneralPreferences.AnyAsync(x => x.BranchId == branch.Id))
             db.GeneralPreferences.Add(new GeneralPreferences { BranchId = branch.Id });

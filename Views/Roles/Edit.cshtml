@@ -15,7 +15,7 @@
         <tbody>
         @foreach (var row in PermissionCatalog.Rows.Where(row=>!Garage_spare_parts.Data.AccessControl.IsRetiredModule(row.Module)))
         {
-            <tr><td>@(row.Module switch { "Expenses"=>UiText.Pick("Expenses","المصروفات"), "CashBook"=>UiText.Pick("Daily cash book","دفتر النقد اليومي"), "Reports"=>UiText.Pick("Reports","التقارير"), "SupplierAccounts"=>UiText.Pick("Supplier accounts","حسابات الموردين"), "Sales"=>UiText.Pick("Sales / POS","المبيعات / نقطة البيع"), "CustomerAccounts"=>UiText.Pick("Customer accounts","حسابات العملاء"), _=>UiText.Get(row.Label) })
+            <tr><td>@(row.Module switch { "Expenses"=>UiText.Pick("Expenses","المصروفات"), "CashBook"=>UiText.Pick("Daily cash book","دفتر النقد اليومي"), "Reports"=>UiText.Pick("Reports","التقارير"), "SupplierAccounts"=>UiText.Pick("Supplier accounts","حسابات الموردين"), "Sales"=>UiText.Pick("Sales / POS","المبيعات / نقطة البيع"), "SalesQuotations"=>UiText.Pick("Sales Quotations","عروض أسعار المبيعات"), "CustomerAccounts"=>UiText.Pick("Customer accounts","حسابات العملاء"), _=>UiText.Get(row.Label) })
             @if(settings!=null && !PermissionCatalog.Enabled(row.Module,settings)){<small class="muted"> — @UiText.Pick("Module OFF","الوحدة معطلة")</small>}</td>
             @foreach (var action in new[] { "View", "Add", "Edit", "Delete", "Settings", "Post", "Reverse", "Print", "Approve", "Receive", "Export", "Consolidated" })
             {

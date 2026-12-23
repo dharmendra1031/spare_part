@@ -283,23 +283,6 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
                 ) x JOIN dbo.Products p ON p.Id=x.ProductId GROUP BY p.Id,p.Code,p.Name,p.ArabicName
                 """);
         }
-        else if(kind=="mobile-revenue")
-        {
-            if((await access.SettingsAsync())?.MobileGarage!=true || !await access.CanAsync("JobCards","View") || !await access.CanAsync("Sales","View"))return Forbid();
-            query=MobileChargeRevenue.Query(db,branch,dateStart.AddHours(-3),dateEnd.AddHours(-3));
-        }
-        else if(kind is "garage-revenue" or "garage-category-revenue")
-        {
-            if(!await access.CanAsync("JobCards","View") || !await access.CanAsync("Sales","View")) return Forbid();
-            var byModule=kind=="garage-category-revenue";
-            query=WorkshopRevenue.Query(db,branch,dateStart.AddHours(-3),dateEnd.AddHours(-3),byModule);
-            if(byModule)
-            {
-                var enabled=(await access.SettingsAsync())!.EnabledServices().Select(m=>(int)m).ToArray();
-                if(enabled.Length==0)return Forbid();
-                query=query.Where(r=>enabled.Contains(r.Id/10));
-            }
-        }
         else if(kind is "daily-sales" or "sales-vat")
         {
             if(!await access.CanAsync("Sales","View")) return Forbid();

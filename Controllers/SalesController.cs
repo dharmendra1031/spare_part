@@ -735,27 +735,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
             """).OrderBy(x=>x.ProductCode).ToListAsync(ct);
         var refunds=await db.Database.SqlQuery<ReturnTender>($"SELECT PaymentTypeId,PaymentCode,Amount FROM dbo.SalesPayments WHERE ReturnId={id}").ToListAsync(ct);
         var model=new PostedReturnDetail(header,lines,refunds);
-        if(!pdf)
-        {
-            if(await access.CanAsync("JobCards","View")&&await access.CanAsync("Inventory","View"))
-                ViewData["DeliveredPartCorrection"]=await db.Database.SqlQuery<int>($"""
-                    SELECT r.Id AS Value FROM dbo.SalesReturns r JOIN dbo.SalesInvoices i ON i.Id=r.InvoiceId
-                    JOIN dbo.JobCards j ON j.Id=i.JobCardId AND j.BranchId=i.BranchId JOIN dbo.SalesDeliveries d ON d.InvoiceId=i.Id AND d.ReversedUtc IS NULL
-                    WHERE r.Id={id} AND i.BranchId={BranchId} AND r.BranchId={BranchId} AND j.Status=11 AND r.StockVoucherId IS NULL
-                    AND EXISTS(SELECT 1 FROM dbo.SalesReturnLines l WHERE l.ReturnId=r.Id AND l.ProductId IS NOT NULL)
-                    """).AnyAsync(ct);
-            if(await access.CanAsync("JobCards","Add")&&await access.CanAsync("Sales","Reverse")&&await access.CanAsync("Inventory","View"))
-                ViewData["ReplacementOptions"]=await db.Database.SqlQuery<SupplementReplacementOption>($"""
-                    SELECT j.Id OriginalJobId,l.Id LineId,l.ProductName,rl.Quantity
-                    FROM dbo.SalesReturnLines rl JOIN dbo.SalesReturns r ON r.Id=rl.ReturnId AND r.InvoiceId=rl.InvoiceId
-                    JOIN dbo.SalesInvoices i ON i.Id=r.InvoiceId JOIN dbo.JobCards j ON j.Id=i.JobCardId AND j.BranchId=i.BranchId
-                    JOIN dbo.SalesDeliveries d ON d.InvoiceId=i.Id AND d.ReversedUtc IS NULL
-                    JOIN dbo.SalesLines l ON l.Id=rl.LineId AND l.InvoiceId=i.Id
-                    WHERE r.Id={id} AND r.BranchId={BranchId} AND i.BranchId={BranchId} AND j.Status=11 AND l.ProductId IS NOT NULL
-                    AND NOT EXISTS(SELECT 1 FROM dbo.JobSupplementLinks x JOIN dbo.JobCards child ON child.Id=x.JobCardId WHERE x.ReturnId=r.Id AND x.ReturnLineId=l.Id AND child.Status<>12)
-                    """).OrderBy(x=>x.LineId).Take(100).ToListAsync(ct);
-            return View(model);
-        }
+        if(!pdf) return View(model);
         var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
         var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
         Response.Headers.CacheControl="no-store";

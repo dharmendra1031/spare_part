@@ -89,57 +89,9 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
                 (x.Id==selectedId || x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName!=null && x.ArabicName.StartsWith(q))))
                 .Select(x=>new ReferenceOption {Id=x.Id,Text=x.Code+" - "+(arabic && x.ArabicName!=null && x.ArabicName!="" ? x.ArabicName : x.Name)});
         }
-        else if (source == "JobPackage")
+        else if (source is "Customer" or "SalesCustomer" or "AccountCustomer" or "QuoteCustomer")
         {
-            query=db.Database.SqlQuery<ReferenceOption>($"SELECT Id,Code+N' - '+CASE WHEN {arabic}=1 THEN COALESCE(NULLIF(ArabicName,N''),Name) ELSE Name END Text FROM dbo.ServicePackages WHERE Active=1 AND (Id={selectedId} OR Code LIKE {q+"%"} OR Name LIKE {q+"%"} OR ArabicName LIKE {q+"%"})");
-        }
-        else if (source is "JobService" or "PackageService" or "BookingService")
-        {
-            var enabled=(await access.SettingsAsync())!.EnabledServices();
-            if(source=="BookingService")enabled=enabled.Where(m=>m is GarageServiceModule.GeneralService or GarageServiceModule.WashDetailing).ToArray();
-            if(source=="JobService"&&parentId.HasValue)enabled=enabled.Where(m=>(int)m==parentId.Value).ToArray();
-            query=db.GarageServices.AsNoTracking().Where(x=>x.Active && enabled.Contains(x.Module) && (x.Id==selectedId || x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName!=null && x.ArabicName.StartsWith(q))))
-                .Select(x=>new ReferenceOption{Id=x.Id,Text=x.Code+" - "+(arabic && x.ArabicName!=null && x.ArabicName!=""?x.ArabicName:x.Name)});
-        }
-        else if (source is "JobPart" or "PackagePart")
-        {
-            var settings=(await access.SettingsAsync())!;
-            if(!settings.SpareParts || !settings.Inventory) return NotFound();
-            query=db.Products.AsNoTracking().Where(x=>x.Active && (x.Id==selectedId || x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.Barcode!=null && x.Barcode.StartsWith(q))))
-                .Select(x=>new ReferenceOption{Id=x.Id,Text=x.Code+" - "+(arabic && x.ArabicName!=null && x.ArabicName!=""?x.ArabicName:x.Name)});
-        }
-        else if(source == "JobTax")
-        {
-            if(!(await access.SettingsAsync())!.Vat) return NotFound();
-            query=db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Tax && x.Active && x.Rate!=null && (x.Id==selectedId || x.Code.StartsWith(q) || x.Name.StartsWith(q)))
-                .Select(x=>new ReferenceOption{Id=x.Id,Text=x.Name});
-        }
-        else if(source=="TechnicianAccount")
-        {
-            if(!await access.IsAdminAsync() || !await access.CanAsync("Technicians","Edit"))return Forbid();
-            var now=DateTimeOffset.UtcNow;
-            query=from u in db.Users.AsNoTracking()
-                  join r in db.Roles.AsNoTracking() on u.RoleId equals r.Id
-                  where r.NormalizedName=="TECHNICIAN" && (u.LockoutEnd==null || u.LockoutEnd<=now) &&
-                      (u.Id==selectedId || u.UserName!=null && u.UserName.StartsWith(q))
-                  select new ReferenceOption{Id=u.Id,Text=u.UserName??""};
-        }
-        else if(source == "JobTechnician")
-        {
-            if(!(await access.SettingsAsync())!.TechnicianAssignment) return NotFound();
-            query=db.Technicians.AsNoTracking().Where(x=>x.Active && (x.Id==selectedId || x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName!=null && x.ArabicName.StartsWith(q))))
-                .Select(x=>new ReferenceOption{Id=x.Id,Text=x.Code+" - "+(arabic && x.ArabicName!=null && x.ArabicName!="" ? x.ArabicName : x.Name)});
-        }
-        else if (source is "JobVehicle" or "QuoteVehicle")
-        {
-            if ((await access.SettingsAsync())?.Vehicle!=true) return NotFound();
-            if (parentId is null or <= 0) return Json(Array.Empty<ReferenceOption>());
-            query = db.Vehicles.AsNoTracking().Where(x => x.Active && x.CustomerId == parentId && (x.Id == selectedId || x.Number.StartsWith(q) || (x.Vin != null && x.Vin.StartsWith(q))))
-                .Select(x => new ReferenceOption { Id = x.Id, Text = x.Number });
-        }
-        else if (source is "Customer" or "SalesCustomer" or "AccountCustomer" or "JobCustomer" or "QuoteCustomer")
-        {
-            if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.Customer && (source != "Customer" || x.Vehicle), ct)) return NotFound();
+            if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.Customer, ct)) return NotFound();
             var customers=db.Customers.AsNoTracking()
                 .Where(x=>x.Active || source=="AccountCustomer" || x.Id==selectedId);
             if(source=="SalesCustomer" && counterField=="mobile" && !selectedId.HasValue)
@@ -159,10 +111,9 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
         else
         {
             if (!Enum.TryParse<LookupKind>(source, out var kind)) return BadRequest();
-            var vehicle = kind is LookupKind.VehicleMake or LookupKind.VehicleModel;
-            if (!vehicle && kind is not (LookupKind.ProductCategory or LookupKind.ProductSubcategory or LookupKind.Brand or LookupKind.Unit)) return BadRequest();
-            if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && (vehicle ? x.Vehicle : x.SpareParts), ct)) return NotFound();
-            if ((kind is LookupKind.VehicleModel or LookupKind.ProductSubcategory) && parentId.GetValueOrDefault() <= 0)
+            if (kind is not (LookupKind.ProductCategory or LookupKind.ProductSubcategory or LookupKind.Brand or LookupKind.Unit)) return BadRequest();
+            if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts, ct)) return NotFound();
+            if (kind == LookupKind.ProductSubcategory && parentId.GetValueOrDefault() <= 0)
                 return Json(Array.Empty<ReferenceOption>());
             query = db.Lookups.AsNoTracking()
                 .Where(x => x.Kind == kind && x.ParentId == parentId && (x.Active || x.Id == selectedId)

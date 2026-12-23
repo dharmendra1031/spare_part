@@ -12,15 +12,15 @@ using Garage_spare_parts.Controllers;
 using Garage_spare_parts.Models;
 using Garage_spare_parts.Data;
 var settings = new BusinessSettings { Garage=true,Vehicle=true,JobCard=true,TechnicianAssignment=true,Battery=true,
-    SpareParts=true,Sales=true,Inventory=true,Purchase=true,Customer=true,Warranty=true,CreditSales=true,SplitPayment=true,BarcodeScanning=true };
+    SpareParts=false,EstimateQuotation=true,Sales=true,Inventory=true,Purchase=true,Customer=true,Warranty=true,CreditSales=true,SplitPayment=true,BarcodeScanning=true };
 settings.RetireWorkshop();
 settings.NormalizeFeatureDependencies();
-if(settings.Garage || settings.Vehicle || settings.JobCard || settings.TechnicianAssignment || settings.Battery || settings.EnabledServices().Length!=0)
+if(settings.Garage || settings.Vehicle || settings.JobCard || settings.TechnicianAssignment || settings.Battery)
     throw new Exception("Workshop flags can still enable a feature.");
-if(!settings.SpareParts || !settings.Sales || !settings.Inventory || !settings.Purchase || !settings.Warranty || !settings.CreditSales || !settings.SplitPayment || !settings.BarcodeScanning)
+if(!settings.SpareParts || !settings.EstimateQuotation || !settings.Sales || !settings.Inventory || !settings.Purchase || !settings.Warranty || !settings.CreditSales || !settings.SplitPayment || !settings.BarcodeScanning)
     throw new Exception("Retail settings were lost.");
 foreach(var name in new[]{"Vehicles","Technicians","JobCards","GarageServices","Lookup.VehicleMake","Lookup.VehicleModel"})
-    if(!AccessControl.IsRetiredModule(name))throw new Exception("Retired permission: "+name);
+    if(!AccessControl.IsRetiredModule(name) || PermissionCatalog.Enabled(name,settings))throw new Exception("Retired permission: "+name);
 foreach(var name in new[]{"Sales","Inventory","Purchase","Products","Settings","Reports"})
     if(AccessControl.IsRetiredModule(name))throw new Exception("Retail permission: "+name);
 var assembly=typeof(SalesController).Assembly;
@@ -36,9 +36,9 @@ try {
     dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release
     if($LASTEXITCODE -ne 0){throw 'Retail cleanup contract failed.'}
     $view=Get-Content -Raw (Join-Path $root 'Views/Settings/Modules.cshtml')
-    if($view -match 'asp-for="(Garage|Vehicle|JobCard|Battery|TechnicianAssignment)"'){throw 'Retired settings remain visible.'}
+    if($view -match 'asp-for="(Garage|SpareParts|Vehicle|JobCard|Battery|TechnicianAssignment)"'){throw 'Retired settings remain visible.'}
     if($view -match '(?i)(Common ERP|Spare Parts?|Garage / Workshop)'){throw 'Obsolete module wording remains.'}
-    if($view -notmatch 'asp-for="Warranty"' -or $view -notmatch 'asp-for="BarcodeScanning"'){throw 'Retail settings missing.'}
+    if($view -notmatch 'asp-for="EstimateQuotation"' -or $view -notmatch 'asp-for="Warranty"' -or $view -notmatch 'asp-for="BarcodeScanning"'){throw 'Retail settings missing.'}
     $menu=Get-Content -Raw (Join-Path $root 'Views/Shared/_Sidebar.cshtml')
     if($menu -match 'asp-controller="(JobCards|GarageServices|Vehicles|Technicians|Warranty|Commission)"'){throw 'Retired menu links remain.'}
     if($menu -notmatch 'asp-controller="BatteryCores" asp-action="Retail"'){throw 'Retail old battery menu missing.'}

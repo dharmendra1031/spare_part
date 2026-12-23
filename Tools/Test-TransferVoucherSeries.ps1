@@ -122,6 +122,11 @@ END
  var retire=new RetireWorkshopSettings();
  Execute(retire.UpOperations.OfType<SqlOperation>().Single().Sql);
  Equal("SELECT COUNT(*) FROM dbo.ModuleSettings WHERE Id=1 AND Garage=0 AND Vehicle=0 AND JobCard=0 AND VehicleInspection=0 AND EstimateQuotation=0 AND CustomerApproval=0 AND TechnicianAssignment=0 AND ServiceHistory=0 AND PhotoUpload=0 AND AutoDeductParts=0 AND ComplaintRequired=0 AND CompletionTimeEnabled=0 AND GeneralService=0 AND Mechanical=0 AND Electrical=0 AND ComputerDiagnosis=0 AND AirConditioning=0 AND TyreWheel=0 AND Battery=0 AND BodyPaint=0 AND WashDetailing=0 AND MobileGarage=0 AND SpareParts=1 AND Sales=1 AND Inventory=1 AND Purchase=1 AND Warranty=1","1");
+ Execute("UPDATE dbo.ModuleSettings SET SpareParts=0 WHERE Id=1");
+ var fixedRetail=new FixedRetailMode();
+ Execute(fixedRetail.UpOperations.OfType<SqlOperation>().Single().Sql);
+ Equal("SELECT COUNT(*) FROM dbo.ModuleSettings WHERE Id=1 AND SpareParts=1 AND EstimateQuotation=1 AND Garage=0 AND Warranty=1","1");
+ Console.WriteLine("PASS fixed retail mode preserves sales quotations independently of workshop settings.");
  Console.WriteLine("PASS workshop settings retirement leaves retail sales, stock, purchase and warranty enabled.");
  Console.WriteLine("PASS independent stock document series, inherited counters, historical prefix collision prevention and two-branch separation.");
  Console.WriteLine("PASS SQL migration fixture: historical number preserved, separate branch series, authorized source only, active destination transfer, insufficient stock block, no generic authorization bypass.");

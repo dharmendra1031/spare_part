@@ -48,41 +48,21 @@ public class BusinessSettings
     // for migration compatibility but cannot enable retired workshop features.
     public void RetireWorkshop()
     {
-        Garage=Vehicle=JobCard=VehicleInspection=EstimateQuotation=CustomerApproval=TechnicianAssignment=ServiceHistory=PhotoUpload=AutoDeductParts=false;
+        SpareParts=true;
+        Garage=Vehicle=JobCard=VehicleInspection=CustomerApproval=TechnicianAssignment=ServiceHistory=PhotoUpload=AutoDeductParts=false;
         ComplaintRequired=CompletionTimeEnabled=false;
         GeneralService=Mechanical=Electrical=ComputerDiagnosis=AirConditioning=TyreWheel=Battery=BodyPaint=WashDetailing=MobileGarage=false;
     }
 
-    // Normalize only dependent feature preferences. Major modules retain their independent switches.
+    // Only retail dependencies remain; legacy mapped columns are kept for SQL upgrades.
     public void NormalizeFeatureDependencies()
     {
-        if(!Garage)
-        {
-            GeneralService=Mechanical=Electrical=ComputerDiagnosis=AirConditioning=TyreWheel=Battery=BodyPaint=WashDetailing=MobileGarage=false;
-        }
-        if(!Vehicle || !Garage || !JobCard || !Customer){VehicleInspection=false;ServiceHistory=false;}
-        if(!Garage || !JobCard || !Customer){TechnicianAssignment=false;PhotoUpload=false;}
-        if(!SpareParts || !Inventory){NegativeStock=false;AutoDeductParts=false;}
-        if(!Garage || !JobCard || !Customer)AutoDeductParts=false;
-        if(!SpareParts)AutoCreateProductSubcategory=false;
-        if(!SpareParts || !Sales)BarcodeScanning=false;
-        if(!Sales || (!SpareParts&&!Garage)){CreditSales=false;SplitPayment=false;Warranty=false;}
+        RetireWorkshop();
+        if(!Inventory)NegativeStock=false;
+        if(!Sales){BarcodeScanning=false;CreditSales=false;SplitPayment=false;Warranty=false;}
         if(!Customer)CreditSales=false;
     }
 
-    public GarageServiceModule[] EnabledServices() => !Garage ? [] : new (GarageServiceModule Module, bool Enabled)[]
-    {
-        (GarageServiceModule.GeneralService, GeneralService),
-        (GarageServiceModule.Mechanical, Mechanical),
-        (GarageServiceModule.Electrical, Electrical),
-        (GarageServiceModule.ComputerDiagnosis, ComputerDiagnosis),
-        (GarageServiceModule.AirConditioning, AirConditioning),
-        (GarageServiceModule.TyreWheel, TyreWheel),
-        (GarageServiceModule.Battery, Battery),
-        (GarageServiceModule.BodyPaint, BodyPaint),
-        (GarageServiceModule.WashDetailing, WashDetailing),
-        (GarageServiceModule.MobileGarage, MobileGarage),
-    }.Where(x => x.Enabled).Select(x => x.Module).ToArray();
 }
 
 public class ModuleChange

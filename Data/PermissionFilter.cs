@@ -201,7 +201,6 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
                 "Index" or "Details" => await access.CanAsync("Expenses","View"),
                 "Create" => await access.CanAsync("Expenses","Add") && await access.CanAsync("Expenses","Post"),
                 "Reverse" => await access.CanAsync("Expenses","Reverse") && await access.CanAsync("Expenses","Post"),
-                "Attribute" => await access.CanAsync("Expenses","View") && await access.CanAsync("Expenses","Post") && await access.CanAsync("JobCards","View") && await access.CanAsync("Sales","View") && await access.CanAsync("Reports","View"),
                 _ => false
             };
         else if (controller == "References" && action == "ProductGrid")

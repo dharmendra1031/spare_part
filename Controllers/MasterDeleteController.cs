@@ -20,19 +20,11 @@ public sealed class MasterDeleteController(AppDbContext db,AccessControl access)
     private Task<MasterDeleteRow?> Find(MasterDeleteTarget target,int id,CancellationToken ct)
     {
         // Table and column names are exclusively from the fixed catalogue; all request values are parameters.
-        var code=target.Table=="Vehicles"?"[Number]":"[Code]";
-        var name=target.Table=="Vehicles"?"[Number]":"[Name]";
+        var code="[Code]";
+        var name="[Name]";
         var kind=target.Kind.HasValue?" AND [Kind]=@kind":target.Operational?" AND BranchId=@branch":"";
         var sql=$"SELECT Id,{code} AS Code,{name} AS Name,RowVersion FROM dbo.[{target.Table}] WHERE Id=@id{kind}";
         return db.Database.SqlQueryRaw<MasterDeleteRow>(sql,new SqlParameter("@id",id),new SqlParameter("@kind",(int?)target.Kind??0),new SqlParameter("@branch",BranchId)).SingleOrDefaultAsync(ct);
-    }
-
-    private async Task<bool> EnabledRecord(MasterDeleteTarget target,int id,CancellationToken ct)
-    {
-        if(target.Module!="GarageServices") return true;
-        var settings=await access.SettingsAsync();
-        var enabled=settings?.EnabledServices()??[];
-        return await db.GarageServices.AnyAsync(x=>x.Id==id && enabled.Contains(x.Module),ct);
     }
 
     private IActionResult Back(MasterDeleteTarget target) =>
@@ -44,7 +36,6 @@ public sealed class MasterDeleteController(AppDbContext db,AccessControl access)
         var target=MasterDeleteTarget.Find(module);
         if(!ModelState.IsValid || target==null || id<=0) return BadRequest();
         if(!await Allowed(target)) return Forbid();
-        if(!await EnabledRecord(target,id,ct)) return NotFound();
         var row=await Find(target,id,ct);
         return row==null?NotFound():View(new MasterDeletePage(target,row));
     }
@@ -58,7 +49,6 @@ public sealed class MasterDeleteController(AppDbContext db,AccessControl access)
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct);
         try
         {
-            if(!await EnabledRecord(target,id,ct)) return NotFound();
             var row=await Find(target,id,ct);
             if(row==null) return NotFound();
             if(!row.RowVersion.SequenceEqual(version))
@@ -99,9 +89,6 @@ public sealed class MasterDeleteController(AppDbContext db,AccessControl access)
                 "Customers"=>"DELETE FROM dbo.Customers WHERE Id=@id AND RowVersion=@version",
                 "Suppliers"=>"DELETE FROM dbo.Suppliers WHERE Id=@id AND RowVersion=@version",
                 "Products"=>"DELETE FROM dbo.Products WHERE Id=@id AND RowVersion=@version",
-                "Vehicles"=>"DELETE FROM dbo.Vehicles WHERE Id=@id AND RowVersion=@version",
-                "Technicians"=>"DELETE FROM dbo.Technicians WHERE Id=@id AND RowVersion=@version",
-                "GarageServices"=>"DELETE FROM dbo.GarageServices WHERE Id=@id AND RowVersion=@version",
                 "Lookups"=>"DELETE FROM dbo.Lookups WHERE Id=@id AND RowVersion=@version AND Kind=@kind",
                 "PosTerminals"=>"DELETE FROM dbo.PosTerminals WHERE Id=@id AND RowVersion=@version AND BranchId=@branch",
                 _=>throw new InvalidOperationException("Unsupported master table.")

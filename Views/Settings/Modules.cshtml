@@ -11,13 +11,14 @@
             <header class="module-panel-heading"><h2>@UiText.Pick("Operations","العمليات")</h2></header>
             <div class="module-panel-body module-options">
                 <label class="setting-row"><span>@UiText.Get("Inventory")</span><input asp-for="Inventory" type="checkbox"></label>
-                <label class="setting-row" data-disabled-reason="@UiText.Pick("Retail operations and Inventory required","عمليات التجزئة والمخزون مطلوبان")"><span>@UiText.Pick("Allow negative stock", "السماح بالمخزون السالب")</span><input asp-for="NegativeStock" type="checkbox"></label>
+                <label class="setting-row" data-disabled-reason="@UiText.Pick("Inventory required","المخزون مطلوب")"><span>@UiText.Pick("Allow negative stock", "السماح بالمخزون السالب")</span><input asp-for="NegativeStock" type="checkbox"></label>
                 <label class="setting-row"><span>@UiText.Get("Purchase")</span><input asp-for="Purchase" type="checkbox"></label>
                 <label class="setting-row"><span>@UiText.Get("Sales / POS")</span><input asp-for="Sales" type="checkbox"></label>
-                <label class="setting-row" data-disabled-reason="@UiText.Pick("Sales, Customer and Retail operations required","المبيعات والعميل وعمليات التجزئة مطلوبة")"><span>@UiText.Pick("Credit sales", "البيع الآجل")</span><input asp-for="CreditSales" type="checkbox"></label>
-                <label class="setting-row" data-disabled-reason="@UiText.Pick("Sales and Retail operations required","المبيعات وعمليات التجزئة مطلوبة")"><span>@UiText.Pick("Split payment", "الدفع المجزأ")</span><input asp-for="SplitPayment" type="checkbox"></label>
+                <label class="setting-row"><span>@UiText.Pick("Sales Quotations","عروض أسعار المبيعات")</span><input asp-for="EstimateQuotation" type="checkbox"></label>
+                <label class="setting-row" data-disabled-reason="@UiText.Pick("Sales and Customer required","المبيعات والعميل مطلوبان")"><span>@UiText.Pick("Credit sales", "البيع الآجل")</span><input asp-for="CreditSales" type="checkbox"></label>
+                <label class="setting-row" data-disabled-reason="@UiText.Pick("Sales required","المبيعات مطلوبة")"><span>@UiText.Pick("Split payment", "الدفع المجزأ")</span><input asp-for="SplitPayment" type="checkbox"></label>
                 <label class="setting-row"><span>@UiText.Pick("VAT", "ضريبة القيمة المضافة")</span><input asp-for="Vat" type="checkbox"></label>
-                <label class="setting-row" data-disabled-reason="@UiText.Pick("Sales and Retail operations required","المبيعات وعمليات التجزئة مطلوبة")"><span>@UiText.Pick("Warranty", "الضمان")</span><input asp-for="Warranty" type="checkbox"></label>
+                <label class="setting-row" data-disabled-reason="@UiText.Pick("Sales required","المبيعات مطلوبة")"><span>@UiText.Pick("Warranty", "الضمان")</span><input asp-for="Warranty" type="checkbox"></label>
                 <label class="setting-row"><span>@UiText.Get("Customer")</span><input asp-for="Customer" type="checkbox"></label>
                 <label class="setting-row"><span>@UiText.Get("Accounting")</span><input asp-for="Accounting" type="checkbox"></label>
                 <label class="setting-row"><span>@UiText.Get("Reports")</span><input asp-for="Reports" type="checkbox"></label>
@@ -27,9 +28,8 @@
         <section class="module-panel module-parts" data-module-group="parts">
             <header class="module-panel-heading"><h2>@UiText.Pick("Product & Barcode","الأصناف والباركود")</h2></header>
             <div class="module-panel-body module-options">
-                <label class="setting-row"><span>@UiText.Pick("Retail operations","عمليات البيع بالتجزئة")</span><input asp-for="SpareParts" type="checkbox"></label>
-                <label class="setting-row" data-disabled-reason="@UiText.Pick("Retail operations required","عمليات التجزئة مطلوبة")"><span>@UiText.Pick("Auto create product subcategory","إنشاء فئة فرعية للأصناف تلقائياً")</span><input asp-for="AutoCreateProductSubcategory" type="checkbox"></label>
-                <label class="setting-row" data-disabled-reason="@UiText.Pick("Retail operations and Sales required","عمليات التجزئة والمبيعات مطلوبان")"><span>@UiText.Pick("Barcode scanning", "مسح الباركود")</span><input asp-for="BarcodeScanning" type="checkbox"></label>
+                <label class="setting-row"><span>@UiText.Pick("Auto create product subcategory","إنشاء فئة فرعية للأصناف تلقائياً")</span><input asp-for="AutoCreateProductSubcategory" type="checkbox"></label>
+                <label class="setting-row" data-disabled-reason="@UiText.Pick("Sales required","المبيعات مطلوبة")"><span>@UiText.Pick("Barcode scanning", "مسح الباركود")</span><input asp-for="BarcodeScanning" type="checkbox"></label>
             </div>
         </section>
     </div>

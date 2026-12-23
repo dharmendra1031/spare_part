@@ -42,7 +42,7 @@ public static class PermissionCatalog
         new("Lookup.Brand", "Brands", MasterCrud),
         new("Products", "Product master", ["View", "Add", "Edit", "Delete", "Print"]),
         new("Sales", "Sales / POS", ["View", "Add", "Post", "Approve", "Reverse", "Print"]),
-        new("SalesQuotations", "Spare parts quotations", ["View", "Add", "Edit", "Approve", "Print"]),
+        new("SalesQuotations", "Sales quotations", ["View", "Add", "Edit", "Approve", "Print"]),
         new("CustomerAccounts", "Customer accounts", ["View", "Post", "Reverse", "Print", "Approve"]),
         new("Inventory", "Inventory", ["View", "Add", "Post", "Reverse", "Print", "Approve"]),
         new("Purchase", "Purchase", ["View", "Add", "Edit", "Approve", "Receive", "Post", "Reverse", "Print"]),
@@ -60,7 +60,7 @@ public static class PermissionCatalog
     ];
 
     public static readonly string[] StandardRoles =
-        ["Branch Manager", "Service Advisor", "Technician", "Spare Parts Sales", "Storekeeper", "Cashier", "Accountant"];
+        ["Branch Manager", "Sales", "Storekeeper", "Cashier", "Accountant"];
 
     public static bool Valid(string permission) =>
         Rows.Any(row => row.Actions.Any(action => permission == row.Module + "." + action));
@@ -70,22 +70,18 @@ public static class PermissionCatalog
     public static bool Enabled(string module, BusinessSettings s) => module switch
     {
         "Customers" => s.Customer,
-        "Sales" => (s.SpareParts || s.Garage) && s.Sales,
-        "SalesQuotations" => s.SpareParts && s.Sales && s.Customer && s.EstimateQuotation,
-        "CustomerAccounts" => (s.SpareParts || s.Garage) && s.Sales && s.Customer && s.Accounting,
-        "Inventory" => s.SpareParts && s.Inventory,
-        "Purchase" => s.SpareParts && s.Purchase,
-        "SupplierAccounts" => s.SpareParts && s.Purchase && s.Accounting,
-        "Expenses" => s.Accounting && (s.Garage || s.SpareParts),
-        "CashBook" => s.Accounting && (s.SpareParts || s.Garage),
+        "Sales" => s.Sales,
+        "SalesQuotations" => s.Sales && s.Customer && s.EstimateQuotation,
+        "CustomerAccounts" => s.Sales && s.Customer && s.Accounting,
+        "Inventory" => s.Inventory,
+        "Purchase" => s.Purchase,
+        "SupplierAccounts" => s.Purchase && s.Accounting,
+        "Expenses" or "CashBook" => s.Accounting,
         "Reports" => s.Reports,
-        "Products" or "Lookup.Unit" or "Lookup.ProductCategory" or "Lookup.ProductSubcategory" or "Lookup.Brand" => s.SpareParts,
-        "Vehicles" or "Lookup.VehicleMake" or "Lookup.VehicleModel" => s.Vehicle,
-        "Technicians" => s.Garage,
-        "GarageServices" => s.EnabledServices().Length > 0,
-        "JobCards" => s.Garage && s.JobCard && s.Customer,
+        "Vehicles" or "Lookup.VehicleMake" or "Lookup.VehicleModel" or "Technicians" or "GarageServices" or "JobCards" => false,
         _ => true
     };
+
 }
 
 public class RoleInput

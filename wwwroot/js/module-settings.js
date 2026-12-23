@@ -1,7 +1,7 @@
 (() => {
     const get = id => document.getElementById(id);
     const on = id => !!get(id)?.checked;
-    if (!get("SpareParts")) return;
+    if (!get("module-config")) return;
     const explain = f => {
         const label = f.closest?.("label[data-disabled-reason]");
         if (!label) return;
@@ -21,13 +21,12 @@
         if (get("module-total")) get("module-total").textContent = String(total);
     };
     const sync = () => {
-        const parts = on("SpareParts"), sales = on("Sales"), customer = on("Customer"), inventory = parts && on("Inventory");
+        const sales = on("Sales"), customer = on("Customer"), inventory = on("Inventory");
         set("NegativeStock",inventory);
-        set("AutoCreateProductSubcategory",parts);
-        set("BarcodeScanning",parts && sales);
-        set("CreditSales",sales && parts && customer);
-        set("SplitPayment",sales && parts);
-        set("Warranty",sales && parts);
+        set("BarcodeScanning",sales);
+        set("CreditSales",sales && customer);
+        set("SplitPayment",sales);
+        set("Warranty",sales);
         refreshSummary();
     };
     form?.addEventListener("change", sync);
