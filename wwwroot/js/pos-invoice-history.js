@@ -1,4 +1,5 @@
 (() => {
+    function initializePosInvoiceHistory(){
     const dialog=document.getElementById("pos-invoice-dialog");
     if(!dialog)return;
     const open=document.getElementById("pos-find-invoice"), close=document.getElementById("pos-invoice-close");
@@ -9,12 +10,13 @@
     const form=document.getElementById("sales-form"),catalog=document.getElementById("sale-catalog");
     const slots=["customer","lines","summary"].map(name=>({name,node:document.getElementById("pos-historical-"+name)}));
     const number=document.getElementById("pos-current-invoice-number"),count=document.getElementById("sale-count");
-    if(!form||!number||!count||!open)return;
+    if(!form||!number||!count||!open||form.dataset.historyReady==="true")return;
+    form.dataset.historyReady="true";
     let request,sequence=0,page=1,lastQuery={},previousNumber="",previousCount="";
     let hidden=new Map(), priorCatalogInert=false;
     function hide(node){if(!node||hidden.has(node))return;hidden.set(node,{hidden:node.hidden,inert:node.inert});node.hidden=true;node.inert=true;}
     function bindInvoice(fragment){
-        if(slots.some(s=>!s.node))return false;
+        if(form.isConnected===false || form.dataset.submitting || slots.some(s=>!s.node))return false;
         const templates=slots.map(s=>fragment.querySelector("template[data-history-"+s.name+"]"));
         if(templates.some(t=>!t))return false;
         const invoice=fragment.querySelector("template[data-history-number]"),items=fragment.querySelector("template[data-history-count]");
@@ -57,7 +59,7 @@
             const response=await fetch(url,{headers:{Accept:"text/html"},signal:request.signal,cache:"no-store"});
             if(!response.ok || response.redirected)throw Error("invoice");
             const html=await response.text();
-            if(seq!==sequence || !dialog.open)return;
+            if(seq!==sequence || form.isConnected===false || !dialog.open)return;
             // Razor encodes invoice/customer data. Only accept the expected same-origin partial.
             const template=document.createElement("template");template.innerHTML=html;
             if(!template.content.querySelector(kind==="list"?"[data-pos-history-list]":"[data-pos-history-detail]"))throw Error("invoice");
@@ -81,6 +83,7 @@
         find(wanted);
     }
     function openLookup(){
+        if(form.isConnected===false || form.dataset.submitting)return;
         const term=quick?.value.trim()||"";
         const phone=/^[0-9]{8}$/.test(term);
         query.value=phone?"":term;
@@ -88,6 +91,8 @@
         customer.value="";
         dialog.showModal();find(1,true);query.focus();
     }
+    if(open.posHistoryHandler)open.removeEventListener("click",open.posHistoryHandler);
+    open.posHistoryHandler=openLookup;
     open.addEventListener("click",openLookup);
     quick?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();if(!e.repeat)openLookup();}});
     close.addEventListener("click",()=>dialog.close());
@@ -100,4 +105,7 @@
         else if(next&&!next.disabled){restore(Number(next.dataset.posHistoryPage));}
         else if(e.target.closest("[data-pos-history-back]")){restore(page);}
     });
+    }
+    window.initializePosInvoiceHistory=initializePosInvoiceHistory;
+    initializePosInvoiceHistory();
 })();

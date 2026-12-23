@@ -61,3 +61,27 @@ async function scenario({print=true,blocked=false,responseOk=true,printUrl="/Sal
     const failedPrint=await scenario({failPost:true});assert.equal(failedPrint.posts.length,0);assert.equal(failedPrint.popup.closed,true);assert.equal(failedPrint.navigation.length,1);
     console.log("PASS 7 POS Save & Print cases: direct protected POST, Save, failure, popup block, external URL, missing token, print submission failure.");
 })().catch(e=>{console.error(e);process.exit(1);});
+
+
+async function counterRefresh(){
+ const assert=require('node:assert/strict'),vm=require('node:vm');
+ let form,saves=[],gets=[],nav=[],hist=[],inits=[],saved=0,stale=false;
+ const identity={'pos-branch-code':{textContent:'2'},'pos-terminal-code':{textContent:'201'}};
+ const build=(id,token=id)=>({dataset:{counterPos:'true',savedInvoiceId:String(id),counterReady:'true'},inert:false,action:'https://pos.example/Sales/Create',token:'token-'+token,csrf:'csrf-'+id,buttons:[{disabled:false}],querySelectorAll(){return this.buttons;},querySelector(s){return {value:s.includes('Verification')?this.csrf:s==='#terminal'?'2':this.token};},addEventListener(event,fn){assert.equal(event,'submit');assert.equal(this.submit,undefined);this.submit=fn;}});
+ form=build(0);
+ const current={contains:node=>node===form,replaceChildren(node){form=node;},querySelectorAll:()=>[]};
+ const error={hidden:true,textContent:''};
+ const document={documentElement:{lang:'en',dir:'ltr'},getElementById:id=>id==='sales-form'?form:id==='sale-error'?error:id==='main-content'?current:identity[id],querySelector:()=>({textContent:'Cashier A'}),importNode:node=>node};
+ class FakeFormData{constructor(f){this.f=f;}set(){}get(k){return k==='Token'?this.f.token:this.f.csrf;}}
+ const fetch=async(url,opts)=>{if(opts.method==='POST'){saves.push(opts.body.get('Token'));saved++;return {ok:true,redirected:false,headers:{get:()=> 'application/json'},json:async()=>({id:saved,invoiceUrl:'/Sales/Details/'+saved,nextUrl:'/Sales/Create?savedId='+saved})};}gets.push(url);return {ok:true,redirected:false,text:async()=>String(saved)};};
+ class Parser{parseFromString(value){const bill=build(Number(value),stale?Number(value)-1:Number(value));const main={querySelector:()=>bill,querySelectorAll:()=>[],childNodes:[bill]};return {documentElement:document.documentElement,querySelector:document.querySelector,getElementById:id=>id==='main-content'?main:identity[id]};}}
+ const location={href:form.action,origin:'https://pos.example',replace:url=>nav.push(url)};
+ const window={fetch,FormData:FakeFormData,DOMParser:Parser,history:{replaceState:(_,__,url)=>hist.push(url)},initializePosSales:()=>inits.push('sales'),initializePosInvoiceHistory:()=>inits.push('history'),initializePosClock:()=>inits.push('clock'),initializeSearchSelects:()=>inits.push('selects')};
+ vm.runInNewContext(source,{document,window,fetch,FormData:FakeFormData,location,URL});
+ const event=()=>({defaultPrevented:false,preventDefault(){},submitter:{name:'',disabled:false}});
+ const first=form;await first.submit(event());assert.notEqual(form,first);assert.equal(form.token,'token-1');assert.equal(first.inert,true);
+ window.initializePosSave();await form.submit(event());assert.equal(form.token,'token-2');assert.equal(nav.length,0);assert.equal(hist.length,2);assert.equal(inits.length,8);
+ stale=true;await form.submit(event());assert.equal(nav.length,1);assert.equal(form.inert,true);assert.deepEqual(saves,['token-0','token-1','token-2']);assert.equal(gets.length,3);
+ console.log('PASS counter refresh sequence: two new tokens and one submit handler; stale refresh falls back to GET only.');
+}
+counterRefresh().catch(e=>{console.error(e);process.exit(1);});

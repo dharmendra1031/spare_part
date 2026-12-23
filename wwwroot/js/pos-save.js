@@ -1,9 +1,44 @@
 // Save once, retain the cart on failure, and open the confirmed invoice in a separate tab.
 (() => {
+    function initializePosSave(){
     const form=document.getElementById("sales-form");
-    if(!form||!window.fetch||!window.FormData)return;
+    if(!form||!window.fetch||!window.FormData||form.dataset.saveReady==="true")return;
+    form.dataset.saveReady="true";
     const error=document.getElementById("sale-error");
     const show=message=>{error.textContent=message;error.hidden=false;};
+    // Refresh the server-rendered workspace after commit; never resubmit on refresh failure.
+    async function nextCounter(next,id){
+        if(form.dataset.counterPos!=="true" || !window.initializePosSales || !window.initializePosInvoiceHistory || !window.initializePosClock || !window.DOMParser) return false;
+        const response=await fetch(next.href,{headers:{Accept:"text/html"},cache:"no-store"});
+        if(!response.ok || response.redirected)return false;
+        const page=new window.DOMParser().parseFromString(await response.text(),"text/html");
+        const current=document.getElementById("main-content"),fresh=page.getElementById("main-content");
+        const bill=fresh?.querySelector("#sales-form");
+        if(!current || !current.contains(form) || !bill || bill.dataset.counterPos!=="true" || bill.dataset.savedInvoiceId!==String(id) || bill.dataset.counterReady!=="true" || page.documentElement.lang!==document.documentElement.lang || page.documentElement.dir!==document.documentElement.dir || !!page.getElementById("pos-find-invoice")!==!!document.getElementById("pos-find-invoice"))return false;
+        for(const key of ["pos-branch-code","pos-terminal-code"]){
+            if(!page.getElementById(key)?.textContent || page.getElementById(key).textContent!==document.getElementById(key)?.textContent)return false;
+        }
+        if(page.querySelector(".pos-counter-meta > div:last-child strong")?.textContent!==document.querySelector(".pos-counter-meta > div:last-child strong")?.textContent)return false;
+        const token=bill.querySelector('[name="Token"]')?.value;
+        const csrf=bill.querySelector('[name="__RequestVerificationToken"]')?.value;
+        if(!token || !csrf || token===form.querySelector('[name="Token"]')?.value || bill.querySelector("#terminal")?.value!==form.querySelector("#terminal")?.value)return false;
+        fresh.querySelectorAll("script").forEach(script=>script.remove());
+        const nodes=Array.from(fresh.childNodes,node=>document.importNode(node,true));
+        const $=window.jQuery;
+        if($?.fn?.select2){
+            for(const select of current.querySelectorAll("select.select2-hidden-accessible")) $(select).select2("destroy");
+            $(current).empty();
+        }
+        current.replaceChildren(...nodes);
+        window.history.replaceState(null,"",next.href);
+        window.initializeSearchSelects?.(current);
+        window.initializePosClock();
+        window.initializePosSales();
+        window.initializePosInvoiceHistory();
+        initializePosSave();
+        document.getElementById("sale-catalog-search")?.focus();
+        return true;
+    }
     form.addEventListener("submit",async event=>{
         if(event.defaultPrevented)return;
         event.preventDefault();
@@ -51,6 +86,7 @@
                     try{popup.close();}catch{}
                 }
             }
+            try{if(await nextCounter(next,result.id))return;}catch{/* committed; recover through GET only */}
             location.replace(next.href);
         }catch{show(form.dataset.saveError);}
         finally{
@@ -61,4 +97,7 @@
             }
         }
     });
+    }
+    window.initializePosSave=initializePosSave;
+    initializePosSave();
 })();

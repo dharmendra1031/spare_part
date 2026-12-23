@@ -1,0 +1,130 @@
+# Chromium fixture: actual POS scripts, synthetic responses only; no real sale/printer/SQL.
+from pathlib import Path
+from urllib.parse import urlsplit, parse_qs
+from playwright.sync_api import sync_playwright, expect
+root=Path(__file__).resolve().parent.parent/'wwwroot'
+def page_html(saved=0, branch='2'):
+    previous=f'<a id="last-invoice" href="/Sales/Details/{saved}">Last invoice</a>' if saved else ''
+    return f'''<!doctype html><html lang="en" dir="ltr"><head>
+    <script src="/lib/jquery/jquery.min.js" defer></script><script src="/lib/select2/select2.min.js" defer></script>
+    <script src="/js/selects.js" defer></script><script src="/js/pos-clock.js" defer></script>
+    <script src="/js/sales.js" defer></script><script src="/js/pos-invoice-history.js" defer></script><script src="/js/pos-save.js" defer></script>
+    </head><body><header><button id="pos-find-invoice">Previous invoices</button></header>
+    <main id="main-content"><form action="/Sales/Create" id="sales-form" method="post"
+    data-counter-pos="true" data-saved-invoice-id="{saved or ''}" data-counter-ready="true" data-default-cash="true"
+    data-barcode-enabled="true" data-stock-check="true" data-stock-tracked="true" data-item-url="/Sales/Item"
+    data-save-error="Unconfirmed" data-error="Invalid" data-stock-error="Insufficient stock" data-price-error="Set price">
+    <input type="hidden" name="Token" value="token-{saved}"><input type="hidden" name="__RequestVerificationToken" value="csrf-{saved}">
+    <input type="hidden" id="terminal" name="TerminalId" value="2">
+    <div class="pos-counter-meta" data-pos-utc-ms="1797894000000"><div><strong id="pos-current-invoice-number">INV-{saved+1:06d}</strong></div>
+    <div><strong id="pos-branch-code">{branch}</strong></div><div><strong id="pos-terminal-code">201</strong></div>
+    <div><time id="pos-kuwait-date"></time><time id="pos-kuwait-time"></time></div><div><strong>Cashier A</strong></div></div>
+    {previous}<p id="sale-error" hidden></p><p id="sale-status"></p><span id="sale-count"></span>
+    <section id="sale-catalog" data-url="/Sales/Catalog" data-loading="Loading">
+    <input id="sale-catalog-search" data-direct-search="yes" type="search"><button type="button" id="sale-catalog-retry">Search</button>
+    <button type="button" id="pos-open-product-search">Products</button>
+    <select id="pos-filter-brand" data-filter="brand"><option value="">All</option><option value="1">Brand</option></select>
+    <dialog id="pos-product-search-dialog"><input id="pos-product-query" type="search">
+    <select data-dialog-filter="brand"><option value="">All</option><option value="1">Brand</option></select>
+    <button type="button" id="pos-close-product-search">Close</button><div id="sale-catalog-grid"></div>
+    <p id="sale-catalog-status"></p><span id="sale-catalog-page"></span><button type="button" id="sale-catalog-prev">Prev</button>
+    <button type="button" id="sale-catalog-next">Next</button></dialog></section>
+    <div id="pos-historical-customer" hidden></div><div id="pos-historical-lines" hidden></div><div id="pos-historical-summary" hidden></div>
+    <div id="sale-lines"></div>
+    <template id="sale-template"><section data-sale-line>
+    <input type="hidden" name="Lines[__index__].ProductId" value="0"><span data-product-name></span>
+    <input name="Lines[__index__].Quantity" data-qty value="1"><input name="Lines[__index__].Rate" data-rate value="0">
+    <span data-line-total></span><button type="button" data-qty-change="1">+</button><button type="button" data-sale-remove>Remove</button>
+    </section></template>
+    <div id="sale-payment-options"><button type="button" data-pay-method="0" data-cash-method="true">Cash</button></div>
+    <input type="hidden" id="counter-credit-choice" name="CounterCreditChoice">
+    <div id="counter-cash-field"><input id="counter-received" type="number"></div>
+    <div id="sale-payment-details"><input name="Payments[0].PaymentTypeId" type="hidden" value="1"><input data-tender id="pay-0" name="Payments[0].Amount" type="hidden" value="0">
+    <input id="cash-received-0" name="Payments[0].CashReceived" type="hidden" value=""></div>
+    <input id="sale-total" name="ConfirmedTotal" value="0.000" readonly><p id="sale-paid"></p><p id="sale-due"></p>
+    <button data-sale-submit type="submit" id="sale-save" disabled>Save</button><button data-sale-submit type="submit" id="sale-save-print" name="print" value="true" disabled>Save &amp; Print</button></form>
+    <dialog id="pos-invoice-dialog" data-search-url="/Sales/PreviousInvoices" data-detail-url="/Sales/PreviousInvoice">
+    <button id="pos-invoice-close">Close</button><input id="pos-invoice-query"><input id="pos-invoice-name"><input id="pos-invoice-mobile">
+    <button id="pos-invoice-search">Search</button><p id="pos-invoice-message"></p><div id="pos-invoice-results"></div></dialog></main></body></html>'''
+with sync_playwright() as p:
+    b=p.chromium.launch(channel='msedge',headless=True)
+    c=b.new_context()
+    state={'posts':[], 'prints':[], 'lookups':0, 'history':0, 'success':0, 'fail':True, 'bad_refresh':False}
+    def route(r):
+        u=urlsplit(r.request.url);q=parse_qs(u.query);path=u.path
+        if path.startswith(('/js/','/lib/')):
+            r.fulfill(status=200,content_type='application/javascript',body=(root/path.lstrip('/')).read_bytes());return
+        if path=='/Sales/Item':
+            state['lookups']+=1
+            r.fulfill(json={'id':1,'rate':'10.000','available':str(4-state['success']),'unit':'PCS','text':'Battery'});return
+        if path=='/Sales/PreviousInvoices':
+            state['history']+=1;r.fulfill(content_type='text/html',body='<div data-pos-history-list>Results</div>');return
+        if path=='/Sales/Print':
+            state['prints'].append(r.request.post_data);r.fulfill(content_type='text/html',body='Print fixture');return
+        if path=='/Sales/Create' and r.request.method=='POST':
+            state['posts'].append(r.request.post_data)
+            if state['fail']:
+                state['fail']=False;r.fulfill(status=400,json={'errors':['Rejected fixture']});return
+            state['success']+=1;sid=state['success']
+            r.fulfill(json={'id':sid,'invoiceUrl':f'/Sales/Details/{sid}','printUrl':'/Sales/Print','nextUrl':f'/Sales/Create?savedId={sid}'});return
+        if path=='/Sales/Create':
+            saved=int(q.get('savedId',['0'])[0]);bad=state['bad_refresh']
+            if bad: state['bad_refresh']=False
+            r.fulfill(content_type='text/html',body=page_html(saved,branch='wrong' if bad else '2'));return
+        r.fulfill(status=404,body='Not found')
+    c.route('https://pos.example/**',route)
+    pg=c.new_page()
+    errors=[]
+    pg.on('pageerror',lambda e:errors.append(str(e)))
+    pg.goto('https://pos.example/Sales/Create')
+    pg.evaluate('window.noReloadMarker=123')
+    pg.evaluate("()=>{sessionStorage.setItem('unloads','0');window.addEventListener('beforeunload',()=>sessionStorage.setItem('unloads',String(Number(sessionStorage.getItem('unloads'))+1)));}")
+    def scan():
+        pg.locator('#sale-catalog-search').fill('123')
+        pg.locator('#sale-catalog-search').press('Enter')
+        expect(pg.locator('#sale-total')).to_have_value('10.000')
+        expect(pg.locator('#sale-save')).to_be_enabled()
+    def fresh(sid):
+        expect(pg.locator('[name=Token]')).to_have_value(f'token-{sid}')
+        expect(pg.locator('[name=__RequestVerificationToken]')).to_have_value(f'csrf-{sid}')
+        expect(pg.locator('#pos-current-invoice-number')).to_have_text(f'INV-{sid+1:06d}')
+        expect(pg.locator('#sale-total')).to_have_value('0.000')
+        expect(pg.locator('#sale-count')).to_have_text('0')
+        expect(pg.locator('#sale-save')).to_be_disabled()
+        expect(pg.locator('#last-invoice')).to_have_attribute('href',f'/Sales/Details/{sid}')
+        expect(pg.locator('#sale-catalog-search')).to_be_focused()
+        assert pg.evaluate('window.noReloadMarker')==123
+        assert pg.locator('#pos-filter-brand + .select2').count()==1
+        assert pg.evaluate("sessionStorage.getItem('unloads')")=='0'
+    scan()
+    pg.locator('#sale-save').click()
+    expect(pg.locator('#sale-error')).to_have_text('Rejected fixture')
+    expect(pg.locator('#sale-total')).to_have_value('10.000')
+    expect(pg.locator('[name=Token]')).to_have_value('token-0')
+    pg.locator('#sale-save').click()
+    fresh(1)
+    assert state['lookups']==1 and len(state['posts'])==2
+    pg.locator('#pos-find-invoice').click()
+    expect(pg.locator('#pos-invoice-results')).to_have_text('Results')
+    pg.locator('#pos-invoice-close').click()
+    assert state['history']==1
+    scan()
+    with pg.expect_popup() as popup:
+        pg.locator('#sale-save-print').click()
+    popup.value.wait_for_url('https://pos.example/Sales/Print')
+    popup.value.close()
+    fresh(2)
+    assert len(state['prints'])==1 and 'csrf-1' in state['prints'][0]
+    pg.locator('#pos-find-invoice').click()
+    expect(pg.locator('#pos-invoice-results')).to_have_text('Results')
+    pg.locator('#pos-invoice-close').click()
+    assert state['history']==2
+    assert state['lookups']==2 and len(state['posts'])==3 and 'token-1' in state['posts'][2]
+    scan()
+    state['bad_refresh']=True
+    pg.locator('#sale-save').click()
+    pg.wait_for_function("() => document.querySelector('[name=Token]')?.value==='token-3' && window.noReloadMarker===undefined")
+    assert len(state['posts'])==4 and state['success']==3
+    assert not errors,errors
+    print('PASS: rejected cart retained, two consecutive invoice saves with new form token/CSRF, barcode focus, fresh stock lookups, single history listener, direct print POST, invalid branch refresh GET fallback.')
+    b.close()

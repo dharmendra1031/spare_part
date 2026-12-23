@@ -1,6 +1,8 @@
 (() => {
+    function initializePosSales(){
     const form=document.getElementById("sales-form");
-    if(!form) return;
+    if(!form || form.dataset.salesReady==="true") return;
+    form.dataset.salesReady="true";
     const lines=document.getElementById("sale-lines"),template=document.getElementById("sale-template");
     const add=document.getElementById("sale-add"),error=document.getElementById("sale-error");
     const tenders=[...form.querySelectorAll("[data-tender]")];
@@ -185,7 +187,7 @@
         return {id,valid:amount<=999999999999n&&brand.length<=80&&eligible.some(row=>product(row).value===id),amount};
     }
     function sync(){
-        if(form.dataset.historyBound==="true")return;
+        if(form.isConnected===false || form.dataset.historyBound==="true")return;
         let ok=true,validLines=false,calculated=false,duplicate=false,invalidWholeQty=false,insufficient=false,missingPrice=false,belowMaster=false,invalidExchange=false;
         total=0n;paid=0n;
         let subtotal=0n,discountTotal=0n,exchangeTotal=0n,taxable=0n,vat=0n;
@@ -542,7 +544,7 @@
         error.hidden=true;sync();
     });
     function addFound(found){
-        if(form.dataset.historyBound==="true")return;
+        if(form.isConnected===false || form.dataset.historyBound==="true")return;
         if(milli(found.rate)<=0n)throw Error("price");
         let row=[...lines.children].find(r=>product(r).value===String(found.id));
         const balance=itemBalance(found);
@@ -680,6 +682,7 @@
             }
         }
         function state(blocked,message=""){
+            if(form.isConnected===false)return;
             closeList();
             contact.dataset.blocked=String(blocked);
             contact.dataset.ready=String(!blocked && !!customerName.value.trim());
@@ -741,7 +744,7 @@
                     const response=await fetch(url,{cache:"no-store",signal:request.signal});
                     if(!response.ok)throw Error();
                     const rows=await response.json();
-                    if(seq!==sequence)return;
+                    if(seq!==sequence || form.isConnected===false || form.dataset.submitting)return;
                     const exact=rows.filter(r=>restore?String(r.id)===previous:byPhone && phone.length===8 && r.customerMobile===phone);
                     if(exact.length===1 && (restore || !name || name===exact[0].customerName)){
                         choose(exact[0]);return;
@@ -751,7 +754,7 @@
                         (!!phone || contact.dataset.mobile!=="true");
                     state(!allowed,allowed?contact.dataset.new:partial?contact.dataset.hint:detached?contact.dataset.reselect:rows.length?"":contact.dataset.error);
                     suggest(rows);
-                }catch{if(seq===sequence)state(true,contact.dataset.error);}
+                }catch{if(seq===sequence && !form.dataset.submitting)state(true,contact.dataset.error);}
             },restore || (byPhone && phone.length===8)?0:150);
         }
         for(const field of fields){
@@ -1011,4 +1014,7 @@
             (selection||customer).focus();
         }
     }else if(form.dataset.posMode==="barcode")scan?.focus();
+    }
+    window.initializePosSales=initializePosSales;
+    initializePosSales();
 })();

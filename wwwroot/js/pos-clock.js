@@ -1,5 +1,8 @@
 // Server UTC plus elapsed monotonic time. Never use the workstation's time zone.
 (() => {
+    let interval;
+    function initializePosClock(){
+    if(interval!=null){window.clearInterval(interval);interval=null;}
     const header=document.querySelector(".pos-counter-meta[data-pos-utc-ms]");
     const date=document.getElementById("pos-kuwait-date"),time=document.getElementById("pos-kuwait-time");
     if(!header||!date||!time)return;
@@ -13,5 +16,8 @@
         time.textContent=iso.slice(11,19);
     }
     tick();
-    window.setInterval(tick,1000);
+    interval=window.setInterval(tick,1000);
+    }
+    window.initializePosClock=initializePosClock;
+    initializePosClock();
 })();

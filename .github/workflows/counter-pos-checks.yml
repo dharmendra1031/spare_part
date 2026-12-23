@@ -17,6 +17,8 @@ on:
       - 'wwwroot/js/pos-clock.js'
       - 'wwwroot/js/pos-save.js'
       - 'Tools/Test-PosSavePrint.cjs'
+      - 'Tools/Test-PosNextInvoice.py'
+      - 'wwwroot/js/pos-invoice-history.js'
       - 'wwwroot/css/battery-counter.css'
       - 'Migrations/20261221120000_OptionalExchangeBrand.cs'
       - 'Migrations/20261221130000_RetailExchangeIdentityIndex.cs'
@@ -70,6 +72,8 @@ jobs:
           python-version: '3.12'
       - name: Install browser test driver (use installed Edge)
         run: python -m pip install playwright
+      - name: Consecutive POS sales without document reload
+        run: python Tools/Test-PosNextInvoice.py
       - name: Responsive Counter POS CSS fixture
         run: python Tools/Test-CounterLayout.py
       - name: Responsive Product Search popup
