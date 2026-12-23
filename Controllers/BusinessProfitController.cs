@@ -19,11 +19,10 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
   var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));var first=from??today.AddDays(1-today.Day);var last=to??today;
   if(!ModelState.IsValid||first.Year<1900||first>last||last>today||last.DayNumber-first.DayNumber>366||output is not (null or "pdf" or "csv"))return BadRequest();
   var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);var end=last.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
-  var totals=await RetailMarginQuery.Query(db,id,start,end).GroupBy(r=>1).Select(g=>new{Gross=g.Sum(r=>r.Revenue),Returned=g.Sum(r=>r.Returned),Cost=g.Sum(r=>r.PartsCost??0),Warranty=g.Sum(r=>r.WarrantyCost??0),Unknown=g.LongCount(r=>r.PartsCost==null||r.WarrantyCost==null)}).SingleOrDefaultAsync(ct);
+  var totals=await RetailMarginQuery.Query(db,id,start,end).GroupBy(r=>1).Select(g=>new{Gross=g.Sum(r=>r.Revenue),Returned=g.Sum(r=>r.Returned),Cost=g.Sum(r=>r.PartsCost??0),Unknown=g.LongCount(r=>r.PartsCost==null)}).SingleOrDefaultAsync(ct);
   var retailGross=totals?.Gross??0m;
   var retailReturns=totals?.Returned??0m;
   var retailCost=totals?.Cost??0m;
-  var retailWarranty=totals?.Warranty??0m;
   var unknown=totals?.Unknown??0L;
   // The guarded retail migration rejects historical workshop attribution rows.
   var other=await db.Database.SqlQuery<decimal>($"""
@@ -35,7 +34,7 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
   const long unclassified=0;
   var revenue=retailGross-retailReturns;
   decimal? gross=unknown==0?revenue-retailCost:null;
-  decimal? net=unknown==0?gross-retailWarranty-other:null;
+  decimal? net=unknown==0?gross-other:null;
   var metrics=new List<ProfitMetric>();
   void Add(string en,string ar,decimal? v)=>metrics.Add(new(UiText.Pick(en,ar),v));
   Add("Original revenue excluding VAT","الإيراد الأصلي دون الضريبة",retailGross);
@@ -43,7 +42,6 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
   Add("Net revenue","صافي الإيراد",revenue);
   Add("Known actual product cost","تكلفة الأصناف الفعلية المعروفة",retailCost);
   Add("Gross profit (only if costs known)","الربح الإجمالي عند اكتمال التكلفة",gross);
-  Add("Known warranty cost","تكلفة الضمان المعروفة",retailWarranty);
   Add("Business expenses","مصروفات الأعمال",other);
   Add("Operating net profit","صافي الربح التشغيلي",net);
   var result=new RetailProfitPage(first,last,id,branches,metrics,unknown,unclassified);

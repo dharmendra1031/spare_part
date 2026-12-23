@@ -28,7 +28,7 @@ public class SettingsController(AppDbContext db, AccessControl access) : Control
             (nameof(item.Inventory), item.Inventory, input.Inventory),
             (nameof(item.NegativeStock), item.NegativeStock, input.NegativeStock),
             (nameof(item.EstimateQuotation), item.EstimateQuotation, input.EstimateQuotation),
-            (nameof(item.Warranty), item.Warranty, input.Warranty),
+            (nameof(item.Warranty), item.Warranty, false),
             (nameof(item.AutoCreateProductSubcategory), item.AutoCreateProductSubcategory, input.AutoCreateProductSubcategory),
             (nameof(item.BarcodeScanning), item.BarcodeScanning, input.BarcodeScanning),
             (nameof(item.CreditSales), item.CreditSales, input.CreditSales),
@@ -48,7 +48,7 @@ public class SettingsController(AppDbContext db, AccessControl access) : Control
         item.Inventory = input.Inventory;
         item.NegativeStock = input.NegativeStock;
         item.EstimateQuotation = input.EstimateQuotation;
-        item.Warranty = input.Warranty;
+        item.Warranty = false;
         item.AutoCreateProductSubcategory = input.AutoCreateProductSubcategory;
         item.BarcodeScanning = input.BarcodeScanning;
         item.CreditSales = input.CreditSales;

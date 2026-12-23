@@ -281,8 +281,3 @@ public record PostedReturnDetail(PostedReturn Header,IReadOnlyList<PostedReturnL
 
 public record PosFilterOption(int Id,LookupKind Kind,string Name);
 
-public sealed class CounterProductTerms
-{
-    public int Id { get; set; }
-    public int? WarrantyDays { get; set; }
-}

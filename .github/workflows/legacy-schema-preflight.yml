@@ -9,6 +9,8 @@ on:
       - 'Database/37_OptionalRetailPreflight.sql'
       - 'Database/38_RetireOptionalRetail.sql'
       - 'Database/40_PosWarrantyPreflight.sql'
+      - 'Database/41_RetireStandaloneWarranty.sql'
+      - 'Migrations/20261223140000_RetireStandaloneWarranty.cs'
       - 'Migrations/20261223130000_RetireOptionalRetail.cs'
       - 'Migrations/20261223120000_RetireLegacyWorkshop.cs'
       - 'Data/AppDbContext.cs'

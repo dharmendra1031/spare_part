@@ -15,16 +15,16 @@ var settings = new BusinessSettings { Garage=true,Vehicle=true,JobCard=true,Tech
     Notifications=true,SpareParts=false,EstimateQuotation=true,Sales=true,Inventory=true,Purchase=true,Customer=true,Warranty=true,CreditSales=true,SplitPayment=true,BarcodeScanning=true };
 settings.RetireWorkshop();
 settings.NormalizeFeatureDependencies();
-if(settings.Garage || settings.Vehicle || settings.JobCard || settings.TechnicianAssignment || settings.Battery || settings.Notifications)
+if(settings.Garage || settings.Vehicle || settings.JobCard || settings.TechnicianAssignment || settings.Battery || settings.Notifications || settings.Warranty)
     throw new Exception("Workshop flags can still enable a feature.");
-if(!settings.SpareParts || !settings.EstimateQuotation || !settings.Sales || !settings.Inventory || !settings.Purchase || !settings.Warranty || !settings.CreditSales || !settings.SplitPayment || !settings.BarcodeScanning)
+if(!settings.SpareParts || !settings.EstimateQuotation || !settings.Sales || !settings.Inventory || !settings.Purchase  || !settings.CreditSales || !settings.SplitPayment || !settings.BarcodeScanning)
     throw new Exception("Retail settings were lost.");
 foreach(var name in new[]{"Vehicles","Technicians","JobCards","GarageServices","Lookup.VehicleMake","Lookup.VehicleModel"})
     if(!AccessControl.IsRetiredModule(name) || PermissionCatalog.Enabled(name,settings))throw new Exception("Retired permission: "+name);
 foreach(var name in new[]{"Sales","Inventory","Purchase","Products","Settings","Reports"})
     if(AccessControl.IsRetiredModule(name))throw new Exception("Retail permission: "+name);
 var assembly=typeof(SalesController).Assembly;
-foreach(var name in new[]{"JobCards","Vehicles","Technicians","GarageServices","ServicePackages","ServiceReports","Warranty","Commission","JobMargin","DeliveredParts","Delivery","Notifications"})
+foreach(var name in new[]{"JobCards","Vehicles","Technicians","GarageServices","ServicePackages","ServiceReports","Warranty","Commission","JobMargin","DeliveredParts","Delivery","Notifications","PartWarranty"})
     if(assembly.GetType("Garage_spare_parts.Controllers."+name+"Controller")!=null)throw new Exception("Retired workshop controller: "+name);
 if(typeof(SalesController).GetMethods().Any(m=>m.Name=="JobInvoice"))throw new Exception("Workshop sale route remains.");
 if(!typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="Retail") ||
@@ -38,19 +38,22 @@ try {
     dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release
     if($LASTEXITCODE -ne 0){throw 'Retail cleanup contract failed.'}
     $view=Get-Content -Raw (Join-Path $root 'Views/Settings/Modules.cshtml')
-    if($view -match 'asp-for="(Garage|SpareParts|Vehicle|JobCard|Battery|TechnicianAssignment|Notifications)"'){throw 'Retired settings remain visible.'}
+    if($view -match 'asp-for="(Garage|SpareParts|Vehicle|JobCard|Battery|TechnicianAssignment|Notifications|Warranty)"'){throw 'Retired settings remain visible.'}
     if($view -match '(?i)(Common ERP|Spare Parts?|Garage / Workshop)'){throw 'Obsolete module wording remains.'}
-    if($view -notmatch 'asp-for="EstimateQuotation"' -or $view -notmatch 'asp-for="Warranty"' -or $view -notmatch 'asp-for="BarcodeScanning"'){throw 'Retail settings missing.'}
+    if($view -notmatch 'asp-for="EstimateQuotation"' -or $view -notmatch 'asp-for="BarcodeScanning"'){throw 'Retail settings missing.'}
     $menu=Get-Content -Raw (Join-Path $root 'Views/Shared/_Sidebar.cshtml')
-    if($menu -match 'asp-controller="(JobCards|GarageServices|Vehicles|Technicians|Warranty|Commission|Delivery|Notifications)"'){throw 'Retired menu links remain.'}
+    if($menu -match 'asp-controller="(JobCards|GarageServices|Vehicles|Technicians|Warranty|Commission|Delivery|Notifications|PartWarranty)"'){throw 'Retired menu links remain.'}
     if($menu -notmatch 'asp-controller="BatteryCores" asp-action="Retail"'){throw 'Retail old battery menu missing.'}
     $numbering=Get-Content -Raw (Join-Path $root 'Views/Operations/Index.cshtml')
     if($numbering -notmatch 'k=>k!=DocumentKind.JobCard'){throw 'Retired job-card numbering appears in settings.'}
     $login=Get-Content -Raw (Join-Path $root 'Views/Shared/_LoginLayout.cshtml')
     if($login -match 'GARAGE & AUTO PARTS|Workshop service'){throw 'Retired login wording remains.'}
-    $dead=Get-ChildItem (Join-Path $root 'Views') -Recurse -Filter '*.cshtml' | Select-String 'asp-controller="(JobCards|GarageServices|Vehicles|Technicians|ServicePackages|ServiceReports|Warranty|Commission|JobMargin|DeliveredParts|Delivery|Notifications)"'
+    $dead=Get-ChildItem (Join-Path $root 'Views') -Recurse -Filter '*.cshtml' | Select-String 'asp-controller="(JobCards|GarageServices|Vehicles|Technicians|ServicePackages|ServiceReports|Warranty|Commission|JobMargin|DeliveredParts|Delivery|Notifications|PartWarranty)"'
     if($dead){throw "Retired view link remains: $($dead.Path)"}
     $pos=Get-Content -Raw (Join-Path $root 'Views/Sales/Create.cshtml')
     if($pos -match 'CounterDrafts|name="DraftId"|name="DraftVersion"|pos-draft-list'){throw 'Retired POS draft controls remain.'}
+    $line=Get-Content -Raw (Join-Path $root 'Views/Sales/_SaleLine.cshtml')
+    if($line -match 'data-master-warranty|data-warranty-difference'){throw 'Retired master warranty UI remains.'}
+    if($line -notmatch 'BatterySerial' -or $line -notmatch 'InstallationDate' -or $line -notmatch 'WarrantyMonths'){throw 'POS-only warranty fields missing.'}
     Write-Host 'PASS retail settings, login and navigation source contracts.'
 }finally{Remove-Item -LiteralPath $temp -Recurse -Force}

@@ -5,7 +5,6 @@ public sealed class RetailMarginRow
  public decimal Revenue {get;set;}
  public decimal Returned {get;set;}
  public decimal? PartsCost {get;set;}
- public decimal? WarrantyCost {get;set;}
 }
 public sealed class RetailExpenseRow
 {

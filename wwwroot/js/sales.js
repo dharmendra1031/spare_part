@@ -65,18 +65,7 @@
         const output=panel.querySelector("[data-expiry]");
         const start=panel.querySelector('input[type="date"]').valueAsDate;
         const months=panel.querySelector('input[type="number"]').valueAsNumber;
-        const warning=panel.querySelector("[data-warranty-difference]");
-        if(warning)warning.hidden=true;
         output.textContent="—";
-        const battery=panel.closest?.("[data-battery-line]");
-        const days=Number(battery?.dataset.warrantyDays);
-        let masterExpiry="";
-        if(days>0 && battery.dataset.today){
-            const date=new Date(battery.dataset.today+"T00:00:00Z");
-            date.setUTCDate(date.getUTCDate()+days);
-            if(date.getUTCFullYear()<=9999)masterExpiry=date.toISOString().slice(0,10);
-        }
-        if(!Number.isInteger(months)&&masterExpiry)output.textContent=masterExpiry;
         if(!start || !Number.isInteger(months) || months<1 || months>1200)return;
         const day=start.getUTCDate();
         start.setUTCMonth(start.getUTCMonth()+months,1);
@@ -84,10 +73,6 @@
         last.setUTCMonth(last.getUTCMonth()+1,0);
         start.setUTCDate(Math.min(day,last.getUTCDate()));
         if(start.getUTCFullYear()<=9999)output.textContent=start.toISOString().slice(0,10);
-        if(warning && masterExpiry && masterExpiry!==output.textContent){
-            warning.querySelector("bdi").textContent=masterExpiry;
-            warning.hidden=false;
-        }
     }
     function syncUnits(panel,quantity){
         if(!panel || panel.hidden)return;
@@ -105,7 +90,7 @@
                 if(field.tagName==="INPUT"){
                     const key=field.name.split(".").pop();
                     field.name=field.name.replace("].","].ExtraUnits["+(n-1)+"].");
-                    field.value=saved[n-1]?.[key]??(!saved[n-1]?(key==="InstallationDate"?panel.dataset.today:key==="WarrantyMonths"?(first.querySelector('input[type="number"]').value||""):""):"");
+                    field.value=saved[n-1]?.[key]??(!saved[n-1]?(key==="InstallationDate"?(first.querySelector('input[type="date"]').value||""):key==="WarrantyMonths"?(first.querySelector('input[type="number"]').value||""):""):"");
                     if(key==="WarrantyMonths" && !saved[n-1])field.dataset.inheritedWarranty="true";
                     label.textContent+=" #"+(n+1);
                 }
@@ -148,12 +133,8 @@
         const battery=row.querySelector("[data-battery-line]");
         if(battery){
             delete battery.dataset.count;
-            battery.dataset.warrantyDays=found.warrantyDays??"";
             battery.hidden=row.dataset.batteryEligible!=="true";
             battery.querySelectorAll("input").forEach(x=>x.disabled=battery.hidden);
-            const warranty=battery.querySelector("[data-master-warranty]");
-            warranty.hidden=!(found.warrantyDays>0);
-            warranty.querySelector("bdi").textContent=found.warrantyDays??"";
         }
         // Never round an invalid submitted quantity on reload.
         try{const n=milli(qty.value);if(!wholeQty(row)||n%1000n===0n)qty.value=qtyText(row,n);}catch{}
@@ -503,6 +484,13 @@
     form.addEventListener("input",event=>{
         const panel=event?.target?.closest?.("[data-unit]");
         if(panel){
+            if(event.target?.matches?.('input[name$=".BatterySerial"]') && event.target.value.trim() && !panel.dataset.warrantySeeded){
+                const battery=panel.closest?.("[data-battery-line]");
+                const date=panel.querySelector('input[type="date"]'),months=panel.querySelector('input[type="number"]');
+                if(date && !date.value && battery?.dataset.today)date.value=battery.dataset.today;
+                if(months && !months.value)months.value="12";
+                panel.dataset.warrantySeeded="true";
+            }
             if(event.target?.matches?.('input[name$=".WarrantyMonths"]')){
                 const battery=panel.closest?.("[data-battery-line]");
                 if(battery){

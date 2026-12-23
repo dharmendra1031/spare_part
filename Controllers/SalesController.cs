@@ -359,24 +359,21 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         var settings=await access.SettingsAsync();
         if(barcode!=null && (settings?.BarcodeScanning!=true || barcode.Length>64)) return Forbid();
         var arabic=UiText.Arabic;
-        var terms=db.Database.SqlQueryRaw<CounterProductTerms>(
-            "SELECT Id,CONVERT(int,WarrantyDays) WarrantyDays FROM dbo.Products");
         var products=db.Products.AsNoTracking();
         var keys=requested.ToArray();
         products=batch ? products.Where(p=>keys.Contains(p.Id)) :
             id.HasValue ? products.Where(p=>p.Id==id) : products.Where(p=>p.Barcode==barcode);
         var query=from p in products
-                  join term in terms on p.Id equals term.Id
                   join unit in db.Lookups.AsNoTracking() on p.UnitId equals unit.Id
                   where p.Active && unit.Active && unit.Kind==LookupKind.Unit
                   select new {p.Id,Text=(arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name)+" ("+unit.Name+")",
-                    Rate=p.SellingPrice,Unit=unit.Code,UnitName=unit.Name,p.Barcode,p.ImageUrl,term.WarrantyDays};
+                    Rate=p.SellingPrice,Unit=unit.Code,UnitName=unit.Name,p.Barcode,p.ImageUrl};
         var rows=await query.Take(batch?100:2).ToListAsync(ct);
         if(!batch && rows.Count!=1)return NotFound();
         var balances=settings?.Inventory==true && rows.Count>0
             ?await AvailableStock(rows.Select(x=>x.Id).ToArray(),ct):null;
         var result=rows.Select(item=>new {
-            item.Id,item.Text,item.Unit,WholePiece=IsWholePiece(item.Unit,item.UnitName),item.Barcode,WarrantyDays=settings?.Warranty==true?item.WarrantyDays:null,
+            item.Id,item.Text,item.Unit,WholePiece=IsWholePiece(item.Unit,item.UnitName),item.Barcode,
             Image=Url.Content(ProductImages.Resolve(env.WebRootPath,item.Id,item.ImageUrl)),
             Rate=item.Rate.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),
             Available=balances==null?null:QtyText(balances.GetValueOrDefault(item.Id))

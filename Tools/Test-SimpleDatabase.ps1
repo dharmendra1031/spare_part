@@ -66,7 +66,8 @@ if(migrationChain.Length<106 || migrationChain.Distinct().Count()!=migrationChai
    !migrationChain.Contains("20261223090000_IndependentDocumentSeries") ||
    !migrationChain.Contains("20261223110000_FixedRetailMode") ||
    !migrationChain.Contains("20261223120000_RetireLegacyWorkshop") ||
-   !migrationChain.Contains("20261223130000_RetireOptionalRetail"))
+   !migrationChain.Contains("20261223130000_RetireOptionalRetail") ||
+   !migrationChain.Contains("20261223140000_RetireStandaloneWarranty"))
     throw new Exception("Unexpected migration chain.");
 var matrixEntity=db.Model.FindEntityType(typeof(RolePermissionRow))!;
 if(matrixEntity.GetTableName()!="RolePermissions" || matrixEntity.FindPrimaryKey()!.Properties.Select(x=>x.Name).SequenceEqual(new[]{"RoleId","ModuleId"})!=true ||
@@ -165,11 +166,6 @@ foreach(var task in new (int Module,string Code)[]{(1,"periodic"),(2,"brake-pad"
 var sequentialWarrantySql=db.GetService<IMigrator>().GenerateScript("20261212010000_RetailBatteryCore","20261212011000_SequentialPartWarrantyClaims",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"DROP INDEX UX_PartWarrantyClaims_Active","WHERE Status<3","CREATE OR ALTER PROCEDURE dbo.RecordPartWarrantyClaim","Claim quantity exceeds remaining original warranty quantity","Status IN(1,2,4)"})
  if(!sequentialWarrantySql.Contains(marker,StringComparison.Ordinal))throw new Exception("Sequential warranty contract missing "+marker);
-var warrantyQuantity=new PartWarrantyRow{Quantity=3,ClaimedQuantity=1,ClaimStatus=4,StartUtc=DateTime.UtcNow.AddDays(-1),ExpiresUtc=DateTime.UtcNow.AddDays(1)};
-if(!warrantyQuantity.CanClaim||warrantyQuantity.RemainingClaimQuantity!=2)throw new Exception("Remaining warranty quantity.");
-warrantyQuantity.ClaimStatus=2;if(warrantyQuantity.CanClaim)throw new Exception("Pending claim overlap.");
-warrantyQuantity.ClaimStatus=4;warrantyQuantity.ClaimedQuantity=3;if(warrantyQuantity.CanClaim)throw new Exception("Warranty quantity exhausted.");
-warrantyQuantity.ClaimedQuantity=1;warrantyQuantity.Returned=true;if(warrantyQuantity.CanClaim)throw new Exception("Returned warranty line cannot claim.");
 var retailMigrationAssembly=db.GetService<IMigrationsAssembly>();
 var retailMigration=retailMigrationAssembly.CreateMigration(retailMigrationAssembly.Migrations["20261212010000_RetailBatteryCore"],db.Database.ProviderName!);
 var retailBatches=retailMigration.UpOperations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>().Select(x=>x.Sql).ToArray();
@@ -509,7 +505,7 @@ if(dependentOff.GeneralService||dependentOff.VehicleInspection||dependentOff.Ser
  throw new Exception("Dependent feature normalization failed.");
 var garageOnlyFeatures=new BusinessSettings{Garage=true,SpareParts=false,Customer=true,Vehicle=false,JobCard=true,Sales=true,Mechanical=true,TechnicianAssignment=true,PhotoUpload=true,SplitPayment=true,Warranty=true,VehicleInspection=true,ServiceHistory=true,AutoDeductParts=true};
 garageOnlyFeatures.NormalizeFeatureDependencies();
- if(garageOnlyFeatures.Mechanical||garageOnlyFeatures.TechnicianAssignment||garageOnlyFeatures.PhotoUpload||!garageOnlyFeatures.SplitPayment||!garageOnlyFeatures.Warranty||garageOnlyFeatures.VehicleInspection||garageOnlyFeatures.ServiceHistory||garageOnlyFeatures.AutoDeductParts||!garageOnlyFeatures.SpareParts)
+ if(garageOnlyFeatures.Mechanical||garageOnlyFeatures.TechnicianAssignment||garageOnlyFeatures.PhotoUpload||!garageOnlyFeatures.SplitPayment||garageOnlyFeatures.Warranty||garageOnlyFeatures.VehicleInspection||garageOnlyFeatures.ServiceHistory||garageOnlyFeatures.AutoDeductParts||!garageOnlyFeatures.SpareParts)
   throw new Exception("Retired flags must not alter retail warranty or split payment.");
 var supplementSql=db.GetService<IMigrator>().GenerateScript("20261210020000_MobileChargeClassification","20261210021000_SupplementalWorkshopJobs",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.JobSupplementLinks","ALTER PROCEDURE dbo.SaveJobCard","@OriginalJobId","@ReturnLineId","Supplemental job created","ProtectSupplementSourceDelivery","j.Status<>12"})
