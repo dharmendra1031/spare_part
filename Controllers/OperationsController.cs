@@ -47,7 +47,7 @@ public class OperationsController(AppDbContext db, AccessControl access) : Contr
     [HttpPost]
     public async Task<IActionResult> Series(DocumentSeries input, CancellationToken ct)
     {
-        if (!ModelState.IsValid || !Enum.IsDefined(input.Kind)) return BadRequest(ModelState);
+        if (!ModelState.IsValid || !Enum.IsDefined(input.Kind) || input.Kind==DocumentKind.JobCard) return BadRequest(ModelState);
         if (input.NextNumber>=999999999) return BadRequest(UiText.Pick("Numbering range exhausted.","نفد نطاق الترقيم."));
         await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable,ct);
         if(!await MasterDuplicateRules.LockAsync(db,"DocumentSeries",ct))

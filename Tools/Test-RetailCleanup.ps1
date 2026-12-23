@@ -37,9 +37,12 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Retail cleanup contract failed.'}
     $view=Get-Content -Raw (Join-Path $root 'Views/Settings/Modules.cshtml')
     if($view -match 'asp-for="(Garage|Vehicle|JobCard|Battery|TechnicianAssignment)"'){throw 'Retired settings remain visible.'}
+    if($view -match '(?i)(Common ERP|Spare Parts?|Garage / Workshop)'){throw 'Obsolete module wording remains.'}
     if($view -notmatch 'asp-for="Warranty"' -or $view -notmatch 'asp-for="BarcodeScanning"'){throw 'Retail settings missing.'}
     $menu=Get-Content -Raw (Join-Path $root 'Views/Shared/_Sidebar.cshtml')
     if($menu -match 'asp-controller="(JobCards|GarageServices|Vehicles|Technicians|Warranty|Commission)"'){throw 'Retired menu links remain.'}
     if($menu -notmatch 'asp-controller="BatteryCores" asp-action="Retail"'){throw 'Retail old battery menu missing.'}
+    $numbering=Get-Content -Raw (Join-Path $root 'Views/Operations/Index.cshtml')
+    if($numbering -notmatch 'k=>k!=DocumentKind.JobCard'){throw 'Retired job-card numbering appears in settings.'}
     Write-Host 'PASS retail settings and navigation source contracts.'
 }finally{Remove-Item -LiteralPath $temp -Recurse -Force}

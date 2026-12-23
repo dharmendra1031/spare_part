@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = UiText.Pick("Currency & Numbering Settings","إعدادات العملة والترقيم");
     string Version(byte[]? value) => value == null ? "" : Convert.ToBase64String(value);
-    var missingSeries = Enum.GetValues<DocumentKind>().Where(kind => !Model.Series.Any(row => row.Kind == kind)).ToArray();
+    var missingSeries = Enum.GetValues<DocumentKind>().Where(k=>k!=DocumentKind.JobCard).Where(kind => !Model.Series.Any(row => row.Kind == kind)).ToArray();
 }
 <style>
     .operations-page { display:grid; gap:1rem; }
@@ -87,7 +87,7 @@
             <table class="ops-table">
                 <thead><tr><th scope="col">@UiText.Pick("Document type","نوع المستند")</th><th scope="col">@UiText.Pick("Prefix","البادئة")</th><th scope="col">@UiText.Pick("Next number","الرقم التالي")</th><th scope="col">@UiText.Pick("Digits","عدد الأرقام")</th><th scope="col">@UiText.Pick("Action","الإجراء")</th></tr></thead>
                 <tbody>
-                @foreach(var kind in Enum.GetValues<DocumentKind>())
+                @foreach(var kind in Enum.GetValues<DocumentKind>().Where(k=>k!=DocumentKind.JobCard))
                 {
                     var item = Model.Series.SingleOrDefault(x => x.Kind == kind);
                     <tr><td>@Garage_spare_parts.Data.DocumentNumbering.Name(kind)</td><td dir="ltr">@(item?.Prefix ?? "—")</td><td>@(item?.NextNumber ?? 1)</td><td>@(item?.Digits ?? 6)</td>
@@ -118,7 +118,7 @@
             </form>
         }
     </div>
-    @foreach (var kind in Enum.GetValues<DocumentKind>())
+    @foreach (var kind in Enum.GetValues<DocumentKind>().Where(k=>k!=DocumentKind.JobCard))
     {
         var row = Model.Series.SingleOrDefault(x => x.Kind == kind);
         <div data-ops-editor="series-@kind" hidden>

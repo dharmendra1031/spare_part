@@ -38,7 +38,7 @@
         @if (await Access.IsAdminAsync() && (await Access.SettingsAsync())?.Notifications==true){<a class="nav-link" asp-controller="Notifications" asp-action="Index">@UiText.Pick("WhatsApp / SMS / Email Notifications","إشعارات واتساب والرسائل والبريد")</a>}
         @if (await Access.CanSeeMastersAsync())
         {
-            <a class="nav-link" data-nav-standalone data-search-keywords="@UiText.Pick("Master Setup branch customer supplier payment tax discount expense unit category brand subcategory product price checker bulk Excel","إعداد البيانات الأساسية الفروع العملاء الموردين الدفع الضريبة الخصم المصروفات الوحدات الفئات العلامات الأصناف الأسعار إكسل")" asp-controller="Masters" asp-action="Index">@UiText.Pick("Common Master Setup", "البيانات الأساسية")</a>
+            <a class="nav-link" data-nav-standalone data-search-keywords="@UiText.Pick("Master Setup branch customer supplier payment tax discount expense unit category brand subcategory product price checker bulk Excel","إعداد البيانات الأساسية الفروع العملاء الموردين الدفع الضريبة الخصم المصروفات الوحدات الفئات العلامات الأصناف الأسعار إكسل")" asp-controller="Masters" asp-action="Index">@UiText.Pick("Master Setup", "البيانات الأساسية")</a>
         }
             }
         @if (await Access.CanAsync("Sales","View") || await Access.CanAsync("SalesQuotations","View"))

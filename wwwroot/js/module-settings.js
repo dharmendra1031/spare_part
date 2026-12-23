@@ -17,14 +17,7 @@
     };
     const form = get("module-config");
     const refreshSummary = () => {
-        let total = 0;
-        ["common","parts"].forEach(group => {
-            const panel = form?.querySelector('[data-module-group="' + group + '"]');
-            const count = panel?.querySelectorAll("input[type=checkbox]:checked").length ?? 0;
-            const output = get("module-" + group + "-count");
-            if (output) output.textContent = String(count);
-            total += count;
-        });
+        const total = form?.querySelectorAll("input[type=checkbox]:checked").length ?? 0;
         if (get("module-total")) get("module-total").textContent = String(total);
     };
     const sync = () => {
