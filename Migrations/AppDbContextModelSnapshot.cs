@@ -118,49 +118,16 @@ namespace Garage_spare_parts.Migrations
                     b.Property<bool>("Accounting")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("AirConditioning")
-                        .HasColumnType("bit");
-
                     b.Property<bool>("AutoCreateProductSubcategory")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("Battery")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("BodyPaint")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("ComplaintRequired").HasColumnType("bit");
-                    b.Property<bool>("CompletionTimeEnabled").HasColumnType("bit");
-
-                    b.Property<bool>("ComputerDiagnosis")
                         .HasColumnType("bit");
 
                     b.Property<bool>("Customer")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("Electrical")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("Garage")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("GeneralService")
-                        .HasColumnType("bit");
-
                     b.Property<bool>("Inventory")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("Mechanical")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("MobileGarage")
-                        .HasColumnType("bit");
-
                     b.Property<bool>("NegativeStock")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("Notifications")
                         .HasColumnType("bit");
 
                     b.Property<bool>("Purchase")
@@ -180,43 +147,10 @@ namespace Garage_spare_parts.Migrations
                     b.Property<bool>("SpareParts")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("TyreWheel")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("Vehicle")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("WashDetailing")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("JobCard")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("VehicleInspection")
-                        .HasColumnType("bit");
-
                     b.Property<bool>("EstimateQuotation")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("CustomerApproval")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("TechnicianAssignment")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("ServiceHistory")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("PhotoUpload")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("Warranty")
-                        .HasColumnType("bit");
-
                     b.Property<bool>("BarcodeScanning")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("AutoDeductParts")
                         .HasColumnType("bit");
 
                     b.Property<bool>("CreditSales")
@@ -681,10 +615,6 @@ namespace Garage_spare_parts.Migrations
 
                     b.Property<int>("UnitId")
                         .HasColumnType("int");
-
-                    b.Property<string>("VehicleCompatibility")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
 
                     b.HasKey("Id");
 

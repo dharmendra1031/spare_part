@@ -65,7 +65,6 @@ public class SaleInvoiceRow
 {
     public int Id { get; set; }
     public int? CustomerId { get; set; }
-    public int? JobCardId { get; set; }
     public string Number { get; set; }="";
     public string? CustomerName { get; set; }
     public string? CustomerMobile { get; set; }
@@ -82,7 +81,7 @@ public class SaleInvoiceRow
     public bool Delivered { get; set; }
     public bool QuotationLinked { get; set; }
     public bool AllowPaidInvoiceEditCancel { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCancel => !JobCardId.HasValue && !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && (Paid==0 || AllowPaidInvoiceEditCancel);
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCancel => !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && (Paid==0 || AllowPaidInvoiceEditCancel);
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCorrect => CanCancel && ReturnNumber is null && !QuotationLinked;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal NetTotal=>Total-ReturnedAmount;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal Due=>NetTotal-Paid;

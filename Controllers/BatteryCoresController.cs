@@ -19,7 +19,7 @@ public sealed class BatteryCoresController(AppDbContext db,AccessControl access)
         List<RetailCoreSource> sources=[];
         if(invoiceId.HasValue)
         {
-            if(!await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.SalesInvoices WHERE Id={invoiceId} AND BranchId={BranchId} AND JobCardId IS NULL").AnyAsync(ct))return NotFound();
+            if(!await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.SalesInvoices WHERE Id={invoiceId} AND BranchId={BranchId}").AnyAsync(ct))return NotFound();
             sources=await RetailBatterySources.ForInvoice(db,BranchId,invoiceId.Value)
                 .OrderBy(x=>x.LineId).Take(1001).ToListAsync(ct);
             if(sources.Count>1000)return BadRequest();
@@ -57,7 +57,7 @@ public sealed class BatteryCoresController(AppDbContext db,AccessControl access)
         if(!ModelState.IsValid||!input.Confirmed||string.IsNullOrWhiteSpace(input.Note)||
             input.Action==1&&(input.InvoiceId is null or <=0||input.LineId is null or <=0||input.Token==Guid.Empty||input.Quantity!=1||string.IsNullOrWhiteSpace(input.Identity)||string.IsNullOrWhiteSpace(input.Location))||
             input.Action!=1&&(input.Id is null or <=0||input.Version is not {Length:8}))return BadRequest();
-        if(input.Action==1 && !await db.Database.SqlQuery<int>($"SELECT l.Id AS [Value] FROM dbo.SalesLines l JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId WHERE l.Id={input.LineId} AND i.Id={input.InvoiceId} AND i.BranchId={BranchId} AND i.JobCardId IS NULL").AnyAsync(ct))return NotFound();
+        if(input.Action==1 && !await db.Database.SqlQuery<int>($"SELECT l.Id AS [Value] FROM dbo.SalesLines l JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId WHERE l.Id={input.LineId} AND i.Id={input.InvoiceId} AND i.BranchId={BranchId}").AnyAsync(ct))return NotFound();
         try
         {
             await db.Database.ExecuteSqlInterpolatedAsync($"""

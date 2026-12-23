@@ -19,6 +19,7 @@
     <EmbeddedResource Include="Database/38_RetireOptionalRetail.sql" LogicalName="OptionalRetailCleanup.sql" />
     <EmbeddedResource Include="Database/41_RetireStandaloneWarranty.sql" LogicalName="StandaloneWarrantyCleanup.sql" />
     <EmbeddedResource Include="Database/44_RetirePrinterPermissions.sql" LogicalName="PrinterPermissionCleanup.sql" />
+    <EmbeddedResource Include="Database/45_RetireResidualWorkshopColumns.sql" LogicalName="ResidualWorkshopCleanup.sql" />
     <EmbeddedResource Include="Reports/BarcodeLabel.rdlc" />
     <EmbeddedResource Include="Reports/BarcodeLabelDataSet.xsd" />
     <EmbeddedResource Include="Reports/FinancialSummary.rdlc" />

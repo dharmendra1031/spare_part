@@ -16,6 +16,6 @@ public static class RetailMarginQuery
        SUM(CONVERT(decimal(28,3),m.CostAmount)) Cost
        FROM dbo.SalesReturns rr JOIN (SELECT ReturnId,ProductId,SUM(Quantity) Quantity FROM dbo.SalesReturnLines WHERE ProductId IS NOT NULL GROUP BY ReturnId,ProductId) l ON l.ReturnId=rr.Id
        LEFT JOIN dbo.StockMovements m ON m.VoucherId=rr.StockVoucherId AND m.BranchId=rr.BranchId AND m.ProductId=l.ProductId WHERE rr.InvoiceId=i.Id AND rr.BranchId=i.BranchId) x
- WHERE i.BranchId={branch} AND i.JobCardId IS NULL AND i.PostedUtc>={start} AND i.PostedUtc<{end}
+ WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
  """);
 }

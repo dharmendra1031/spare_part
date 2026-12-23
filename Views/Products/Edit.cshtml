@@ -25,7 +25,6 @@
         <details class="field wide">
             <summary>@UiText.Pick("Additional details", "تفاصيل إضافية")</summary>
             <div class="field"><label asp-for="AlternateNumber">@UiText.Pick("Alternate Part No. (optional)", "رقم القطعة البديل (اختياري)")</label><input asp-for="AlternateNumber" type="text" maxlength="64"><span asp-validation-for="AlternateNumber"></span></div>
-            <div class="field wide"><label asp-for="VehicleCompatibility">@UiText.Get("Vehicle compatibility")</label><textarea asp-for="VehicleCompatibility" rows="2" maxlength="500"></textarea><span asp-validation-for="VehicleCompatibility"></span></div>
         </details>
         <div class="field wide">
             <label for="product-photo">@UiText.Pick("Product photo (optional)", "صورة الصنف (اختيارية)")</label>

@@ -28,7 +28,6 @@ public class SettingsController(AppDbContext db, AccessControl access) : Control
             (nameof(item.Inventory), item.Inventory, input.Inventory),
             (nameof(item.NegativeStock), item.NegativeStock, input.NegativeStock),
             (nameof(item.EstimateQuotation), item.EstimateQuotation, input.EstimateQuotation),
-            (nameof(item.Warranty), item.Warranty, false),
             (nameof(item.AutoCreateProductSubcategory), item.AutoCreateProductSubcategory, input.AutoCreateProductSubcategory),
             (nameof(item.BarcodeScanning), item.BarcodeScanning, input.BarcodeScanning),
             (nameof(item.CreditSales), item.CreditSales, input.CreditSales),
@@ -39,7 +38,6 @@ public class SettingsController(AppDbContext db, AccessControl access) : Control
             (nameof(item.Customer), item.Customer, input.Customer),
             (nameof(item.Accounting), item.Accounting, input.Accounting),
             (nameof(item.Reports), item.Reports, input.Reports),
-            (nameof(item.Notifications), item.Notifications, false),
         };
         var now = DateTime.UtcNow;
         var userId = access.UserId;
@@ -48,7 +46,6 @@ public class SettingsController(AppDbContext db, AccessControl access) : Control
         item.Inventory = input.Inventory;
         item.NegativeStock = input.NegativeStock;
         item.EstimateQuotation = input.EstimateQuotation;
-        item.Warranty = false;
         item.AutoCreateProductSubcategory = input.AutoCreateProductSubcategory;
         item.BarcodeScanning = input.BarcodeScanning;
         item.CreditSales = input.CreditSales;
@@ -59,7 +56,6 @@ public class SettingsController(AppDbContext db, AccessControl access) : Control
         item.Customer = input.Customer;
         item.Accounting = input.Accounting;
         item.Reports = input.Reports;
-        item.Notifications = false;
         item.RetireWorkshop();
         try { await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); }
         catch (DbUpdateConcurrencyException)

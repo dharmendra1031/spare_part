@@ -15,7 +15,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
     private int BranchId=>HttpContext.Session.GetInt32("BranchId")!.Value;
     private static DateOnly Today=>DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
     private IQueryable<SalesQuotationRow> Rows()=>db.Database.SqlQuery<SalesQuotationRow>($"""
-        SELECT q.Id,q.CustomerId,q.VehicleId,q.Number,q.Status,q.DocumentDate,q.ValidUntil,q.CustomerCode,q.CustomerName,q.Mobile,q.Email,q.Address,q.VehicleNumber,q.Note,q.Terms,q.ApprovalNote,q.RowVersion,
+        SELECT q.Id,q.CustomerId,q.Number,q.Status,q.DocumentDate,q.ValidUntil,q.CustomerCode,q.CustomerName,q.Mobile,q.Email,q.Address,q.Note,q.Terms,q.ApprovalNote,q.RowVersion,
             q.CustomerApproved,q.InvoiceId,i.Number InvoiceNumber,i.PostedUtc ConvertedUtc,q.RevisionOfId,prior.Number RevisionOfNumber,nextQuote.Id SuccessorId
         FROM dbo.SalesQuotations q LEFT JOIN dbo.SalesInvoices i ON i.Id=q.InvoiceId AND i.BranchId=q.BranchId
         LEFT JOIN dbo.SalesQuotations prior ON prior.Id=q.RevisionOfId AND prior.BranchId=q.BranchId
@@ -61,7 +61,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
         if(detail is null) return NotFound();
         if(detail.Header.Status!=0 || detail.Header.SuccessorId.HasValue) return RedirectToAction(nameof(Details),new{id});
         var h=detail.Header;
-        return await EditView(new SalesQuotationInput{Id=id,RevisionOfId=h.RevisionOfId,Token=Guid.NewGuid(),Version=Convert.ToBase64String(h.RowVersion),CustomerId=h.CustomerId,VehicleId=h.VehicleId,
+        return await EditView(new SalesQuotationInput{Id=id,RevisionOfId=h.RevisionOfId,Token=Guid.NewGuid(),Version=Convert.ToBase64String(h.RowVersion),CustomerId=h.CustomerId,
             DocumentDate=h.DocumentDate,ValidUntil=h.ValidUntil,Note=h.Note,Terms=h.Terms,QuoteDiscount=detail.Lines.Sum(x=>x.QuoteDiscount),
             Lines=detail.Lines.Select(x=>new SalesQuotationLineInput{ProductId=x.ProductId,Quantity=x.Quantity,Rate=x.Rate,Discount=x.Discount,TaxId=x.TaxId}).ToList()},ct);
     }
@@ -71,7 +71,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
         var version=Decode(input.Version);
         if(input.Lines.Count>100) return BadRequest();
         if(input.Id<0 || input.RevisionOfId is <=0 || input.Token==Guid.Empty || (input.Id>0 && version is null) || input.Lines.Count<1 ||
-            input.DocumentDate.Year<1900 || input.DocumentDate>Today || input.ValidUntil<input.DocumentDate || input.ValidUntil<Today || input.VehicleId is <=0 ||
+            input.DocumentDate.Year<1900 || input.DocumentDate>Today || input.ValidUntil<input.DocumentDate || input.ValidUntil<Today || input.VehicleId.HasValue ||
             input.Lines.Select(x=>x.ProductId).Distinct().Count()!=input.Lines.Count || !Three(input.QuoteDiscount) ||
             input.Lines.Any(x=>!Three(x.Quantity)||!Three(x.Rate)||!Three(x.Discount)||x.TaxId is <=0))
             ModelState.AddModelError("",UiText.Pick("Check dates, product lines and three-decimal amounts.","تحقق من التواريخ والأصناف والمبالغ بثلاث منازل عشرية."));
@@ -113,13 +113,12 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
         var h=detail.Header;
         if(h.SuccessorId.HasValue) return RedirectToAction(nameof(Details),new{id=h.SuccessorId.Value});
         if(h.EffectiveStatus is not (QuotationStatus.Rejected or QuotationStatus.Expired or QuotationStatus.Cancelled)) return BadRequest();
-        var settings=(await access.SettingsAsync())!;
         var ids=detail.Lines.Select(l=>l.ProductId).ToList();
         var prices=await db.Products.AsNoTracking().Where(x=>x.Active && ids.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.SellingPrice,ct);
         var days=await db.GeneralPreferences.AsNoTracking().Where(x=>x.BranchId==BranchId).Select(x=>(int?)x.QuotationValidityDays).SingleOrDefaultAsync(ct)??7;
         var today=Today;
         // Start an editable successor with current active prices. Review discounts and tax before saving.
-        return await EditView(new SalesQuotationInput{RevisionOfId=id,Token=Guid.NewGuid(),CustomerId=h.CustomerId,VehicleId=settings.Vehicle?h.VehicleId:null,
+        return await EditView(new SalesQuotationInput{RevisionOfId=id,Token=Guid.NewGuid(),CustomerId=h.CustomerId,
             DocumentDate=today,ValidUntil=today.AddDays(Math.Clamp(days,1,365)),Note=h.Note,Terms=h.Terms,
             Lines=detail.Lines.Where(l=>prices.ContainsKey(l.ProductId)).Select(l=>new SalesQuotationLineInput{ProductId=l.ProductId,Quantity=l.Quantity,Rate=prices[l.ProductId]}).DefaultIfEmpty(new()).ToList()},ct);
     }
@@ -134,9 +133,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
     private async Task<IActionResult> Transition(int id,int action,string version,string? note,CancellationToken ct)
     {
         var decoded=Decode(version);
-        var settings=await access.SettingsAsync();
-        if(id<=0 || decoded is null || !ModelState.IsValid || note?.Length>500 || ((action is 3 or 6) && string.IsNullOrWhiteSpace(note)) ||
-            (action==2 && settings?.CustomerApproval==true && string.IsNullOrWhiteSpace(note))) return BadRequest();
+        if(id<=0 || decoded is null || !ModelState.IsValid || note?.Length>500 || ((action is 3 or 6) && string.IsNullOrWhiteSpace(note))) return BadRequest();
         try { await Execute(id,action,null,decoded,null,note,ct); }
         catch(SqlException ex) when(Known(ex)){TempData["QuotationError"]=Error(ex.Number);}
         return RedirectToAction(nameof(Details),new{id});
@@ -147,7 +144,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
         var detail=await Load(id,ct);
         if(detail is null) return NotFound();
         var h=detail.Header; var lines=detail.Lines;
-        var snapshot=new QuotationPrintSnapshot(h.Number,h.DocumentDate,h.ValidUntil,h.CustomerCode,h.CustomerName,h.Mobile,h.Email,h.Address,h.VehicleNumber,h.EffectiveStatus,h.ApprovalNote,h.Note,h.Terms,
+        var snapshot=new QuotationPrintSnapshot(h.Number,h.DocumentDate,h.ValidUntil,h.CustomerCode,h.CustomerName,h.Mobile,h.Email,h.Address,null,h.EffectiveStatus,h.ApprovalNote,h.Note,h.Terms,
             lines.Sum(x=>x.Gross),lines.Sum(x=>x.Discount),lines.Sum(x=>x.QuoteDiscount),lines.Sum(x=>x.NetAmount),lines.Sum(x=>x.TaxAmount),lines.Sum(x=>x.Total),
             lines.Select(x=>new QuotationPrintLine(x.ProductCode,x.Barcode??"",UiText.Arabic&&!string.IsNullOrWhiteSpace(x.ArabicName)?x.ArabicName!:x.ProductName,x.UnitCode,x.Quantity,x.Rate,x.Discount,x.TaxAmount,x.Total)).ToList());
         var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
@@ -166,7 +163,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
         if(id<=0 || !ModelState.IsValid) return BadRequest();
         var detail=await Load(id,ct);
         if(detail is null) return NotFound();
-        if(detail.Header.EffectiveStatus!=QuotationStatus.Approved || ((await access.SettingsAsync())?.CustomerApproval==true && !detail.Header.CustomerApproved)) return RedirectToAction(nameof(Details),new{id});
+        if(detail.Header.EffectiveStatus!=QuotationStatus.Approved) return RedirectToAction(nameof(Details),new{id});
         var editor=await ConversionEditor(detail,new(){Id=id,Token=Guid.NewGuid(),ConfirmedTotal=detail.Lines.Sum(x=>x.Total)},ct);
         if(editor.Terminals.Count==1) editor.Input.TerminalId=editor.Terminals[0].Id;
         return View(editor);
@@ -178,7 +175,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
         if(input.Id<=0 || input.Payments.Count>100) return BadRequest();
         var detail=await Load(input.Id,ct);
         if(detail is null) return NotFound();
-        if(detail.Header.EffectiveStatus!=QuotationStatus.Approved || ((await access.SettingsAsync())?.CustomerApproval==true && !detail.Header.CustomerApproved)) return RedirectToAction(nameof(Details),new{id=input.Id});
+        if(detail.Header.EffectiveStatus!=QuotationStatus.Approved) return RedirectToAction(nameof(Details),new{id=input.Id});
         if(input.Token==Guid.Empty || !Three(input.ConfirmedTotal) || input.ConfirmedTotal!=detail.Lines.Sum(x=>x.Total) ||
            input.Payments.Any(x=>!Three(x.Amount)))
             ModelState.AddModelError("",UiText.Pick("Check the confirmed quotation total and payment amounts.","تحقق من إجمالي العرض ومبالغ الدفع."));

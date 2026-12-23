@@ -26,7 +26,6 @@
         set("BarcodeScanning",sales);
         set("CreditSales",sales && customer);
         set("SplitPayment",sales);
-        set("Warranty",sales);
         refreshSummary();
     };
     form?.addEventListener("change", sync);

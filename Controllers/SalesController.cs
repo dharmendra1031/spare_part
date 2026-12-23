@@ -43,7 +43,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
     {
         q=q?.Trim()??"";
         if(!ModelState.IsValid || invoiceNo?.Length>150 || customerName?.Length>150 || mobileNo?.Length>32 || q.Length>150 || page<1 || page>100000) return BadRequest();
-        var query=FilterHistory(invoiceNo,customerName,mobileNo).Where(x=>!x.JobCardId.HasValue && (x.Number.StartsWith(q) ||
+        var query=FilterHistory(invoiceNo,customerName,mobileNo).Where(x=>(x.Number.StartsWith(q) ||
             (x.CustomerName!=null && x.CustomerName.StartsWith(q)) ||
             (x.CustomerMobile!=null && x.CustomerMobile.StartsWith(q))));
         var listQuery=query.OrderByDescending(x=>x.Number==(invoiceNo??q)).ThenByDescending(x=>x.Id);
@@ -57,7 +57,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
     {
         if(!ModelState.IsValid || id<=0) return BadRequest();
         var detail=await LoadAsync(id,ct);
-        if(detail==null || detail.Invoice.JobCardId.HasValue) return NotFound();
+        if(detail==null) return NotFound();
         return PartialView("_PreviousInvoice",detail);
     }
 
@@ -83,7 +83,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
     public async Task<IActionResult> Create(CancellationToken ct,int? savedId=null,bool savedPrint=false,string? mode=null,int? draftId=null)
     {
         if(!await SetPosMode(mode))return BadRequest();
-        if(savedId is >0 && await Invoices().AnyAsync(x=>x.Id==savedId.Value && !x.JobCardId.HasValue,ct))
+        if(savedId is >0 && await Invoices().AnyAsync(x=>x.Id==savedId.Value,ct))
         {
             ViewData["SavedInvoiceId"]=savedId.Value;
             ViewData["SavedPrint"]=savedPrint && await access.CanAsync("Sales","Print");
@@ -793,7 +793,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
     }
 
     private IQueryable<SaleInvoiceRow> Invoices()=>db.Database.SqlQuery<SaleInvoiceRow>($"""
-        SELECT i.Id,i.CustomerId,i.JobCardId,i.Number,i.CustomerName,i.CustomerMobile,t.Code Terminal,u.UserName Cashier,i.PostedUtc,r.Number ReturnNumber,
+        SELECT i.Id,i.CustomerId,i.Number,i.CustomerName,i.CustomerMobile,t.Code Terminal,u.UserName Cashier,i.PostedUtc,r.Number ReturnNumber,
         CONVERT(decimal(18,3),a.Total) Total,CONVERT(decimal(18,3),CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0))) Paid,CONVERT(decimal(18,3),CONVERT(decimal(28,3),COALESCE(aa.Amount,0))) AdvanceAllocated,
         CONVERT(decimal(18,3),COALESCE(rl.Amount,0)) ReturnedAmount,
         CONVERT(bit,CASE WHEN r.Number IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dbo.SalesLines sl WHERE sl.InvoiceId=i.Id AND sl.Quantity>COALESCE((SELECT SUM(x.Quantity) FROM dbo.SalesReturnLines x WHERE x.InvoiceId=i.Id AND x.LineId=sl.Id),0)) THEN 1 ELSE 0 END) Returned,

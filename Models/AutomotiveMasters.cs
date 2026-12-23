@@ -51,7 +51,6 @@ public class Product
     [MasterDecimal] public decimal MinimumStock { get; set; }
     [Precision(18, 3), Range(typeof(decimal), "0", "999999999999999.999")]
     [MasterDecimal] public decimal? MaximumStock { get; set; }
-    [StringLength(500, ErrorMessage = "{0} must be at most {1} characters.")] public string? VehicleCompatibility { get; set; }
     public bool Active { get; set; } = true;
     [Timestamp] public byte[]? RowVersion { get; set; }
 }

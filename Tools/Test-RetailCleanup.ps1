@@ -11,11 +11,10 @@ New-Item -ItemType Directory -Path $temp | Out-Null
 using Garage_spare_parts.Controllers;
 using Garage_spare_parts.Models;
 using Garage_spare_parts.Data;
-var settings = new BusinessSettings { Garage=true,Vehicle=true,JobCard=true,TechnicianAssignment=true,Battery=true,
-    Notifications=true,SpareParts=false,EstimateQuotation=true,Sales=true,Inventory=true,Purchase=true,Customer=true,Warranty=true,CreditSales=true,SplitPayment=true,BarcodeScanning=true };
+var settings = new BusinessSettings { SpareParts=false,EstimateQuotation=true,Sales=true,Inventory=true,Purchase=true,Customer=true,CreditSales=true,SplitPayment=true,BarcodeScanning=true };
 settings.RetireWorkshop();
 settings.NormalizeFeatureDependencies();
-if(settings.Garage || settings.Vehicle || settings.JobCard || settings.TechnicianAssignment || settings.Battery || settings.Notifications || settings.Warranty)
+if(new[]{"Notifications","Warranty","Garage","Vehicle","JobCard","VehicleInspection","CustomerApproval","TechnicianAssignment","ServiceHistory","PhotoUpload","AutoDeductParts","ComplaintRequired","CompletionTimeEnabled","GeneralService","Mechanical","Electrical","ComputerDiagnosis","AirConditioning","TyreWheel","Battery","BodyPaint","WashDetailing","MobileGarage"}.Any(x=>typeof(BusinessSettings).GetProperty(x)!=null))
     throw new Exception("Workshop flags can still enable a feature.");
 if(!settings.SpareParts || !settings.EstimateQuotation || !settings.Sales || !settings.Inventory || !settings.Purchase  || !settings.CreditSales || !settings.SplitPayment || !settings.BarcodeScanning)
     throw new Exception("Retail settings were lost.");

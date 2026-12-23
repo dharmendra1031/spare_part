@@ -68,7 +68,8 @@ if(migrationChain.Length<106 || migrationChain.Distinct().Count()!=migrationChai
    !migrationChain.Contains("20261223120000_RetireLegacyWorkshop") ||
    !migrationChain.Contains("20261223130000_RetireOptionalRetail") ||
    !migrationChain.Contains("20261223140000_RetireStandaloneWarranty") ||
-   !migrationChain.Contains("20261223150000_RetirePrinterPermissions"))
+   !migrationChain.Contains("20261223150000_RetirePrinterPermissions") ||
+   !migrationChain.Contains("20261223160000_RetireResidualWorkshopColumns"))
     throw new Exception("Unexpected migration chain.");
 var matrixEntity=db.Model.FindEntityType(typeof(RolePermissionRow))!;
 if(matrixEntity.GetTableName()!="RolePermissions" || matrixEntity.FindPrimaryKey()!.Properties.Select(x=>x.Name).SequenceEqual(new[]{"RoleId","ModuleId"})!=true ||
@@ -131,9 +132,9 @@ foreach(var mobile in new[]{"12345678","1234567","123456789","12ab5678"})
 }
 foreach(var mode in new[]{(false,false),(true,false),(false,true),(true,true)})
 {
- var s=new BusinessSettings{SpareParts=mode.Item1,Garage=mode.Item2,Inventory=true,Purchase=true,Sales=true,Customer=true,JobCard=true,Accounting=true,Reports=true,GeneralService=true,TechnicianAssignment=true,BarcodeScanning=true,Vehicle=true,EstimateQuotation=true};
+ var s=new BusinessSettings{SpareParts=mode.Item1,Inventory=true,Purchase=true,Sales=true,Customer=true,Accounting=true,Reports=true,BarcodeScanning=true,EstimateQuotation=true};
  s.NormalizeFeatureDependencies();
- if(!s.SpareParts || s.Garage || !PermissionCatalog.Enabled("Products",s) || !PermissionCatalog.Enabled("SalesQuotations",s) || PermissionCatalog.Enabled("JobCards",s) || PermissionCatalog.Enabled("Vehicles",s))throw new Exception("Retired modes affect retail operation.");
+ if(!s.SpareParts || !PermissionCatalog.Enabled("Products",s) || !PermissionCatalog.Enabled("SalesQuotations",s) || PermissionCatalog.Enabled("JobCards",s) || PermissionCatalog.Enabled("Vehicles",s))throw new Exception("Retired modes affect retail operation.");
  s.Reports=false;if(PermissionCatalog.Enabled("Reports",s))throw new Exception("Reports OFF must deny admin access.");
 }
 var masterContacts=new[]{new Customer{Id=1,Mobile="12345678"},new Customer{Id=2,Mobile="87654321",Active=false},new Customer{Id=3}}.AsQueryable();
@@ -354,7 +355,7 @@ static void Phase01Gate(BusinessSettings settings, string module, bool expected)
     if(PermissionCatalog.Enabled(module,settings)!=expected)
         throw new Exception("Phase 01 mode gate mismatch: "+module);
 }
-var retailMode=new BusinessSettings{SpareParts=false,Garage=true,Inventory=true,Purchase=true,Sales=true,Customer=true,Accounting=true,EstimateQuotation=true,Reports=true};
+var retailMode=new BusinessSettings{SpareParts=false,Inventory=true,Purchase=true,Sales=true,Customer=true,Accounting=true,EstimateQuotation=true,Reports=true};
  retailMode.NormalizeFeatureDependencies();
  foreach(var module in new[]{"Products","Purchase","Inventory","SalesQuotations","SupplierAccounts","Sales","CustomerAccounts","CashBook","Reports"})Phase01Gate(retailMode,module,true);
  foreach(var module in new[]{"JobCards","GarageServices","Technicians","Vehicles","Lookup.VehicleMake","Lookup.VehicleModel"})Phase01Gate(retailMode,module,false);
@@ -485,7 +486,7 @@ foreach(var marker in new[]{"CREATE TABLE dbo.FreeWarrantyJobs","ALTER PROCEDURE
 var optionalVehicleSql=db.GetService<IMigrator>().GenerateScript("20261210014000_FreeWarrantyService","20261210015000_OptionalJobVehicle",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"ALTER COLUMN VehicleId int NULL","CK_JobCards_VehicleFields","@vehicleEnabled","ALTER PROCEDURE dbo.SaveJobCard"})
     if(!optionalVehicleSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Optional vehicle contract missing "+marker);
-var vehicleOff=new BusinessSettings{Garage=true,JobCard=true,Customer=true,Vehicle=false};
+var vehicleOff=new BusinessSettings{Customer=true};
  Phase01Gate(vehicleOff,"JobCards",false);
 Phase01Gate(vehicleOff,"Vehicles",false);
 var deliveredReturnSql=db.GetService<IMigrator>().GenerateScript("20261210015000_OptionalJobVehicle","20261210016000_DeliveredPartReturns",MigrationsSqlGenerationOptions.Idempotent);
@@ -503,13 +504,13 @@ foreach(var marker in new[]{"NotificationConsents","UX_NotificationQueue_Event",
 var mobileChargesSql=db.GetService<IMigrator>().GenerateScript("20261210019000_NotificationQueue","20261210020000_MobileChargeClassification",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.MobileServiceChargeTypes","CREATE TABLE dbo.JobMobileChargeTypes","CREATE OR ALTER TRIGGER dbo.CaptureMobileChargeType","COALESCE(t.ChargeType,0)"})
  if(!mobileChargesSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Mobile charge contract missing "+marker);
-var dependentOff=new BusinessSettings{Garage=false,SpareParts=false,Vehicle=false,Customer=false,Sales=false,Inventory=false,JobCard=true,GeneralService=true,VehicleInspection=true,ServiceHistory=true,TechnicianAssignment=true,PhotoUpload=true,NegativeStock=true,AutoDeductParts=true,BarcodeScanning=true,CreditSales=true,SplitPayment=true,Warranty=true};
+var dependentOff=new BusinessSettings{SpareParts=false,Customer=false,Sales=false,Inventory=false,NegativeStock=true,BarcodeScanning=true,CreditSales=true,SplitPayment=true};
 dependentOff.NormalizeFeatureDependencies();
-if(dependentOff.GeneralService||dependentOff.VehicleInspection||dependentOff.ServiceHistory||dependentOff.TechnicianAssignment||dependentOff.PhotoUpload||dependentOff.NegativeStock||dependentOff.AutoDeductParts||dependentOff.BarcodeScanning||dependentOff.CreditSales||dependentOff.SplitPayment||dependentOff.Warranty)
+if(dependentOff.NegativeStock||dependentOff.BarcodeScanning||dependentOff.CreditSales||dependentOff.SplitPayment)
  throw new Exception("Dependent feature normalization failed.");
-var garageOnlyFeatures=new BusinessSettings{Garage=true,SpareParts=false,Customer=true,Vehicle=false,JobCard=true,Sales=true,Mechanical=true,TechnicianAssignment=true,PhotoUpload=true,SplitPayment=true,Warranty=true,VehicleInspection=true,ServiceHistory=true,AutoDeductParts=true};
+var garageOnlyFeatures=new BusinessSettings{SpareParts=false,Customer=true,Sales=true,SplitPayment=true};
 garageOnlyFeatures.NormalizeFeatureDependencies();
- if(garageOnlyFeatures.Mechanical||garageOnlyFeatures.TechnicianAssignment||garageOnlyFeatures.PhotoUpload||!garageOnlyFeatures.SplitPayment||garageOnlyFeatures.Warranty||garageOnlyFeatures.VehicleInspection||garageOnlyFeatures.ServiceHistory||garageOnlyFeatures.AutoDeductParts||!garageOnlyFeatures.SpareParts)
+ if(!garageOnlyFeatures.SplitPayment||!garageOnlyFeatures.SpareParts)
   throw new Exception("Retired flags must not alter retail warranty or split payment.");
 var supplementSql=db.GetService<IMigrator>().GenerateScript("20261210020000_MobileChargeClassification","20261210021000_SupplementalWorkshopJobs",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.JobSupplementLinks","ALTER PROCEDURE dbo.SaveJobCard","@OriginalJobId","@ReturnLineId","Supplemental job created","ProtectSupplementSourceDelivery","j.Status<>12"})

@@ -97,7 +97,7 @@ internal static class DatabaseInitialization
                     throw new InvalidOperationException("Database migration history is incompatible. Review Database/22_MigrationHistoryCheck.sql. Do not reset or edit history.");
                 if (applied.Length < known.Length)
                 {
-                    if (known.Skip(applied.Length).Any(x=>x==RetireLegacyWorkshop.Id || x==RetireOptionalRetail.Id || x==RetireStandaloneWarranty.Id || x==RetirePrinterPermissions.Id))
+                    if (known.Skip(applied.Length).Any(x=>x==RetireLegacyWorkshop.Id || x==RetireOptionalRetail.Id || x==RetireStandaloneWarranty.Id || x==RetirePrinterPermissions.Id || x==RetireResidualWorkshopColumns.Id))
                         throw new InvalidOperationException("Pending reviewed legacy cleanup. Back up the database, stop the app, then run --upgrade-database --retire-legacy explicitly.");
                     if (!autoUpgrade)
                         throw new InvalidOperationException("Pending database migrations: " +
@@ -152,7 +152,7 @@ internal static class DatabaseInitialization
                         string.Join(", ", applied) + ". Run Database/22_MigrationHistoryCheck.sql; do not edit history.");
 
                 var pending = known.Skip(applied.Length).ToArray();
-                var retiringLegacy = pending.Any(x=>x==RetireLegacyWorkshop.Id || x==RetireOptionalRetail.Id || x==RetireStandaloneWarranty.Id || x==RetirePrinterPermissions.Id);
+                var retiringLegacy = pending.Any(x=>x==RetireLegacyWorkshop.Id || x==RetireOptionalRetail.Id || x==RetireStandaloneWarranty.Id || x==RetirePrinterPermissions.Id || x==RetireResidualWorkshopColumns.Id);
                 if (retiringLegacy && hasTables && !retireLegacy)
                     throw new InvalidOperationException("Legacy cleanup is not automatic. Stop the site and run --upgrade-database --retire-legacy after reviewing the backup.");
                 if (hasTables && pending.Any(x => x.EndsWith("_NumericIdentity", StringComparison.Ordinal)))
@@ -176,7 +176,7 @@ internal static class DatabaseInitialization
                     if (Convert.ToInt32(await command.ExecuteScalarAsync(ct)) != 1)
                         throw new InvalidOperationException("StockFoundation is recorded, but dbo.StockVouchers.OriginalId is not nullable INT. Review the stock schema before upgrading.");
                 }
-                if (applied.Contains("20261206062409_FeatureSettings", StringComparer.Ordinal))
+                if (applied.Contains("20261206062409_FeatureSettings", StringComparer.Ordinal) && !applied.Contains(RetireResidualWorkshopColumns.Id,StringComparer.Ordinal))
                 {
                     command.CommandText = """
                         SELECT expected.Name FROM (VALUES (N'NegativeStock'),(N'JobCard'),(N'VehicleInspection'),

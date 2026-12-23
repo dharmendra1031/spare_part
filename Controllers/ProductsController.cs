@@ -172,7 +172,6 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
             item.SellingPrice = input.SellingPrice;
             item.MinimumStock = input.MinimumStock;
             item.MaximumStock = input.MaximumStock;
-            item.VehicleCompatibility = input.VehicleCompatibility;
             var statusModule = "Products";
             if (item.Active != input.Active && PermissionCatalog.Valid(statusModule + ".Delete"))
             {

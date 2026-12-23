@@ -34,7 +34,6 @@ public sealed class SalesQuotationRow
     public int? RevisionOfId { get; set; }
     public string? RevisionOfNumber { get; set; }
     public int? SuccessorId { get; set; }
-    public int? VehicleId { get; set; }
     public string Number { get; set; } = "";
     public int Status { get; set; }
     public DateOnly DocumentDate { get; set; }
@@ -44,7 +43,6 @@ public sealed class SalesQuotationRow
     public string? Mobile { get; set; }
     public string? Email { get; set; }
     public string? Address { get; set; }
-    public string? VehicleNumber { get; set; }
     public string? Note { get; set; }
     public string? Terms { get; set; }
     public string? ApprovalNote { get; set; }
