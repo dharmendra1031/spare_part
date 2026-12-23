@@ -141,6 +141,21 @@ try {
     Exec($"EXEC dbo.PostExpense {Common},@Token={Token()},@ExpenseDate={Q(date)},@CategoryId={expenseCategory.Id},@PaymentTypeId={cash.Id},@Amount=2,@Note=N'Fixture expense'");
     Exec("SELECT TOP(1) * FROM dbo.NotificationEvents");
     Console.WriteLine("RETAIL SQL LIFECYCLE PASS: transfer, damage, cash sale, return, purchase order/receipt/invoice/return, expense, notifications.");
+    // Audit the real post-107 schema before proposing any changes to optional retail features.
+    using(var optional=new SqlCommand(await File.ReadAllTextAsync(args[2]),sqlConnection))
+    using(var rd=optional.ExecuteReader()){
+        do {while(rd.Read()){
+            var row=new Dictionary<string,object?>();
+            for(int i=0;i<rd.FieldCount;i++)row[rd.GetName(i)]=rd.IsDBNull(i)?null:rd.GetValue(i);
+            Console.WriteLine("OPTIONAL: "+JsonSerializer.Serialize(row));
+        }}while(rd.NextResult());
+    }
+    var retained=new SortedDictionary<string,string>();
+    using(var command=new SqlCommand("SELECT QUOTENAME(OBJECT_SCHEMA_NAME(object_id))+'.'+QUOTENAME(OBJECT_NAME(object_id)),definition FROM sys.sql_modules WHERE definition IS NOT NULL",sqlConnection))
+    using(var reader=command.ExecuteReader())while(reader.Read())retained[reader.GetString(0)]=reader.GetString(1);
+    await File.WriteAllTextAsync(args[3],JsonSerializer.Serialize(retained,new JsonSerializerOptions{WriteIndented=true}));
+    Console.WriteLine("OPTIONAL FEATURE DEPENDENCY AUDIT PASS");
+
 
 } finally {
     using var drop=new SqlCommand($"ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}];",master);
@@ -148,6 +163,6 @@ try {
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs')
 try {
-    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json')
+    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/37_OptionalRetailPreflight.sql') (Join-Path $env:RUNNER_TEMP 'retail-sql-definitions.json')
     if($LASTEXITCODE -ne 0){throw 'Full-schema migration/dependency audit failed.'}
 } finally {Remove-Item -LiteralPath $temp -Recurse -Force}

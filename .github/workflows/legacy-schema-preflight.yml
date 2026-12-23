@@ -6,6 +6,7 @@ on:
       - '.github/workflows/legacy-schema-preflight.yml'
       - 'Database/34_LegacyCleanupPreflight.sql'
       - 'Database/35_RetireLegacyWorkshop.sql'
+      - 'Database/37_OptionalRetailPreflight.sql'
       - 'Migrations/20261223120000_RetireLegacyWorkshop.cs'
       - 'Data/AppDbContext.cs'
       - 'Data/DatabaseInitialization.cs'
@@ -42,5 +43,7 @@ jobs:
         if: success()
         with:
           name: isolated-sql-module-definitions
-          path: ${{ runner.temp }}/legacy-sql-definitions.json
+          path: |
+            ${{ runner.temp }}/legacy-sql-definitions.json
+            ${{ runner.temp }}/retail-sql-definitions.json
           retention-days: 3
