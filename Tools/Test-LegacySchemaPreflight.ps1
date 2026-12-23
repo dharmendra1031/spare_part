@@ -12,6 +12,8 @@ using Garage_spare_parts.Data;
 using Garage_spare_parts.Models;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using System.Text.Json;
 var config = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("LEGACY_TEST_SQL") ?? throw new Exception("Missing disposable SQL connection."));
 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" || config.DataSource != "localhost,1433" || config.InitialCatalog != "master")
@@ -24,10 +26,10 @@ try {
     config.InitialCatalog=name;
     config.Pooling=false;
     using var db=new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(config.ConnectionString, sql=>sql.CommandTimeout(180)).Options);
-    await db.Database.MigrateAsync();
+    await db.GetService<IMigrator>().MigrateAsync("20261223110000_FixedRetailMode");
     var known=db.Database.GetMigrations().ToArray();
     var applied=(await db.Database.GetAppliedMigrationsAsync()).ToArray();
-    if(!known.SequenceEqual(applied)) throw new Exception("Migration chain incomplete.");
+    if(!known.Take(applied.Length).SequenceEqual(applied) || applied.Last()!="20261223110000_FixedRetailMode") throw new Exception("Migration chain incomplete.");
     Console.WriteLine($"FULL MIGRATION CHAIN PASS ({applied.Length} migrations)");
     using var sqlConnection=new SqlConnection(config.ConnectionString);
     await sqlConnection.OpenAsync();
@@ -96,15 +98,24 @@ try {
     Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Opening fixture',@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=product.Id,Quantity=10,CostAmount=50}})));
     int originalSale=Sale();Balance(b1.Id,9);
     string originalNumber=Convert.ToString(Scalar($"SELECT Number FROM dbo.SalesInvoices WHERE Id={originalSale}"))!;
-    var candidate=await File.ReadAllTextAsync(args[2]);
-    // Prove guard rejects nonempty legacy data and does not drop anything.
-    var profile=new PrintProfile{BranchId=b1.Id,Code="QA",Name="Guard test"};
-    db.PrintProfiles.Add(profile);await db.SaveChangesAsync();
-    try{Exec(candidate);throw new Exception("Nonempty legacy table guard did not reject.");}
-    catch(SqlException ex)when(ex.Number==52005){Console.WriteLine("NONEMPTY LEGACY GUARD PASS");}
-    if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=80)throw new Exception("Guard changed schema.");
-    db.PrintProfiles.Remove(profile);await db.SaveChangesAsync();
-    Exec(candidate);
+    // Prove direct EF updates cannot drop any table without explicit approval.
+    await db.Database.OpenConnectionAsync();
+    try {
+        try { await db.GetService<IMigrator>().MigrateAsync(); throw new Exception("Missing explicit opt-in guard."); }
+        catch(SqlException ex)when(ex.Number==52001){Console.WriteLine("EXPLICIT MIGRATION GUARD PASS");}
+        await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=1");
+        Exec($"INSERT dbo.PrintProfiles(BranchId,Code,Name,Kind,Copies,Active) VALUES({b1.Id},N'QA',N'Guard test',0,1,1)");
+        try { await db.GetService<IMigrator>().MigrateAsync(); throw new Exception("Nonempty legacy table guard did not reject."); }
+        catch(SqlException ex)when(ex.Number==52005){Console.WriteLine("NONEMPTY LEGACY GUARD PASS");}
+        if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=80)throw new Exception("Guard changed schema.");
+        Exec("DELETE dbo.PrintProfiles WHERE Code=N'QA' AND Name=N'Guard test'");
+        await db.GetService<IMigrator>().MigrateAsync();
+        if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history is incomplete.");
+        Console.WriteLine("FINAL EF MIGRATION CHAIN PASS ("+known.Length+" migrations)");
+    } finally {
+        await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=NULL");
+        await db.Database.CloseConnectionAsync();
+    }
     if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=50)throw new Exception("Expected 50 business tables.");
     if(Convert.ToString(Scalar($"SELECT Number FROM dbo.SalesInvoices WHERE Id={originalSale}"))!=originalNumber)throw new Exception("Existing invoice changed.");
     Balance(b1.Id,9);
@@ -137,6 +148,6 @@ try {
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs')
 try {
-    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/35_LegacyCleanupCandidate.sql')
+    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json')
     if($LASTEXITCODE -ne 0){throw 'Full-schema migration/dependency audit failed.'}
 } finally {Remove-Item -LiteralPath $temp -Recurse -Force}

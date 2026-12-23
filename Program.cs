@@ -7,8 +7,10 @@ using Microsoft.AspNetCore.Localization;
 
 var initializeDevelopment = args.Contains("--initialize-development");
 var upgradeDatabase = args.Contains("--upgrade-database");
+var retireLegacy = args.Contains("--retire-legacy");
+if (retireLegacy && !upgradeDatabase) throw new InvalidOperationException("--retire-legacy requires --upgrade-database.");
 var createAdmin = args.Contains("--create-admin");
-var builder = WebApplication.CreateBuilder(args.Where(x => x is not ("--create-admin" or "--initialize-development" or "--upgrade-database")).ToArray());
+var builder = WebApplication.CreateBuilder(args.Where(x => x is not ("--create-admin" or "--initialize-development" or "--upgrade-database" or "--retire-legacy")).ToArray());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddLocalization();
 builder.Services.Configure<RequestLocalizationOptions>(options =>
@@ -82,7 +84,7 @@ if (upgradeDatabase)
     if (initializeDevelopment || createAdmin)
         throw new InvalidOperationException("Run the database upgrade and initialization commands separately.");
     await DatabaseInitialization.EnsureDatabaseAsync(app.Services, false, app.Lifetime.ApplicationStopping);
-    await DatabaseInitialization.UpgradeAsync(app.Services, app.Lifetime.ApplicationStopping);
+    await DatabaseInitialization.UpgradeAsync(app.Services, app.Lifetime.ApplicationStopping, retireLegacy);
     return;
 }
 if (initializeDevelopment)

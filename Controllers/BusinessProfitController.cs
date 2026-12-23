@@ -25,22 +25,17 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
   var retailCost=totals?.Cost??0m;
   var retailWarranty=totals?.Warranty??0m;
   var unknown=totals?.Unknown??0L;
-  var expense=await db.Database.SqlQuery<RetailExpenseRow>($"""
-   SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN a.Scope IN(1,2) THEN e.Amount-a.GarageAmount WHEN a.Scope=3 THEN e.Amount ELSE 0 END),0)) OtherExpense,
-     CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN a.Id IS NULL THEN e.Amount ELSE 0 END),0)) Unclassified,
-     COUNT_BIG(CASE WHEN a.Id IS NULL THEN 1 END) UnclassifiedCount
-   FROM dbo.Expenses e LEFT JOIN dbo.WorkshopExpenseAttributions a ON a.ExpenseId=e.Id AND a.RevokedUtc IS NULL
+  // The guarded retail migration rejects historical workshop attribution rows.
+  var other=await db.Database.SqlQuery<decimal>($"""
+   SELECT CONVERT(decimal(28,3),COALESCE(SUM(e.Amount),0)) AS Value
+   FROM dbo.Expenses e
    WHERE e.BranchId={id} AND e.ExpenseDate>={first.ToDateTime(TimeOnly.MinValue)} AND e.ExpenseDate<={last.ToDateTime(TimeOnly.MinValue)}
    AND e.OriginalId IS NULL AND NOT EXISTS(SELECT 1 FROM dbo.Expenses er WHERE er.OriginalId=e.Id)
-   AND NOT EXISTS(SELECT 1 FROM dbo.CommissionApprovals c WHERE c.ExpenseId=e.Id)
    """).SingleAsync(ct);
-  // Retain read-only classification for any historical expenses from earlier releases.
-  var hasHistoricalJobs=await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM dbo.JobCards WHERE BranchId={id}").AnyAsync(ct);
-  var other=expense.OtherExpense+(!hasHistoricalJobs?expense.Unclassified:0);
-  var unclassified=!hasHistoricalJobs?0:expense.UnclassifiedCount;
+  const long unclassified=0;
   var revenue=retailGross-retailReturns;
   decimal? gross=unknown==0?revenue-retailCost:null;
-  decimal? net=unknown==0&&unclassified==0?gross-retailWarranty-other:null;
+  decimal? net=unknown==0?gross-retailWarranty-other:null;
   var metrics=new List<ProfitMetric>();
   void Add(string en,string ar,decimal? v)=>metrics.Add(new(UiText.Pick(en,ar),v));
   Add("Original revenue excluding VAT","الإيراد الأصلي دون الضريبة",retailGross);
@@ -50,7 +45,6 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
   Add("Gross profit (only if costs known)","الربح الإجمالي عند اكتمال التكلفة",gross);
   Add("Known warranty cost","تكلفة الضمان المعروفة",retailWarranty);
   Add("Business expenses","مصروفات الأعمال",other);
-  Add("Unclassified historical expenses","المصروفات السابقة غير المصنفة",unclassified==0?0:expense.Unclassified);
   Add("Operating net profit","صافي الربح التشغيلي",net);
   var result=new RetailProfitPage(first,last,id,branches,metrics,unknown,unclassified);
   string Amount(decimal? v)=>v?.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture)??UiText.Pick("Unknown","مجهول");

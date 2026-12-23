@@ -69,7 +69,6 @@ UNION ALL SELECT BranchId,Number FROM dbo.PurchaseReturns
 UNION ALL SELECT BranchId,Number FROM dbo.SalesQuotations
 UNION ALL SELECT BranchId,Number FROM dbo.SalesInvoices
 UNION ALL SELECT BranchId,Number FROM dbo.SalesReturns
-UNION ALL SELECT BranchId,Number FROM dbo.JobCards
 UNION ALL SELECT BranchId,Number FROM dbo.SupplierPayments
 UNION ALL SELECT BranchId,Number FROM dbo.Expenses
 UNION ALL SELECT i.BranchId,p.ReceiptNumber FROM dbo.SalesPayments p

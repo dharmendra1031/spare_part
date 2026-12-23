@@ -5,7 +5,10 @@ on:
     paths:
       - '.github/workflows/legacy-schema-preflight.yml'
       - 'Database/34_LegacyCleanupPreflight.sql'
-      - 'Database/35_LegacyCleanupCandidate.sql'
+      - 'Database/35_RetireLegacyWorkshop.sql'
+      - 'Migrations/20261223120000_RetireLegacyWorkshop.cs'
+      - 'Data/AppDbContext.cs'
+      - 'Data/DatabaseInitialization.cs'
       - 'Tools/Test-LegacySchemaPreflight.ps1'
   workflow_dispatch:
 permissions:

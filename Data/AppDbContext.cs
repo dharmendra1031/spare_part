@@ -16,9 +16,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<ModuleChange> ModuleChanges => Set<ModuleChange>();
 
     public DbSet<Product> Products => Set<Product>();
-    public DbSet<Vehicle> Vehicles => Set<Vehicle>();
-    public DbSet<Technician> Technicians => Set<Technician>();
-    public DbSet<GarageService> GarageServices => Set<GarageService>();
 
     public DbSet<PermissionModule> PermissionModules => Set<PermissionModule>();
     public DbSet<RolePermissionRow> RolePermissionRows => Set<RolePermissionRow>();
@@ -28,7 +25,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<GeneralPreferences> GeneralPreferences => Set<GeneralPreferences>();
     public DbSet<DocumentSeries> DocumentSeries => Set<DocumentSeries>();
     public DbSet<PosTerminal> PosTerminals => Set<PosTerminal>();
-    public DbSet<PrintProfile> PrintProfiles => Set<PrintProfile>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -87,10 +83,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         builder.Entity<GeneralPreferences>().Property(x => x.BranchId).ValueGeneratedNever();
         builder.Entity<GeneralPreferences>().HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<DocumentSeries>().HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<PosTerminal>().ToTable(t=>t.HasCheckConstraint("CK_PosTerminals_RetailOnly", "A4ProfileId IS NULL AND ReceiptProfileId IS NULL AND BarcodeProfileId IS NULL"));
         builder.Entity<PosTerminal>().HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
-        builder.Entity<PrintProfile>().HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<DocumentSeries>().ToTable(t => t.HasCheckConstraint("CK_DocumentSeries_Numbering", "[NextNumber] BETWEEN 1 AND 999999999 AND [Digits] BETWEEN 3 AND 9"));
-        builder.Entity<PrintProfile>().ToTable(t => t.HasCheckConstraint("CK_PrintProfiles_Copies", "[Copies] BETWEEN 1 AND 10"));
         builder.Entity<UserBranch>().HasIndex(x => new { x.UserId, x.BranchId }).IsUnique();
         builder.Entity<UserBranch>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.Entity<UserBranch>().HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
@@ -103,8 +98,5 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         builder.Entity<Product>().HasOne<LookupItem>().WithMany().HasForeignKey(x => x.BrandId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<Product>().HasOne<LookupItem>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<Product>().HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
-        builder.Entity<Vehicle>().HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
-        builder.Entity<Vehicle>().HasOne<LookupItem>().WithMany().HasForeignKey(x => x.MakeId).OnDelete(DeleteBehavior.Restrict);
-        builder.Entity<Vehicle>().HasOne<LookupItem>().WithMany().HasForeignKey(x => x.ModelId).OnDelete(DeleteBehavior.Restrict);
     }
 }

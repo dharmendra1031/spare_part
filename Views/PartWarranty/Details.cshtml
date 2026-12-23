@@ -16,7 +16,6 @@
 @foreach(var claim in Model.Claims){
 <section class="form-panel"><h3>#@claim.Id — @PartWarrantyClaimRow.Label(claim.Status)</h3>
 <p>@KuwaitTime.Format(claim.ReportedUtc) | @UiText.Get("Quantity"): @claim.Quantity.ToString("N3")</p><p>@claim.Complaint</p><p>@claim.DecisionNote</p>
-@if(claim.Status==4 && (await Access.SettingsAsync())?.Battery==true && await Access.CanAsync("JobCards","Edit") && decide){<a class="button secondary" asp-controller="BatteryCores" asp-action="Index" asp-route-claimId="@claim.Id">@UiText.Pick("Track old battery (battery job only)","تتبع البطارية القديمة (عمل بطارية فقط)")</a>}
 @if(claim.StockVoucherId.HasValue){
 <p>@UiText.Pick("Replacement stock voucher","سند صرف البديل"): @claim.StockNumber | @KuwaitTime.Format(claim.ReplacedUtc)</p>
 <p>@UiText.Pick("Defective / replacement identity","هوية التالف والبديل"): @claim.DefectiveIdentity / @claim.ReplacementIdentity</p><p>@claim.ReplacementNote</p>

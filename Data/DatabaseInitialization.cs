@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using Garage_spare_parts.Migrations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Garage_spare_parts.Data;
@@ -96,6 +97,8 @@ internal static class DatabaseInitialization
                     throw new InvalidOperationException("Database migration history is incompatible. Review Database/22_MigrationHistoryCheck.sql. Do not reset or edit history.");
                 if (applied.Length < known.Length)
                 {
+                    if (known.Skip(applied.Length).Contains(RetireLegacyWorkshop.Id, StringComparer.Ordinal))
+                        throw new InvalidOperationException("Pending reviewed legacy cleanup. Back up the database, stop the app, then run --upgrade-database --retire-legacy explicitly.");
                     if (!autoUpgrade)
                         throw new InvalidOperationException("Pending database migrations: " +
                             string.Join(", ", known.Skip(applied.Length)) +
@@ -114,7 +117,7 @@ internal static class DatabaseInitialization
     }
 
     // Existing database upgrades share the same guards, backup and history checks.
-    public static async Task UpgradeAsync(IServiceProvider services, CancellationToken ct)
+    public static async Task UpgradeAsync(IServiceProvider services, CancellationToken ct, bool retireLegacy = false)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -149,6 +152,9 @@ internal static class DatabaseInitialization
                         string.Join(", ", applied) + ". Run Database/22_MigrationHistoryCheck.sql; do not edit history.");
 
                 var pending = known.Skip(applied.Length).ToArray();
+                var retiringLegacy = pending.Contains(RetireLegacyWorkshop.Id, StringComparer.Ordinal);
+                if (retiringLegacy && hasTables && !retireLegacy)
+                    throw new InvalidOperationException("Legacy cleanup is not automatic. Stop the site and run --upgrade-database --retire-legacy after reviewing the backup.");
                 if (hasTables && pending.Any(x => x.EndsWith("_NumericIdentity", StringComparison.Ordinal)))
                     throw new InvalidOperationException("Numeric Identity conversion requires a reviewed offline upgrade.");
                 if (pending.Any(x => x.EndsWith("_StockFoundation", StringComparison.Ordinal)))
@@ -304,7 +310,22 @@ internal static class DatabaseInitialization
                     }
                 }
                 Console.WriteLine("Applying reviewed migrations: " + string.Join(", ", pending));
-                await db.Database.MigrateAsync(ct);
+                // The destructive migration also verifies its own SQL session opt-in.
+                // Existing databases reach this point only after a verified COPY_ONLY backup.
+                if (retiringLegacy)
+                {
+                    command.CommandText = "EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved', @value=1;";
+                    await command.ExecuteNonQueryAsync(ct);
+                }
+                try { await db.Database.MigrateAsync(ct); }
+                finally
+                {
+                    if (retiringLegacy)
+                    {
+                        command.CommandText = "EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved', @value=NULL;";
+                        await command.ExecuteNonQueryAsync(CancellationToken.None);
+                    }
+                }
                 Console.WriteLine($"{databaseName} upgrade completed.");
             }
             finally

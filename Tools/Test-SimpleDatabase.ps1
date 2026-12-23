@@ -64,7 +64,8 @@ if(migrationChain.Length<106 || migrationChain.Distinct().Count()!=migrationChai
    !migrationChain.SequenceEqual(migrationChain.OrderBy(x=>x,StringComparer.Ordinal)) ||
    !migrationChain.Contains("20261218090000_UserCivilId") ||
    !migrationChain.Contains("20261223090000_IndependentDocumentSeries") ||
-   !migrationChain.Contains("20261223110000_FixedRetailMode"))
+   !migrationChain.Contains("20261223110000_FixedRetailMode") ||
+   !migrationChain.Contains("20261223120000_RetireLegacyWorkshop"))
     throw new Exception("Unexpected migration chain.");
 var matrixEntity=db.Model.FindEntityType(typeof(RolePermissionRow))!;
 if(matrixEntity.GetTableName()!="RolePermissions" || matrixEntity.FindPrimaryKey()!.Properties.Select(x=>x.Name).SequenceEqual(new[]{"RoleId","ModuleId"})!=true ||
@@ -90,11 +91,13 @@ if(PermissionMatrix.Build(8,Array.Empty<string>()).Length!=0 ||
    PermissionMatrix.Build(8,new[]{"Company.Settings"}).Single().CanSettings!=true ||
    PermissionMatrix.Build(8,new[]{"Branches.View","Branches.Edit"}).Single().CanAdd)
     throw new Exception("Sparse role grants contract.");
-foreach(var entityType in new[]{typeof(Customer),typeof(Supplier),typeof(Technician)})
+foreach(var entityType in new[]{typeof(Customer),typeof(Supplier)})
 {
     var prop=db.Model.FindEntityType(entityType)?.FindProperty("ArabicName");
     if(prop==null || prop.GetMaxLength()!=150 || !prop.IsNullable)throw new Exception("Bilingual master mapping missing: "+entityType.Name);
 }
+foreach(var retired in new[]{typeof(Vehicle),typeof(Technician),typeof(GarageService),typeof(PrintProfile)})
+    if(db.Model.FindEntityType(retired)!=null)throw new Exception("Retired table still mapped: "+retired.Name);
 if(MasterCodes.Arabic("Test",null)!="Test" || MasterCodes.Arabic("Test","عربي")!="عربي")throw new Exception("Arabic name defaults failed.");
 var autoSubcategorySql=db.GetService<IMigrator>().GenerateScript("20261213073000_CustomerArabicName","20261213074000_AutoProductSubcategory",MigrationsSqlGenerationOptions.Idempotent);
 if(!autoSubcategorySql.Contains("AutoCreateProductSubcategory") || new BusinessSettings().AutoCreateProductSubcategory ||

@@ -1,7 +1,7 @@
--- EXPERIMENTAL TEST CANDIDATE. Not an EF migration, never execute against a customer database.
+-- Explicit reviewed EF migration only. Existing databases require verified backup and opt-in.
 SET NOCOUNT ON; SET XACT_ABORT ON;
-IF DB_NAME() NOT LIKE N'LegacyCleanupFixture[_]%' OR @@TRANCOUNT<>0
-  THROW 52001,'Only the isolated legacy cleanup fixture can use this script.',1;
+IF @@TRANCOUNT=0 OR ISNULL(TRY_CONVERT(int,SESSION_CONTEXT(N'RetailLegacyCleanupApproved')),0)<>1
+  THROW 52001,'Explicit legacy cleanup approval and EF transaction required.',1;
 IF NOT EXISTS(SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId=N'20261223110000_FixedRetailMode')
   THROW 52002,'Expected migration chain is missing.',1;
 IF (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory')<>80
@@ -38,8 +38,6 @@ INSERT @legacy VALUES
 (N'TechnicianWorkSessions'),
 (N'Vehicles'),
 (N'WorkshopExpenseAttributions');
-BEGIN TRY
- BEGIN TRAN;
  DECLARE @n sysname,@sql nvarchar(max),@present bit;
  DECLARE tables CURSOR LOCAL FAST_FORWARD FOR SELECT Name FROM @legacy;
  OPEN tables; FETCH NEXT FROM tables INTO @n;
@@ -1063,10 +1061,4 @@ WHERE m.Id=1 AND m.Notifications=1 AND m.SpareParts=1 AND m.Inventory=1 AND p.Ac
  -- Fail if a surviving SQL module still explicitly references a retired table.
  IF EXISTS(SELECT 1 FROM sys.sql_modules m CROSS JOIN @legacy l WHERE PATINDEX(N'%dbo[.]'+l.Name+N'[^a-zA-Z0-9_]%',m.definition+N' ' COLLATE Latin1_General_100_CI_AS)>0)
  THROW 52010,'A retained SQL module still refers to a retired table.',1;
- COMMIT;
- SELECT N'Fixture only: 80 to 50 tables, all retired records were empty.' AS Result;
-END TRY
-BEGIN CATCH
- IF @@TRANCOUNT>0 ROLLBACK;
- THROW;
-END CATCH;
+ PRINT N'Legacy cleanup: 80 to 50 tables, all retired records were empty.';
