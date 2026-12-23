@@ -1,0 +1,42 @@
+name: Legacy schema migration preflight
+on:
+  push:
+    branches: [development]
+    paths:
+      - '.github/workflows/legacy-schema-preflight.yml'
+      - 'Database/34_LegacyCleanupPreflight.sql'
+      - 'Tools/Test-LegacySchemaPreflight.ps1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: 'LocalFixtureOnly!2026x'
+        ports:
+          - 1433:1433
+    env:
+      LEGACY_TEST_SQL: 'Server=localhost,1433;Database=master;User ID=sa;Password=LocalFixtureOnly!2026x;TrustServerCertificate=True;Connect Timeout=3'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build full schema and inspect actual SQL objects
+        shell: pwsh
+        run: ./Tools/Test-LegacySchemaPreflight.ps1
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: isolated-sql-module-definitions
+          path: ${{ runner.temp }}/legacy-sql-definitions.json
+          retention-days: 3
