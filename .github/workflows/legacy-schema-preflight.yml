@@ -10,6 +10,7 @@ on:
       - 'Database/38_RetireOptionalRetail.sql'
       - 'Database/40_PosWarrantyPreflight.sql'
       - 'Database/41_RetireStandaloneWarranty.sql'
+      - 'Database/43_ResidualColumnsPreflight.sql'
       - 'Migrations/20261223140000_RetireStandaloneWarranty.cs'
       - 'Migrations/20261223130000_RetireOptionalRetail.cs'
       - 'Migrations/20261223120000_RetireLegacyWorkshop.cs'
@@ -52,4 +53,5 @@ jobs:
             ${{ runner.temp }}/legacy-sql-definitions.json
             ${{ runner.temp }}/retail-sql-definitions.json
             ${{ runner.temp }}/pos-warranty-sql-definitions.json
+            ${{ runner.temp }}/residual-sql-definitions.json
           retention-days: 3

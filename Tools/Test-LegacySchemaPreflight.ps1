@@ -257,6 +257,20 @@ try {
     Balance(b1.Id,beforePosOnly);
     Console.WriteLine("FINAL EF MIGRATION CHAIN PASS ("+known.Length+" migrations)");
     Console.WriteLine("45 -> 43 TABLES; POS BATTERY SERIALS, INSTALLATION DATE, WARRANTY MONTHS, ORDINARY SALE AND RETURNS PASS");
+    using(var residual=new SqlCommand(await File.ReadAllTextAsync(args[6]),sqlConnection))
+    using(var rd=residual.ExecuteReader()){
+        do {while(rd.Read()){
+            var row=new Dictionary<string,object?>();
+            for(int i=0;i<rd.FieldCount;i++)row[rd.GetName(i)]=rd.IsDBNull(i)?null:rd.GetValue(i);
+            Console.WriteLine("RESIDUAL: "+JsonSerializer.Serialize(row));
+        }}while(rd.NextResult());
+    }
+    var currentSchema=new SortedDictionary<string,string>();
+    using(var command=new SqlCommand("SELECT QUOTENAME(OBJECT_SCHEMA_NAME(object_id))+'.'+QUOTENAME(OBJECT_NAME(object_id)),definition FROM sys.sql_modules WHERE definition IS NOT NULL",sqlConnection))
+    using(var reader=command.ExecuteReader())while(reader.Read())currentSchema[reader.GetString(0)]=reader.GetString(1);
+    await File.WriteAllTextAsync(args[7],JsonSerializer.Serialize(currentSchema,new JsonSerializerOptions{WriteIndented=true}));
+    Console.WriteLine("43-TABLE RESIDUAL COLUMN CATALOG PASS");
+
 
 
 
@@ -268,6 +282,6 @@ try {
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs')
 try {
-    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/37_OptionalRetailPreflight.sql') (Join-Path $env:RUNNER_TEMP 'retail-sql-definitions.json') (Join-Path $root 'Database/40_PosWarrantyPreflight.sql') (Join-Path $env:RUNNER_TEMP 'pos-warranty-sql-definitions.json')
+    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/37_OptionalRetailPreflight.sql') (Join-Path $env:RUNNER_TEMP 'retail-sql-definitions.json') (Join-Path $root 'Database/40_PosWarrantyPreflight.sql') (Join-Path $env:RUNNER_TEMP 'pos-warranty-sql-definitions.json') (Join-Path $root 'Database/43_ResidualColumnsPreflight.sql') (Join-Path $env:RUNNER_TEMP 'residual-sql-definitions.json')
     if($LASTEXITCODE -ne 0){throw 'Full-schema migration/dependency audit failed.'}
 } finally {Remove-Item -LiteralPath $temp -Recurse -Force}
