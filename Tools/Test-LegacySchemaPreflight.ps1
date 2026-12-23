@@ -333,6 +333,7 @@ try {
         await db.Database.CloseConnectionAsync();
     }
     db.ChangeTracker.Clear();
+    if(Id("SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.SalesLines') AND name=N'UX_SalesLines_RetailProduct' AND is_unique=1 AND filter_definition NOT LIKE N'%JobEstimateLineId%'")!=1)throw new Exception("Retail item uniqueness lost.");
     if(Id("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.ModuleSettings')")!=16)throw new Exception("Retired flags remain.");
     if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=43 || Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=beforeFinalInvoices || Convert.ToString(Scalar($"SELECT Number FROM dbo.SalesInvoices WHERE Id={originalSale}"))!=originalNumber)throw new Exception("Unexpected data change.");
     if(await db.BusinessSettings.SingleAsync() is not {SpareParts:true,Sales:true,Inventory:true})throw new Exception("Retail settings lost.");

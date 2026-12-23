@@ -56,10 +56,11 @@ FROM @columns x JOIN sys.check_constraints k ON k.parent_object_id=OBJECT_ID(N'd
 WHERE k.parent_column_id=COLUMNPROPERTY(k.parent_object_id,x.ColumnName,'ColumnId')
  OR PATINDEX(N'%[^a-zA-Z0-9_]'+x.ColumnName+N'[^a-zA-Z0-9_]%',N' '+k.definition+N' ' COLLATE Latin1_General_100_CI_AS)>0
 ORDER BY x.TableName,x.ColumnName,k.name;
-SELECT x.TableName,x.ColumnName,i.name AS IndexName,i.type_desc,i.is_unique,i.is_unique_constraint,i.filter_definition
+SELECT DISTINCT x.TableName,x.ColumnName,i.name AS IndexName,i.type_desc,i.is_unique,i.is_unique_constraint,i.filter_definition
 FROM @columns x JOIN sys.columns c ON c.object_id=OBJECT_ID(N'dbo.'+QUOTENAME(x.TableName)) AND c.name=x.ColumnName
-JOIN sys.index_columns ic ON ic.object_id=c.object_id AND ic.column_id=c.column_id
-JOIN sys.indexes i ON i.object_id=ic.object_id AND i.index_id=ic.index_id
+JOIN sys.indexes i ON i.object_id=c.object_id
+WHERE EXISTS(SELECT 1 FROM sys.index_columns ic WHERE ic.object_id=i.object_id AND ic.index_id=i.index_id AND ic.column_id=c.column_id)
+ OR PATINDEX(N'%[^a-zA-Z0-9_]'+x.ColumnName+N'[^a-zA-Z0-9_]%',N' '+i.filter_definition+N' ' COLLATE Latin1_General_100_CI_AS)>0
 ORDER BY x.TableName,x.ColumnName,i.name;
 SELECT DISTINCT QUOTENAME(OBJECT_SCHEMA_NAME(m.object_id))+N'.'+QUOTENAME(OBJECT_NAME(m.object_id)) AS SqlObject,
  o.type_desc AS ObjectType,x.TableName,x.ColumnName

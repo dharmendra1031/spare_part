@@ -949,12 +949,15 @@ END');
 DROP INDEX UX_BatteryCores_Claim ON dbo.BatteryCores;
 DROP INDEX UX_SalesInvoices_JobCard ON dbo.SalesInvoices;
 DROP INDEX UX_SalesLines_JobEstimate ON dbo.SalesLines;
+-- Preserve one retail line per product per invoice; remove the retired filter column only.
+DROP INDEX UX_SalesLines_RetailProduct ON dbo.SalesLines;
 ALTER TABLE dbo.SalesInvoices DROP CONSTRAINT CK_SalesInvoices_RetailOnly,CK_SalesInvoices_JobNoDoubleStock;
 ALTER TABLE dbo.SalesLines DROP CONSTRAINT CK_SalesLines_RetailOnly,CK_SalesLines_Source,DF_SalesLines_LabourRate;
 ALTER TABLE dbo.BatteryCores DROP CONSTRAINT CK_BatteryCores_RetailOnly,CK_BatteryCores_NoStandaloneClaim,CK_BatteryCores_Source;
 ALTER TABLE dbo.SalesQuotations DROP CONSTRAINT CK_SalesQuotations_RetailOnly;
 ALTER TABLE dbo.SalesInvoices DROP COLUMN JobCardId,VehicleLabel;
 ALTER TABLE dbo.SalesLines DROP COLUMN ServiceId,JobEstimateLineId,LabourRate;
+CREATE UNIQUE INDEX UX_SalesLines_RetailProduct ON dbo.SalesLines(InvoiceId,ProductId) WHERE ProductId IS NOT NULL;
 ALTER TABLE dbo.BatteryCores DROP COLUMN JobCardId,ClaimId;
 ALTER TABLE dbo.SalesQuotations DROP COLUMN VehicleId,VehicleNumber;
 ALTER TABLE dbo.Products DROP COLUMN VehicleCompatibility;
