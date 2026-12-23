@@ -12,7 +12,7 @@ public class HomeController(AppDbContext db,AccessControl access) : Controller
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         if(await access.IsTechnicianAsync())
-            return RedirectToAction("MyJobs","JobCards");
+            return Forbid();
         var branch=HttpContext.Session.GetInt32("BranchId")!.Value;
         var all=branch==BranchContext.AllBranches;
         IReadOnlyList<DashboardBranchChoice> choices=[];
@@ -137,35 +137,7 @@ public class HomeController(AppDbContext db,AccessControl access) : Controller
                 SELECT CONVERT(decimal(28,3),d.OpeningAmount+a.InAmount-a.OutAmount) [Value] FROM dbo.CashDays d
                 CROSS APPLY dbo.CashDayTotals(d.BranchId,d.BusinessDate) a WHERE d.BranchId={branch} AND d.BusinessDate={DateOnly.FromDateTime(localToday)}
                 """).Select(x=>(decimal?)x).SingleOrDefaultAsync(ct);
-        GarageDashboardRow? garage=null;
-        if(await access.CanAsync("JobCards","View"))
-            garage=await db.Database.SqlQuery<GarageDashboardRow>($"""
-                SELECT COUNT_BIG(CASE WHEN Status BETWEEN 1 AND 10 THEN 1 END) OpenJobs,
-                COUNT_BIG(CASE WHEN Status BETWEEN 1 AND 7 THEN 1 END) Pending,
-                COUNT_BIG(CASE WHEN Status=6 THEN 1 END) UnderService,
-                COUNT_BIG(CASE WHEN Status=7 THEN 1 END) Waiting,
-                COUNT_BIG(CASE WHEN Status BETWEEN 8 AND 11 THEN 1 END) Completed,
-                COUNT_BIG(CASE WHEN Status=10 THEN 1 END) Ready,
-                COUNT_BIG(CASE WHEN Status=11 THEN 1 END) Delivered,
-                COUNT_BIG(CASE WHEN Status=12 THEN 1 END) Cancelled
-                FROM dbo.JobCards WHERE BranchId={branch}
-                """).SingleAsync(ct);
-        WorkshopRevenueDashboard? workshopRevenue=null;
-        if(garage!=null && await access.CanAsync("Sales","View"))
-        {
-            var rows=await WorkshopRevenue.Query(db,branch,start,end).ToListAsync(ct);
-            workshopRevenue=new WorkshopRevenueDashboard(rows.Where(x=>x.Id==1).Sum(x=>x.NetAmount),rows.Where(x=>x.Id==2).Sum(x=>x.NetAmount),rows.Where(x=>x.Id==3).Sum(x=>x.NetAmount));
-        }
-        decimal? todayTechnicianHours=null;
-        if(garage!=null && (await access.SettingsAsync())!.TechnicianAssignment)
-        {
-            var seconds=await TechnicianPerformance.Query(db,branch,start,end).SumAsync(r=>(long?)r.WorkSeconds,ct);
-            todayTechnicianHours=(seconds??0)/3600m;
-        }
-        long? dueMaintenance=null;
-        if(garage!=null && (await access.SettingsAsync()) is {Vehicle:true,GeneralService:true})
-            dueMaintenance=await MaintenanceReminders.Query(db,branch).LongCountAsync(x=>x.IsDue,ct);
-        return new DashboardSummary(null,null,stock,purchase,expense,supplierAccounts?.Outstanding,sales,customerOutstanding,supplierAccounts?.Overdue,expectedCash,garage,workshopRevenue,todayTechnicianHours,dueMaintenance);
+        return new DashboardSummary(null,null,stock,purchase,expense,supplierAccounts?.Outstanding,sales,customerOutstanding,supplierAccounts?.Overdue,expectedCash);
     }
 
     public IActionResult Error() => Problem(statusCode: 500);

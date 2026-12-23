@@ -76,38 +76,6 @@
         </div>
     </section>
 }
-@if((await Access.CanAsync("Lookup.VehicleMake", "View")) || (await Access.CanAsync("Lookup.VehicleModel", "View")) || (await Access.CanAsync("Vehicles", "View")) || (await Access.CanAsync("Technicians", "View")) || (await Access.CanAsync("GarageServices", "View")) || (await Access.CanAsync("GarageServices","View")))
-{
-    <section class="dashboard-section">
-        <div class="section-heading"><h2>@UiText.Pick("Garage / Workshop Masters","بيانات الورشة")</h2></div>
-        <div class="master-grid">
-    @if (await Access.CanAsync("Lookup.VehicleMake", "View"))
-    {
-        <a class="master-tile" asp-controller="Lookups" asp-action="Index" asp-route-kind="VehicleMake"><strong>@UiText.Pick("Vehicle Make Master", "ماركات المركبات")</strong><span>@UiText.Pick("Manufacturer master", "بيانات الشركات المصنعة")</span></a>
-    }
-    @if (await Access.CanAsync("Lookup.VehicleModel", "View"))
-    {
-        <a class="master-tile" asp-controller="Lookups" asp-action="Index" asp-route-kind="VehicleModel"><strong>@UiText.Pick("Vehicle Model Master", "طرازات المركبات")</strong><span>@UiText.Pick("Make-wise models", "الطرازات حسب الماركة")</span></a>
-    }
-    @if (await Access.CanAsync("Vehicles", "View"))
-    {
-        <a class="master-tile" asp-controller="Vehicles" asp-action="Index"><strong>@UiText.Pick("Vehicle Master", "بيانات المركبات")</strong><span>@UiText.Pick("Registration, VIN and service details", "التسجيل ورقم الهيكل وبيانات الصيانة")</span></a>
-    }
-    @if (await Access.CanAsync("Technicians", "View"))
-    {
-        <a class="master-tile" asp-controller="Technicians" asp-action="Index"><strong>@UiText.Pick("Technician Master", "بيانات الفنيين")</strong><span>@UiText.Pick("Specialization and commission", "التخصص والعمولة")</span></a>
-    }
-    @if (await Access.CanAsync("GarageServices", "View"))
-    {
-        <a class="master-tile" asp-controller="GarageServices" asp-action="Index"><strong>@UiText.Pick("Service Master", "بيانات خدمات الورشة")</strong><span>@UiText.Pick("Enabled services, prices and warranty", "الخدمات المفعلة والأسعار والضمان")</span></a>
-    }
-    @if(await Access.CanAsync("GarageServices","View"))
-    {
-        <a class="master-tile" asp-controller="ServicePackages" asp-action="Index"><strong>@UiText.Pick("Service Package Master","باقات الخدمة")</strong><span>@UiText.Pick("Reusable service, labour and parts bundles","باقات الخدمات والأجور والقطع")</span></a>
-    }
-        </div>
-    </section>
-}
 @if((await Access.CanAsync("Settings", "Settings")))
 {
     <section class="dashboard-section">

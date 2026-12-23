@@ -16,45 +16,12 @@ public class SettingsController(AppDbContext db, AccessControl access) : Control
     [HttpPost]
     public async Task<IActionResult> Modules(BusinessSettings input, CancellationToken ct)
     {
+        input.RetireWorkshop();
         input.NormalizeFeatureDependencies();
         if (!ModelState.IsValid) return View(input);
         if (input.RowVersion is not { Length: 8 }) return BadRequest();
         await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable,ct);
         var item = await db.BusinessSettings.SingleAsync(x => x.Id == 1, ct);
-        // A fully disabled workshop is suspended without deleting records. When operational,
-        // do not strand a live workflow by turning off an indispensable child feature.
-        if(input.Garage && input.JobCard && input.Customer)
-        {
-            var enabled=input.EnabledServices().Select(x=>(int)x).ToArray();
-            var activeCategories=await db.Database.SqlQuery<int>($"""
-                SELECT DISTINCT s.Module AS Value FROM dbo.JobCards j JOIN dbo.JobEstimateLines l ON l.JobCardId=j.Id
-                JOIN dbo.GarageServices s ON s.Id=l.ServiceId WHERE j.Status BETWEEN 1 AND 10
-                UNION SELECT r.Module FROM dbo.JobRequestedServices r JOIN dbo.JobCards j ON j.Id=r.JobCardId WHERE j.Status BETWEEN 1 AND 10
-                """).ToListAsync(ct);
-            var blocked=activeCategories.Where(x=>!enabled.Contains(x)).Distinct().ToArray();
-            if(blocked.Length>0)
-                ModelState.AddModelError("",UiText.Pick("Open jobs use disabled service categories: ","تستخدم الأعمال المفتوحة فئات خدمة معطلة: ")+
-                    string.Join(", ",blocked.Select(x=>WorkshopReportPage.ModuleLabel((GarageServiceModule)x)))+
-                    UiText.Pick(". Complete/cancel those jobs or keep the categories enabled.",". أكمل أو ألغ الأعمال أو أبق الفئات مفعلة."));
-            if(!input.CustomerApproval && await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM dbo.JobCards WHERE Status=4").AnyAsync(ct))
-                ModelState.AddModelError("",UiText.Pick("Resolve jobs awaiting customer approval before disabling approval.","عالج الأعمال التي تنتظر موافقة العميل قبل إيقاف الموافقة."));
-            if(!input.TechnicianAssignment && await db.Database.SqlQuery<int>($"SELECT JobCardId AS Value FROM dbo.TechnicianWorkSessions WHERE EndedUtc IS NULL").AnyAsync(ct))
-                ModelState.AddModelError("",UiText.Pick("Close open technician work sessions before disabling assignment.","أغلق جلسات العمل المفتوحة قبل إيقاف تعيين الفنيين."));
-            if((!input.SpareParts || !input.Inventory) && await db.Database.SqlQuery<int>($"""
-                SELECT j.Id AS Value FROM dbo.JobCards j JOIN dbo.JobEstimateLines l ON l.JobCardId=j.Id AND l.ProductId IS NOT NULL
-                WHERE j.Status BETWEEN 1 AND 7
-                """).AnyAsync(ct))
-                ModelState.AddModelError("",UiText.Pick("Resolve open jobs containing spare parts before disabling parts or inventory.","عالج الأعمال المفتوحة التي تحتوي على قطع قبل إيقاف القطع أو المخزون."));
-            if(input.Vehicle)
-            {
-                var bookingCategories=await db.Database.SqlQuery<int>($"""
-                    SELECT DISTINCT s.Module AS Value FROM dbo.ServiceBookings b JOIN dbo.GarageServices s ON s.Id=b.ServiceId
-                    WHERE b.CancelledUtc IS NULL AND b.JobCardId IS NULL
-                    """).ToListAsync(ct);
-                if(bookingCategories.Any(x=>!enabled.Contains(x)))
-                    ModelState.AddModelError("",UiText.Pick("Resolve open bookings before disabling their service categories.","عالج الحجوزات المفتوحة قبل إيقاف فئات خدماتها."));
-            }
-        }
         if(!ModelState.IsValid)return View(input);
         db.Entry(item).Property(x => x.RowVersion).OriginalValue = input.RowVersion;
         var changes = new (string Module, bool Old, bool New)[]

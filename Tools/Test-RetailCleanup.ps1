@@ -1,0 +1,45 @@
+# Retail-only application contract. No customer database access.
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot -Parent
+$project=[System.Security.SecurityElement]::Escape((Join-Path $root 'Garage_spare_parts.csproj'))
+$temp=Join-Path ([IO.Path]::GetTempPath()) ('RetailCleanup_'+[Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $temp | Out-Null
+@"
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup><ProjectReference Include="$project" /></ItemGroup></Project>
+"@ | Set-Content (Join-Path $temp 'Contract.csproj')
+@'
+using Garage_spare_parts.Controllers;
+using Garage_spare_parts.Models;
+using Garage_spare_parts.Data;
+var settings = new BusinessSettings { Garage=true,Vehicle=true,JobCard=true,TechnicianAssignment=true,Battery=true,
+    SpareParts=true,Sales=true,Inventory=true,Purchase=true,Customer=true,Warranty=true,CreditSales=true,SplitPayment=true,BarcodeScanning=true };
+settings.RetireWorkshop();
+settings.NormalizeFeatureDependencies();
+if(settings.Garage || settings.Vehicle || settings.JobCard || settings.TechnicianAssignment || settings.Battery || settings.EnabledServices().Length!=0)
+    throw new Exception("Workshop flags can still enable a feature.");
+if(!settings.SpareParts || !settings.Sales || !settings.Inventory || !settings.Purchase || !settings.Warranty || !settings.CreditSales || !settings.SplitPayment || !settings.BarcodeScanning)
+    throw new Exception("Retail settings were lost.");
+foreach(var name in new[]{"Vehicles","Technicians","JobCards","GarageServices","Lookup.VehicleMake","Lookup.VehicleModel"})
+    if(!AccessControl.IsRetiredModule(name))throw new Exception("Retired permission: "+name);
+foreach(var name in new[]{"Sales","Inventory","Purchase","Products","Settings","Reports"})
+    if(AccessControl.IsRetiredModule(name))throw new Exception("Retail permission: "+name);
+var assembly=typeof(SalesController).Assembly;
+foreach(var name in new[]{"JobCards","Vehicles","Technicians","GarageServices","ServicePackages","ServiceReports","Warranty","Commission","JobMargin","DeliveredParts"})
+    if(assembly.GetType("Garage_spare_parts.Controllers."+name+"Controller")!=null)throw new Exception("Retired workshop controller: "+name);
+if(typeof(SalesController).GetMethods().Any(m=>m.Name=="JobInvoice"))throw new Exception("Workshop sale route remains.");
+if(!typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="Retail") ||
+   !typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="RetailRecord"))throw new Exception("Retail exchange route lost.");
+if(!typeof(SalesController).GetMethods().Any(m=>m.Name=="Create") || !typeof(PurchaseController).GetMethods().Any(m=>m.Name=="Direct"))throw new Exception("Retail transaction route missing.");
+Console.WriteLine("PASS retail feature flags, retired controllers, permission restrictions and retail exchange/sale/purchase routes.");
+'@ | Set-Content (Join-Path $temp 'Program.cs')
+try {
+    dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release
+    if($LASTEXITCODE -ne 0){throw 'Retail cleanup contract failed.'}
+    $view=Get-Content -Raw (Join-Path $root 'Views/Settings/Modules.cshtml')
+    if($view -match 'asp-for="(Garage|Vehicle|JobCard|Battery|TechnicianAssignment)"'){throw 'Retired settings remain visible.'}
+    if($view -notmatch 'asp-for="Warranty"' -or $view -notmatch 'asp-for="BarcodeScanning"'){throw 'Retail settings missing.'}
+    $menu=Get-Content -Raw (Join-Path $root 'Views/Shared/_Sidebar.cshtml')
+    if($menu -match 'asp-controller="(JobCards|GarageServices|Vehicles|Technicians|Warranty|Commission)"'){throw 'Retired menu links remain.'}
+    if($menu -notmatch 'asp-controller="BatteryCores" asp-action="Retail"'){throw 'Retail old battery menu missing.'}
+    Write-Host 'PASS retail settings and navigation source contracts.'
+}finally{Remove-Item -LiteralPath $temp -Recurse -Force}

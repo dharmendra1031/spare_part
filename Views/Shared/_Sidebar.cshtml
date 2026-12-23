@@ -17,12 +17,7 @@
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
             @UiText.Pick("Dashboard", "لوحة المعلومات")
         </a>
-        @if(await Access.IsTechnicianAsync())
-        {
-            @if(await Access.CanAsync("JobCards","View") && (await Access.SettingsAsync())!.TechnicianAssignment)
-            {<a class="nav-link" asp-controller="JobCards" asp-action="MyJobs">@UiText.Pick("My Assigned Jobs","أعمالي المكلف بها")</a>}
-        }
-        else
+        @if(!await Access.IsTechnicianAsync())
         {
         <p class="nav-label" data-nav-group="administration">@UiText.Pick("ADMINISTRATION", "الإدارة")</p>
         @if (await Access.IsAdminAsync())
@@ -43,54 +38,7 @@
         @if (await Access.IsAdminAsync() && (await Access.SettingsAsync())?.Notifications==true){<a class="nav-link" asp-controller="Notifications" asp-action="Index">@UiText.Pick("WhatsApp / SMS / Email Notifications","إشعارات واتساب والرسائل والبريد")</a>}
         @if (await Access.CanSeeMastersAsync())
         {
-            <a class="nav-link" data-nav-standalone data-search-keywords="@UiText.Pick("Master Setup branch customer supplier payment tax discount expense unit category brand subcategory product price checker bulk Excel vehicle technician service package","إعداد البيانات الأساسية الفروع العملاء الموردين الدفع الضريبة الخصم المصروفات الوحدات الفئات العلامات الأصناف الأسعار إكسل المركبات الفنيين الخدمات الباقات")" asp-controller="Masters" asp-action="Index">@UiText.Pick("Common Master Setup", "البيانات الأساسية")</a>
-        }
-        @if (await Access.CanAsync("JobCards", "View") || await Access.CanAsync("GarageServices","View") || await Access.CanAsync("Vehicles","View") && (await Access.SettingsAsync())!.Garage)
-        {
-            <p class="nav-label" data-nav-group="garage">@UiText.Pick("Garage / Workshop", "الورشة")</p>
-            @if(await Access.CanAsync("Vehicles","View")){<a class="nav-link" asp-controller="Vehicles" asp-action="Index">@UiText.Pick("Vehicle Master","بيانات المركبات")</a>}
-            @if(await Access.CanAsync("GarageServices","View"))
-            {
-                <a class="nav-link" asp-controller="GarageServices" asp-action="Index">@UiText.Pick("Service Master","بيانات خدمات الورشة")</a>
-                <a class="nav-link" asp-controller="ServicePackages" asp-action="Index">@UiText.Pick("Service Package Master","باقات الخدمة")</a>
-                @foreach(var module in (await Access.SettingsAsync())!.EnabledServices())
-                {
-                    <a class="nav-link" asp-controller="GarageServices" asp-action="Index" asp-route-serviceModule="@((int)module)">@WorkshopReportPage.ModuleLabel(module)</a>
-                }
-            }
-            @if(await Access.CanAsync("Technicians","View")){<a class="nav-link" asp-controller="Technicians" asp-action="Index">@UiText.Pick("Technician Master","بيانات الفنيين")</a>}
-            @if(await Access.CanAsync("JobCards","View"))
-            {
-            <a class="nav-link" asp-controller="JobCards" asp-action="Index">@UiText.Pick("Job Card", "بطاقات العمل")</a>
-            @if((await Access.SettingsAsync()) is {Vehicle:true} bookingSettings && (bookingSettings.GeneralService || bookingSettings.WashDetailing)){<a class="nav-link" asp-controller="JobCards" asp-action="Bookings">@UiText.Pick("Service Bookings","حجوزات الخدمة")</a>}
-            @if((await Access.SettingsAsync())!.Battery){<a class="nav-link" asp-controller="BatteryCores" asp-action="Index">@UiText.Pick("Old Battery Return / Core Tracking","مرتجعات بطاريات الورشة القديمة")</a>}
-            @if((await Access.SettingsAsync()) is {Vehicle:true,GeneralService:true}){<a class="nav-link" asp-controller="JobCards" asp-action="Maintenance">@UiText.Pick("Periodic maintenance","الصيانة الدورية")</a>}
-            @if((await Access.SettingsAsync())!.TechnicianAssignment && await Access.CanAsync("Sales","View") && await Access.CanAsync("Expenses","View") && await Access.CanAsync("Reports","View")){<a class="nav-link" asp-controller="Commission" asp-action="Index">@UiText.Pick("Technician commission","عمولة الفني")</a>}
-            @if((await Access.SettingsAsync())!.Warranty && await Access.CanAsync("Sales","View")){<a class="nav-link" asp-controller="Warranty" asp-action="Index">@UiText.Pick("Workshop Warranty Claims","مطالبات ضمان الورشة")</a>}
-            @if(await Access.CanAsync("Reports","View"))
-            {
-                <a class="nav-link" asp-controller="JobCards" asp-action="WorkshopReport">@UiText.Pick("Job Card Report","تقارير بطاقات العمل")</a>
-                <a class="nav-link" asp-controller="JobCards" asp-action="WorkshopReport" asp-route-group="open">@UiText.Pick("Open Job Report","تقرير الأعمال المفتوحة")</a>
-                <a class="nav-link" asp-controller="JobCards" asp-action="WorkshopReport" asp-route-group="completed">@UiText.Pick("Completed Job Report","تقرير الأعمال المكتملة")</a>
-                <a class="nav-link" asp-controller="JobCards" asp-action="WorkshopReport" asp-route-group="pending">@UiText.Pick("Pending Job Report","تقرير الأعمال المعلقة")</a>
-                @if((await Access.SettingsAsync())!.TechnicianAssignment){
-                    <a class="nav-link" asp-controller="JobCards" asp-action="TechnicianPerformance">@UiText.Pick("Technician Performance","تقرير أداء الفنيين")</a>
-                    <a class="nav-link" asp-controller="JobCards" asp-action="TechnicianWorkload">@UiText.Pick("Technician Workload Report","تقرير عبء عمل الفنيين")</a>
-                    @if(await Access.CanAsync("Expenses","View")){<a class="nav-link" asp-controller="CostReports" asp-action="TechnicianCost">@UiText.Pick("Technician Labour Cost Report","تقرير تكلفة عمل الفنيين")</a>}
-                }
-                @if(await Access.CanAsync("Sales","View") && await Access.CanAsync("Expenses","View") && (!(await Access.SettingsAsync())!.SpareParts || await Access.CanAsync("Inventory","View"))){<a class="nav-link" asp-controller="JobMargin" asp-action="Index">@UiText.Pick("Garage Profit","ربح الورشة — الإيراد والتكلفة والعمولة")</a>}
-                @if((await Access.SettingsAsync()) is { } garageSettings && garageSettings.EnabledServices().Any()){
-                    @foreach(var module in garageSettings.EnabledServices())
-                    {
-                        <a class="nav-link" asp-controller="ServiceReports" asp-action="Index" asp-route-module="@((int)module)">@WorkshopReportPage.ModuleLabel(module) — @UiText.Pick("Report","تقرير")</a>
-                    }
-                    @if(await Access.CanAsync("Sales","View")){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="garage-category-revenue">@ReportText.Title("garage-category-revenue")</a>}
-                }
-                @if((await Access.SettingsAsync())!.MobileGarage && await Access.CanAsync("Sales","View")){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="mobile-revenue">@ReportText.Title("mobile-revenue")</a>}
-                @if(await Access.CanAsync("Sales","View")){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="garage-revenue">@UiText.Pick("Service & Labour Sales","مبيعات الخدمات والعمل")</a>}
-                @if((await Access.SettingsAsync())!.MobileGarage){<a class="nav-link" asp-controller="JobCards" asp-action="DispatchReport">@UiText.Pick("Mobile dispatch report","تقرير الورشة المتنقلة")</a>}
-                @if((await Access.SettingsAsync()) is {Vehicle:true,ServiceHistory:true}){<a class="nav-link" asp-controller="JobCards" asp-action="WorkshopReport" asp-route-history="true">@UiText.Pick("Vehicle Service History","سجل صيانة المركبة")</a>}
-            }
+            <a class="nav-link" data-nav-standalone data-search-keywords="@UiText.Pick("Master Setup branch customer supplier payment tax discount expense unit category brand subcategory product price checker bulk Excel","إعداد البيانات الأساسية الفروع العملاء الموردين الدفع الضريبة الخصم المصروفات الوحدات الفئات العلامات الأصناف الأسعار إكسل")" asp-controller="Masters" asp-action="Index">@UiText.Pick("Common Master Setup", "البيانات الأساسية")</a>
         }
             }
         @if (await Access.CanAsync("Sales","View") || await Access.CanAsync("SalesQuotations","View"))
@@ -107,7 +55,7 @@
                 <a class="nav-link" asp-controller="Sales" asp-action="Index" asp-route-workflow="refund">@UiText.Pick("Refund","رد مبلغ")</a>
             }
             @if(await Access.CanAsync("SalesQuotations","View")){<a class="nav-link" asp-controller="SalesQuotations" asp-action="Index">@UiText.Pick("Spare Parts Quotation Management","عروض أسعار قطع الغيار")</a>}
-            @if(await Access.CanAsync("Sales","View")){@if((await Access.SettingsAsync())!.SpareParts){<a class="nav-link" asp-controller="Delivery" asp-action="Index">@UiText.Pick("Spare parts delivery","تسليم قطع الغيار")</a><a class="nav-link" asp-controller="BatteryCores" asp-action="Retail">@UiText.Pick("Retail Old Battery Returns","مرتجعات البطاريات القديمة للبيع")</a>@if((await Access.SettingsAsync())!.Warranty){<a class="nav-link" asp-controller="PartWarranty" asp-action="Index">@UiText.Pick("Spare Parts Warranty Claims","مطالبات ضمان قطع الغيار")</a>}}@if(await Access.CanAsync("JobCards","View")){<a class="nav-link" asp-controller="Delivery" asp-action="Index" asp-route-workshop="true">@UiText.Pick("Vehicle delivery","تسليم المركبة")</a>}}
+            @if(await Access.CanAsync("Sales","View")){@if((await Access.SettingsAsync())!.SpareParts){<a class="nav-link" asp-controller="Delivery" asp-action="Index">@UiText.Pick("Spare parts delivery","تسليم قطع الغيار")</a><a class="nav-link" asp-controller="BatteryCores" asp-action="Retail">@UiText.Pick("Retail Old Battery Returns","مرتجعات البطاريات القديمة للبيع")</a>@if((await Access.SettingsAsync())!.Warranty){<a class="nav-link" asp-controller="PartWarranty" asp-action="Index">@UiText.Pick("Spare Parts Warranty Claims","مطالبات ضمان قطع الغيار")</a>}}}
         }
         @if(await Access.CanAsync("CustomerAccounts","View") || await Access.CanAsync("Customers","View"))
         {
@@ -208,7 +156,7 @@
                 @if((await Access.SettingsAsync())!.SpareParts){<a class="nav-link" asp-controller="Reports" asp-action="ProductMovement" asp-route-mode="slow">@UiText.Pick("Slow Moving Products","الأصناف بطيئة الحركة")</a>}
                 <a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="daily-sales">@ReportText.Title("daily-sales")</a>
                 @if((await Access.SettingsAsync())!.Vat){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="sales-vat">@ReportText.Title("sales-vat")</a>}
-                @if(await Access.CanAsync("Expenses","View") && (await Access.SettingsAsync()) is { } profitSettings && ((profitSettings.SpareParts && await Access.CanAsync("Inventory","View")) || (profitSettings.Garage && !profitSettings.SpareParts && await Access.CanAsync("JobCards","View")))){<a class="nav-link" asp-controller="BusinessProfit" asp-action="Index">@UiText.Pick("Business Operating Profit Report","تقرير الربح التشغيلي")</a>}
+                @if(await Access.CanAsync("Expenses","View") && (await Access.SettingsAsync()) is { } profitSettings && (profitSettings.SpareParts && await Access.CanAsync("Inventory","View"))){<a class="nav-link" asp-controller="BusinessProfit" asp-action="Index">@UiText.Pick("Business Operating Profit Report","تقرير الربح التشغيلي")</a>}
             @if(await Access.CanAsync("Reports","Consolidated") && await Access.CanAsync("Sales","View")){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="branch-sales">@ReportText.Title("branch-sales")</a>}
                 <a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="collection">@ReportText.Title("collection")</a>
             @if(await Access.CanAsync("Reports","Consolidated") && await Access.CanAsync("Sales","View")){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="branch-collection">@ReportText.Title("branch-collection")</a>}

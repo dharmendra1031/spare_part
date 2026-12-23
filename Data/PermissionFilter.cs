@@ -58,19 +58,13 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
         var id = input switch
         {
             Branch x => x.Id, Customer x => x.Id, Supplier x => x.Id, LookupItem x => x.Id,
-            Product x => x.Id, Vehicle x => x.Id, Technician x => x.Id, GarageService x => x.Id,
+            Product x => x.Id,
             _ => args.TryGetValue("id", out var value) && value is int number ? number : 0
         };
 
         if(await access.IsTechnicianAsync())
         {
-            // Dedicated assigned-work routes only. In particular, never allow generic job, report or reference endpoints.
-            var ownWork=controller=="JobCards" && (await access.SettingsAsync())?.TechnicianAssignment==true &&
-                await access.CanAsync("JobCards","View");
-            var permitted=(controller=="Home" && action=="Index") || (controller=="Account" && action=="ChangePassword") ||
-                ownWork && (action is "Index" or "MyJobs" or "MyWork" ||
-                    await access.CanAsync("JobCards","Edit") &&
-                    (action is "TechnicianWork" or "RecordServiceCheck" || action=="RecordDiagnostic" && (await access.SettingsAsync())?.ComputerDiagnosis==true || action=="Workflow" && input is JobWorkflowInput work && TechnicianJobRow.AllowsAction(work.Action)));
+            var permitted=controller=="Account" && action=="ChangePassword";
             if(!permitted){context.Result=new ForbidResult();return;}
             await next();
             return;
@@ -111,64 +105,9 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
             allowed = (await access.SettingsAsync()) is {SpareParts:true,Warranty:true} &&
                 (action is ("Index" or "Details" or "Claim") && await access.CanAsync("Sales","View") || action=="Terms" && await access.IsAdminAsync() && await access.CanAsync("Products","Edit"));
         else if (controller == "BatteryCores")
-            allowed = (action is ("Index" or "Record") && (await access.SettingsAsync())?.Battery==true && await access.CanAsync("JobCards","View")) ||
-                (action is ("Retail" or "RetailRecord") && (await access.SettingsAsync()) is {SpareParts:true,Sales:true} && await access.CanAsync("Sales","View"));
-        else if (controller == "Commission")
-            allowed = action is ("Index" or "Details" or "Record") && (await access.SettingsAsync())?.TechnicianAssignment==true &&
-                await access.CanAsync("JobCards","View") && await access.CanAsync("Sales","View") && await access.CanAsync("Expenses","View") && await access.CanAsync("Reports","View");
-        else if (controller == "DeliveredParts")
-            allowed = action is ("Index" or "Record") && await access.CanAsync("JobCards","View") && await access.CanAsync("Sales","View") && await access.CanAsync("Inventory","View");
+            allowed = action is ("Retail" or "RetailRecord") && (await access.SettingsAsync()) is {SpareParts:true,Sales:true} && await access.CanAsync("Sales","View");
         else if (controller == "BusinessProfit")
             allowed = action=="Index" && await access.CanAsync("Sales","View") && await access.CanAsync("Expenses","View") && await access.CanAsync("Reports","View");
-        else if (controller == "ServiceReports")
-            allowed = action=="Index" && await access.CanAsync("JobCards","View") && await access.CanAsync("Reports","View");
-        else if (controller == "JobMargin")
-            allowed = action=="Index" && await access.CanAsync("JobCards","View") && await access.CanAsync("Sales","View") && await access.CanAsync("Expenses","View") && await access.CanAsync("Reports","View");
-        else if (controller == "Warranty")
-            allowed = await access.CanAsync("JobCards","View") && await access.CanAsync("Sales","View") && (await access.SettingsAsync())!.Warranty &&
-                (action is "Index" or "Details" or "Claim" || action=="FreeDelivery" && await access.CanAsync("JobCards","Approve") && await access.CanAsync("Sales","Post") ||
-                 action is ("Print" or "FreePrint") && await access.CanAsync("Reports","Print"));
-        else if(controller=="Technicians" && action is ("AccountLink" or "CostRate"))
-            allowed=await access.IsAdminAsync() && await access.CanAsync("Technicians","Edit");
-        else if (controller == "ServicePackages")
-            allowed = action switch
-            {
-                "Index" => await access.CanAsync("GarageServices","View"),
-                "Edit" when input is ServicePackageInput package => await access.CanAsync("GarageServices",package.Id==0?"Add":"Edit"),
-                "Edit" => id==0?await access.CanAsync("GarageServices","Add"):await access.CanAsync("GarageServices","View"),
-                "Line" => await access.CanAsync("GarageServices","Edit"),
-                _ => false
-            };
-        else if (controller == "JobCards")
-            allowed = action switch
-            {
-                "Index" or "Details" => await access.CanAsync("JobCards", "View"),
-                "PostParts" => await access.CanAsync("JobCards","View") && await access.CanAsync("Inventory","View") && await access.CanAsync("Inventory","Post"),
-                "AddPackage" or "RecordServiceCheck" => await access.CanAsync("JobCards","Edit"),
-                "TechnicianWork" => await access.CanAsync("JobCards","View") && await access.CanAsync("JobCards","Approve") && (await access.SettingsAsync())!.TechnicianAssignment,
-                "WorkshopReport" => await access.CanAsync("JobCards","View") && await access.CanAsync("Reports","View"),
-                "TechnicianPerformance" or "TechnicianWorkload" => await access.CanAsync("JobCards","View") && await access.CanAsync("Reports","View") && (await access.SettingsAsync())!.TechnicianAssignment,
-                "DispatchReport" => await access.CanAsync("JobCards","View") && await access.CanAsync("Reports","View") && (await access.SettingsAsync())!.MobileGarage,
-                "MobileDispatch" => await access.CanAsync("JobCards","View") && await access.CanAsync("JobCards","Edit") && (await access.SettingsAsync())!.MobileGarage,
-                "RecordDiagnostic" => await access.CanAsync("JobCards","View") && await access.CanAsync("JobCards","Edit") && (await access.SettingsAsync())!.ComputerDiagnosis,
-                "PrintServiceRecord" => await access.CanAsync("JobCards","View") && await access.CanAsync("Reports","Print"),
-                "PrintJobCard" or "PrintQuality" => await access.CanAsync("JobCards","View") && await access.CanAsync("Reports","Print"),
-                "Quality" => await access.CanAsync("JobCards","View") && await access.CanAsync("JobCards","Approve"),
-                "PrintInspection" => await access.CanAsync("JobCards","View") && await access.CanAsync("Reports","Print") && (await access.SettingsAsync()) is {Vehicle:true,VehicleInspection:true},
-                "PrintEstimate" => await access.CanAsync("JobCards","View") && await access.CanAsync("Reports","Print") && (await access.SettingsAsync())!.EstimateQuotation,
-                "Create" => await access.CanAsync("JobCards", "Add"),
-                "Bookings" => await access.CanAsync("JobCards","View") && (await access.SettingsAsync()) is {Vehicle:true},
-                "Maintenance" => await access.CanAsync("JobCards","View") && (await access.SettingsAsync()) is {Vehicle:true,GeneralService:true},
-                "RecordMaintenance" => await access.CanAsync("JobCards","View") && (await access.SettingsAsync()) is {Vehicle:true,GeneralService:true} &&
-                    await access.CanAsync("JobCards",input is MaintenancePlanInput plan && plan.Action==1?"Edit":"Approve"),
-                "BookingEdit" => (await access.SettingsAsync()) is {Vehicle:true} && await access.CanAsync("JobCards","View") && await access.CanAsync("JobCards",input is ServiceBookingInput b?b.Id==0?"Add":"Edit":id==0?"Add":"Edit"),
-                "CancelBooking" => (await access.SettingsAsync()) is {Vehicle:true} && await access.CanAsync("JobCards","View") && await access.CanAsync("JobCards","Approve"),
-                "Inspect" => await access.CanAsync("JobCards", "Edit") && (await access.SettingsAsync()) is {Vehicle:true,VehicleInspection:true},
-                "UploadPhoto" => await access.CanAsync("JobCards", "Edit") && (await access.SettingsAsync())!.PhotoUpload,
-                "Photo" => await access.CanAsync("JobCards", "View") && (await access.SettingsAsync())!.PhotoUpload,
-                "Workflow" => await access.CanAsync("JobCards", args.TryGetValue("input", out var jobInput) && jobInput is JobWorkflowInput j && j.Action is 4 or 5 or 12 ? "Approve" : "Edit"),
-                _ => false
-            };
         else if (controller == "SalesQuotations")
             allowed = action switch
             {
@@ -200,11 +139,10 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
                 "PartialReturn" or "PreviewReturn" or "ReturnSelected" => await access.CanAsync("Sales","View") && await access.CanAsync("Sales","Post") && await access.CanAsync("Sales","Reverse"),
                 "CorrectInvoice" => (await access.SettingsAsync())!.SpareParts && await access.CanAsync("Sales","View") && await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post") && await access.CanAsync("Sales","Approve") && await access.CanAsync("Sales","Reverse"),
                 "Create" or "Item" or "Catalog" or "CounterSetup" => (await access.SettingsAsync())!.SpareParts && await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post"),
-                "JobInvoice" => await access.CanAsync("JobCards","View") && await access.CanAsync("Sales","View") && await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post"),
                 _ => false
             };
         else if (controller == "CostReports")
-            allowed = action switch { "Valuation"=>await access.CanAsync("Inventory","View") && await access.CanAsync("Reports","View"), "Profit"=>await access.CanAsync("Inventory","View") && await access.CanAsync("Sales","View") && await access.CanAsync("Reports","View"), "Baseline"=>await access.CanAsync("Inventory","Approve") && await access.CanAsync("Reports","View"), "TechnicianCost"=>await access.CanAsync("JobCards","View") && await access.CanAsync("Expenses","View") && await access.CanAsync("Reports","View") && (await access.SettingsAsync())!.TechnicianAssignment, _=>false };
+            allowed = action switch { "Valuation"=>await access.CanAsync("Inventory","View") && await access.CanAsync("Reports","View"), "Profit"=>await access.CanAsync("Inventory","View") && await access.CanAsync("Sales","View") && await access.CanAsync("Reports","View"), "Baseline"=>await access.CanAsync("Inventory","Approve") && await access.CanAsync("Reports","View"), _=>false };
         else if (controller == "Inventory")
             allowed = action switch
             {
@@ -281,23 +219,21 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
                 "Supplier" => "Suppliers",
                 "PurchaseProduct" or "PurchaseSupplier" or "PurchaseTax" => "Purchase",
                 "SalesProduct" or "SalesCustomer" => "Sales",
-                "QuoteProduct" or "QuoteCustomer" or "QuoteTax" or "QuoteVehicle" => "SalesQuotations",
+                "QuoteProduct" or "QuoteCustomer" or "QuoteTax" => "SalesQuotations",
                 "AccountCustomer" => "CustomerAccounts",
                 "AccountSupplier" or "SupplierPaymentType" => "SupplierAccounts",
                 "ExpenseCategory" or "ExpensePaymentType" => "Expenses",
                 "StockProduct" or "StockBranch" or "StockReportBranch" or "StockLedgerProduct" => "Inventory",
                 "Customer" => "Customers",
-                "JobCustomer" or "JobVehicle" or "JobService" or "JobPart" or "JobTax" or "JobTechnician" or "JobPackage" or "BookingService" => "JobCards",
-                "PackageService" or "PackagePart" => "GarageServices",
                 _ => Enum.TryParse<LookupKind>(source, out var kind) && Enum.IsDefined(kind)
                     ? PermissionCatalog.Lookup(kind) : ""
             };
-            allowed = source=="TechnicianAccount" ? await access.IsAdminAsync() && await access.CanAsync("Technicians","Edit") : await access.CanAsync(module, "View");
+            allowed = await access.CanAsync(module, "View");
         }
         else if (controller == "Customers" && action == "QuickCreate")
             allowed = await access.CanAsync("Customers","Add") && await access.CanAsync("Sales","View") &&
                 await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post");
-        else if (controller is "Branches" or "Customers" or "Suppliers" or "Products" or "Vehicles" or "Technicians" or "GarageServices" or "Lookups")
+        else if (controller is "Branches" or "Customers" or "Suppliers" or "Products" or "Lookups")
         {
             var module = controller;
             if (controller == "Lookups")

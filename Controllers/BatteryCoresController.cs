@@ -9,62 +9,6 @@ namespace Garage_spare_parts.Controllers;
 public sealed class BatteryCoresController(AppDbContext db,AccessControl access):Controller
 {
     private int BranchId=>HttpContext.Session.GetInt32("BranchId")!.Value;
-    [HttpGet]
-    public async Task<IActionResult> Index(string? q,int state=1,int page=1,int? claimId=null,string? jobNumber=null,CancellationToken ct=default,bool pdf=false)
-    {
-        q=q?.Trim()??"";
-        if(!ModelState.IsValid||q.Length>150||state<0||state>4||claimId is <=0||jobNumber?.Length>32)return BadRequest();
-        var warranty=await access.CanAsync("Sales","View");
-        var query=db.Database.SqlQuery<BatteryCoreRow>($"""
-            SELECT c.Id,c.JobCardId,j.Number JobNumber,c.ClaimId,c.[Identity],c.Quantity,c.Location,c.Status,c.ReceivedUtc,c.DispositionNote,c.DisposedUtc,c.RowVersion
-            FROM dbo.BatteryCores c LEFT JOIN dbo.JobCards j ON j.Id=c.JobCardId
-            WHERE c.BranchId={BranchId} AND c.RetailLineId IS NULL AND (c.ClaimId IS NULL OR {warranty}=1)
-            """);
-        var held=await query.Where(x=>x.Status==1).SumAsync(x=>(long)x.Quantity,ct);
-        if(state>0)query=query.Where(x=>x.Status==state);
-        if(q.Length>0)query=query.Where(x=>x.Identity.StartsWith(q)||x.JobNumber!=null&&x.JobNumber.StartsWith(q));
-        if(pdf)
-        {
-            if(!await access.CanAsync("Reports","View") || !await access.CanAsync("Reports","Print"))return Forbid();
-            var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
-            var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
-            var export=await query.OrderByDescending(x=>x.Id).Take(1001).ToListAsync(ct);
-            if(export.Count>1000)return BadRequest(UiText.Pick("Narrow the filters to 1,000 rows before printing.","ضيق المرشحات إلى ١٠٠٠ صف قبل الطباعة."));
-            var bytes=SupplierStatementPdf.RenderTable(UiText.Pick("Old battery / core custody","حيازة البطاريات القديمة"),UiText.Get("Search")+": "+(q.Length==0?UiText.Get("All"):q)+" | "+(state==0?UiText.Get("All"):BatteryCoreRow.Label(state)),
-                UiText.Pick("Filtered quantity","الكمية حسب المرشح")+": "+export.Sum(x=>(long)x.Quantity),
-                UiText.Pick("Physical custody only; not sellable stock or valuation","حيازة فعلية فقط؛ ليست مخزوناً قابلاً للبيع أو تقييماً"),
-                [UiText.Pick("Source / identity","المصدر والهوية"),UiText.Pick("Location / receipt","الموقع والاستلام"),UiText.Pick("Status / disposition","الحالة والتصرف"),"—","—","—"],
-                export.Select(x=>new object[]{(x.JobNumber??("Claim #"+x.ClaimId))+" | "+x.Identity+" | "+x.Quantity,x.Location+" | "+MobileDispatchRow.LocalTime(x.ReceivedUtc),BatteryCoreRow.Label(x.Status)+" | "+MobileDispatchRow.LocalTime(x.DisposedUtc)+" | "+x.DispositionNote,0m,DBNull.Value,DBNull.Value}),company,branch,User.Identity?.Name??"",textOnly:true);
-            Response.Headers.CacheControl="no-store";
-            return File(bytes,"application/pdf");
-        }
-        page=Math.Clamp(page,1,100000);
-        var listQuery=query.OrderByDescending(x=>x.Id);
-        page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
-        var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        return View(new BatteryCorePage(q,state,page,rows.Count>10,rows.Take(10).ToList(),held,warranty?claimId:null,jobNumber));
-    }
-    [HttpPost,ValidateAntiForgeryToken]
-    public async Task<IActionResult> Record(BatteryCoreInput input,CancellationToken ct)
-    {
-        if(!ModelState.IsValid||!input.Confirmed||string.IsNullOrWhiteSpace(input.Note)||
-            input.Action==1&&(input.Token==Guid.Empty||string.IsNullOrWhiteSpace(input.Location)||
-            (input.ClaimId.HasValue==!string.IsNullOrWhiteSpace(input.JobNumber)))||
-            input.Action!=1&&(input.Id is null or <=0||input.Version is not {Length:8}))return BadRequest();
-        if(!await access.CanAsync("JobCards",input.Action==1?"Edit":"Approve"))return Forbid();
-        try
-        {
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
-                EXEC dbo.RecordBatteryCore @BranchId={BranchId},@UserId={access.UserId!.Value},@Action={input.Action},@Note={input.Note},
-                @Id={input.Id},@Version={input.Version},@JobNumber={input.JobNumber},@ClaimId={input.ClaimId},@Identity={input.Identity},
-                @Quantity={input.Quantity},@Location={input.Location},@Token={input.Token}
-                """,ct);
-        }
-        catch(SqlException e) when(e.Number is >=52200 and <=52204 or 2601 or 2627 or 1205 or 1222)
-        {TempData["CoreError"]=UiText.Pick("Core not changed. Check source, identity, permissions and custody status.","لم يتغير سجل البطارية. تحقق من المصدر والهوية والصلاحيات والحيازة.");}
-        return RedirectToAction(nameof(Index),new{state=0});
-    }
-
     private async Task<bool> RetailAllowed()=> (await access.SettingsAsync()) is {SpareParts:true,Sales:true} && await access.CanAsync("Sales","View");
     [HttpGet]
     public async Task<IActionResult> Retail(int? invoiceId=null,string? q=null,int state=0,int page=1,bool pdf=false,CancellationToken ct=default)

@@ -17,18 +17,14 @@ public sealed class Branding(AppDbContext db, IConfiguration config)
         var company = await db.Companies.AsNoTracking().Where(x => x.Id == 1)
             .Select(x => new { x.Name, x.ArabicName, HasLogo = x.LogoPath != null || x.LogoPng != null }).SingleOrDefaultAsync(ct);
         var settings = await db.BusinessSettings.AsNoTracking().Where(x => x.Id == 1)
-            .Select(x => new { x.Garage, x.SpareParts }).SingleOrDefaultAsync(ct);
+            .Select(x => new { x.SpareParts }).SingleOrDefaultAsync(ct);
         var name = config[arabic ? "Branding:ProductNameAr" : "Branding:ProductName"];
         if (string.IsNullOrWhiteSpace(name)) name = UiText.Get("Automotive ERP");
         var companyName = arabic && !string.IsNullOrWhiteSpace(company?.ArabicName)
             ? company.ArabicName : company?.Name;
-        var mode = (settings?.Garage == true, settings?.SpareParts == true) switch
-        {
-            (true, true) => ("Combined operations", "Workshop and auto spare parts management."),
-            (true, false) => ("Workshop operations", "Vehicle and workshop service management."),
-            (false, true) => ("Spare parts operations", "Auto spare parts and counter business management."),
-            _ => ("Business setup", "Configure your business workspace.")
-        };
+        var mode = settings?.SpareParts == true
+            ? ("Spare parts operations", "Auto spare parts and counter business management.")
+            : ("Business setup", "Configure your business workspace.");
         return new(name, string.IsNullOrWhiteSpace(companyName) ? name : companyName,
             company?.HasLogo == true, UiText.Get(mode.Item1), UiText.Get(mode.Item2));
     }

@@ -53,21 +53,14 @@ internal static class DevelopmentSetup
             throw new InvalidOperationException("The existing development branch is inactive.");
         if (!await db.UserBranches.AnyAsync(x => x.UserId == user.Id))
             db.UserBranches.Add(new UserBranch { BranchId = branch.Id, UserId = user.Id });
-        // SRS defaults are neutral. An explicit local fixture mode may enable modules.
+        // Local fixture setup supports retail only; legacy Combined maps to spare parts.
         if (!await db.BusinessSettings.AnyAsync())
         {
             var mode = configuration["DatabaseSetup:InitialBusinessMode"] ?? "Unconfigured";
             if (mode is not ("Unconfigured" or "GarageOnly" or "SparePartsOnly" or "Combined"))
                 throw new InvalidOperationException("Invalid InitialBusinessMode.");
-            var garage = mode is "GarageOnly" or "Combined";
             var parts = mode is "SparePartsOnly" or "Combined";
-            db.BusinessSettings.Add(new BusinessSettings
-            {
-                Garage = garage, SpareParts = parts, Vehicle = garage,
-                GeneralService = garage, Mechanical = garage, Electrical = garage,
-                ComputerDiagnosis = garage, AirConditioning = garage, TyreWheel = garage,
-                Battery = garage, BodyPaint = garage, WashDetailing = garage, MobileGarage = garage
-            });
+            db.BusinessSettings.Add(new BusinessSettings { SpareParts=parts });
         }
 
         if (!await db.GeneralPreferences.AnyAsync(x => x.BranchId == branch.Id))

@@ -44,6 +44,15 @@ public class BusinessSettings
     public bool CompletionTimeEnabled {get;set;}
     [Timestamp] public byte[]? RowVersion { get; set; }
 
+    // This project is the retail spare-parts edition. Legacy SQL columns remain
+    // for migration compatibility but cannot enable retired workshop features.
+    public void RetireWorkshop()
+    {
+        Garage=Vehicle=JobCard=VehicleInspection=EstimateQuotation=CustomerApproval=TechnicianAssignment=ServiceHistory=PhotoUpload=AutoDeductParts=false;
+        ComplaintRequired=CompletionTimeEnabled=false;
+        GeneralService=Mechanical=Electrical=ComputerDiagnosis=AirConditioning=TyreWheel=Battery=BodyPaint=WashDetailing=MobileGarage=false;
+    }
+
     // Normalize only dependent feature preferences. Major modules retain their independent switches.
     public void NormalizeFeatureDependencies()
     {

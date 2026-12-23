@@ -47,6 +47,8 @@ CREATE TABLE dbo.JobCards(BranchId int,Number nvarchar(32));
 CREATE TABLE dbo.SupplierPayments(BranchId int,Number nvarchar(32));
 CREATE TABLE dbo.Expenses(BranchId int,Number nvarchar(32));
 CREATE TABLE dbo.SalesPayments(InvoiceId int,ReceiptNumber nvarchar(32));
+CREATE TABLE dbo.ModuleSettings(Id int PRIMARY KEY,Garage bit,Vehicle bit,JobCard bit,VehicleInspection bit,EstimateQuotation bit,CustomerApproval bit,TechnicianAssignment bit,ServiceHistory bit,PhotoUpload bit,AutoDeductParts bit,ComplaintRequired bit,CompletionTimeEnabled bit,GeneralService bit,Mechanical bit,Electrical bit,ComputerDiagnosis bit,AirConditioning bit,TyreWheel bit,Battery bit,BodyPaint bit,WashDetailing bit,MobileGarage bit,SpareParts bit,Sales bit,Inventory bit,Purchase bit,Warranty bit);
+INSERT dbo.ModuleSettings VALUES(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1);
 INSERT dbo.Branches VALUES(1,N'1',1),(2,N'2',1),(3,N'3',0);
 INSERT dbo.UserBranches VALUES(7,1);
 INSERT dbo.DocumentSeries(BranchId,Kind,Prefix,NextNumber,Digits) VALUES(1,0,N'STK',15,6),(2,0,N'STK',1,6);
@@ -117,6 +119,10 @@ END
  Equal("SELECT COUNT(*) FROM dbo.StockVouchers WHERE Number IN(N'OPN-1-000001',N'REC-1-000001',N'ADJ-IN-1-000001',N'ADJ-OUT-1-000001',N'DMG-1-000006',N'OUT-1-000016',N'TRF-1-000002',N'REV-1-000001')","8");
  Equal("SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId=2 AND Kind=17","1");
  Equal("SELECT Number FROM dbo.StockVouchers WHERE Id=1","STK000014");
+ var retire=new RetireWorkshopSettings();
+ Execute(retire.UpOperations.OfType<SqlOperation>().Single().Sql);
+ Equal("SELECT COUNT(*) FROM dbo.ModuleSettings WHERE Id=1 AND Garage=0 AND Vehicle=0 AND JobCard=0 AND VehicleInspection=0 AND EstimateQuotation=0 AND CustomerApproval=0 AND TechnicianAssignment=0 AND ServiceHistory=0 AND PhotoUpload=0 AND AutoDeductParts=0 AND ComplaintRequired=0 AND CompletionTimeEnabled=0 AND GeneralService=0 AND Mechanical=0 AND Electrical=0 AND ComputerDiagnosis=0 AND AirConditioning=0 AND TyreWheel=0 AND Battery=0 AND BodyPaint=0 AND WashDetailing=0 AND MobileGarage=0 AND SpareParts=1 AND Sales=1 AND Inventory=1 AND Purchase=1 AND Warranty=1","1");
+ Console.WriteLine("PASS workshop settings retirement leaves retail sales, stock, purchase and warranty enabled.");
  Console.WriteLine("PASS independent stock document series, inherited counters, historical prefix collision prevention and two-branch separation.");
  Console.WriteLine("PASS SQL migration fixture: historical number preserved, separate branch series, authorized source only, active destination transfer, insufficient stock block, no generic authorization bypass.");
 }finally{db.ChangeDatabase("master");Execute("DROP DATABASE ["+database+"]");}

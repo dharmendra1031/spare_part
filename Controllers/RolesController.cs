@@ -37,7 +37,7 @@ public class RolesController(AppDbContext db, RoleManager<IdentityRole<int>> rol
             string.Equals(input.Name, "Super Admin", StringComparison.OrdinalIgnoreCase))
             ModelState.AddModelError(nameof(input.Name), UiText.Get("This name is reserved for the system administrator."));
         var permissions = input.Permissions.Distinct(StringComparer.Ordinal).ToArray();
-        if (permissions.Any(x => !PermissionCatalog.Valid(x)))
+        if (permissions.Any(x => !PermissionCatalog.Valid(x) || AccessControl.IsRetiredModule(x[..x.LastIndexOf('.')])))
             ModelState.AddModelError("", UiText.Get("An unknown permission was submitted."));
         foreach (var row in PermissionCatalog.Rows)
             if ((permissions.Contains(row.Module + ".Add") || permissions.Contains(row.Module + ".Edit") || permissions.Contains(row.Module + ".Delete") || permissions.Contains(row.Module + ".Post") || permissions.Contains(row.Module + ".Reverse") || permissions.Contains(row.Module + ".Print") || permissions.Contains(row.Module + ".Approve") || permissions.Contains(row.Module + ".Receive") || permissions.Contains(row.Module + ".Export") || permissions.Contains(row.Module + ".Consolidated")) &&

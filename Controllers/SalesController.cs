@@ -349,61 +349,6 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
             .Select(e=>string.IsNullOrWhiteSpace(e.ErrorMessage)?UiText.Pick("Check invoice fields and amounts.","تحقق من حقول الفاتورة والمبالغ."):e.ErrorMessage).Distinct().ToArray()});
         return View("Create",await Editor(input,ct));
     }
-    [HttpGet]
-    public async Task<IActionResult> JobInvoice(int id,CancellationToken ct)
-    {
-        if(!ModelState.IsValid || id<=0)return BadRequest();
-        var existing=await Invoices().SingleOrDefaultAsync(x=>x.JobCardId==id,ct);
-        if(existing!=null)return RedirectToAction(nameof(Details),new{id=existing.Id});
-        var job=await db.Database.SqlQuery<JobInvoiceHeader>($"""
-            SELECT j.Id,j.CustomerId,j.Number,c.Name Customer,COALESCE(v.Number,N'') Vehicle,j.Status,j.RowVersion
-            FROM dbo.JobCards j JOIN dbo.Customers c ON c.Id=j.CustomerId LEFT JOIN dbo.Vehicles v ON v.Id=j.VehicleId
-            WHERE j.Id={id} AND j.BranchId={BranchId}
-            """).SingleOrDefaultAsync(ct);
-        if(job is null)return NotFound();
-        if(job.Status!=10){TempData["JobError"]=UiText.Pick("Complete and pass quality check before billing.","أكمل العمل واجتز فحص الجودة قبل الفوترة.");return RedirectToAction("Details","JobCards",new{id});}
-        var lines=await db.Database.SqlQuery<JobEstimateLine>($"SELECT Id,ServiceId,ProductId,Description,Quantity,ServiceRate,LabourRate,Discount,NetAmount,TaxAmount FROM dbo.JobEstimateLines WHERE JobCardId={id}").OrderBy(x=>x.Id).Take(101).ToListAsync(ct);
-        if(lines.Count is <1 or >100)return BadRequest(UiText.Pick("Approved estimate must have 1–100 lines.","يجب أن يحتوي التقدير المعتمد على ١–١٠٠ بند."));
-        var terminals=await db.PosTerminals.AsNoTracking().Where(x=>x.BranchId==BranchId && x.Active).OrderBy(x=>x.Code).Take(100).ToListAsync(ct);
-        var tenders=await PaymentTypes(ct);
-        var settings=(await access.SettingsAsync())!;
-        var advances=new List<JobInvoiceAdvance>();
-        if(await access.CanAsync("CustomerAccounts","View") && await access.CanAsync("CustomerAccounts","Post"))
-            advances=await db.Database.SqlQuery<JobInvoiceAdvance>($"""
-                SELECT e.Id,e.PostedUtc,CONVERT(decimal(18,3),-e.Amount-CONVERT(decimal(28,3),COALESCE(a.Amount,0))) Available
-                FROM dbo.PartyAccountEntries e OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),Amount)) Amount FROM dbo.AdvanceAllocations WHERE AdvanceId=e.Id) a
-                WHERE e.BranchId={BranchId} AND e.CustomerId={job.CustomerId} AND e.Kind=3 AND e.OriginalId IS NULL
-                AND NOT EXISTS(SELECT 1 FROM dbo.PartyAccountEntries r WHERE r.OriginalId=e.Id)
-                AND -e.Amount>COALESCE(a.Amount,0)
-                """).OrderByDescending(x=>x.Id).Take(100).ToListAsync(ct);
-        Response.Headers.CacheControl="no-store";
-        return View(new JobInvoiceEditor(job,lines,terminals,tenders,advances,settings.CreditSales,settings.SplitPayment));
-    }
-    [HttpPost,ValidateAntiForgeryToken]
-    public async Task<IActionResult> JobInvoice(JobInvoiceInput input,CancellationToken ct)
-    {
-        if(!ModelState.IsValid || !input.Confirmed || input.Version is not {Length:8} || input.Token==Guid.Empty || input.Payments.Count>100 ||
-           input.Payments.Any(x=>x.Amount<0 || x.Amount!=decimal.Round(x.Amount,3)) ||
-           (input.AdvanceId.HasValue!=(input.AdvanceAmount>0)) || input.AdvanceAmount!=decimal.Round(input.AdvanceAmount,3))return BadRequest();
-        try
-        {
-            var id=await ExecuteAsync("dbo.PostSalesInvoice",ct,Param("@BranchId",SqlDbType.Int,BranchId),
-                Param("@UserId",SqlDbType.Int,access.UserId!.Value),Param("@TerminalId",SqlDbType.Int,input.TerminalId),
-                Param("@Token",SqlDbType.UniqueIdentifier,input.Token),Param("@Lines",SqlDbType.NVarChar,"[]",-1),
-                Param("@Payments",SqlDbType.NVarChar,JsonSerializer.Serialize(input.Payments.Where(p=>p.Amount>0)),-1),
-                Amount("@ConfirmedTotal",input.ConfirmedTotal),Param("@JobId",SqlDbType.Int,input.JobId),
-                Param("@JobVersion",SqlDbType.Binary,input.Version,8),Param("@AdvanceId",SqlDbType.Int,input.AdvanceId),
-                Amount("@AdvanceAmount",input.AdvanceAmount));
-            HttpContext.Session.SetInt32("PosTerminalId",input.TerminalId);
-            TempData["NewInvoicePrint"]=id;
-            return RedirectToAction(nameof(Details),new{id});
-        }
-        catch(SqlException e) when(e.Number is >=51700 and <=51712 or 1205 or 1222 or 2601 or 2627 or 8115)
-        {
-            TempData["SalesError"]=UiText.Pick("Invoice not posted. Reload the job and verify approved lines, issued parts, customer, payment and advance amounts.","لم ترحل الفاتورة. أعد تحميل العمل وتحقق من البنود المعتمدة والقطع المصروفة والعميل والدفع والسلفة.");
-            return RedirectToAction(nameof(JobInvoice),new{id=input.JobId});
-        }
-    }
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
     public async Task<IActionResult> Catalog(string? q,int page,[FromServices] Microsoft.AspNetCore.Hosting.IWebHostEnvironment env,CancellationToken ct,int? brandId=null,int? categoryId=null)
     {

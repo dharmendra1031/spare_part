@@ -1,0 +1,34 @@
+name: Retail-only cleanup checks
+on:
+  push:
+    branches: [development]
+    paths:
+      - '.github/workflows/retail-cleanup-checks.yml'
+      - 'Controllers/**'
+      - 'Data/AccessControl.cs'
+      - 'Data/PermissionFilter.cs'
+      - 'Models/BusinessSettings.cs'
+      - 'Views/Settings/**'
+      - 'Views/Shared/_Sidebar.cshtml'
+      - 'Views/Masters/**'
+      - 'Tools/Test-RetailCleanup.ps1'
+      - 'Migrations/20261223100000_RetireWorkshopSettings.cs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retail:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Release and Razor
+        run: dotnet build Garage_spare_parts.csproj -c Release
+      - name: Retail only feature and route contract
+        shell: pwsh
+        run: ./Tools/Test-RetailCleanup.ps1
