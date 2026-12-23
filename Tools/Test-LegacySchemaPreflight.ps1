@@ -174,6 +174,10 @@ try {
             if(actual!=pair.Value)throw new Exception($"Reviewed variant fingerprint mismatch: {pair.Key}: {actual}");
         }
         Console.WriteLine("ALL REVIEWED AND CANONICAL FORMATTING VARIANT FINGERPRINTS PASS");
+        // VPS schema created from scripts has no retired workshop triggers. Exercise the exact observed absence.
+        Exec("DROP TRIGGER dbo.[CaptureJobCommission]; DROP TRIGGER dbo.[CaptureJobWarranty]; DROP TRIGGER dbo.[CaptureMobileChargeType]; DROP TRIGGER dbo.[CloseTechnicianWorkOnJobTransition]; DROP TRIGGER dbo.[ProtectClaimedWarrantyReturn]; DROP TRIGGER dbo.[ProtectCommissionSalesReturn]; DROP TRIGGER dbo.[ProtectDeliveredPartHandover]; DROP TRIGGER dbo.[ProtectFreeWarrantyEstimate]; DROP TRIGGER dbo.[ProtectFreeWarrantyInvoice]; DROP TRIGGER dbo.[ProtectSupplementSourceDelivery];");
+        if(Id("SELECT COUNT(*) FROM sys.triggers WHERE parent_class=1 AND name IN(N'CaptureJobCommission',N'CaptureJobWarranty',N'CaptureMobileChargeType',N'CloseTechnicianWorkOnJobTransition',N'ProtectClaimedWarrantyReturn',N'ProtectCommissionSalesReturn',N'ProtectDeliveredPartHandover',N'ProtectFreeWarrantyEstimate',N'ProtectFreeWarrantyInvoice',N'ProtectSupplementSourceDelivery')")!=0)throw new Exception("Retired workshop trigger absence not reproduced.");
+        Console.WriteLine("VPS MISSING WORKSHOP TRIGGER FIXTURE READY");
         await db.GetService<IMigrator>().MigrateAsync("20261223120000_RetireLegacyWorkshop");
         if(!(await db.Database.GetAppliedMigrationsAsync()).SequenceEqual(known.TakeWhile(x=>string.CompareOrdinal(x,"20261223120000_RetireLegacyWorkshop")<=0)))throw new Exception("Final migration history is incomplete.");
         Console.WriteLine("FIRST CLEANUP EF MIGRATION CHAIN PASS ("+(107)+" migrations)");
@@ -299,6 +303,15 @@ try {
         Exec($"DELETE dbo.PartWarrantyClaims WHERE Id={claimId} AND LineId={warrantyLine} AND Status=6");
         Exec($"DELETE dbo.PartWarrantyTerms WHERE LineId={warrantyLine}");
         Exec($"UPDATE dbo.Products SET WarrantyDays=0 WHERE Id={product.Id}");
+        // Missing standalone warranty triggers are safe to retire only after empty warranty tables/terms are confirmed.
+        Exec("DROP TRIGGER dbo.[CapturePartWarranty];");
+        Exec(LegacyDefinitionForWarrantyDrift());
+        string LegacyDefinitionForWarrantyDrift()=>posOnly["[dbo].[CapturePartWarranty]"]+"\n-- UNREVIEWED WARRANTY TRIGGER DRIFT\n";
+        try { await db.GetService<IMigrator>().MigrateAsync("20261223140000_RetireStandaloneWarranty"); throw new Exception("Unexpected warranty trigger was accepted."); }
+        catch(SqlException ex)when(ex.Number==52024){Console.WriteLine("UNREVIEWED WARRANTY TRIGGER GUARD PASS");}
+        Exec("DROP TRIGGER dbo.[BatteryCoreWarrantyReversal]; DROP TRIGGER dbo.[CapturePartWarranty]; DROP TRIGGER dbo.[ProtectPartWarrantySalesReturn]; DROP TRIGGER dbo.[ProtectWarrantyStockReversal];");
+        if(Id("SELECT COUNT(*) FROM sys.triggers WHERE parent_class=1")!=0)throw new Exception("VPS missing trigger state not reproduced.");
+        Console.WriteLine("VPS MISSING WARRANTY TRIGGER FIXTURE READY");
         await db.GetService<IMigrator>().MigrateAsync("20261223140000_RetireStandaloneWarranty");
         if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223140000_RetireStandaloneWarranty")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final POS warranty migration history is incomplete.");
     } finally {
@@ -447,6 +460,8 @@ try {
             Id("SELECT COUNT(*) FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.StockVouchers') AND name=N'CK_StockVouchers_DamageReferences' AND is_disabled=0 AND is_not_trusted=0")!=1)
             throw new Exception("Damage voucher reference schema missing.");
         Console.WriteLine("DAMAGE VOUCHER REFERENCE SCHEMA PASS");
+        if(Id("SELECT COUNT(*) FROM sys.triggers WHERE parent_class=1 AND is_ms_shipped=0")!=0)throw new Exception("Unexpected retained DML triggers.");
+        Console.WriteLine("FINAL RETAIL TRIGGER CATALOG PASS (zero retired triggers)");
     } finally {
         await db.Database.ExecuteSqlRawAsync("EXEC sys.sp_set_session_context @key=N'RetailLegacyCleanupApproved',@value=NULL");
         await db.Database.CloseConnectionAsync();

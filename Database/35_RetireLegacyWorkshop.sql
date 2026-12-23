@@ -2,6 +2,8 @@
 SET NOCOUNT ON; SET XACT_ABORT ON;
 IF @@TRANCOUNT=0 OR ISNULL(TRY_CONVERT(int,SESSION_CONTEXT(N'RetailLegacyCleanupApproved')),0)<>1
   THROW 52001,'Explicit legacy cleanup approval and EF transaction required.',1;
+IF ISNULL(HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','VIEW DEFINITION'),0)<>1
+ THROW 52003,'Database definition visibility required for legacy cleanup.',1;
 IF NOT EXISTS(SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId=N'20261223110000_FixedRetailMode')
   THROW 52002,'Expected migration chain is missing.',1;
 IF (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory')<>80
@@ -999,20 +1001,21 @@ SELECT b.BranchId,NULL,11,p.Id,DATEADD(hour,-3,CONVERT(datetime2,CONVERT(date,DA
 FROM dbo.StockBalances b JOIN dbo.Products p ON p.Id=b.ProductId CROSS JOIN dbo.ModuleSettings m
 WHERE m.Id=1 AND m.Notifications=1 AND m.SpareParts=1 AND m.Inventory=1 AND p.Active=1 AND b.Quantity<=p.MinimumStock;');
  DROP PROCEDURE dbo.[AddJobPackage];
- DROP TRIGGER dbo.[CaptureJobCommission];
- DROP TRIGGER dbo.[CaptureJobWarranty];
- DROP TRIGGER dbo.[CaptureMobileChargeType];
- DROP TRIGGER dbo.[CloseTechnicianWorkOnJobTransition];
+ -- Some previously scripted databases lack these retired DML triggers. No retained module is skipped.
+ DROP TRIGGER IF EXISTS dbo.[CaptureJobCommission];
+ DROP TRIGGER IF EXISTS dbo.[CaptureJobWarranty];
+ DROP TRIGGER IF EXISTS dbo.[CaptureMobileChargeType];
+ DROP TRIGGER IF EXISTS dbo.[CloseTechnicianWorkOnJobTransition];
  DROP VIEW dbo.[CommissionCandidates];
  DROP PROCEDURE dbo.[DeliverFreeWarrantyJob];
  DROP VIEW dbo.[JobPartMovements];
  DROP PROCEDURE dbo.[PostJobPartMovement];
- DROP TRIGGER dbo.[ProtectClaimedWarrantyReturn];
- DROP TRIGGER dbo.[ProtectCommissionSalesReturn];
- DROP TRIGGER dbo.[ProtectDeliveredPartHandover];
- DROP TRIGGER dbo.[ProtectFreeWarrantyEstimate];
- DROP TRIGGER dbo.[ProtectFreeWarrantyInvoice];
- DROP TRIGGER dbo.[ProtectSupplementSourceDelivery];
+ DROP TRIGGER IF EXISTS dbo.[ProtectClaimedWarrantyReturn];
+ DROP TRIGGER IF EXISTS dbo.[ProtectCommissionSalesReturn];
+ DROP TRIGGER IF EXISTS dbo.[ProtectDeliveredPartHandover];
+ DROP TRIGGER IF EXISTS dbo.[ProtectFreeWarrantyEstimate];
+ DROP TRIGGER IF EXISTS dbo.[ProtectFreeWarrantyInvoice];
+ DROP TRIGGER IF EXISTS dbo.[ProtectSupplementSourceDelivery];
  DROP PROCEDURE dbo.[RecordBatteryCore];
  DROP PROCEDURE dbo.[RecordCommissionApproval];
  DROP PROCEDURE dbo.[RecordDeliveredPartReturn];
