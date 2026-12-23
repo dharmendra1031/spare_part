@@ -55,5 +55,7 @@ try {
     $line=Get-Content -Raw (Join-Path $root 'Views/Sales/_SaleLine.cshtml')
     if($line -match 'data-master-warranty|data-warranty-difference'){throw 'Retired master warranty UI remains.'}
     if($line -notmatch 'BatterySerial' -or $line -notmatch 'InstallationDate' -or $line -notmatch 'WarrantyMonths'){throw 'POS-only warranty fields missing.'}
+    $profit=Get-Content -Raw (Join-Path $root 'Controllers/CostReportsController.cs')
+    if($profit -match 'dbo\.JobPartMovements|i\.JobCardId'){throw 'Item profit still references retired workshop data.'}
     Write-Host 'PASS retail settings, login and navigation source contracts.'
 }finally{Remove-Item -LiteralPath $temp -Recurse -Force}

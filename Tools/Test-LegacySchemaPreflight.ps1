@@ -270,6 +270,18 @@ try {
     using(var reader=command.ExecuteReader())while(reader.Read())currentSchema[reader.GetString(0)]=reader.GetString(1);
     await File.WriteAllTextAsync(args[7],JsonSerializer.Serialize(currentSchema,new JsonSerializerOptions{WriteIndented=true}));
     Console.WriteLine("43-TABLE RESIDUAL COLUMN CATALOG PASS");
+    // Execute the production item-profit query against the migrated retail fixture.
+    var profitSource=await File.ReadAllTextAsync(args[8]);
+    var profitStart=profitSource.IndexOf("SELECT p.Id ProductId,p.Code,CASE WHEN",StringComparison.Ordinal);
+    var profitEnd=profitSource.IndexOf("\"\"\" );".Replace(" ",""),profitStart,StringComparison.Ordinal);
+    if(profitStart<0 || profitEnd<=profitStart)throw new Exception("Cannot locate item-profit query.");
+    string profitSql=profitSource.Substring(profitStart,profitEnd-profitStart)
+        .Replace("{UiText.Arabic}","0").Replace("{BranchId}",b1.Id.ToString())
+        .Replace("{start}","'20000101'").Replace("{end}","'20990101'");
+    using(var pc=new SqlCommand(profitSql,sqlConnection))
+    using(var pr=pc.ExecuteReader()){if(!pr.Read())throw new Exception("Item-profit query returned no fixture sales.");}
+    Console.WriteLine("RETAIL ITEM PROFIT QUERY PASS (actual 43-table schema)");
+
 
 
 
@@ -282,6 +294,6 @@ try {
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs')
 try {
-    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/37_OptionalRetailPreflight.sql') (Join-Path $env:RUNNER_TEMP 'retail-sql-definitions.json') (Join-Path $root 'Database/40_PosWarrantyPreflight.sql') (Join-Path $env:RUNNER_TEMP 'pos-warranty-sql-definitions.json') (Join-Path $root 'Database/43_ResidualColumnsPreflight.sql') (Join-Path $env:RUNNER_TEMP 'residual-sql-definitions.json')
+    & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/37_OptionalRetailPreflight.sql') (Join-Path $env:RUNNER_TEMP 'retail-sql-definitions.json') (Join-Path $root 'Database/40_PosWarrantyPreflight.sql') (Join-Path $env:RUNNER_TEMP 'pos-warranty-sql-definitions.json') (Join-Path $root 'Database/43_ResidualColumnsPreflight.sql') (Join-Path $env:RUNNER_TEMP 'residual-sql-definitions.json') (Join-Path $root 'Controllers/CostReportsController.cs')
     if($LASTEXITCODE -ne 0){throw 'Full-schema migration/dependency audit failed.'}
 } finally {Remove-Item -LiteralPath $temp -Recurse -Force}

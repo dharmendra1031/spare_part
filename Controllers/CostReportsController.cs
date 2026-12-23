@@ -67,14 +67,12 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
                 CASE WHEN COUNT_BIG(*)=COUNT_BIG(x.Cost) THEN CONVERT(decimal(28,3),SUM(x.Cost)) ELSE NULL END Cost,
                 COUNT_BIG(*)-COUNT_BIG(x.Cost) UnknownLines
             FROM (
-                SELECT l.ProductId,l.UnitCode Unit,l.NetAmount Revenue,CASE WHEN i.JobCardId IS NOT NULL THEN jc.Cost ELSE -m.CostAmount END Cost
+                SELECT l.ProductId,l.UnitCode Unit,l.NetAmount Revenue,-m.CostAmount Cost
                 FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
                 LEFT JOIN dbo.StockMovements m ON m.VoucherId=i.StockVoucherId AND m.BranchId=i.BranchId AND m.ProductId=l.ProductId
-                OUTER APPLY(SELECT CASE WHEN COUNT_BIG(*)>0 AND COUNT_BIG(*)=COUNT_BIG(jm.CostAmount) THEN CONVERT(decimal(28,3),-SUM(CONVERT(decimal(28,3),jm.CostAmount))) ELSE NULL END Cost
-                    FROM dbo.JobPartMovements jm WHERE jm.JobCardId=i.JobCardId AND jm.BranchId=i.BranchId AND jm.ProductId=l.ProductId) jc
                 WHERE i.BranchId={BranchId} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
                 UNION ALL
-                SELECT l.ProductId,l.UnitCode,-rl.NetAmount,CASE WHEN i.JobCardId IS NOT NULL THEN CONVERT(decimal(28,3),0) ELSE -m.CostAmount END
+                SELECT l.ProductId,l.UnitCode,-rl.NetAmount,-m.CostAmount
                 FROM dbo.SalesReturns r JOIN dbo.SalesInvoices i ON i.Id=r.InvoiceId AND i.BranchId=r.BranchId JOIN dbo.SalesReturnLines rl ON rl.ReturnId=r.Id
                 JOIN dbo.SalesLines l ON l.InvoiceId=r.InvoiceId AND l.Id=rl.LineId
                 LEFT JOIN dbo.StockMovements m ON m.VoucherId=r.StockVoucherId AND m.BranchId=r.BranchId AND m.ProductId=l.ProductId
