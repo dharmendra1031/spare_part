@@ -57,9 +57,15 @@ var cashReportSql=db.GetService<IMigrator>().GenerateScript("20261209213000_Sale
 foreach(var marker in new[]{"CREATE VIEW dbo.CustomerCashMovements","CREATE VIEW dbo.SupplierCashMovements","e.Kind IN(3,4)"})if(!cashReportSql.Contains(marker))throw new Exception("Missing cash reporting contract: "+marker);
 if(cashReportSql.Contains("AdvanceAllocations"))throw new Exception("Allocations must not count as new cash.");
 var user=db.Model.FindEntityType(typeof(AppUser))!;
-var expected=new[]{"Id","RoleId","UserName","NormalizedUserName","PasswordHash","SecurityStamp","ConcurrencyStamp","LockoutEnd","LockoutEnabled","AccessFailedCount","Name","ArabicName","Mobile","Address"};
+var expected=new[]{"Id","RoleId","UserName","NormalizedUserName","PasswordHash","SecurityStamp","ConcurrencyStamp","LockoutEnd","LockoutEnabled","AccessFailedCount","Name","ArabicName","Mobile","CivilId","Address"};
 if(!user.GetProperties().Select(p=>p.Name).OrderBy(x=>x).SequenceEqual(expected.OrderBy(x=>x))) throw new Exception("Unexpected Users mapping.");
-if(db.Database.GetMigrations().Count()!=83 || db.Database.GetMigrations().Last()!="20261214183000_PosCashReceived") throw new Exception("Unexpected migration chain.");
+var migrationChain=db.Database.GetMigrations().ToArray();
+if(migrationChain.Length<106 || migrationChain.Distinct().Count()!=migrationChain.Length ||
+   !migrationChain.SequenceEqual(migrationChain.OrderBy(x=>x,StringComparer.Ordinal)) ||
+   !migrationChain.Contains("20261218090000_UserCivilId") ||
+   !migrationChain.Contains("20261223090000_IndependentDocumentSeries") ||
+   !migrationChain.Contains("20261223110000_FixedRetailMode"))
+    throw new Exception("Unexpected migration chain.");
 var matrixEntity=db.Model.FindEntityType(typeof(RolePermissionRow))!;
 if(matrixEntity.GetTableName()!="RolePermissions" || matrixEntity.FindPrimaryKey()!.Properties.Select(x=>x.Name).SequenceEqual(new[]{"RoleId","ModuleId"})!=true ||
    matrixEntity.GetProperties().Count(x=>x.ClrType==typeof(bool))!=12 ||
@@ -172,7 +178,7 @@ foreach(var marker in new[]{"BatteryCoreEligible bit","RetailLineId int NULL","C
  if(!retailCoreSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Retail core contract missing "+marker);
 var numericSql=db.GetService<IMigrator>().GenerateScript("20261210024000_CompanyLogoPath","20261210025000_NumericMasterCodes",MigrationsSqlGenerationOptions.Idempotent);
 if(!numericSql.Contains("CREATE SEQUENCE dbo.SeqCode_Branches") || !numericSql.Contains("CREATE SEQUENCE dbo.SeqCode_Lookup6") ||
-    MasterCodes.NewSeries(1,"1",DocumentKind.Invoice).Prefix!="1-08-" || MasterCodes.NewSeries(2,"2",DocumentKind.Invoice).NextNumber!=1 ||
+    MasterCodes.NewSeries(1,"1",DocumentKind.Invoice).Prefix!="INV-1-" || MasterCodes.NewSeries(2,"2",DocumentKind.Invoice).NextNumber!=1 ||
     MasterCodes.Arabic("Test",null)!="Test" || MasterCodes.Arabic("Test","شركة")!="شركة" || MasterCodes.Automatic(LookupKind.PaymentType))
     throw new Exception("Numeric master code contract failed.");
 var logoSql=db.GetService<IMigrator>().GenerateScript("20261210023000_NotificationDeliveryReceipts","20261210024000_CompanyLogoPath",MigrationsSqlGenerationOptions.Idempotent);
