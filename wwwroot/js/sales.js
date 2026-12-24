@@ -126,9 +126,9 @@
         const rate=row.querySelector("[data-rate]"),master=row.querySelector("[data-master-rate]");
         let keepRate=false;
         if(master){
-            try{keepRate=preserveRate && milli(master.value)===milli(found.rate) && milli(rate.value)>=milli(found.rate);}catch{}
+            try{keepRate=preserveRate && milli(master.value)===milli(found.rate) && milli(rate.value)>0n;}catch{}
             master.value=found.rate;
-            rate.min=found.rate;
+            rate.min=row.querySelector("[data-discount]")?"0.001":found.rate;
         }
         if(!keepRate)rate.value=found.rate;
         row.dataset.batteryEligible=String(wholeQty(row));
@@ -188,7 +188,7 @@
     }
     function sync(){
         if(form.isConnected===false || form.dataset.historyBound==="true")return;
-        let ok=true,validLines=false,calculated=false,duplicate=false,invalidWholeQty=false,insufficient=false,missingPrice=false,belowMaster=false,invalidExchange=false;
+        let ok=true,validLines=false,calculated=false,duplicate=false,invalidWholeQty=false,insufficient=false,missingPrice=false,belowMaster=false,invalidAutoDiscount=false,invalidExchange=false;
         total=0n;paid=0n;
         let subtotal=0n,discountTotal=0n,exchangeTotal=0n,taxable=0n,vat=0n;
         const ids=new Set();
@@ -203,17 +203,34 @@
                 const rate=milli(row.querySelector("[data-rate]").value);
                 const master=row.querySelector("[data-master-rate]");
                 if(id&&id!=="0"&&rate<=0n)missingPrice=true;
-                if(id&&id!=="0"&&master&&milli(master.value)>rate)belowMaster=true;
-                const discount=milli(row.querySelector("[data-discount]")?.value??"0");
+                const discountField=row.querySelector("[data-discount]");
+                let discount=milli(discountField?.value??"0");
                 const tax=milli(row.querySelector("[data-tax]")?.selectedOptions[0]?.dataset.rate||"0");
-                const gross=round(qty*rate,1000n);
+                let gross=round(qty*rate,1000n);
+                if(id&&id!=="0"&&master&&rate>0n&&qty>0n){
+                    const masterRate=milli(master.value);
+                    if(masterRate>rate&&!discountField)belowMaster=true;
+                    if(discountField){
+                        // Rate reductions are discounts against the master selling rate.
+                        // The existing discount field holds the total (automatic + additional).
+                        const automatic=masterRate>rate?round(qty*masterRate,1000n)-gross:0n;
+                        const previous=row.dataset.autoDiscount==null?(discount>=automatic?automatic:0n):BigInt(row.dataset.autoDiscount);
+                        if(automatic!==previous){
+                            discount=automatic+(discount>previous?discount-previous:0n);
+                            discountField.value=format(discount);
+                        }
+                        row.dataset.autoDiscount=String(automatic);
+                        if(discount<automatic)invalidAutoDiscount=true;
+                        gross+=automatic;
+                    }
+                }
                 const exchangeOnLine=exchange?.id===id ? exchange.amount : 0n;
                 if(exchangeOnLine>gross-discount || (exchange?.id===id && qty<1000n))invalidExchange=true;
                 const net=gross-discount-exchangeOnLine;
                 if(id&&ids.has(id)) duplicate=true;
                 if(wholeQty(row)&&qty%1000n!==0n)invalidWholeQty=true;
                 if(id&&id!=="0"&&stockCheck&&row.dataset.loading!=="true"&&(available(row)===null||qty>available(row)))insufficient=true;
-                if(!id||id==="0"||duplicate||qty<=0n||qty>999999999000n||invalidWholeQty||insufficient||missingPrice||belowMaster||invalidExchange||net<0n||row.dataset.loading==="true") ok=false;
+                if(!id||id==="0"||duplicate||qty<=0n||qty>999999999000n||invalidWholeQty||insufficient||missingPrice||belowMaster||invalidAutoDiscount||invalidExchange||net<0n||row.dataset.loading==="true") ok=false;
                 ids.add(id);
                 const lineTax=net<0n?0n:round(net*tax,100000n);
                 const amount=net<0n?0n:net+lineTax;
@@ -274,6 +291,7 @@
         if(insufficient)issue=form.dataset.stockError||form.dataset.invalid;
         else if(missingPrice)issue=form.dataset.priceError||form.dataset.invalid;
         else if(belowMaster)issue=form.dataset.priceFloor||form.dataset.invalid;
+        else if(invalidAutoDiscount)issue=form.dataset.discountMinimum||form.dataset.invalid;
         else if(invalidExchange)issue=form.dataset.exchangeError||form.dataset.invalid;
         else if(invalidWholeQty)issue=form.dataset.wholeQty||form.dataset.invalid;
         else if(duplicate)issue=form.dataset.duplicate||form.dataset.invalid;

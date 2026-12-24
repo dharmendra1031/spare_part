@@ -473,6 +473,8 @@ try {
         if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223180000_WholePieceValidation")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Whole-piece migration history incomplete.");
         Console.WriteLine("VPS BRACKETED PURCHASE HEADER MIGRATION PASS");
         await db.GetService<IMigrator>().MigrateAsync("20261223190000_DamageVoucherReferences");
+        if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223190000_DamageVoucherReferences")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Damage voucher migration history incomplete.");
+        await db.GetService<IMigrator>().MigrateAsync("20261224120000_PosCostPriceFloor");
         if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history incomplete.");
         if(Id("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.StockVouchers') AND name IN(N'DamageReferenceNumber',N'DamageReferenceDate',N'DamageInvoiceType')")!=3 ||
             Id("SELECT COUNT(*) FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.StockVouchers') AND name=N'CK_StockVouchers_DamageReferences' AND is_disabled=0 AND is_not_trusted=0")!=1)
@@ -521,6 +523,42 @@ try {
     if(Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={fracProduct.Id}"))!=0.5m)throw new Exception("Fractional nonPCS stock was modified");
     Console.WriteLine("PASS: PCS posting/receipt/return/quote guards, warranty correction protection, duplicate serial validation, credit Accounting gate, nonPCS fractional balance");
 
+    // Real counter cost-floor and canonical discount tests use an independent product.
+    var priceProduct=new Product{Code="QA-PRICE",Name="Price floor fixture",Barcode="88000000000002",CategoryId=category.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=8};
+    db.Products.Add(priceProduct);await db.SaveChangesAsync();
+    Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Price floor fixture',@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=priceProduct.Id,Quantity=10,CostAmount=50}})));
+    string PricePost(decimal quantity,decimal rate,decimal discount,decimal total,string exchange="")=>
+        $"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines="+
+        Q(JsonSerializer.Serialize(new[]{new{ProductId=priceProduct.Id,Quantity=quantity,Rate=rate,Discount=discount,MasterRate=8}}))+
+        $",@Payments={Pay(total)},@ConfirmedTotal={total.ToString(System.Globalization.CultureInfo.InvariantCulture)},@Counter=1{exchange}";
+    int priceBefore=Id("SELECT COUNT(*) FROM dbo.SalesInvoices");
+    int seriesBefore=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7");
+    RequireRejectWhole(PricePost(1,4.999m,3.001m,4.999m),51713);
+    RequireRejectWhole(PricePost(1,8,3.001m,4.999m),51713);
+    if(Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=priceBefore ||
+        Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7")!=seriesBefore ||
+        Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={priceProduct.Id}"))!=10)
+        throw new Exception("Below-cost rejection changed transaction, stock or sequence.");
+    int exactCostSale=Id(PricePost(1,5,3,5));
+    if(Id($"SELECT COUNT(*) FROM dbo.SalesLines WHERE InvoiceId={exactCostSale} AND Rate=8 AND Discount=3 AND NetAmount=5")!=1)
+        throw new Exception("Exact cost sale failed to post the reduction as discount.");
+    int canonicalSale=Id(PricePost(1,6,0,6));
+    if(Id($"SELECT COUNT(*) FROM dbo.SalesLines WHERE InvoiceId={canonicalSale} AND Rate=8 AND Discount=2 AND NetAmount=6")!=1)
+        throw new Exception("SQL did not independently normalize a reduced rate.");
+    int multiPriceSale=Id(PricePost(2,6,5,11));
+    if(Id($"SELECT COUNT(*) FROM dbo.SalesLines WHERE InvoiceId={multiPriceSale} AND Quantity=2 AND Rate=8 AND Discount=5 AND NetAmount=11")!=1)
+        throw new Exception("Multi-quantity price and extra discount mismatch.");
+    int priceExchange=Id(PricePost(1,5,3,4,$",@ExchangeProductId={priceProduct.Id},@ExchangeBrandName=N'QA PRICE FLOOR EXCHANGE',@ExchangeCredit=1"));
+    if(Id($"SELECT COUNT(*) FROM dbo.SalesLines WHERE InvoiceId={priceExchange} AND Rate=8 AND Discount=4 AND ExchangeCredit=1 AND NetAmount=4")!=1)
+        throw new Exception("Exchange credit must stay separate from the cost floor and ordinary discount.");
+    Exec($"UPDATE dbo.Products SET PurchasePrice=0 WHERE Id={priceProduct.Id}");
+    RequireRejectWhole(PricePost(1,7,1,7),51713);
+    int unknownCostSale=Id(PricePost(1,8,0,8));
+    if(Id($"SELECT COUNT(*) FROM dbo.SalesLines WHERE InvoiceId={unknownCostSale} AND Rate=8 AND Discount=0")!=1)
+        throw new Exception("Unknown cost should retain the master rate as its floor.");
+    Exec($"UPDATE dbo.Products SET PurchasePrice=5 WHERE Id={priceProduct.Id}");
+    Console.WriteLine("POS COST FLOOR PASS: exact cost, discount normalization, multi-quantity, exchange, unknown cost and atomic reject.");
+    
     // Measure actual read path after all migrations, with a larger synthetic catalogue.
     var perfProducts=Enumerable.Range(1,2000).Select(i=>new Product{
         Code=$"SPEED-{i:D5}",Name=$"Speed fixture battery {i:D5}",ArabicName=$"بطارية {i:D5}",Barcode=$"770{i:D9}",

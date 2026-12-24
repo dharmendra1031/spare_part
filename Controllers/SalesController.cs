@@ -293,12 +293,13 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
             ModelState.AddModelError("",UiText.Pick("Customer could not be saved. Check the mobile and retry.","تعذر حفظ العميل. تحقق من الجوال وأعد المحاولة."));
             return await PosSaveFailure(input,ajax,ct);
         }
-        catch(SqlException ex) when(ex.Number is >=51700 and <=51712 or >=51900 and <=51910 or >=51000 and <=51012 or 1205 or 1222 or 2601 or 2627 or 8115)
+        catch(SqlException ex) when(ex.Number is >=51700 and <=51713 or >=51900 and <=51910 or >=51000 and <=51012 or 1205 or 1222 or 2601 or 2627 or 8115)
         {
             ModelState.AddModelError("",ex.Number switch {
                 51906 or 51907=>UiText.Pick("Original invoice changed, is already returned, or paid correction is disabled. Nothing was posted.","تغيرت الفاتورة الأصلية أو تم تسليمها أو إرجاعها أو التصحيح المدفوع غير مفعل. لم يتم الترحيل."),
                 51910=>UiText.Pick("Warranty or linked transaction blocks correction. Nothing was posted.","يمنع الضمان أو مستند مرتبط التصحيح. لم يتم الترحيل."),
                 51705=>UiText.Pick("Invoice already posted. Check history.","تم ترحيل الفاتورة. راجع السجل."),
+                51713=>UiText.Pick("Rate or discount is below the minimum allowed selling price. Nothing was posted.","السعر أو الخصم أقل من الحد الأدنى المسموح به للبيع. لم يتم الترحيل."),
                 51707 or 51709=>UiText.Pick("Price or total changed. Refresh the product and verify payment.","تغير السعر أو الإجمالي. حدث الصنف وتحقق من الدفع."),
                 51706=>UiText.Pick("Select an active customer with the required name and eight-digit mobile.","اختر عميلاً نشطاً بالاسم والجوال المطلوب من ٨ أرقام."),
                 51710=>UiText.Pick("Check payment amounts and credit/split settings.","تحقق من مبالغ الدفع وإعدادات الآجل والدفع المجزأ."),

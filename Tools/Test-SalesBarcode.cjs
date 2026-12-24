@@ -1,6 +1,6 @@
 // Asynchronous barcode lookup regression against production sales.js. No database.
 async function run(source) {
-    function setup(stockCheck=false,cashTracking=false,mode="",accountTracking=false,batteryTracking=false,counterSetup=false,inline=false,draftSize=0,defaultCash=false,otherPayment=false) {
+    function setup(stockCheck=false,cashTracking=false,mode="",accountTracking=false,batteryTracking=false,counterSetup=false,inline=false,draftSize=0,defaultCash=false,otherPayment=false,canDiscount=true) {
         const scan={value:"",focus(){},addEventListener(n,fn){this[n]=fn;}};
         const button={disabled:false,addEventListener(n,fn){this[n]=fn;}}; // Catalogue retry, not barcode submit.
         const error={hidden:true};
@@ -14,7 +14,7 @@ async function run(source) {
         const battery=counterSetup?{hidden:true,dataset:{},append(unit){batteryUnits.push(unit);},
             querySelectorAll:key=>key==="[data-unit]"?batteryUnits:[batteryInput],
             querySelector:key=>key==="[data-unit]"?batteryUnit:key==="[data-master-warranty]"?warrantyLabel:expiryField(key)}:null;
-        const row={dataset:{},querySelector:key=>({"[data-battery-line]":battery,'[name$=".ProductId"]':select,"[data-qty]":qty,"[data-rate]":rate,"[data-master-rate]":counterSetup?masterRate:null,"[data-line-total]":lineTotal,"[data-discount]":discount,"[data-tax]":tax})[key]};
+        const row={dataset:{},querySelector:key=>({"[data-battery-line]":battery,'[name$=".ProductId"]':select,"[data-qty]":qty,"[data-rate]":rate,"[data-master-rate]":counterSetup?masterRate:null,"[data-line-total]":lineTotal,"[data-discount]":canDiscount?discount:null,"[data-tax]":tax})[key]};
         const lineHandlers={};const lines={children:[row],querySelectorAll:()=>[],addEventListener(k,fn){lineHandlers[k]=fn;}};
         const focus=[],moves=[],submit={focus(){focus.push("save")}},tender={value:"0",focus(){focus.push("payment")}},handlers={};
         const customer={value:"1"};
@@ -309,11 +309,24 @@ async function run(source) {
 
             s.els["pos-exchange-rate"].value="44.000";s.sync();eq(s.submit.disabled,true);
         },
-        "Counter allows higher rate but not below current item rate":async()=>{
+        "Counter reduction is recorded as discount, with quantity and additional discount":async()=>{
             const s=setup(false,false,"",false,false,true);s.scan.value="111";s.enter();
             s.complete(0,true,"8.000","35.000");await s.flush();
             s.rate.value="36.000";s.tender.value="36.000";s.sync();eq(s.els["sale-total"].value,"36.000");eq(s.submit.disabled,false);
+            s.rate.value="34.000";s.tender.value="34.000";s.sync();
+            eq(s.discount.value,"1.000");eq(s.els["sale-subtotal"].textContent,"35.000");eq(s.els["sale-discount-total"].textContent,"1.000");eq(s.els["sale-total"].value,"34.000");eq(s.submit.disabled,false);
+            s.qty.value="2";s.tender.value="68.000";s.sync();eq(s.discount.value,"2.000");eq(s.els["sale-total"].value,"68.000");eq(s.submit.disabled,false);
+            s.discount.value="3.000";s.tender.value="67.000";s.sync();eq(s.els["sale-total"].value,"67.000");eq(s.submit.disabled,false);
+            s.rate.value="35.000";s.tender.value="69.000";s.sync();eq(s.discount.value,"1.000");eq(s.els["sale-total"].value,"69.000");
+            s.rate.value="34.000";s.tender.value="67.000";s.sync();eq(s.discount.value,"3.000");
+            s.discount.value="1.000";s.tender.value="69.000";s.sync();eq(s.submit.disabled,true);
+        },
+        "Counter rate reduction requires existing discount permission":async()=>{
+            const s=setup(false,false,"",false,false,true,false,0,false,false,false);s.scan.value="111";s.enter();
+            s.complete(0,true,"8.000","35.000");await s.flush();
+            eq(s.rate.min,"35.000");
             s.rate.value="34.000";s.tender.value="34.000";s.sync();eq(s.submit.disabled,true);
+            s.rate.value="36.000";s.tender.value="36.000";s.sync();eq(s.submit.disabled,false);
         },
         "confirmed cash preserves gross received and net amount; changed cart invalidates confirmation":async()=>{
             const s=setup(false,true);s.scan.value="A";s.enter();s.complete(0,true,"99.000","34.500");await s.flush();

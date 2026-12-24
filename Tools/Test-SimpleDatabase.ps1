@@ -521,6 +521,9 @@ foreach(var marker in new[]{"CREATE TABLE dbo.JobRequestedServices","ComplaintRe
 var receiptSql=db.GetService<IMigrator>().GenerateScript("20261210022000_JobIntakePlanning","20261210023000_NotificationDeliveryReceipts",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"DeliveryStatus int NULL","CK_NotificationQueue_DeliveryStatus","IX_NotificationQueue_DeliveryPoll"})
  if(!receiptSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Notification receipt contract missing "+marker);
+var posFloorSql=db.GetService<IMigrator>().GenerateScript("20261223190000_DamageVoucherReferences","20261224120000_PosCostPriceFloor",MigrationsSqlGenerationOptions.Idempotent);
+foreach(var marker in new[]{"PostSalesInvoice","i.Rate<p.SellingPrice","p.PurchasePrice","Rate=p.SellingPrice","THROW 51713","i.Discount<d.Amount"})
+    if(!posFloorSql.Contains(marker,StringComparison.Ordinal))throw new Exception("POS cost floor contract missing "+marker);
 Console.WriteLine("PASS: historical migration and active retail contracts; no SQL connection or external messaging.");
 
 sealed class OfflineRoleManager(IServiceProvider services) : UserManager<AppUser>(
