@@ -532,11 +532,11 @@ try {
         Q(JsonSerializer.Serialize(new[]{new{ProductId=priceProduct.Id,Quantity=quantity,Rate=rate,Discount=discount,MasterRate=8}}))+
         $",@Payments={Pay(total)},@ConfirmedTotal={total.ToString(System.Globalization.CultureInfo.InvariantCulture)},@Counter=1{exchange}";
     int priceBefore=Id("SELECT COUNT(*) FROM dbo.SalesInvoices");
-    int seriesBefore=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7");
+    int priceSeriesBefore=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7");
     RequireRejectWhole(PricePost(1,4.999m,3.001m,4.999m),51713);
     RequireRejectWhole(PricePost(1,8,3.001m,4.999m),51713);
     if(Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=priceBefore ||
-        Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7")!=seriesBefore ||
+        Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7")!=priceSeriesBefore ||
         Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={priceProduct.Id}"))!=10)
         throw new Exception("Below-cost rejection changed transaction, stock or sequence.");
     int exactCostSale=Id(PricePost(1,5,3,5));
