@@ -839,6 +839,46 @@ try {
             if(ar.GetName(0)=="RetiredSequence")throw new Exception("Sequence still present.");
         }}while(await ar.NextResultAsync());
     }
+    // Benchmark the entire catalog query, not only filtered rows. Actual SQL fixture, no production data.
+    var listTimes=new List<double>();
+    for(int i=0;i<6;i++){
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        var catalog=await OpeningStockBulkRead.Query(db,b1.Id,true).Take(5001).ToListAsync();
+        if(catalog.Count<2002||catalog.Count>5000)throw new Exception("Bulk opening full list count invalid.");
+        if(i>0)listTimes.Add(timer.Elapsed.TotalMilliseconds);
+    }
+    Console.WriteLine($"BULK OPENING actual SQL full 2000+ catalog median: {listTimes.Order().ElementAt(2):F2} ms.");
+    var selected=perfProducts.Take(420).ToArray();
+    var batchInput=new StockInput{Kind=StockKind.Opening,Token=Guid.NewGuid(),Note="420 item grid fixture",
+        Lines=selected.Select((p,i)=>new StockLineInput{ProductId=p.Id,Quantity=2,UnitCost=i<210?2.5m:null}).ToList()};
+    foreach(var line in batchInput.Lines)if(!line.CalculateCostAmount())throw new Exception("Bulk opening calculation invalid.");
+    var changed=selected.Take(3).Select(p=>new ReceivingPriceChange(p.Id,p.SellingPrice,p.SellingPrice+1)).ToList();
+    var swBulk=System.Diagnostics.Stopwatch.StartNew();
+    var postingBulk=new StockPosting(db);
+    var bulkId=await ReceivingPriceUpdates.PostAsync(db,user.Id,"Opening stock",changed,
+        ()=>postingBulk.PostAsync(b1.Id,user.Id,batchInput,null,default),default,serializable:true);
+    var bulkMs=swBulk.Elapsed.TotalMilliseconds;
+    var movedIds=selected.Select(p=>p.Id).ToArray();
+    var postedBulk=await OpeningStockBulkRead.Query(db,b1.Id,true).Where(x=>movedIds.Contains(x.ProductId)).ToListAsync();
+    if(postedBulk.Count!=420||postedBulk.Any(x=>x.Eligible||x.OpeningQuantity!=2)||
+       postedBulk.Count(x=>x.OpeningValue==5)!=210||postedBulk.Count(x=>x.OpeningValue==null)!=210||
+       postedBulk.Count(x=>x.SellingPrice==9)!=3)throw new Exception("Bulk posting or optional price mismatch.");
+    var replay=await postingBulk.PostAsync(b1.Id,user.Id,batchInput,null,default);
+    if(replay!=bulkId||Id($"SELECT COUNT(*) FROM dbo.StockMovements WHERE VoucherId={bulkId}")!=420)
+        throw new Exception("Bulk opening duplicate prevention failed.");
+    var extra=perfProducts[420];
+    var staleInput=new StockInput{Kind=StockKind.Opening,Token=Guid.NewGuid(),Note="Stale price rollback fixture",Lines=[new(){ProductId=extra.Id,Quantity=1}]};
+    var seriesBefore=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind={(int)DocumentKind.StockOpening}");
+    try{
+        await ReceivingPriceUpdates.PostAsync(db,user.Id,"Opening stock",[new(extra.Id,999,10)],
+            ()=>postingBulk.PostAsync(b1.Id,user.Id,staleInput,null,default),default,serializable:true);
+        throw new Exception("Stale bulk price was accepted.");
+    }catch(ReceivingPriceConflict){}
+    var stillEligible=await OpeningStockBulkRead.Query(db,b1.Id,true).Where(x=>x.ProductId==extra.Id).SingleAsync();
+    if(!stillEligible.Eligible||stillEligible.OpeningQuantity!=0||Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE RequestToken='{staleInput.Token}'")!=0||
+        Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind={(int)DocumentKind.StockOpening}")!=seriesBefore)
+        throw new Exception("Opening price conflict did not rollback stock and number.");
+    Console.WriteLine($"BULK OPENING SQL 420 ITEM POST PASS: {bulkMs:F2} ms, 840 PCS, 210 known/210 unknown cost, 3 price updates, duplicate and rollback guards.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

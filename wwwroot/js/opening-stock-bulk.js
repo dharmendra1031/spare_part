@@ -70,7 +70,11 @@
     form.addEventListener("keydown",e=>{
         if(e.key!=="Enter"||e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return;
         const r=byElement.get(e.target.closest?.("[data-opening-row]"));
-        if(!r)return;
+        if(!r){
+            // Search and notes are inside the POST form; Enter must never post a voucher implicitly.
+            if(e.target===search||e.target.id==="opening-note"){e.preventDefault();if(e.target===search)filter();}
+            return;
+        }
         const field=r.qty===e.target?"qty":r.cost===e.target?"cost":r.price===e.target?"price":null;
         if(!field)return;
         e.preventDefault();
