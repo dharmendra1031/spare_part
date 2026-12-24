@@ -13,8 +13,9 @@ on:
       - 'Models/OpeningStockExcelModels.cs'
       - 'Models/OpeningStockBulkModels.cs'
       - 'wwwroot/js/opening-stock-bulk.js'
-      - 'wwwroot/css/opening-stock-bulk.css'
+      - 'wwwroot/css/site.css'
       - 'Tools/Test-OpeningStockBulk.js'
+      - 'Tools/Test-OpeningStockBulkLayout.py'
       - 'Views/Shared/_Sidebar.cshtml'
       - 'Migrations/20261221110000_BulkOpeningStock.cs'
       - 'Tools/Test-OpeningStockWorkbook.ps1'
@@ -40,3 +41,24 @@ jobs:
         run: ./Tools/Test-OpeningStockWorkbook.ps1
       - name: Bulk opening grid validation
         run: node Tools/Test-OpeningStockBulk.js
+
+  compact-layout:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test driver (use installed Edge)
+        run: python -m pip install playwright
+      - name: Compact opening stock grid and fixed controls
+        run: python Tools/Test-OpeningStockBulkLayout.py
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: opening-stock-layout-fixtures
+          path: ${{ runner.temp }}/opening-stock-layout/*.png
+          if-no-files-found: error

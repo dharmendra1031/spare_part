@@ -48,7 +48,7 @@
             const visible=(!needle||r.el.dataset.search.toLowerCase().includes(needle)) &&
                 (!brand.value||r.el.dataset.brand===brand.value) && (!status.value||r.el.dataset.status===status.value);
             r.el.hidden=!visible;
-            if(visible)n++;
+            if(visible){n++;const serial=r.el.querySelector("[data-opening-serial]");if(serial)serial.textContent=String(n);}
         }
         count.textContent=String(n);empty.hidden=n!==0;
     }
