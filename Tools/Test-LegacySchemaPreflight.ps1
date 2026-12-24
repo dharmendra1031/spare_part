@@ -863,8 +863,12 @@ try {
     if(postedBulk.Count!=420||postedBulk.Any(x=>x.Eligible||x.OpeningQuantity!=2)||
        postedBulk.Count(x=>x.OpeningValue==5)!=210||postedBulk.Count(x=>x.OpeningValue==null)!=210||
        postedBulk.Count(x=>x.SellingPrice==9)!=3)throw new Exception("Bulk posting or optional price mismatch.");
-    var replay=await postingBulk.PostAsync(b1.Id,user.Id,batchInput,null,default);
-    if(replay!=bulkId||Id($"SELECT COUNT(*) FROM dbo.StockMovements WHERE VoucherId={bulkId}")!=420)
+    try{
+        await postingBulk.PostAsync(b1.Id,user.Id,batchInput,null,default);
+        throw new Exception("Duplicate opening token was accepted.");
+    }catch(SqlException ex)when(ex.Number==51005){}
+    if(Id($"SELECT COUNT(*) FROM dbo.StockMovements WHERE VoucherId={bulkId}")!=420||
+        Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE RequestToken='{batchInput.Token}'")!=1)
         throw new Exception("Bulk opening duplicate prevention failed.");
     var extra=perfProducts[420];
     var staleInput=new StockInput{Kind=StockKind.Opening,Token=Guid.NewGuid(),Note="Stale price rollback fixture",Lines=[new(){ProductId=extra.Id,Quantity=1}]};
