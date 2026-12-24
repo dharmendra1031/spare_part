@@ -849,7 +849,7 @@
         }
         // Compare is a presentation-only alternative to the current catalog cards.
         // The same branch-scoped Catalog results and item click handler are used.
-        function comparisonTable(items){
+        function comparisonTable(items,lowest){
             const table=document.createElement("table");table.className="data-table pos-compare-table";
             const head=document.createElement("thead"),heading=document.createElement("tr");
             for(const label of [comparison.dataset.brandLabel,comparison.dataset.partLabel,comparison.dataset.priceLabel,comparison.dataset.qtyLabel]){
@@ -868,15 +868,70 @@
                 const qty=document.createElement("td");qty.className="pos-compare-number";qty.dir="ltr";
                 qty.textContent=p.available==null?"—":String(p.available)+(p.unit?" "+p.unit:"");
                 if(stockTracked && (itemBalance(p)??0n)<=0n)qty.classList.add("pos-compare-zero");
+                if(lowest!==null && milli(p.rate)===lowest)row.classList.add("pos-compare-low");
                 row.append(brand,part,price,qty);body.append(row);
             }
             table.append(head,body);return table;
+        }
+        function comparisonResults(items){
+            const el=(tag,className,text)=>{
+                const node=document.createElement(tag);node.className=className;
+                if(text!==undefined)node.textContent=text;
+                return node;
+            };
+            const valued=items.map(p=>({p,rate:milli(p.rate)})).filter(x=>x.rate>0n);
+            valued.sort((a,b)=>a.rate===b.rate?0:a.rate<b.rate?-1:1);
+            const low=valued[0],high=valued[valued.length-1];
+            const samePart=items.every(p=>String(p.partNumber||p.name||"").trim().toLowerCase()===String(items[0].partNumber||items[0].name||"").trim().toLowerCase());
+            const label=p=>samePart?(p.brand||"—"):[p.brand,p.partNumber||p.name].filter(Boolean).join(" · ")||"—";
+            const layout=el("div","pos-compare-layout");
+            const panel=el("section","pos-compare-panel");
+            const header=el("div","pos-compare-heading"),leftTitle=el("div","pos-compare-heading-copy");
+            leftTitle.append(el("h3","pos-compare-title",comparison.dataset.tableTitle),el("p","pos-compare-hint",comparison.dataset.tableHint));
+            header.append(leftTitle,el("span","pos-compare-count",items.length+" "+comparison.dataset.itemsLabel));
+            panel.append(header,comparisonTable(items,low?.rate??null));
+            const chart=el("section","pos-compare-chart");
+            chart.append(el("h3","pos-compare-title",comparison.dataset.chartTitle));
+            const pageDescription=comparison.dataset.chartCurrentPage+" · "+catalog.dataset.currency;
+            chart.append(el("p","pos-compare-hint",samePart?comparison.dataset.chartSamePart+" · "+pageDescription:pageDescription));
+            if(!low || !high){
+                chart.append(el("p","pos-compare-chart-empty",comparison.dataset.chartNoPrice));
+            }else{
+                const stats=el("div","pos-compare-stats");
+                for(const [entry,caption,key] of [[low,comparison.dataset.chartLow,"low"],[high,comparison.dataset.chartHigh,"high"]]){
+                    const stat=el("div","pos-compare-stat pos-compare-"+key);
+                    const amount=el("strong","pos-compare-stat-value",format(entry.rate));amount.dir="ltr";
+                    stat.append(el("span","pos-compare-stat-label",caption),amount,el("span","pos-compare-stat-name",label(entry.p)));
+                    stats.append(stat);
+                }
+                chart.append(stats);
+                const bars=el("div","pos-compare-bars");
+                bars.setAttribute("aria-label",comparison.dataset.chartTitle);
+                for(const {p,rate} of valued){
+                    const row=el("div","pos-compare-bar-row");
+                    const name=el("span","pos-compare-bar-label",label(p));name.title=label(p);
+                    const track=el("span","pos-compare-bar-track");track.setAttribute("aria-hidden","true");
+                    const bar=el("span","pos-compare-bar");
+                    if(low.rate!==high.rate){if(rate===low.rate)bar.classList.add("is-low");if(rate===high.rate)bar.classList.add("is-high");}
+                    // All bars share a zero baseline and the highest configured price on this page.
+                    bar.style.inlineSize=(Number(rate*10000n/high.rate)/100)+"%";
+                    track.append(bar);
+                    const value=el("strong","pos-compare-bar-value",format(rate));value.dir="ltr";
+                    row.append(name,track,value);bars.append(row);
+                }
+                chart.append(bars);
+                const axis=el("div","pos-compare-axis");
+                axis.append(el("span","","0"),el("span","",format(high.rate)+" "+catalog.dataset.currency));
+                chart.append(axis);
+            }
+            chart.append(el("p","pos-compare-chart-note",comparison.dataset.chartNote));
+            layout.append(panel,chart);return layout;
         }
         function renderResults(items){
             currentItems=items;
             const compare=!!comparison?.checked;
             grid.classList.toggle("is-comparison",compare);
-            if(compare && items.length)grid.replaceChildren(comparisonTable(items));
+            if(compare && items.length)grid.replaceChildren(comparisonResults(items));
             else grid.replaceChildren(...items.map(card));
         }
         comparison?.addEventListener("change",()=>{renderResults(currentItems);grid.scrollTop=0;});

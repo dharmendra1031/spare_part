@@ -132,8 +132,18 @@
                         data-brand-label="@UiText.Pick("Brand","العلامة التجارية")"
                         data-part-label="@UiText.Pick("Part No.","رقم القطعة")"
                         data-price-label="@UiText.Pick("Sale Price (KD)","سعر البيع (د.ك)")"
-                        data-qty-label="@UiText.Pick("Available Qty","الكمية المتاحة")">
-                    @UiText.Pick("Compare brands (table)","مقارنة العلامات التجارية (جدول)")
+                        data-qty-label="@UiText.Pick("Available Qty","الكمية المتاحة")"
+                        data-table-title="@UiText.Pick("Matching items","الأصناف المطابقة")"
+                        data-table-hint="@UiText.Pick("Click a part number to add it to the invoice.","اضغط رقم القطعة لإضافتها إلى الفاتورة.")"
+                        data-items-label="@UiText.Pick("items","أصناف")"
+                        data-chart-title="@UiText.Pick("Sale price comparison","مقارنة أسعار البيع")"
+                        data-chart-current-page="@UiText.Pick("Current search page","صفحة البحث الحالية")"
+                        data-chart-same-part="@UiText.Pick("Same part number","رقم القطعة نفسه")"
+                        data-chart-low="@UiText.Pick("Lowest price","أقل سعر")"
+                        data-chart-high="@UiText.Pick("Highest price","أعلى سعر")"
+                        data-chart-no-price="@UiText.Pick("No selling prices are set on this page.","لا توجد أسعار بيع محددة في هذه الصفحة.")"
+                        data-chart-note="@UiText.Pick("Only set selling prices on this page are compared.","تتم مقارنة أسعار البيع المحددة في هذه الصفحة فقط.")">
+                    @UiText.Pick("Compare brands","مقارنة العلامات التجارية (جدول)")
                 </label>
                 </div>
                 <partial name="_PosSearchResults" />

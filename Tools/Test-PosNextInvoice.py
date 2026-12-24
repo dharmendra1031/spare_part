@@ -26,7 +26,7 @@ def page_html(saved=0, branch='2'):
     <select id="pos-filter-brand" data-filter="brand"><option value="">All</option><option value="1">Brand</option></select>
     <dialog id="pos-product-search-dialog"><input id="pos-product-query" type="search">
     <select data-dialog-filter="brand"><option value="">All</option><option value="1">Brand</option></select>
-    <button type="button" id="pos-close-product-search">Close</button><label><input type="checkbox" id="pos-compare-mode" data-brand-label="Brand" data-part-label="Part No." data-price-label="Sale Price (KD)" data-qty-label="Available Qty">Compare brands (table)</label><div id="sale-catalog-grid"></div>
+    <button type="button" id="pos-close-product-search">Close</button><label><input type="checkbox" id="pos-compare-mode" data-brand-label="Brand" data-part-label="Part No." data-price-label="Sale Price (KD)" data-qty-label="Available Qty" data-table-title="Matching items" data-table-hint="Click a part number" data-items-label="items" data-chart-title="Sale price comparison" data-chart-current-page="Current search page" data-chart-same-part="Same part number" data-chart-low="Lowest price" data-chart-high="Highest price" data-chart-no-price="No selling prices" data-chart-note="Only prices on this page">Compare brands</label><div id="sale-catalog-grid"></div>
     <p id="sale-catalog-status"></p><span id="sale-catalog-page"></span><button type="button" id="sale-catalog-prev">Prev</button>
     <button type="button" id="sale-catalog-next">Next</button></dialog></section>
     <div id="pos-historical-customer" hidden></div><div id="pos-historical-lines" hidden></div><div id="pos-historical-summary" hidden></div>
@@ -60,6 +60,8 @@ with sync_playwright() as p:
             items=[{'id':1,'brand':'Bosch','partNumber':'55D23L','name':'55D23L','rate':'10.000','unit':'PCS','available':'0','barcode':'123','costPrice':'88.888'},
                    {'id':2,'brand':'Varta','partNumber':'55D23L','name':'55D23L','rate':'12.000','unit':'PCS','available':'7','barcode':'456','costPrice':'99.999'}]
             if term=='Varta': items=items[1:]
+            if term=='Mixed': items[1]['partNumber']='80D26L'
+            if term=='NoPrice': items=[dict(items[0],rate='0.000')]
             r.fulfill(json={'page':1,'lastPage':1,'hasMore':False,'items':items});return
         if path=='/Sales/Item':
             state['lookups']+=1
@@ -163,20 +165,37 @@ with sync_playwright() as p:
     assert pg.locator('.pos-compare-table tbody tr').first.locator('td').all_inner_texts()==['Bosch','55D23L','10.000','0 PCS']
     assert pg.locator('.pos-compare-table tbody tr').last.locator('td').all_inner_texts()==['Varta','55D23L','12.000','7 PCS']
     assert '88.888' not in pg.locator('.pos-compare-table').inner_text() and '99.999' not in pg.locator('.pos-compare-table').inner_text()
+    expect(pg.locator('.pos-compare-chart .pos-compare-low .pos-compare-stat-value')).to_have_text('10.000')
+    expect(pg.locator('.pos-compare-chart .pos-compare-high .pos-compare-stat-value')).to_have_text('12.000')
+    assert pg.locator('.pos-compare-bar-label').all_inner_texts()==['Bosch','Varta']
+    assert pg.locator('.pos-compare-bar-value').all_inner_texts()==['10.000','12.000']
+    assert '88.888' not in pg.locator('.pos-compare-chart').inner_text() and '99.999' not in pg.locator('.pos-compare-chart').inner_text()
+
     pg.locator('#pos-compare-mode').uncheck()
     expect(pg.locator('.pos-product-card')).to_have_count(2)
+    expect(pg.locator('.pos-compare-chart')).to_have_count(0)
     assert len(state['catalog'])==before
     pg.locator('#pos-compare-mode').check()
+    query.fill('Mixed')
+    query.press('Enter')
+    expect(pg.locator('.pos-compare-bar-label').first).to_have_text('Bosch · 55D23L')
+    expect(pg.locator('.pos-compare-bar-label').last).to_have_text('Varta · 80D26L')
+    query.fill('NoPrice')
+    query.press('Enter')
+    expect(pg.locator('.pos-compare-chart-empty')).to_have_text('No selling prices')
+    expect(pg.locator('.pos-compare-bar')).to_have_count(0)
     query.fill('Varta')
     query.press('Enter')
     expect(pg.locator('.pos-compare-table tbody tr')).to_have_count(1)
     expect(pg.locator('.pos-compare-table tbody tr').first.locator('td').first).to_have_text('Varta')
+    expect(pg.locator('.pos-compare-chart .pos-compare-low .pos-compare-stat-value')).to_have_text('12.000')
+    expect(pg.locator('.pos-compare-chart .pos-compare-high .pos-compare-stat-value')).to_have_text('12.000')
     pg.locator('.pos-compare-pick').click()
     expect(pg.locator('#pos-product-search-dialog')).not_to_be_visible()
     expect(pg.locator('#sale-lines [name$=".ProductId"]')).to_have_value('2')
     expect(pg.locator('#sale-total')).to_have_value('12.000')
     assert state['catalog'][-1]=='Varta'
-    print('PASS comparison opt-in/default cards, same query, zero stock, no cost, toggle without refetch, correct cart item.')
+    print('PASS comparison opt-in/default cards, same query, zero stock, no cost, toggle without refetch, price chart parity, unset prices ignored, mixed models labeled, correct cart item.')
     assert not errors,errors
     print('PASS: rejected cart retained, two consecutive invoice saves with new form token/CSRF, barcode focus, fresh stock lookups, single history listener, direct print POST, invalid branch refresh GET fallback.')
     b.close()
