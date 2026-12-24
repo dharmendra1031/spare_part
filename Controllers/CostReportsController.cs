@@ -37,6 +37,11 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
         var listQuery=ordered;
         page=ListPaging.Prepare(this,totals.Count,page);
         var data=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
+        var chartRows=await query.Where(x=>x.CostValue.HasValue)
+            .OrderByDescending(x=>Math.Abs(x.CostValue!.Value)).ThenBy(x=>x.Code).ThenBy(x=>x.ProductId).Take(6).ToListAsync(ct);
+        ViewData["CostChart"]=new VisualChart(UiText.Pick("Known stock value","قيمة المخزون المعروفة"),
+            UiText.Pick("Up to 6 largest known values · whole filter · unknown costs excluded","حتى ٦ من أكبر القيم المعروفة · كامل المرشح · دون التكاليف المجهولة"),"KD",
+            chartRows.Select(r=>new ChartPoint(r.Name+" ("+r.Code+")",[new ChartValue("",r.CostValue,"blue")])).ToList());
         return View(new StockValuePage(q,unknownOnly,page,data.Count>10,data.Take(10).ToList(),totals.Amount,totals.UnknownCount));
     }
     [HttpPost]
@@ -91,6 +96,11 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
         page=Math.Clamp(page,1,100000);var listQuery=ordered;
         page=ListPaging.Prepare(this,totals.Count,page);
         var data=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
+        var chartRows=await query.Where(x=>x.Cost.HasValue)
+            .OrderByDescending(x=>Math.Abs(x.Revenue-x.Cost!.Value)).ThenBy(x=>x.Code).ThenBy(x=>x.Unit).ThenBy(x=>x.ProductId).Take(6).ToListAsync(ct);
+        ViewData["CostChart"]=new VisualChart(UiText.Pick("Gross profit / loss by product","إجمالي الربح / الخسارة حسب الصنف"),
+            UiText.Pick("Up to 6 largest absolute profit or loss groups · unknown costs excluded","حتى ٦ من أكبر مجموعات الربح أو الخسارة بالقيمة المطلقة · دون التكاليف المجهولة"),"KD",
+            chartRows.Select(r=>new ChartPoint(r.Name+" ("+r.Code+" / "+r.Unit+")",[new ChartValue("",r.Profit,"green")])).ToList());
         return View(new ProductProfitPage(first,last,page,data.Count>10,data.Take(10).ToList(),totals.Amount,totals.UnknownCount));
     }
 }

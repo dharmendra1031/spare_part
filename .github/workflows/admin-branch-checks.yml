@@ -13,6 +13,16 @@ on:
       - 'Views/Home/Index.cshtml'
       - 'Program.cs'
       - 'Tools/Test-AdminBranchSwitch.ps1'
+      - 'Models/VisualCharts.cs'
+      - 'Models/ReportModels.cs'
+      - 'Views/Shared/_VisualChart.cshtml'
+      - 'Views/Reports/**'
+      - 'Views/CostReports/**'
+      - 'Views/BusinessProfit/**'
+      - 'Controllers/ReportsController.cs'
+      - 'Controllers/CostReportsController.cs'
+      - 'wwwroot/css/visual-charts.css'
+      - 'Tools/Test-VisualChartsLayout.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,5 +53,15 @@ jobs:
           node Tools/Test-SalesBarcode.cjs
           node Tools/Test-SalesPayments.cjs
           node Tools/Test-PosSavePrint.cjs
+      - name: Responsive charts (fixture in Edge)
+        run: |
+          python -m pip install playwright
+          python Tools/Test-VisualChartsLayout.py
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: chart-layout-fixtures
+          path: ${{ runner.temp }}/visual-chart-layout/*.png
+          retention-days: 3
       - name: Transfer totals regression
         run: node Tools/Test-StockTransferTotals.cjs

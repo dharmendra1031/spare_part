@@ -95,7 +95,18 @@ Check(action.GetCustomAttributes(typeof(AuthorizeAttribute),false).Cast<Authoriz
       action.IsDefined(typeof(HttpPostAttribute),false) && action.IsDefined(typeof(ValidateAntiForgeryTokenAttribute),false),"Switch POST requires Admin and antiforgery");
 var a=new DashboardSummary(null,null,new StockDashboardRow{LowCount=1,OutCount=2,KnownCost=24.125m,UnknownCostCount=1},7.125m,3m,5m,new SalesDashboardRow{TodaySales=10.125m,TodayPartsSales=9m,TodayCollection=8m},2m,1m,11.125m);
 var b=new DashboardSummary(null,null,new StockDashboardRow{LowCount=2,OutCount=3,KnownCost=1.875m,UnknownCostCount=2},2.875m,1m,6m,new SalesDashboardRow{TodaySales=4.875m,TodayPartsSales=4m,TodayCollection=1m},3m,2m,1.875m);
+var day=new DateTime(2026,12,24);
+a=a with {Trend=[new DashboardTrendDay(day,10.125m,null)]};
+b=b with {Trend=[new DashboardTrendDay(day,-4.875m,null)]};
 var total=DashboardConsolidation.Combine(new[]{a,b},100,12);
+Check(total.Trend.Count==1 && total.Trend[0].Sales==5.25m && total.Trend[0].Purchase==null,"Trend consolidation preserves negative amounts and hidden metrics");
+var firstDate=new DateOnly(2026,12,1);
+var lastDate=firstDate.AddDays(30);
+var records=new[]{new ReportSummaryRow{Id=firstDate.DayNumber-new DateOnly(2000,1,1).DayNumber,NetAmount=100m},
+new ReportSummaryRow{Id=lastDate.DayNumber-new DateOnly(2000,1,1).DayNumber,NetAmount=-15m}};
+var bars=VisualCharts.DatePoints(firstDate,lastDate,records);
+Check(bars.Count==7 && bars.Sum(p=>p.Values[0].Amount)==85m && bars.Last().Values[0].Amount==-15m,"Entire date range grouped without dropping returns or dates");
+Check(VisualCharts.DatePoints(firstDate,firstDate,Array.Empty<ReportSummaryRow>()).Single().Values[0].Amount==0m,"Empty daily report shows zero, not fabricated amount");
 Check(total.CustomerCount==100&&total.SupplierCount==12,"Shared master counts counted once");
 Check(total.Stock is {LowCount:3,OutCount:5,KnownCost:26m,UnknownCostCount:3},"Branch-item and known/unknown stock totals");
 Check(total.Sales is {TodaySales:15m,TodayPartsSales:13m,TodayCollection:9m} && total.TodayPurchase==10m && total.TodayExpense==4m,"Exact financial sums");

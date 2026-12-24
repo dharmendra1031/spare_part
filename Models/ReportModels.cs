@@ -9,7 +9,11 @@ public class StockDashboardRow
 }
 public record DashboardSummary(long? CustomerCount,long? SupplierCount,StockDashboardRow? Stock,
     decimal? TodayPurchase,decimal? TodayExpense,decimal? SupplierOutstanding,SalesDashboardRow? Sales=null,decimal? CustomerOutstanding=null,
-    decimal? SupplierOverdue=null,decimal? ExpectedCash=null);
+    decimal? SupplierOverdue=null,decimal? ExpectedCash=null)
+{
+    public IReadOnlyList<DashboardTrendDay> Trend { get; init; } = [];
+}
+public sealed record DashboardTrendDay(DateTime Date, decimal? Sales, decimal? Purchase);
 public class SupplierDashboardRow
 {
     public decimal Outstanding { get; set; }
@@ -26,7 +30,13 @@ public class ReportSummaryRow
     public decimal NetAmount { get; set; }
 }
 public record ReportSummaryPage(string Kind,DateOnly From,DateOnly To,int Page,bool HasNext,
-    IReadOnlyList<ReportSummaryRow> Rows,decimal NetTotal);
+    IReadOnlyList<ReportSummaryRow> Rows,decimal NetTotal)
+{
+    public decimal GrossTotal { get; init; }
+    public decimal ReversalTotal { get; init; }
+    public IReadOnlyList<ChartPoint> ChartPoints { get; init; } = [];
+    public string ChartScope { get; init; } = "";
+}
 
 public class SalesDashboardRow
 {

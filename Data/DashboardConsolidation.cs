@@ -17,6 +17,6 @@ public static class DashboardConsolidation
             stocks.Length==0?null:new StockDashboardRow{LowCount=stocks.Sum(x=>x.LowCount),OutCount=stocks.Sum(x=>x.OutCount),KnownCost=stocks.Sum(x=>x.KnownCost),UnknownCostCount=stocks.Sum(x=>x.UnknownCostCount)},
             Sum(rows,r=>r.TodayPurchase),Sum(rows,r=>r.TodayExpense),Sum(rows,r=>r.SupplierOutstanding),
             sales.Length==0?null:new SalesDashboardRow{TodaySales=sales.Sum(x=>x.TodaySales),TodayPartsSales=sales.Sum(x=>x.TodayPartsSales),TodayCollection=sales.Sum(x=>x.TodayCollection)},
-            Sum(rows,r=>r.CustomerOutstanding),Sum(rows,r=>r.SupplierOverdue),cash);
+            Sum(rows,r=>r.CustomerOutstanding),Sum(rows,r=>r.SupplierOverdue),cash){Trend=VisualCharts.CombineTrend(rows)};
     }
 }

@@ -689,6 +689,14 @@ try {
                 Console.WriteLine("NEW DASHBOARD "+JsonSerializer.Serialize(newDashboard));
                 throw new Exception("Dashboard values or permission mask changed.");
             }
+            if(permissions.Sales || permissions.Purchase)
+            {
+                if(newDashboard.Trend.Count!=7 || newDashboard.Trend[0].Date!=today.AddDays(-6) || newDashboard.Trend[^1].Date!=today ||
+                   newDashboard.Trend[^1].Sales!=newDashboard.Sales?.TodaySales || newDashboard.Trend[^1].Purchase!=newDashboard.TodayPurchase ||
+                   newDashboard.Trend.Any(d=>d.Sales.HasValue!=permissions.Sales || d.Purchase.HasValue!=permissions.Purchase))
+                   throw new Exception("Dashboard trend date, amount or permission mismatch.");
+            }
+            else if(newDashboard.Trend.Count!=0)throw new Exception("Unauthorized trend.");
             if(permissions==restricted && (newDashboard.Stock!=null || newDashboard.SupplierOutstanding!=null || newDashboard.CustomerOutstanding!=null || newDashboard.ExpectedCash!=null || newDashboard.Sales==null))throw new Exception("Dashboard data leakage.");
             if(permissions==cashOnly && (newDashboard.ExpectedCash.HasValue!=(branch==b1.Id)))throw new Exception("Missing cash day changed.");
         }
@@ -766,11 +774,13 @@ try {
     var summarySource=db.Database.SqlQueryRaw<ReportSummaryRow>("SELECT Id,CONVERT(nvarchar(20),Id) Code,N'test' Name,CONVERT(bigint,1) DocumentCount,CONVERT(decimal(28,3),Id*1.234) GrossAmount,CONVERT(decimal(28,3),Id*0.567) ReversalAmount,CONVERT(decimal(28,3),CASE WHEN Id%3=0 THEN -Id*0.567 ELSE Id*1.234 END) NetAmount FROM "+reportSource);
     var valuationSource=db.Database.SqlQueryRaw<StockValueRow>("SELECT Id ProductId,CONVERT(nvarchar(20),Id) Code,N'test' Name,N'PCS' Unit,CONVERT(decimal(28,3),Id) Quantity,CASE WHEN Id%3=0 THEN NULL ELSE CONVERT(decimal(28,3),Id*1.234) END CostValue,CONVERT(bigint,Id) LastMovementId FROM "+reportSource);
     var aggregateProfitSource=db.Database.SqlQueryRaw<ProductProfitRow>("SELECT Id ProductId,CONVERT(nvarchar(20),Id) Code,N'test' Name,N'PCS' Unit,CONVERT(decimal(28,3),CASE WHEN Id%2=0 THEN -Id*1.234 ELSE Id*1.234 END) Revenue,CASE WHEN Id%3=0 THEN NULL ELSE CONVERT(decimal(28,3),Id*0.567) END Cost,CONVERT(bigint,CASE WHEN Id%3=0 THEN 1 ELSE 0 END) UnknownLines FROM "+reportSource);
-    async Task<ReportTotals> BeforeSummary(IQueryable<ReportSummaryRow> q)=>new(await q.CountAsync(),await q.SumAsync(x=>x.NetAmount));
+    async Task<ReportTotals> BeforeSummary(IQueryable<ReportSummaryRow> q)=>new(await q.CountAsync(),await q.SumAsync(x=>x.NetAmount),0,await q.SumAsync(x=>x.GrossAmount),await q.SumAsync(x=>x.ReversalAmount));
     async Task<ReportTotals> BeforeValue(IQueryable<StockValueRow> q)=>new(await q.CountAsync(),await q.SumAsync(x=>x.CostValue??0m),await q.LongCountAsync(x=>x.CostValue==null));
     async Task<ReportTotals> BeforeProfit(IQueryable<ProductProfitRow> q)=>new(await q.CountAsync(),await q.Where(x=>x.Cost!=null).SumAsync(x=>x.Revenue-x.Cost!.Value),await q.LongCountAsync(x=>x.Cost==null));
     async Task VerifyReport(string label,Func<Task<ReportTotals>> before,Func<Task<ReportTotals>> after){var old=await before();var next=await after();if(old!=next)throw new Exception(label+" parity "+old+" vs "+next);}
     foreach(var filter in new[]{0,20,1999,9999}){var s=summarySource.Where(x=>x.Id>filter);var v=valuationSource.Where(x=>x.ProductId>filter);var p=aggregateProfitSource.Where(x=>x.ProductId>filter);await VerifyReport("Summary",()=>BeforeSummary(s),()=>ReportAggregates.SummaryAsync(s));await VerifyReport("Valuation",()=>BeforeValue(v),()=>ReportAggregates.ValuationAsync(v));await VerifyReport("Profit",()=>BeforeProfit(p),()=>ReportAggregates.ProfitAsync(p));}
+    var chartGroups=await summarySource.OrderByDescending(x=>Math.Abs(x.NetAmount)).ThenBy(x=>x.Code).ThenBy(x=>x.Id).Take(6).ToListAsync();
+    if(chartGroups.Count!=6 || chartGroups.Zip(chartGroups.Skip(1)).Any(p=>Math.Abs(p.First.NetAmount)<Math.Abs(p.Second.NetAmount)))throw new Exception("Report chart full-filter ranking failed.");
     var onlyUnknown=valuationSource.Where(x=>x.CostValue==null);await VerifyReport("Unknown cost",()=>BeforeValue(onlyUnknown),()=>ReportAggregates.ValuationAsync(onlyUnknown));
     var onlyUnknownProfit=aggregateProfitSource.Where(x=>x.Cost==null);await VerifyReport("Unknown profit",()=>BeforeProfit(onlyUnknownProfit),()=>ReportAggregates.ProfitAsync(onlyUnknownProfit));
     var knownProfit=aggregateProfitSource.Where(x=>x.Cost!=null);await VerifyReport("Known profit",()=>BeforeProfit(knownProfit),()=>ReportAggregates.ProfitAsync(knownProfit));

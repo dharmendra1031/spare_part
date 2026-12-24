@@ -1,6 +1,6 @@
 @model ProductMovementReportPage
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["Title"]=Model.Title;}
+@{ViewData["VisualCharts"]=true;ViewData["Title"]=Model.Title;}
 <div class="page-heading"><h1>@Model.Title</h1><div class="form-actions"><a class="button secondary" asp-action="Index" asp-route-kind="sales">@ReportText.Title("sales")</a><a class="button secondary" asp-action="ProductMovement" asp-route-mode="fast">@UiText.Pick("Fast moving","سريعة الحركة")</a><a class="button secondary" asp-action="ProductMovement" asp-route-mode="slow">@UiText.Pick("Slow moving","بطيئة الحركة")</a></div></div>
 <section class="form-panel">
 <form method="get" asp-action="ProductMovement" data-enter-next><input type="hidden" name="mode" value="@Model.Mode">
@@ -11,6 +11,12 @@
 </div><div class="form-actions"><button class="button primary" type="submit">@UiText.Get("Search")</button>
 @if(await Access.CanAsync("Reports","Print")){<button formtarget="_blank" class="button secondary" type="submit" name="pdf" value="true">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}
 </div></form><details class="report-info"><summary>@UiText.Pick("Report information","معلومات التقرير")</summary><p>@Model.Scope</p></details>
+@if(ViewData["MovementCharts"] is IReadOnlyList<VisualChart> charts && charts.Count>0)
+{
+    <div class="visual-report-charts">
+        @foreach(var chart in charts){@await Html.PartialAsync("_VisualChart",chart)}
+    </div>
+}
 <div class="table-scroll"><table class="data-table"><thead><tr><th>@UiText.Pick("SKU","رمز الصنف")</th><th>@UiText.Get("Product")</th><th>@UiText.Get("Unit")</th><th>@UiText.Pick("Sold qty","الكمية المباعة")</th><th>@UiText.Pick("Returned qty","الكمية المرتجعة")</th><th>@UiText.Pick("Net qty","صافي الكمية")</th></tr></thead><tbody>
 @foreach(var r in Model.Rows){<tr><td>@r.Code</td><td>@r.Name</td><td>@r.UnitCode</td><td>@r.Sold.ToString("N3")</td><td>@r.Returned.ToString("N3")</td><td>@r.Net.ToString("N3")</td></tr>}
 @if(Model.Rows.Count==0){<tr><td colspan="6">@UiText.Get("No records found.")</td></tr>}

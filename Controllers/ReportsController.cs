@@ -58,6 +58,11 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         var listQuery=ordered;
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
+        var chartRows=await ordered.Take(6).ToListAsync(ct);
+        ViewData["MovementCharts"]=chartRows.GroupBy(r=>r.UnitCode)
+            .Select(g=>new VisualChart(UiText.Pick("Net movement","صافي الحركة")+" · "+g.Key,
+                UiText.Pick("First 6 ranked groups in the selected filter (units shown separately)","أول ٦ مجموعات مرتبة حسب المرشح المحدد (الوحدات منفصلة)"),g.Key,
+                g.Select(r=>new ChartPoint(r.Name+" ("+r.Code+")",[new ChartValue("",r.Net,"blue")])).ToList())).ToList();
         return View(new ProductMovementReportPage(mode,first,last,unit,page,rows.Count>10,rows.Take(10).ToList()));
     }
 
@@ -379,6 +384,24 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         var listQuery=ordered;
         page=ListPaging.Prepare(this,totals.Count,page);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        return View(new ReportSummaryPage(kind,first,last,page,rows.Count>10,rows.Take(10).ToList(),totals.Amount));
+        // Charts use the full authorized filter, not the currently displayed page.
+        var byDate=kind is "daily-sales" or "sales-vat";
+        IReadOnlyList<ChartPoint> chart;
+        if(byDate)
+        {
+            var days=await ordered.ToListAsync(ct); // bounded to at most 367 dates
+            chart=VisualCharts.DatePoints(first,last,days);
+        }
+        else
+        {
+            var groups=await query.OrderByDescending(x=>Math.Abs(x.NetAmount)).ThenBy(x=>x.Code).ThenBy(x=>x.Id).Take(6).ToListAsync(ct);
+            chart=groups.Select(x=>new ChartPoint(x.Name+" ("+x.Code+")",[new ChartValue("",x.NetAmount,"blue")])).ToList();
+        }
+        return View(new ReportSummaryPage(kind,first,last,page,rows.Count>10,rows.Take(10).ToList(),totals.Amount)
+        {
+            GrossTotal=totals.Gross,ReversalTotal=totals.Reversals,ChartPoints=chart,
+            ChartScope=byDate?UiText.Pick("Whole selected period · grouped when needed","كامل الفترة المحددة · مجمعة عند الحاجة"):
+                UiText.Pick("Up to 6 largest groups by absolute net value · whole date filter","حتى ٦ مجموعات حسب أكبر قيمة صافية مطلقة · كامل نطاق التاريخ")
+        });
     }
 }

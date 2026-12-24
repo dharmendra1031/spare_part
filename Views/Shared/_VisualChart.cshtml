@@ -1,0 +1,52 @@
+@model VisualChart
+@{
+    var all=Model.Points.SelectMany(p=>p.Values).Where(v=>v.Amount.HasValue).Select(v=>v.Amount!.Value).ToArray();
+    var min=all.Length==0?0m:Math.Min(0m,all.Min());
+    var max=all.Length==0?0m:Math.Max(0m,all.Max());
+    var range=max-min;
+    decimal Position(decimal amount)=>range==0?0m:(amount-min)/range*100m;
+    string Percent(decimal value)=>value.ToString("0.####",System.Globalization.CultureInfo.InvariantCulture)+"%";
+    var zero=Position(0);
+}
+<section class="visual-chart" aria-label="@Model.Title">
+    <header class="visual-chart-heading"><div><h3>@Model.Title</h3><p>@Model.Scope</p></div><span class="visual-chart-unit">@Model.Unit</span></header>
+    @if(Model.Points.Count==0 || all.Length==0)
+    {
+        <div class="visual-chart-empty">@UiText.Pick("No data available","لا توجد بيانات متاحة")</div>
+    }
+    else
+    {
+        @if(all.All(v=>v==0m)){<p class="visual-chart-empty-small">@UiText.Pick("All recorded values are zero","جميع القيم المسجلة صفر")</p>}
+        <div class="visual-chart-rows">
+            @foreach(var point in Model.Points)
+            {
+                <div class="visual-chart-row">
+                    <bdi class="visual-chart-label" title="@point.Label">@point.Label</bdi>
+                    <div class="visual-chart-series">
+                    @foreach(var value in point.Values)
+                    {
+                        <div class="visual-chart-line">
+                            @if(!string.IsNullOrEmpty(value.Label)){<span class="visual-chart-series-label">@value.Label</span>}
+                            @if(value.Amount is decimal amount)
+                            {
+                                var start=Math.Min(zero,Position(amount));
+                                var width=Math.Abs(Position(amount)-zero);
+                                <div class="visual-chart-track" aria-hidden="true" dir="ltr">
+                                    <span class="visual-chart-axis" style="left:@Percent(zero)"></span>
+                                    <span class="visual-chart-fill @(amount<0?"negative":value.Tone)" style="left:@Percent(start);width:@Percent(width)"></span>
+                                </div>
+                                <bdi class="visual-chart-number @(amount<0?"negative-text":"")">@amount.ToString(Model.Unit=="KD"?"N3":"0.###")</bdi>
+                            }
+                            else
+                            {
+                                <span class="visual-chart-unknown">@UiText.Pick("Unknown","غير معروف")</span>
+                            }
+                        </div>
+                    }
+                    </div>
+                </div>
+            }
+        </div>
+        @if(min<0){<p class="visual-chart-note">@UiText.Pick("Red bars left of zero indicate negative values.","الأشرطة الحمراء يسار الصفر تشير إلى القيم السالبة.")</p>}
+    }
+</section>

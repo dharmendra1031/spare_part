@@ -1,0 +1,39 @@
+"""Browser layout fixture for the production chart CSS; amounts below are illustrative."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+root=Path(__file__).resolve().parents[1]
+css=(root/"wwwroot/css/site.css").read_text(encoding="utf-8")+"\n"+(root/"wwwroot/css/visual-charts.css").read_text(encoding="utf-8")
+view=(root/"Views/Shared/_VisualChart.cshtml").read_text(encoding="utf-8")
+assert "visual-chart-fill" in view and "visual-chart-axis" in view and "Unknown" in view
+out=Path(os.environ.get("RUNNER_TEMP","/tmp"))/"visual-chart-layout"
+out.mkdir(parents=True,exist_ok=True)
+def chart(title, labels, dual=False):
+    rows=[]
+    for i,label in enumerate(labels):
+        amount=-20 if i==2 else (i+1)*10
+        left=0 if amount<0 else 25
+        width=25 if amount<0 else min(75,amount)
+        series_label='<span class="visual-chart-series-label">Sales</span>' if dual else ''
+        line=f'<div class="visual-chart-line">{series_label}<div class="visual-chart-track"><span class="visual-chart-axis" style="left:25%"></span><span class="visual-chart-fill {"negative" if amount<0 else "green"}" style="left:{left}%;width:{width}%"></span></div><bdi class="visual-chart-number">{amount:.3f}</bdi></div>'
+        if dual:
+            line+='<div class="visual-chart-line"><span class="visual-chart-series-label">Purchases</span><div class="visual-chart-track"><span class="visual-chart-axis" style="left:25%"></span><span class="visual-chart-fill blue" style="left:25%;width:32%"></span></div><bdi class="visual-chart-number">123.456</bdi></div>'
+        rows.append(f'<div class="visual-chart-row"><bdi class="visual-chart-label">{label}</bdi><div class="visual-chart-series">{line}</div></div>')
+    return f'<section class="visual-chart"><header class="visual-chart-heading"><div><h3>{title}</h3><p>Whole selected period · net posted activity</p></div><span class="visual-chart-unit">KD</span></header><div class="visual-chart-rows">{"".join(rows)}</div></section>'
+def fixture(rtl,report):
+    content=('<div class="visual-report-totals">'+''.join(f'<article class="visual-total {tone}"><span>{label}</span><strong>1,234.567</strong></article>' for label,tone in [('Posted','blue'),('Returns','red'),('Net','green')])+'</div><div class="visual-report-split">'+chart("Net sales",["19 Dec","20 Dec","21 Dec","22 Dec","23 Dec","24 Dec"])+'<div class="visual-report-table"><div class="table-scroll"><table class="data-table"><thead><tr>'+''.join(f'<th>Column {i}</th>' for i in range(6))+'</tr></thead><tbody><tr>'+''.join('<td>123.456</td>' for _ in range(6))+'</tr></tbody></table></div></div></div>') if report else '<div class="visual-dashboard-charts">'+chart("Last 7 days",[f"{i} Dec" for i in range(18,25)],True)+'<div class="visual-dashboard-side">'+chart("Stock attention",["Low stock","Out of stock"])+chart("Money activity",["Collection","Expenses"])+'</div></div>'
+    return f'<!doctype html><html dir="{"rtl" if rtl else "ltr"}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>{css}</style></head><body><main style="padding:12px">{content}</main></body></html>'
+with sync_playwright() as p:
+    browser=p.chromium.launch(channel="msedge" if os.name=="nt" else "chromium",headless=True)
+    for width,height in [(1920,1080),(1366,768),(1008,561),(390,844),(360,640)]:
+        for rtl in [False,True]:
+            for report in [False,True]:
+                page=browser.new_page(viewport={"width":width,"height":height})
+                page.set_content(fixture(rtl,report))
+                checks=page.evaluate("""()=>{const rect=e=>e.getBoundingClientRect();return {width:document.documentElement.scrollWidth,good:[...document.querySelectorAll('.visual-chart-line')].every(l=>{const t=rect(l.querySelector('.visual-chart-track'));const n=rect(l.querySelector('.visual-chart-number'));return t.width>=20&&(t.right<=n.left+1||n.right<=t.left+1)}),bars:[...document.querySelectorAll('.visual-chart-fill')].every(b=>{const r=rect(b),t=rect(b.parentElement);return r.left>=t.left-1&&r.right<=t.right+1})}}""")
+                label=f"{width}x{height}-{'rtl' if rtl else 'ltr'}-{'report' if report else 'dashboard'}"
+                assert checks["width"]<=width+1 and checks["good"] and checks["bars"],(label,checks)
+                page.screenshot(path=str(out/(label+".png")),full_page=True)
+                page.close()
+                print("PASS",label)
+    browser.close()

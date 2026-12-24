@@ -1,6 +1,6 @@
 @model ReportSummaryPage
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["Title"]=ReportText.Title(Model.Kind); var vatEnabled=(await Access.SettingsAsync())?.Vat==true;}
+@{ViewData["VisualCharts"]=true;ViewData["Title"]=ReportText.Title(Model.Kind); var vatEnabled=(await Access.SettingsAsync())?.Vat==true;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><div class="form-actions">
 @if(await Access.CanAsync("Purchase","View"))
 {
@@ -57,7 +57,14 @@ else{<p class="muted">@(ReportText.IsVat(Model.Kind)?UiText.Pick("Current branch
 @if(Model.Kind=="refund"){<p class="muted">@UiText.Pick("Actual recorded return refunds only; excludes receipt corrections and unpaid credit reductions.","المبالغ المستردة المسجلة للمرتجعات فقط، دون تصحيحات القبض أو تخفيض الآجل غير المدفوع.")</p>}
 @if(Model.Kind=="cashier-collection"){<p class="muted">@UiText.Pick("Actual posting user and payment method. Refunds and receipt corrections reduce net collections on their posting dates. This is not a till opening/closing reconciliation.","المستخدم المرحل وطريقة الدفع. تخصم المبالغ المستردة وتصحيحات القبض في تواريخ ترحيلها. هذا ليس تسوية افتتاح وإغلاق الصندوق.")</p>}
 </details>
-<h2>@ReportText.NetTotal(Model.Kind) @Model.NetTotal.ToString("N3")</h2>
+<div class="visual-report-totals">
+    <article class="visual-total blue"><span>@ReportText.Gross(Model.Kind)</span><strong><bdi>@Model.GrossTotal.ToString("N3")</bdi></strong></article>
+    <article class="visual-total red"><span>@ReportText.Reversals(Model.Kind)</span><strong><bdi>@Model.ReversalTotal.ToString("N3")</bdi></strong></article>
+    <article class="visual-total @(Model.NetTotal<0?"red":"green")"><span>@ReportText.NetTotal(Model.Kind)</span><strong><bdi>@Model.NetTotal.ToString("N3")</bdi></strong></article>
+</div>
+<div class="visual-report-split">
+@await Html.PartialAsync("_VisualChart",new VisualChart(ReportText.Net(Model.Kind),Model.ChartScope,"KD",Model.ChartPoints))
+<div class="visual-report-table">
 <div class="table-scroll"><table class="data-table">
 <thead><tr><th>@ReportText.Code(Model.Kind)</th><th>@ReportText.Party(Model.Kind)</th><th>@ReportText.Count(Model.Kind)</th><th>@ReportText.Gross(Model.Kind)</th><th>@ReportText.Reversals(Model.Kind)</th><th>@ReportText.Net(Model.Kind)</th></tr></thead>
 <tbody>@foreach(var row in Model.Rows){<tr><td><bdi>@row.Code</bdi></td><td dir="auto">@row.Name</td><td class="amount-cell">@row.DocumentCount</td><td class="amount-cell">@row.GrossAmount.ToString("N3")</td><td class="amount-cell">@row.ReversalAmount.ToString("N3")</td><td class="amount-cell">@row.NetAmount.ToString("N3")</td></tr>}
@@ -66,5 +73,7 @@ else{<p class="muted">@(ReportText.IsVat(Model.Kind)?UiText.Pick("Current branch
 @if(Model.Page>1){<a class="button secondary" asp-action="Index" asp-route-kind="@Model.Kind" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
 <span>@UiText.Get("Page") @Model.Page</span>
 @if(Model.HasNext){<a class="button secondary" asp-action="Index" asp-route-kind="@Model.Kind" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
+</div>
+</div>
 </div>
 </section>
