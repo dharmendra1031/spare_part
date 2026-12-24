@@ -535,6 +535,7 @@ try {
     int priceSeriesBefore=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7");
     RequireRejectWhole(PricePost(1,4.999m,3.001m,4.999m),51713);
     RequireRejectWhole(PricePost(1,8,3.001m,4.999m),51713);
+    RequireRejectWhole(PricePost(1,8,3.001m,4.999m).Replace("@Counter=1","@Counter=0"),51713);
     if(Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=priceBefore ||
         Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7")!=priceSeriesBefore ||
         Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={priceProduct.Id}"))!=10)
@@ -542,6 +543,19 @@ try {
     int exactCostSale=Id(PricePost(1,5,3,5));
     if(Id($"SELECT COUNT(*) FROM dbo.SalesLines WHERE InvoiceId={exactCostSale} AND Rate=8 AND Discount=3 AND NetAmount=5")!=1)
         throw new Exception("Exact cost sale failed to post the reduction as discount.");
+    // A paid correction is a new sale, not a way around the minimum.
+    var priceCorrectionRefunds=Q(JsonSerializer.Serialize(new[]{new{PaymentTypeId=cash.Id,PaymentCode="CASH",Amount=5m}}));
+    var pricePriorCorrectionSetting=Id($"SELECT CONVERT(int,AllowPaidInvoiceEditCancel) FROM dbo.GeneralPreferences WHERE BranchId={b1.Id}");
+    var pricePriorCorrectionQty=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={priceProduct.Id}"));
+    try {
+        Exec($"UPDATE dbo.GeneralPreferences SET AllowPaidInvoiceEditCancel=1 WHERE BranchId={b1.Id}");
+        RequireRejectWhole(PricePost(1,8,3.001m,4.999m,$",@CorrectsInvoiceId={exactCostSale},@CorrectionReturnToken={Token()},@CorrectionReason=N'Cost-floor correction fixture',@OriginalNetTotal=5,@OriginalPaid=5,@CorrectionConfirmed=1,@CorrectionRefunds={priceCorrectionRefunds}").Replace("@Counter=1","@Counter=0"),51713);
+        if(Id($"SELECT COUNT(*) FROM dbo.SalesReturns WHERE InvoiceId={exactCostSale}")!=0 ||
+            Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={priceProduct.Id}"))!=pricePriorCorrectionQty)
+            throw new Exception("Cost-floor correction rejection failed to roll back original invoice return.");
+    } finally {
+        Exec($"UPDATE dbo.GeneralPreferences SET AllowPaidInvoiceEditCancel={pricePriorCorrectionSetting} WHERE BranchId={b1.Id}");
+    }
     int canonicalSale=Id(PricePost(1,6,0,6));
     if(Id($"SELECT COUNT(*) FROM dbo.SalesLines WHERE InvoiceId={canonicalSale} AND Rate=8 AND Discount=2 AND NetAmount=6")!=1)
         throw new Exception("SQL did not independently normalize a reduced rate.");
@@ -557,7 +571,7 @@ try {
     if(Id($"SELECT COUNT(*) FROM dbo.SalesLines WHERE InvoiceId={unknownCostSale} AND Rate=8 AND Discount=0")!=1)
         throw new Exception("Unknown cost should retain the master rate as its floor.");
     Exec($"UPDATE dbo.Products SET PurchasePrice=5 WHERE Id={priceProduct.Id}");
-    Console.WriteLine("POS COST FLOOR PASS: exact cost, discount normalization, multi-quantity, exchange, unknown cost and atomic reject.");
+    Console.WriteLine("POS COST FLOOR PASS: exact cost, discount normalization, multi-quantity, all direct modes, correction rollback, exchange, unknown cost and atomic reject.");
     
     // Measure actual read path after all migrations, with a larger synthetic catalogue.
     var perfProducts=Enumerable.Range(1,2000).Select(i=>new Product{

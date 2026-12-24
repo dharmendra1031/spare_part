@@ -130,7 +130,7 @@
             master.value=found.rate;
             rate.min=row.querySelector("[data-discount]")?"0.001":found.rate;
         }
-        if(!keepRate)rate.value=found.rate;
+        if(!keepRate){rate.value=found.rate;delete row.dataset.negotiatedRate;}
         row.dataset.batteryEligible=String(wholeQty(row));
         const battery=row.querySelector("[data-battery-line]");
         if(battery){
@@ -213,7 +213,10 @@
                     if(discountField){
                         // Rate reductions are discounts against the master selling rate.
                         // The existing discount field holds the total (automatic + additional).
-                        const automatic=masterRate>rate?round(qty*masterRate,1000n)-gross:0n;
+                        const effectiveRate=row.dataset.negotiatedRate!=null && rate===masterRate
+                            ?milli(row.dataset.negotiatedRate):rate;
+                        const automatic=masterRate>effectiveRate
+                            ?round(qty*masterRate,1000n)-round(qty*effectiveRate,1000n):0n;
                         const previous=row.dataset.autoDiscount==null?(discount>=automatic?automatic:0n):BigInt(row.dataset.autoDiscount);
                         if(automatic!==previous){
                             discount=automatic+(discount>previous?discount-previous:0n);
@@ -221,7 +224,7 @@
                         }
                         row.dataset.autoDiscount=String(automatic);
                         if(discount<automatic)invalidAutoDiscount=true;
-                        gross+=automatic;
+                        if(automatic>0n)gross=round(qty*masterRate,1000n);
                     }
                 }
                 const exchangeOnLine=exchange?.id===id ? exchange.amount : 0n;
@@ -501,7 +504,41 @@
         sync();
     });
     window.jQuery(form).on("change","select",sync);
+    form.addEventListener("change",event=>{
+        if(!event.target?.matches?.("[data-rate]"))return;
+        const row=event.target.closest?.("[data-sale-line]");
+        const rate=row?.querySelector("[data-rate]"),master=row?.querySelector("[data-master-rate]");
+        if(!rate||!master||!row.querySelector("[data-discount]"))return;
+        try{
+            if(milli(rate.value)>0n&&milli(rate.value)<milli(master.value)){
+                // After the operator finishes entering a lower rate, present the
+                // canonical list rate and discount; retain the negotiated unit rate
+                // only to recalculate the automatic discount when quantity changes.
+                row.dataset.negotiatedRate=rate.value;
+                rate.value=master.value;
+            }
+        }catch{}
+        sync();
+    });
     form.addEventListener("input",event=>{
+        const target=event?.target;
+        const priceRow=target?.closest?.("[data-sale-line]");
+        if(priceRow&&target.matches?.("[data-rate]")){
+            delete priceRow.dataset.negotiatedRate;
+            // Explicitly entering a new unit rate replaces an earlier line discount;
+            // otherwise an old manual discount would silently reduce the intended rate.
+            const previousDiscount=priceRow.querySelector("[data-discount]");
+            if(previousDiscount){
+                try{priceRow.dataset.autoDiscount=String(milli(previousDiscount.value));}
+                catch{previousDiscount.value="0.000";priceRow.dataset.autoDiscount="0";}
+            }
+        }
+        if(priceRow&&target.matches?.("[data-discount]")&&priceRow.dataset.negotiatedRate!=null){
+            // Editing the total discount explicitly restores ordinary line-level
+            // discount behavior; it remains subject to the same SQL cost floor.
+            delete priceRow.dataset.negotiatedRate;
+            priceRow.dataset.autoDiscount="0";
+        }
         const panel=event?.target?.closest?.("[data-unit]");
         if(panel){
             if(event.target?.matches?.('input[name$=".BatterySerial"]') && event.target.value.trim() && !panel.dataset.warrantySeeded){
