@@ -381,15 +381,11 @@ try {
     if(Id("SELECT COUNT(*) FROM dbo.PermissionModules")!=23 || Id($"SELECT COUNT(*) FROM dbo.RolePermissions WHERE RoleId={role.Id} AND ModuleId=13 AND CanView=1")!=1)throw new Exception("Active permissions lost.");
     if(Id("SELECT COUNT(*) FROM dbo.DocumentSeries WHERE Kind=9")!=0 || Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=43 || Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=priorInvoices)throw new Exception("Unexpected cleanup result.");
     Balance(b1.Id,priorStock);
-    var newBranch=new Branch{Code="93",Name="Fixture 3"};db.Branches.Add(newBranch);await db.SaveChangesAsync();
-    MasterCodes.AddBranchDefaults(db,newBranch);await db.SaveChangesAsync();
-    if(Id($"SELECT COUNT(*) FROM dbo.DocumentSeries WHERE BranchId={newBranch.Id}")!=18)throw new Exception("New branch has wrong series count.");
-    if(Id($"SELECT COUNT(*) FROM dbo.PosTerminals WHERE BranchId={newBranch.Id} AND Code=N'9301'")!=1)throw new Exception("New terminal invalid.");
     var afterCleanupSale=Sale();Balance(b1.Id,priorStock-1);
     Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={afterCleanupSale},@Token={Token()},@Note=N'Post-printer-cleanup return',@ConfirmedRefund=8,@Confirmed=1,@ConfirmedReturnAmount=8");
     Balance(b1.Id,priorStock);
     Console.WriteLine("FOURTH CLEANUP EF MIGRATION CHAIN PASS ("+(110)+" migrations)");
-    Console.WriteLine("43 TABLES RETAINED; 23 PERMISSION MODULES, 18 DOCUMENT SERIES PER NEW BRANCH, ACTIVE GRANTS, POS SALE/RETURN PASS");
+    Console.WriteLine("43 TABLES RETAINED; 23 PERMISSION MODULES, ACTIVE GRANTS, POS SALE/RETURN PASS");
     var beforeFinalInvoices=Id("SELECT COUNT(*) FROM dbo.SalesInvoices");
     await db.Database.OpenConnectionAsync();
     try {
@@ -473,6 +469,7 @@ try {
         if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223180000_WholePieceValidation")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Whole-piece migration history incomplete.");
         Console.WriteLine("VPS BRACKETED PURCHASE HEADER MIGRATION PASS");
         await db.GetService<IMigrator>().MigrateAsync("20261223190000_DamageVoucherReferences");
+        await db.GetService<IMigrator>().MigrateAsync("20261224110000_VoicePosPreference");
         if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history incomplete.");
         if(Id("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.StockVouchers') AND name IN(N'DamageReferenceNumber',N'DamageReferenceDate',N'DamageInvoiceType')")!=3 ||
             Id("SELECT COUNT(*) FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.StockVouchers') AND name=N'CK_StockVouchers_DamageReferences' AND is_disabled=0 AND is_not_trusted=0")!=1)
@@ -488,6 +485,13 @@ try {
     Balance(b1.Id,sequenceStock);
     Console.WriteLine("FINAL EF MIGRATION CHAIN PASS ("+known.Length+" migrations); 5 retired sequences removed, active sequence values and retail data intact.");
 
+    var newBranch=new Branch{Code="93",Name="Fixture 3"};db.Branches.Add(newBranch);await db.SaveChangesAsync();
+    MasterCodes.AddBranchDefaults(db,newBranch);await db.SaveChangesAsync();
+    if(Id($"SELECT COUNT(*) FROM dbo.DocumentSeries WHERE BranchId={newBranch.Id}")!=18)throw new Exception("New branch has wrong series count.");
+    if(Id($"SELECT COUNT(*) FROM dbo.PosTerminals WHERE BranchId={newBranch.Id} AND Code=N'9301'")!=1)throw new Exception("New terminal invalid.");
+    if(Id($"SELECT COUNT(*) FROM dbo.GeneralPreferences WHERE BranchId={newBranch.Id} AND VoicePosEnabled=0")!=1)throw new Exception("New branch voice preference must default OFF.");
+
+    Console.WriteLine("NEW BRANCH DEFAULTS PASS: 18 document series, counter 9301 and voice OFF.");
     void RequireRejectWhole(string sql,int number){try{Exec(sql);throw new Exception($"Expected SQL rejection {number}");}catch(SqlException ex) when(ex.Number==number){}}
     var priorPieceBalance=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={product.Id}"));
     RequireRejectWhole($"EXEC dbo.PostStockVoucher {Common},@Kind=2,@Token={Token()},@Note=N'Fractional PCS fixture',@Lines={Item(0.5m,8)}",51007);
