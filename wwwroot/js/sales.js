@@ -804,11 +804,12 @@
             grid.classList.toggle("is-list",list);
             viewButtons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.catalogView===(list?"list":"grid"))));
             try{localStorage.setItem("erp.pos.catalogView",list?"list":"grid");}catch{}
+            if(searchDialog){renderResults(currentItems);grid.scrollTop=0;}
         }
         viewButtons.forEach(b=>b.addEventListener("click",()=>setView(b.dataset.catalogView)));
         if(customerMode){grid.classList.toggle("is-list",true);}else if(!barcodeMode){try{setView(localStorage.getItem("erp.pos.catalogView"));}catch{setView("grid");}}
         function message(text){notice.textContent=text;notice.hidden=!text;}
-        function card(p){
+        function card(p,compact=false){
             const b=document.createElement("button");b.type="button";b.className="pos-product-card";
             b.dataset.productId=String(p.id);
             const picture=document.createElement("div");picture.className="pos-product-picture";
@@ -820,6 +821,22 @@
                 img.addEventListener("error",()=>img.remove());picture.append(img);
             }
             const name=document.createElement("strong");name.className="pos-product-name";name.textContent=p.partNumber||p.name;name.title=name.textContent;
+            if(compact){
+                b.classList.add("pos-compact-row");
+                const cell=(className,text)=>{
+                    const c=document.createElement("span");c.className=className;c.textContent=text;c.title=text;return c;
+                };
+                const brand=cell("pos-compact-brand",[p.brand,p.oemNumber?catalog.dataset.oemLabel+": "+p.oemNumber:null].filter(Boolean).join(" · ")||"—");
+                const barcode=cell("pos-compact-barcode",(p.barcode||"").trim()||"—");barcode.dir="ltr";
+                const balance=itemBalance(p)??0n;
+                const quantity=stockTracked?(balance<=0n?form.dataset.outOfStock:format(balance).replace(/0+$/,"").replace(/\.$/,"")+(p.unit?" "+p.unit:"")):"—";
+                const stock=cell("pos-compact-stock",quantity);stock.dir="auto";
+                if(stockTracked && balance<=0n)stock.classList.add("pos-compact-empty");
+                b.classList.toggle("is-out-of-stock",stockTracked&&stockCheck&&balance<=0n);
+                const price=cell("pos-compact-price",milli(p.rate)<=0n?form.dataset.priceNotSet:catalog.dataset.currency+" "+p.rate);price.dir="auto";
+                b.append(picture,name,brand,barcode,stock,price);
+                return b;
+            }
             const meta=document.createElement("span");meta.className="pos-product-meta";
             const unit=document.createElement("span");unit.className="pos-product-code";unit.textContent=p.unit??"";
             const barcode=document.createElement("span");barcode.className="pos-product-barcode";barcode.dir="ltr";
@@ -846,6 +863,13 @@
                 action.textContent=catalog.dataset.addLabel;b.append(action);
             }
             return b;
+        }
+        function listHeading(){
+            const heading=document.createElement("div");heading.className="pos-compact-heading";
+            for(const label of [searchDialog.dataset.photoLabel,comparison.dataset.partLabel,comparison.dataset.brandLabel,catalog.dataset.barcodeLabel,searchDialog.dataset.stockLabel,comparison.dataset.priceLabel]){
+                const cell=document.createElement("span");cell.textContent=label;heading.append(cell);
+            }
+            return heading;
         }
         // Compare is a presentation-only alternative to the current catalog cards.
         // The same branch-scoped Catalog results and item click handler are used.
@@ -932,7 +956,9 @@
             const compare=!!comparison?.checked;
             grid.classList.toggle("is-comparison",compare);
             if(compare && items.length)grid.replaceChildren(comparisonResults(items));
-            else grid.replaceChildren(...items.map(card));
+            else if(searchDialog && comparison && grid.classList.contains("is-list") && items.length)
+                grid.replaceChildren(listHeading(),...items.map(p=>card(p,true)));
+            else grid.replaceChildren(...items.map(p=>card(p)));
         }
         comparison?.addEventListener("change",()=>{renderResults(currentItems);grid.scrollTop=0;});
         async function load(wanted){
