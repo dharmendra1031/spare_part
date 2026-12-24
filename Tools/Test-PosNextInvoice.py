@@ -13,20 +13,20 @@ def page_html(saved=0, branch='2'):
     <main id="main-content"><form action="/Sales/Create" id="sales-form" method="post"
     data-counter-pos="true" data-saved-invoice-id="{saved or ''}" data-counter-ready="true" data-default-cash="true"
     data-barcode-enabled="true" data-stock-check="true" data-stock-tracked="true" data-item-url="/Sales/Item"
-    data-save-error="Unconfirmed" data-error="Invalid" data-stock-error="Insufficient stock" data-price-error="Set price">
+    data-save-error="Unconfirmed" data-error="Invalid" data-stock-error="Insufficient stock" data-price-error="Set price" data-price-not-set="Price not set" data-available="Available" data-out-of-stock="Out of stock">
     <input type="hidden" name="Token" value="token-{saved}"><input type="hidden" name="__RequestVerificationToken" value="csrf-{saved}">
     <input type="hidden" id="terminal" name="TerminalId" value="2">
     <div class="pos-counter-meta" data-pos-utc-ms="1797894000000"><div><strong id="pos-current-invoice-number">INV-{saved+1:06d}</strong></div>
     <div><strong id="pos-branch-code">{branch}</strong></div><div><strong id="pos-terminal-code">201</strong></div>
     <div><time id="pos-kuwait-date"></time><time id="pos-kuwait-time"></time></div><div><strong>Cashier A</strong></div></div>
     {previous}<p id="sale-error" hidden></p><p id="sale-status"></p><span id="sale-count"></span>
-    <section id="sale-catalog" data-url="/Sales/Catalog" data-loading="Loading">
+    <section id="sale-catalog" data-url="/Sales/Catalog" data-loading="Loading" data-currency="KD" data-empty="No products" data-barcode-label="Barcode" data-add-label="Add" data-oem-label="OEM">
     <input id="sale-catalog-search" data-direct-search="yes" type="search"><button type="button" id="sale-catalog-retry">Search</button>
     <button type="button" id="pos-open-product-search">Products</button>
     <select id="pos-filter-brand" data-filter="brand"><option value="">All</option><option value="1">Brand</option></select>
     <dialog id="pos-product-search-dialog"><input id="pos-product-query" type="search">
     <select data-dialog-filter="brand"><option value="">All</option><option value="1">Brand</option></select>
-    <button type="button" id="pos-close-product-search">Close</button><div id="sale-catalog-grid"></div>
+    <button type="button" id="pos-close-product-search">Close</button><label><input type="checkbox" id="pos-compare-mode" data-brand-label="Brand" data-part-label="Part No." data-price-label="Sale Price (KD)" data-qty-label="Available Qty">Compare brands (table)</label><div id="sale-catalog-grid"></div>
     <p id="sale-catalog-status"></p><span id="sale-catalog-page"></span><button type="button" id="sale-catalog-prev">Prev</button>
     <button type="button" id="sale-catalog-next">Next</button></dialog></section>
     <div id="pos-historical-customer" hidden></div><div id="pos-historical-lines" hidden></div><div id="pos-historical-summary" hidden></div>
@@ -49,13 +49,22 @@ def page_html(saved=0, branch='2'):
 with sync_playwright() as p:
     b=p.chromium.launch(channel='msedge',headless=True)
     c=b.new_context()
-    state={'posts':[], 'prints':[], 'lookups':0, 'history':0, 'success':0, 'fail':True, 'bad_refresh':False}
+    state={'posts':[], 'prints':[], 'lookups':0, 'history':0, 'success':0, 'fail':True, 'bad_refresh':False, 'catalog':[]}
     def route(r):
         u=urlsplit(r.request.url);q=parse_qs(u.query);path=u.path
         if path.startswith(('/js/','/lib/')):
             r.fulfill(status=200,content_type='application/javascript',body=(root/path.lstrip('/')).read_bytes());return
+        if path=='/Sales/Catalog':
+            term=q.get('q',[''])[0]
+            state['catalog'].append(term)
+            items=[{'id':1,'brand':'Bosch','partNumber':'55D23L','name':'55D23L','rate':'10.000','unit':'PCS','available':'0','barcode':'123','costPrice':'88.888'},
+                   {'id':2,'brand':'Varta','partNumber':'55D23L','name':'55D23L','rate':'12.000','unit':'PCS','available':'7','barcode':'456','costPrice':'99.999'}]
+            if term=='Varta': items=items[1:]
+            r.fulfill(json={'page':1,'lastPage':1,'hasMore':False,'items':items});return
         if path=='/Sales/Item':
             state['lookups']+=1
+            if q.get('id')==['2']:
+                r.fulfill(json={'id':2,'rate':'12.000','available':'7','unit':'PCS','text':'Varta 55D23L'});return
             r.fulfill(json={'id':1,'rate':'10.000','available':str(4-state['success']),'unit':'PCS','text':'Battery'});return
         if path=='/Sales/PreviousInvoices':
             state['history']+=1;r.fulfill(content_type='text/html',body='<div data-pos-history-list>Results</div>');return
@@ -136,6 +145,38 @@ with sync_playwright() as p:
     pg.locator('#sale-save').click()
     pg.wait_for_function("() => document.querySelector('[name=Token]')?.value==='token-3' && window.noReloadMarker===undefined")
     assert len(state['posts'])==4 and state['success']==3
+    # Comparison mode uses the same actual catalog and item lookup, default remains unchecked.
+    pg.locator('#sale-catalog-search').focus()
+    pg.keyboard.press('F2')
+    expect(pg.locator('#pos-product-search-dialog')).to_be_visible()
+    expect(pg.locator('#pos-compare-mode')).not_to_be_checked()
+    expect(pg.locator('#sale-catalog-grid .pos-product-card')).to_have_count(2)
+    query=pg.locator('#pos-product-query')
+    query.fill('55D23L')
+    query.press('Enter')
+    expect(pg.locator('#sale-catalog-grid .pos-product-card')).to_have_count(2)
+    before=len(state['catalog'])
+    pg.locator('#pos-compare-mode').check()
+    expect(pg.locator('.pos-compare-table tbody tr')).to_have_count(2)
+    assert len(state['catalog'])==before, 'Mode switch must not make another API request'
+    assert pg.locator('.pos-compare-table thead th').all_inner_texts()==['Brand','Part No.','Sale Price (KD)','Available Qty']
+    assert pg.locator('.pos-compare-table tbody tr').first.locator('td').all_inner_texts()==['Bosch','55D23L','10.000','0 PCS']
+    assert pg.locator('.pos-compare-table tbody tr').last.locator('td').all_inner_texts()==['Varta','55D23L','12.000','7 PCS']
+    assert '88.888' not in pg.locator('.pos-compare-table').inner_text() and '99.999' not in pg.locator('.pos-compare-table').inner_text()
+    pg.locator('#pos-compare-mode').uncheck()
+    expect(pg.locator('.pos-product-card')).to_have_count(2)
+    assert len(state['catalog'])==before
+    pg.locator('#pos-compare-mode').check()
+    query.fill('Varta')
+    query.press('Enter')
+    expect(pg.locator('.pos-compare-table tbody tr')).to_have_count(1)
+    expect(pg.locator('.pos-compare-table tbody tr').first.locator('td').first).to_have_text('Varta')
+    pg.locator('.pos-compare-pick').click()
+    expect(pg.locator('#pos-product-search-dialog')).not_to_be_visible()
+    expect(pg.locator('#sale-lines [name$=".ProductId"]')).to_have_value('2')
+    expect(pg.locator('#sale-total')).to_have_value('12.000')
+    assert state['catalog'][-1]=='Varta'
+    print('PASS comparison opt-in/default cards, same query, zero stock, no cost, toggle without refetch, correct cart item.')
     assert not errors,errors
     print('PASS: rejected cart retained, two consecutive invoice saves with new form token/CSRF, barcode focus, fresh stock lookups, single history listener, direct print POST, invalid branch refresh GET fallback.')
     b.close()

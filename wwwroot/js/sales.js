@@ -797,6 +797,8 @@
         const pagingBusy=()=>{for(const b of [first,prev,next,last])if(b)b.disabled=true;};
         const pagingReady=()=>{prev.disabled=page<=1;next.disabled=!hasMore;if(first)first.disabled=page<=1;if(last)last.disabled=!hasMore;};
         const viewButtons=[...catalog.querySelectorAll("[data-catalog-view]")];
+        const comparison=searchDialog?document.getElementById("pos-compare-mode"):null;
+        let currentItems=[];
         function setView(mode){
             const list=mode==="list";
             grid.classList.toggle("is-list",list);
@@ -845,11 +847,44 @@
             }
             return b;
         }
+        // Compare is a presentation-only alternative to the current catalog cards.
+        // The same branch-scoped Catalog results and item click handler are used.
+        function comparisonTable(items){
+            const table=document.createElement("table");table.className="data-table pos-compare-table";
+            const head=document.createElement("thead"),heading=document.createElement("tr");
+            for(const label of [comparison.dataset.brandLabel,comparison.dataset.partLabel,comparison.dataset.priceLabel,comparison.dataset.qtyLabel]){
+                const th=document.createElement("th");th.scope="col";th.textContent=label;heading.append(th);
+            }
+            head.append(heading);
+            const body=document.createElement("tbody");
+            for(const p of items){
+                const row=document.createElement("tr");row.dataset.productId=String(p.id);
+                const brand=document.createElement("td");brand.textContent=p.brand||"—";
+                const part=document.createElement("td"),pick=document.createElement("button");
+                pick.type="button";pick.className="pos-compare-pick";pick.textContent=p.partNumber||p.name;pick.title=catalog.dataset.addLabel;
+                part.append(pick);
+                const price=document.createElement("td");price.className="pos-compare-number";price.dir="ltr";
+                price.textContent=milli(p.rate)<=0n?form.dataset.priceNotSet:p.rate;
+                const qty=document.createElement("td");qty.className="pos-compare-number";qty.dir="ltr";
+                qty.textContent=p.available==null?"—":String(p.available)+(p.unit?" "+p.unit:"");
+                if(stockTracked && (itemBalance(p)??0n)<=0n)qty.classList.add("pos-compare-zero");
+                row.append(brand,part,price,qty);body.append(row);
+            }
+            table.append(head,body);return table;
+        }
+        function renderResults(items){
+            currentItems=items;
+            const compare=!!comparison?.checked;
+            grid.classList.toggle("is-comparison",compare);
+            if(compare && items.length)grid.replaceChildren(comparisonTable(items));
+            else grid.replaceChildren(...items.map(card));
+        }
+        comparison?.addEventListener("change",()=>{renderResults(currentItems);grid.scrollTop=0;});
         async function load(wanted){
             if(barcodeMode)return;
             clearTimeout(timer);
             request?.abort();request=new AbortController();const seq=++sequence;
-            pagingBusy();grid.replaceChildren();message(catalog.dataset.loading);
+            pagingBusy();renderResults([]);message(catalog.dataset.loading);
             try{
                 const url=new URL(catalog.dataset.url,location.origin);
                 url.searchParams.set("q",search.value.trim());url.searchParams.set("page",String(wanted));
@@ -858,7 +893,7 @@
                 if(!response.ok)throw Error("catalog");
                 const result=await response.json();if(seq!==sequence)return;
                 page=result.page??wanted;lastPage=result.lastPage??page;hasMore=result.hasMore;pageLabel.textContent=page+" / "+lastPage;
-                grid.replaceChildren(...result.items.map(card));message(result.items.length?"":catalog.dataset.empty);
+                renderResults(result.items);message(result.items.length?"":catalog.dataset.empty);
             }catch(e){
                 if(seq!==sequence||e.name==="AbortError")return;
                 message(catalog.dataset.error);hasMore=false;
@@ -867,7 +902,7 @@
         search.addEventListener("input",()=>{
             if(barcodeMode)return;
             clearTimeout(timer);request?.abort();++sequence;
-            grid.replaceChildren();pagingBusy();message(catalog.dataset.loading);
+            renderResults([]);pagingBusy();message(catalog.dataset.loading);
             timer=setTimeout(()=>load(1),150);
         });
         search.addEventListener("keydown",async e=>{

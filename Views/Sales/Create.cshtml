@@ -127,6 +127,14 @@
                     <div class="field"><label for="pos-dialog-brand">@UiText.Pick("Brand","العلامة التجارية")</label><select id="pos-dialog-brand" data-dialog-filter="brandId" data-native-select data-enter-native><option value="">@UiText.Pick("All brands","كل العلامات التجارية")</option>@foreach(var option in options.Where(x=>x.Kind==LookupKind.Brand)){<option value="@option.Id">@option.Name</option>}</select></div>
                     <div class="field"><label for="pos-dialog-category">@UiText.Pick("Category","الفئة")</label><select id="pos-dialog-category" data-dialog-filter="categoryId" data-native-select data-enter-native><option value="">@UiText.Pick("All categories","كل الفئات")</option>@foreach(var option in options.Where(x=>x.Kind==LookupKind.ProductCategory)){<option value="@option.Id">@option.Name</option>}</select></div>
                 </div>
+                <label class="pos-compare-option" for="pos-compare-mode">
+                    <input type="checkbox" id="pos-compare-mode" data-enter-native
+                        data-brand-label="@UiText.Pick("Brand","العلامة التجارية")"
+                        data-part-label="@UiText.Pick("Part No.","رقم القطعة")"
+                        data-price-label="@UiText.Pick("Sale Price (KD)","سعر البيع (د.ك)")"
+                        data-qty-label="@UiText.Pick("Available Qty","الكمية المتاحة")">
+                    @UiText.Pick("Compare brands (table)","مقارنة العلامات التجارية (جدول)")
+                </label>
                 </div>
                 <partial name="_PosSearchResults" />
             </dialog>

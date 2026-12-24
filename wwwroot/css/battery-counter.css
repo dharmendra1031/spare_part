@@ -333,3 +333,26 @@ body:has(#sales-form.pos-simple-counter) .workspace>.footer{display:none}
 }
 #sales-form .pos-product-search-dialog .pos-catalog-grid:not(.is-list) .pos-product-barcode{flex:0 0 100%;text-align:center}
 #sales-form .pos-product-search-dialog .pos-catalog-grid:not(.is-list) :is(.pos-product-name,.pos-product-price,.pos-product-stock,.pos-product-add){text-align:center}
+
+/* F2 comparison is opt-in; do not change the current card/list view. */
+#sales-form .pos-product-search-dialog .pos-compare-option{display:flex;align-items:center;gap:.35rem;margin-block:.35rem 0;color:#1b405e;font-weight:700;font-size:.8rem;cursor:pointer;inline-size:fit-content;max-inline-size:100%}
+#sales-form .pos-product-search-dialog .pos-compare-option input{margin:0;flex:none}
+#sales-form .pos-product-search-dialog:has(#pos-compare-mode:checked) .pos-catalog-view-options{display:none}
+#sales-form .pos-product-search-dialog .pos-catalog-grid.is-comparison{display:block;overflow:auto;min-inline-size:0;min-block-size:0;padding:.45rem .65rem}
+#sales-form .pos-product-search-dialog .pos-compare-table{width:100%;table-layout:fixed;min-inline-size:0;border-collapse:collapse;font-size:.83rem;border:1px solid #b9c9d9;background:#fff}
+#sales-form .pos-product-search-dialog .pos-compare-table th{position:sticky;inset-block-start:0;z-index:1;white-space:normal;text-align:center;background:#20374e;color:#fff;padding:.4rem .25rem;line-height:1.2}
+#sales-form .pos-product-search-dialog .pos-compare-table th:nth-child(1){width:22%}
+#sales-form .pos-product-search-dialog .pos-compare-table th:nth-child(2){width:40%}
+#sales-form .pos-product-search-dialog .pos-compare-table th:nth-child(3){width:20%}
+#sales-form .pos-product-search-dialog .pos-compare-table th:nth-child(4){width:18%}
+#sales-form .pos-product-search-dialog .pos-compare-table td{padding:.3rem .35rem;vertical-align:middle;overflow-wrap:anywhere}
+#sales-form .pos-product-search-dialog .pos-compare-table tbody tr{cursor:pointer}
+#sales-form .pos-product-search-dialog .pos-compare-table tbody tr:hover,#sales-form .pos-product-search-dialog .pos-compare-table tbody tr:focus-within{background:#eaf3fc}
+#sales-form .pos-product-search-dialog .pos-compare-pick{display:block;background:none;border:0;padding:.25rem 0;margin:0;text-align:start;font:inherit;font-weight:700;color:#134a81;cursor:pointer;overflow-wrap:anywhere;width:100%}
+#sales-form .pos-product-search-dialog .pos-compare-table .pos-compare-number{text-align:center;font-variant-numeric:tabular-nums;font-weight:650}
+#sales-form .pos-product-search-dialog .pos-compare-table .pos-compare-zero{color:#9f1239;background:#fff1f2}
+@media(max-width:40rem){
+ #sales-form .pos-product-search-dialog .pos-compare-table{font-size:.72rem}
+ #sales-form .pos-product-search-dialog .pos-catalog-grid.is-comparison{padding:.35rem .3rem}
+ #sales-form .pos-product-search-dialog .pos-compare-table td{padding:.25rem .2rem}
+}
