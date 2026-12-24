@@ -15,7 +15,6 @@ public class GeneralPreferences
     [Range(1,365)] public int QuotationValidityDays { get; set; } = 7;
     public bool RequireCustomer { get; set; }
     public bool RequireCustomerMobile { get; set; }
-    public bool VoicePosEnabled { get; set; }
     public bool AllowPaidInvoiceEditCancel { get; set; }
     [Required, RegularExpression("KD|KWD"), StringLength(3)] public string CurrencyLabel { get; set; } = "KD";
     public bool GroupDigits { get; set; } = true;

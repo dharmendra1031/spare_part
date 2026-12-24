@@ -799,7 +799,6 @@
         const viewButtons=[...catalog.querySelectorAll("[data-catalog-view]")];
         const comparison=searchDialog?document.getElementById("pos-compare-mode"):null;
         let currentItems=[];
-        const voiceDialog=document.getElementById("pos-voice-dialog");
         function setView(mode){
             const list=mode==="list";
             grid.classList.toggle("is-list",list);
@@ -820,7 +819,7 @@
                 img.addEventListener("load",()=>{fallback.hidden=true;});
                 img.addEventListener("error",()=>img.remove());picture.append(img);
             }
-            const name=document.createElement("strong");name.className="pos-product-name";name.textContent=(voiceDialog?(currentItems.indexOf(p)+1)+". ":"")+(p.partNumber||p.name);name.title=name.textContent;
+            const name=document.createElement("strong");name.className="pos-product-name";name.textContent=p.partNumber||p.name;name.title=name.textContent;
             const meta=document.createElement("span");meta.className="pos-product-meta";
             const unit=document.createElement("span");unit.className="pos-product-code";unit.textContent=p.unit??"";
             const barcode=document.createElement("span");barcode.className="pos-product-barcode";barcode.dir="ltr";
@@ -862,7 +861,7 @@
                 const row=document.createElement("tr");row.dataset.productId=String(p.id);
                 const brand=document.createElement("td");brand.textContent=p.brand||"—";
                 const part=document.createElement("td"),pick=document.createElement("button");
-                pick.type="button";pick.className="pos-compare-pick";pick.textContent=(voiceDialog?(items.indexOf(p)+1)+". ":"")+(p.partNumber||p.name);pick.title=catalog.dataset.addLabel;
+                pick.type="button";pick.className="pos-compare-pick";pick.textContent=p.partNumber||p.name;pick.title=catalog.dataset.addLabel;
                 part.append(pick);
                 const price=document.createElement("td");price.className="pos-compare-number";price.dir="ltr";
                 price.textContent=milli(p.rate)<=0n?form.dataset.priceNotSet:p.rate;
@@ -1045,63 +1044,20 @@
         last?.addEventListener("click",()=>{if(page<lastPage)load(lastPage);});
         prev.addEventListener("click",()=>{if(page>1)load(page-1);});
         next.addEventListener("click",()=>{if(hasMore)load(page+1);});
-        async function chooseCatalog(id){
-            if(!id || form.dataset.submitting || form.dataset.historyBound==="true" || cardPending>=20)return false;
+        grid.addEventListener("click",async e=>{
+            const b=e.target.closest("[data-product-id]");
+            if(!b || form.dataset.submitting || form.dataset.historyBound==="true" || cardPending>=20)return;
             cardPending++;pending++;sync();error.hidden=true;
             try{
-                // Same authorized item lookup and cart insertion as barcode scanning.
-                const found=await item({id:String(id)});
-                if(form.isConnected===false || form.dataset.submitting || form.dataset.historyBound==="true")return false;
-                addFound(found);
+                // Reuse the same authorized item lookup and cart insertion as barcode scanning.
+                const found=await item({id:b.dataset.productId});addFound(found);
                 if(searchDialog?.open){scan.value="";searchDialog.close();}
-                return true;
             }catch(e){
                 if(searchDialog?.open)message(stockMessage(e)||form.dataset.error||form.dataset.invalid);
                 else showError(stockMessage(e));
-                return false;
             }
             finally{cardPending--;pending--;sync();}
-        }
-        grid.addEventListener("click",async e=>{
-            const b=e.target.closest("[data-product-id]");
-            if(b)await chooseCatalog(b.dataset.productId);
         });
-        if(voiceDialog && window.PosVoice){
-            const speakTotal=language=>{
-                if(!sync().validLines){showError(form.dataset.invalid);return false;}
-                if(!window.PosVoice.speak(format(total),language)){showError(voiceDialog.dataset.speakerUnavailable);return false;}
-                return true;
-            };
-            window.PosVoice.bind(form,voiceDialog,async(command,language)=>{
-                if(form.isConnected===false || form.dataset.submitting || form.dataset.historyBound==="true" || pending || scanning)return false;
-                if(command.kind==="search"){openProducts(command.query);return true;}
-                if(command.kind==="select"){
-                    const match=searchDialog?.open && currentItems[command.index-1];
-                    return match?await chooseCatalog(match.id):false;
-                }
-                if(command.kind==="quantity"){
-                    if(searchDialog?.open)return false;
-                    const rows=[...lines.children].filter(r=>Number(product(r).value)>0);
-                    const row=command.index===null?(rows.length===1?rows[0]:null):rows[command.index-1];
-                    if(!row)return false;
-                    try{
-                        const amount=milli(command.quantity);
-                        if(amount<=0n || amount>999999999000n || (wholeQty(row)&&amount%1000n!==0n))return false;
-                        checkStock(amount,available(row));
-                        row.querySelector("[data-qty]").value=qtyText(row,amount);
-                        sync();return true;
-                    }catch(e){showError(stockMessage(e));return false;}
-                }
-                if(command.kind==="payment"){
-                    if(searchDialog?.open || !sync().validLines)return false;
-                    const btn=[...paymentOptions.querySelectorAll("[data-payment-code]")].find(b=>b.dataset.paymentCode.toUpperCase()===command.code && !b.disabled);
-                    if(!btn)return false;
-                    btn.click();return true;
-                }
-                if(command.kind==="total")return speakTotal(language);
-                return false;
-            },speakTotal);
-        }
         if(!searchDialog)load(1);
     }
     loadCart();

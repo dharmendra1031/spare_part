@@ -1,6 +1,6 @@
 @model SaleEditor
 @inject Garage_spare_parts.Data.AccessControl Access
-@{var mode=ViewData["PosMode"] as string;var customerMode=mode=="customer";var barcodeMode=mode=="barcode";ViewData["Title"]=customerMode?UiText.Pick("Customer Sale","بيع للعميل"):barcodeMode?UiText.Pick("Barcode Scan","مسح الباركود"):UiText.Pick("Counter POS","مبيعات نقطة البيع");var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;var canViewSales=await Access.CanAsync("Sales","View");var canPrint=await Access.CanAsync("Sales","Print");var canQuickCustomer=!barcodeMode && Model.Settings.Customer && canViewSales && await Access.CanAsync("Customers","Add");var counterA4=!barcodeMode && !input.CorrectsInvoiceId.HasValue;var simpleCounter=counterA4&&!customerMode;var counterReady=!simpleCounter||Model.Terminals.Any(x=>x.Id==input.TerminalId);ViewData["PosPreviousInvoices"]=simpleCounter&&canViewSales;var voicePos=simpleCounter&&counterReady&&ViewData["VoicePosEnabled"] is true;var canViewCustomerAccounts=!barcodeMode && Model.Settings.Customer && await Access.CanAsync("CustomerAccounts","View");}
+@{var mode=ViewData["PosMode"] as string;var customerMode=mode=="customer";var barcodeMode=mode=="barcode";ViewData["Title"]=customerMode?UiText.Pick("Customer Sale","بيع للعميل"):barcodeMode?UiText.Pick("Barcode Scan","مسح الباركود"):UiText.Pick("Counter POS","مبيعات نقطة البيع");var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;var canViewSales=await Access.CanAsync("Sales","View");var canPrint=await Access.CanAsync("Sales","Print");var canQuickCustomer=!barcodeMode && Model.Settings.Customer && canViewSales && await Access.CanAsync("Customers","Add");var counterA4=!barcodeMode && !input.CorrectsInvoiceId.HasValue;var simpleCounter=counterA4&&!customerMode;var counterReady=!simpleCounter||Model.Terminals.Any(x=>x.Id==input.TerminalId);ViewData["PosPreviousInvoices"]=simpleCounter&&canViewSales;var canViewCustomerAccounts=!barcodeMode && Model.Settings.Customer && await Access.CanAsync("CustomerAccounts","View");}
 @if(ViewData["SavedInvoiceId"] is int savedId)
 {
     @if(TempData["CoreError"] is string coreError){<p class="validation" role="alert">@coreError</p>}
@@ -94,7 +94,7 @@
         data-add-label="@UiText.Pick("Add","إضافة")"
         data-oem-label="@UiText.Pick("OEM No.","رقم القطعة الأصلي")"
         data-currency="KD">
-        @if(simpleCounter){<div class="pos-panel-heading"><h2>@UiText.Pick("Item Search","البحث عن الأصناف")</h2>@if(voicePos){<button type="button" class="button secondary" data-pos-voice-open aria-haspopup="dialog">🎙 @UiText.Pick("Voice","صوت")</button>}</div>}
+        @if(simpleCounter){<div class="pos-panel-heading"><h2>@UiText.Pick("Item Search","البحث عن الأصناف")</h2></div>}
         <div class="pos-catalog-toolbar">
             <input id="sale-catalog-search" data-direct-search="@(simpleCounter?"yes":"no")" type="search" data-enter-native maxlength="150" autocomplete="off" autofocus="@(!customerMode)"
                 aria-label="@((barcodeMode || simpleCounter)?UiText.Pick("Scan barcode","مسح الباركود"):UiText.Pick("Search products","بحث الأصناف"))"
@@ -119,7 +119,7 @@
                     <select id="pos-filter-category" data-filter="categoryId" data-search-clear><option value="">@UiText.Pick("All categories","كل الفئات")</option>@foreach(var option in options.Where(x=>x.Kind==LookupKind.ProductCategory)){<option value="@option.Id">@option.Name</option>}</select></div>
             </div>
             <dialog id="pos-product-search-dialog" class="pos-product-search-dialog" aria-labelledby="pos-product-search-title">
-                <div class="pos-dialog-heading"><h2 id="pos-product-search-title">@UiText.Pick("Product Search","بحث الأصناف")</h2>@if(voicePos){<button type="button" class="button secondary" data-pos-voice-open aria-haspopup="dialog">🎙 @UiText.Pick("Voice","صوت")</button>}<button type="button" class="button secondary" id="pos-close-product-search">@UiText.Get("Close")</button></div>
+                <div class="pos-dialog-heading"><h2 id="pos-product-search-title">@UiText.Pick("Product Search","بحث الأصناف")</h2><button type="button" class="button secondary" id="pos-close-product-search">@UiText.Get("Close")</button></div>
                 <div class="pos-search-controls">
                 <label for="pos-product-query">@UiText.Pick("Part No. or Brand","رقم القطعة أو العلامة التجارية")</label>
                 <input id="pos-product-query" type="search" maxlength="150" data-enter-native autocomplete="off" placeholder="@UiText.Pick("Part No. or Brand","رقم القطعة أو العلامة التجارية")">
@@ -261,7 +261,7 @@
     <template id="sale-template"><partial name="_SaleLine" model='new SaleLineEditor("__index__",new SaleLineInput(),Model.CanDiscount,Model.Taxes,simpleCounter)' /></template>
     </section>
     <section class="pos-checkout" aria-labelledby="pos-checkout-title">
-    <div class="pos-panel-heading"><h2 id="pos-checkout-title">@UiText.Pick("Invoice Summary","ملخص الفاتورة")</h2>@if(voicePos){<button type="button" class="button secondary" id="pos-voice-total" title="@UiText.Pick("Read invoice total aloud","قراءة إجمالي الفاتورة")">🔊 @UiText.Pick("Total","الإجمالي")</button>}</div>
+    <div class="pos-panel-heading"><h2 id="pos-checkout-title">@UiText.Pick("Invoice Summary","ملخص الفاتورة")</h2></div>
     <div id="pos-historical-summary" hidden></div>
     <div class="form-grid pos-summary pos-summary-primary">
         <div class="field pos-grand-total"><label for="sale-total">@(simpleCounter?UiText.Pick("Net Payable (KD)","صافي المبلغ المستحق (د.ك)"):UiText.Pick("Invoice total (KD)","إجمالي الفاتورة (د.ك)"))</label><input id="sale-total" name="ConfirmedTotal" type="text" value="0.000" readonly dir="ltr"></div>
@@ -280,7 +280,7 @@
         @for(var i=0;i<Model.PaymentTypes.Count;i++)
         {
             var p=Model.PaymentTypes[i];
-            <button type="button" class="button secondary pos-payment-choice" data-pay-method="@i" data-payment-code="@p.Code" data-cash-method="@(string.Equals(p.Code,"CASH",StringComparison.OrdinalIgnoreCase)?"true":"false")" aria-pressed="false"><span aria-hidden="true">@(p.Code.Equals("CASH",StringComparison.OrdinalIgnoreCase)?"▤":"▣")</span> @(UiText.Arabic && !string.IsNullOrEmpty(p.ArabicName)?p.ArabicName:p.Name)</button>
+            <button type="button" class="button secondary pos-payment-choice" data-pay-method="@i" data-cash-method="@(string.Equals(p.Code,"CASH",StringComparison.OrdinalIgnoreCase)?"true":"false")" aria-pressed="false"><span aria-hidden="true">@(p.Code.Equals("CASH",StringComparison.OrdinalIgnoreCase)?"▤":"▣")</span> @(UiText.Arabic && !string.IsNullOrEmpty(p.ArabicName)?p.ArabicName:p.Name)</button>
         }
         @if(Model.Settings.CreditSales && Model.Settings.Customer){<button type="button" class="button secondary pos-credit" id="sale-credit-choice" data-credit-choice>@UiText.Pick("Credit Sale","بيع آجل")</button>}
         @if(Model.Settings.SplitPayment && Model.PaymentTypes.Count>=2){
@@ -325,23 +325,6 @@
     </section>
     </div>
     </div>
-@if(voicePos){
-    <dialog id="pos-voice-dialog" class="pos-payment-dialog" aria-labelledby="pos-voice-title"
-        data-unsupported="@UiText.Pick("Voice recognition is unavailable. Type the command or use normal billing.","التعرف الصوتي غير متاح. اكتب الأمر أو استخدم الفوترة العادية.")"
-        data-speaker-unavailable="@UiText.Pick("No local voice available for this language. Use the displayed total or choose another language.","لا يوجد صوت محلي لهذه اللغة. استخدم الإجمالي المعروض أو اختر لغة أخرى.")"
-        data-listening="@UiText.Pick("Listening…","جار الاستماع…")"
-        data-ready="@UiText.Pick("Check the recognized words, then Apply.","تحقق من الكلمات ثم اضغط تطبيق.")"
-        data-failed="@UiText.Pick("Microphone unavailable or no speech recognized. Try again or type.","الميكروفون غير متاح أو لم يتم التعرف على الكلام. أعد المحاولة أو اكتب.")"
-        data-invalid="@UiText.Pick("Use a listed command. Check quantity, item or payment method.","استخدم أمراً من القائمة. تحقق من الكمية أو الصنف أو طريقة الدفع.")">
-        <div class="pos-dialog-heading"><h2 id="pos-voice-title">@UiText.Pick("Voice POS","نقطة البيع الصوتية")</h2><button type="button" class="button secondary" id="pos-voice-close">@UiText.Get("Close")</button></div>
-        <p>@UiText.Pick("Speak only after pressing Listen. Your browser may send audio to its speech service; no recording is stored by this POS.","تحدث بعد الضغط على الاستماع. قد يرسل المتصفح الصوت إلى خدمة التعرف؛ لا تخزن نقطة البيع التسجيل.")</p>
-        <div class="field"><label for="pos-voice-language">@UiText.Pick("Voice language","لغة الصوت")</label><select id="pos-voice-language" data-native-select data-enter-native><option value="en-KW" selected="@(!UiText.Arabic)">English</option><option value="ar-KW" selected="@UiText.Arabic">العربية</option><option value="hi-IN">हिन्दी</option></select></div>
-        <div class="field"><label for="pos-voice-command">@UiText.Pick("Recognized command","الأمر المتعرف عليه")</label><input type="text" id="pos-voice-command" maxlength="150" autocomplete="off" data-enter-native></div>
-        <p class="muted" dir="auto">Search Amaron 55D23L · Select 1 · Quantity 2 · Quantity 1 to 2 · Cash · KNET · Total<br>खोजें Amaron · चुनें 1 · मात्रा 2 · नकद · कुल<br>بحث Amaron · اختر 1 · كمية 2 · نقد · الإجمالي</p>
-        <p id="pos-voice-status" role="status" aria-live="polite"></p>
-        <div class="form-actions"><button type="button" class="button secondary" id="pos-voice-listen">🎙 @UiText.Pick("Listen","استماع")</button><button type="button" class="button primary" id="pos-voice-apply">@UiText.Pick("Apply","تطبيق")</button></div>
-    </dialog>
-}
 </form>
 @if(!simpleCounter && canQuickCustomer){<partial name="_QuickCustomer" />}
 <dialog id="sale-payment-dialog" class="pos-payment-dialog" aria-labelledby="sale-payment-dialog-title"
@@ -393,4 +376,4 @@
     <div id="pos-invoice-results" class="pos-dialog-results"></div>
 </dialog>
 }
-@section Scripts { @if(simpleCounter){<link rel="stylesheet" href="~/css/battery-counter.css" asp-append-version="true"><script src="~/js/pos-clock.js" asp-append-version="true" defer></script>} @if(simpleCounter){<script src="~/js/pos-voice.js" asp-append-version="true" defer></script>} <script src="~/js/sales.js" asp-append-version="true" defer></script><script src="~/js/pos-invoice-history.js" asp-append-version="true" defer></script><script src="~/js/pos-save.js" asp-append-version="true" defer></script>@if(!simpleCounter && canQuickCustomer){<script src="~/js/pos-quick-customer.js" asp-append-version="true" defer></script>} }
+@section Scripts { @if(simpleCounter){<link rel="stylesheet" href="~/css/battery-counter.css" asp-append-version="true"><script src="~/js/pos-clock.js" asp-append-version="true" defer></script>} <script src="~/js/sales.js" asp-append-version="true" defer></script><script src="~/js/pos-invoice-history.js" asp-append-version="true" defer></script><script src="~/js/pos-save.js" asp-append-version="true" defer></script>@if(!simpleCounter && canQuickCustomer){<script src="~/js/pos-quick-customer.js" asp-append-version="true" defer></script>} }

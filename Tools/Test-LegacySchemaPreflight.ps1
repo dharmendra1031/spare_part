@@ -381,11 +381,15 @@ try {
     if(Id("SELECT COUNT(*) FROM dbo.PermissionModules")!=23 || Id($"SELECT COUNT(*) FROM dbo.RolePermissions WHERE RoleId={role.Id} AND ModuleId=13 AND CanView=1")!=1)throw new Exception("Active permissions lost.");
     if(Id("SELECT COUNT(*) FROM dbo.DocumentSeries WHERE Kind=9")!=0 || Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=43 || Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=priorInvoices)throw new Exception("Unexpected cleanup result.");
     Balance(b1.Id,priorStock);
+    var newBranch=new Branch{Code="93",Name="Fixture 3"};db.Branches.Add(newBranch);await db.SaveChangesAsync();
+    MasterCodes.AddBranchDefaults(db,newBranch);await db.SaveChangesAsync();
+    if(Id($"SELECT COUNT(*) FROM dbo.DocumentSeries WHERE BranchId={newBranch.Id}")!=18)throw new Exception("New branch has wrong series count.");
+    if(Id($"SELECT COUNT(*) FROM dbo.PosTerminals WHERE BranchId={newBranch.Id} AND Code=N'9301'")!=1)throw new Exception("New terminal invalid.");
     var afterCleanupSale=Sale();Balance(b1.Id,priorStock-1);
     Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={afterCleanupSale},@Token={Token()},@Note=N'Post-printer-cleanup return',@ConfirmedRefund=8,@Confirmed=1,@ConfirmedReturnAmount=8");
     Balance(b1.Id,priorStock);
     Console.WriteLine("FOURTH CLEANUP EF MIGRATION CHAIN PASS ("+(110)+" migrations)");
-    Console.WriteLine("43 TABLES RETAINED; 23 PERMISSION MODULES, ACTIVE GRANTS, POS SALE/RETURN PASS");
+    Console.WriteLine("43 TABLES RETAINED; 23 PERMISSION MODULES, 18 DOCUMENT SERIES PER NEW BRANCH, ACTIVE GRANTS, POS SALE/RETURN PASS");
     var beforeFinalInvoices=Id("SELECT COUNT(*) FROM dbo.SalesInvoices");
     await db.Database.OpenConnectionAsync();
     try {
@@ -469,7 +473,6 @@ try {
         if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223180000_WholePieceValidation")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Whole-piece migration history incomplete.");
         Console.WriteLine("VPS BRACKETED PURCHASE HEADER MIGRATION PASS");
         await db.GetService<IMigrator>().MigrateAsync("20261223190000_DamageVoucherReferences");
-        await db.GetService<IMigrator>().MigrateAsync("20261224110000_VoicePosPreference");
         if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history incomplete.");
         if(Id("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.StockVouchers') AND name IN(N'DamageReferenceNumber',N'DamageReferenceDate',N'DamageInvoiceType')")!=3 ||
             Id("SELECT COUNT(*) FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.StockVouchers') AND name=N'CK_StockVouchers_DamageReferences' AND is_disabled=0 AND is_not_trusted=0")!=1)
@@ -485,13 +488,6 @@ try {
     Balance(b1.Id,sequenceStock);
     Console.WriteLine("FINAL EF MIGRATION CHAIN PASS ("+known.Length+" migrations); 5 retired sequences removed, active sequence values and retail data intact.");
 
-    var newBranch=new Branch{Code="93",Name="Fixture 3"};db.Branches.Add(newBranch);await db.SaveChangesAsync();
-    MasterCodes.AddBranchDefaults(db,newBranch);await db.SaveChangesAsync();
-    if(Id($"SELECT COUNT(*) FROM dbo.DocumentSeries WHERE BranchId={newBranch.Id}")!=18)throw new Exception("New branch has wrong series count.");
-    if(Id($"SELECT COUNT(*) FROM dbo.PosTerminals WHERE BranchId={newBranch.Id} AND Code=N'9301'")!=1)throw new Exception("New terminal invalid.");
-    if(Id($"SELECT COUNT(*) FROM dbo.GeneralPreferences WHERE BranchId={newBranch.Id} AND VoicePosEnabled=0")!=1)throw new Exception("New branch voice preference must default OFF.");
-
-    Console.WriteLine("NEW BRANCH DEFAULTS PASS: 18 document series, counter 9301 and voice OFF.");
     void RequireRejectWhole(string sql,int number){try{Exec(sql);throw new Exception($"Expected SQL rejection {number}");}catch(SqlException ex) when(ex.Number==number){}}
     var priorPieceBalance=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={product.Id}"));
     RequireRejectWhole($"EXEC dbo.PostStockVoucher {Common},@Kind=2,@Token={Token()},@Note=N'Fractional PCS fixture',@Lines={Item(0.5m,8)}",51007);
@@ -718,8 +714,7 @@ try {
     } finally {await db.Database.CloseConnectionAsync();}
     Console.WriteLine("DASHBOARD PARITY PASS: all totals, two branches, four permission masks and missing cash day.");
 
-    if(await db.GeneralPreferences.AsNoTracking().AnyAsync(x=>x.VoicePosEnabled))throw new Exception("Voice POS must default OFF for migrated branches.");
-    Exec($"UPDATE dbo.GeneralPreferences SET RequireCustomer=1,RequireCustomerMobile=1,VoicePosEnabled=1 WHERE BranchId={b2.Id}");
+    Exec($"UPDATE dbo.GeneralPreferences SET RequireCustomer=1,RequireCustomerMobile=1 WHERE BranchId={b2.Id}");
     db.PosTerminals.Add(new PosTerminal{BranchId=b2.Id,Code="9201",Name="Second fixture counter"});
     db.PosTerminals.Add(new PosTerminal{BranchId=b2.Id,Code="9202",Name="Disabled fixture counter",Active=false});
     db.Lookups.AddRange(new LookupItem{Kind=LookupKind.Tax,Code="QA-POS-TAX",Name="POS Tax",Rate=5m},new LookupItem{Kind=LookupKind.Brand,Code="QA-POS-BRAND",Name="POS Brand",ArabicName="ماركة"},new LookupItem{Kind=LookupKind.Brand,Code="QA-POS-INACTIVE",Name="Disabled brand",Active=false});
@@ -729,22 +724,22 @@ try {
         var series=await db.DocumentSeries.AsNoTracking().SingleOrDefaultAsync(x=>x.BranchId==branchId && x.Kind==DocumentKind.Invoice);
         var terminals=await db.PosTerminals.AsNoTracking().Where(t=>t.BranchId==branchId && t.Active).OrderBy(t=>t.Code).Take(100).ToListAsync();
         var lookups=await db.Lookups.AsNoTracking().Where(x=>x.Active && ((x.Kind==LookupKind.PaymentType && x.Code!="CREDIT") || (vat && x.Kind==LookupKind.Tax && x.Rate!=null))).OrderBy(x=>x.Code).Take(200).ToListAsync();
-        var pref=await db.GeneralPreferences.AsNoTracking().Where(x=>x.BranchId==branchId).Select(x=>new{x.RequireCustomer,x.RequireCustomerMobile,x.VoicePosEnabled}).SingleOrDefaultAsync();
+        var pref=await db.GeneralPreferences.AsNoTracking().Where(x=>x.BranchId==branchId).Select(x=>new{x.RequireCustomer,x.RequireCustomerMobile}).SingleOrDefaultAsync();
         string? branchCode=null;List<PosFilterOption> options=[];
         if(counter){branchCode=await db.Branches.AsNoTracking().Where(x=>x.Id==branchId && x.Active).Select(x=>x.Code).SingleAsync();options=await db.Lookups.AsNoTracking().Where(x=>x.Active && (x.Kind==LookupKind.Brand || x.Kind==LookupKind.ProductCategory)).OrderBy(x=>x.Name).ThenBy(x=>x.Id).Select(x=>new PosFilterOption(x.Id,x.Kind,arabic && x.ArabicName!=null && x.ArabicName!=""?x.ArabicName:x.Name)).ToListAsync();}
-        return new(series,terminals,lookups,pref?.RequireCustomer==true,pref?.RequireCustomerMobile==true,pref?.VoicePosEnabled==true,branchCode,options);
+        return new(series,terminals,lookups,pref?.RequireCustomer==true,pref?.RequireCustomerMobile==true,branchCode,options);
     }
     async Task AssertSetup(int branchId,bool vat,bool counter,bool arabic)
     {
         var old=await OldPosSetup(branchId,vat,counter,arabic);var actual=await PosSetupRead.LoadAsync(db,branchId,vat,counter,arabic,default);
-        static string Fields(PosSetupData row)=>JsonSerializer.Serialize(new {row.Series,row.Terminals,Lookups=row.Lookups.OrderBy(x=>x.Id),row.RequireCustomer,row.RequireCustomerMobile,row.VoicePosEnabled,row.BranchCode,row.FilterOptions});
+        static string Fields(PosSetupData row)=>JsonSerializer.Serialize(new {row.Series,row.Terminals,Lookups=row.Lookups.OrderBy(x=>x.Id),row.RequireCustomer,row.RequireCustomerMobile,row.BranchCode,row.FilterOptions});
         if(Fields(old)!=Fields(actual))throw new Exception("POS setup mismatch: "+Fields(old)+" != "+Fields(actual));
         if(actual.Terminals.Any(x=>x.BranchId!=branchId || !x.Active) || actual.Lookups.Any(x=>!x.Active || x.Code=="CREDIT") || !vat && actual.Lookups.Any(x=>x.Kind==LookupKind.Tax) || !counter && (actual.BranchCode!=null || actual.FilterOptions.Count>0))throw new Exception("POS setup branch or filtered lookup leaked.");
     }
     foreach(var branchId in new[]{b1.Id,b2.Id})foreach(var vat in new[]{false,true})foreach(var counter in new[]{false,true})foreach(var arabic in new[]{false,true})await AssertSetup(branchId,vat,counter,arabic);
     await AssertSetup(int.MaxValue,false,false,false);
     Exec($"UPDATE dbo.DocumentSeries SET NextNumber=NextNumber+1 WHERE BranchId={b1.Id} AND Kind=7");await AssertSetup(b1.Id,true,true,false);
-    Console.WriteLine("POS SETUP PARITY PASS: 18 cases, two branches, VAT on/off, English/Arabic, counter/non-counter, missing preferences/series, live number changes, branch voice ON/OFF and inactive data.");
+    Console.WriteLine("POS SETUP PARITY PASS: 18 cases, two branches, VAT on/off, English/Arabic, counter/non-counter, missing preferences/series, live number changes and inactive data.");
     await db.Database.OpenConnectionAsync();try {
         async Task OldSetup(){await OldPosSetup(b1.Id,true,true,false);}async Task NewSetup(){await PosSetupRead.LoadAsync(db,b1.Id,true,true,false,default);}
         for(int i=0;i<5;i++){await OldSetup();await NewSetup();}

@@ -306,9 +306,6 @@ foreach(var customerBatch in new[]{requirementSql,db.GetService<IMigrator>().Gen
         throw new Exception("Sales customer settings migration contract missing.");
 }
 if(new GeneralPreferences().AllowPaidInvoiceEditCancel || db.Model.FindEntityType(typeof(GeneralPreferences))?.FindProperty("AllowPaidInvoiceEditCancel")==null) throw new Exception("Paid invoice correction must default to disabled.");
-if(new GeneralPreferences().VoicePosEnabled || db.Model.FindEntityType(typeof(GeneralPreferences))?.FindProperty("VoicePosEnabled")==null) throw new Exception("Voice POS must default to disabled.");
-var voicePreferenceSql=db.GetService<IMigrator>().GenerateScript("20261223190000_DamageVoucherReferences","20261224110000_VoicePosPreference");
-if(!voicePreferenceSql.Contains("VoicePosEnabled") || !voicePreferenceSql.Contains("DEFAULT",StringComparison.OrdinalIgnoreCase)) throw new Exception("Voice POS default OFF migration missing.");
 var testInvoice=new SaleInvoiceRow{Total=10m};
 if(!testInvoice.CanCorrect || !testInvoice.CanCancel) throw new Exception("Unpaid retail correction eligibility.");
 testInvoice.Paid=10m;if(testInvoice.CanCorrect || testInvoice.CanCancel) throw new Exception("Paid correction disabled.");
