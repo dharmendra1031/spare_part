@@ -1,4 +1,5 @@
 using System.Globalization;
+using Garage_spare_parts.Models;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http.Features;
 
@@ -22,6 +23,11 @@ public static class BranchContext
         "AdminDelete" => action is "Confirm" or "Delete",
         _=>false
     };
+    // The only exception to the general All-branches route list is an explicitly
+    // requested consolidated summary GET by an authenticated Admin.
+    public static bool CanOpenConsolidatedReportInAll(string controller,string action,string method,string? kind,bool admin)
+        =>admin && controller=="Reports" && action=="Index" && HttpMethods.IsGet(method)
+            && ReportText.Consolidated(kind??"");
     public const string NonceKey="BranchContextNonce";
     public static void Set(ISession session,int userId,int branchId)
     {

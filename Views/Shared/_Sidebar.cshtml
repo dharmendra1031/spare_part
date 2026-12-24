@@ -1,6 +1,6 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @inject Garage_spare_parts.Data.Branding Branding
-@{ var brand = await Branding.GetAsync(Context.RequestAborted); }
+@{ var brand = await Branding.GetAsync(Context.RequestAborted); var allReportScope=Garage_spare_parts.Data.BranchContext.IsAll(Context.Session); }
 <aside class="sidebar" id="sidebar" aria-label="@UiText.Pick("Main navigation", "القائمة الرئيسية")">
     <button type="button" class="button sidebar-close" id="sidebar-close" aria-label="@UiText.Pick("Close navigation", "إغلاق القائمة")">×</button>
     <a class="brand" asp-controller="Home" asp-action="Index">
@@ -129,7 +129,7 @@
             <p class="nav-label" data-nav-group="expenses">@UiText.Pick("Expense Management","المصروفات")</p>
             <a class="nav-link" asp-controller="Expenses" asp-action="Index">@UiText.Pick("Expense Entry","قيود المصروفات")</a>
         }
-        @if (await Access.CanAsync("Reports","View") && (await Access.CanAsync("Products","View") || await Access.CanAsync("Purchase","View") || await Access.CanAsync("Expenses","View") || await Access.CanAsync("Sales","View") || await Access.CanAsync("SupplierAccounts","View") || await Access.CanAsync("Inventory","View") || await Access.CanAsync("CustomerAccounts","View") || await Access.CanAsync("CashBook","View")))
+        @if (!allReportScope && await Access.CanAsync("Reports","View") && (await Access.CanAsync("Products","View") || await Access.CanAsync("Purchase","View") || await Access.CanAsync("Expenses","View") || await Access.CanAsync("Sales","View") || await Access.CanAsync("SupplierAccounts","View") || await Access.CanAsync("Inventory","View") || await Access.CanAsync("CustomerAccounts","View") || await Access.CanAsync("CashBook","View")))
         {
             <p class="nav-label" data-nav-group="reports">@UiText.Pick("REPORTS","التقارير")</p>
             @if(await Access.CanViewCostAsync() && await Access.CanAsync("Products","View")){<a class="nav-link" asp-controller="ItemPrinting" asp-action="Index">@UiText.Pick("Item Printing Report","تقرير طباعة الأصناف")</a>}
@@ -163,6 +163,17 @@
                 @if((await Access.SettingsAsync())!.SpareParts){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="sales-return">@ReportText.Title("sales-return")</a>}
                 <a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="refund">@ReportText.Title("refund")</a>
             }
+        }
+        @if(allReportScope && await Access.IsAdminAsync() && await Access.CanAsync("Reports","Consolidated"))
+        {
+            <p class="nav-label" data-nav-group="reports">@UiText.Pick("CONSOLIDATED REPORTS","تقارير الفروع المجمعة")</p>
+            @if(await Access.CanAsync("Sales","View"))
+            {
+                <a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="branch-sales">@ReportText.Title("branch-sales")</a>
+                <a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="branch-collection">@ReportText.Title("branch-collection")</a>
+            }
+            @if(await Access.CanAsync("Purchase","View")){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="branch-purchase">@ReportText.Title("branch-purchase")</a>}
+            @if(await Access.CanAsync("Expenses","View")){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="branch-expense">@ReportText.Title("branch-expense")</a>}
         }
     </nav>
     <p id="sidebar-search-empty" class="sidebar-search-empty" role="status" hidden>@UiText.Pick("No matching pages", "لا توجد صفحات مطابقة")</p>

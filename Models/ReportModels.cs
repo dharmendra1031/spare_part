@@ -67,6 +67,7 @@ public static class ReportText
         _=>UiText.Pick("Report","تقرير")
     };
     public static bool Consolidated(string kind)=>kind is "branch-sales" or "branch-purchase" or "branch-collection" or "branch-expense";
+    public static bool ReturnOnly(string kind)=>kind is "purchase-return" or "sales-return" or "refund";
     public static bool IsVat(string kind)=>kind is "sales-vat" or "purchase-vat";
     public static string NetTotal(string kind)=>kind switch
     {
@@ -94,6 +95,6 @@ public static class ReportText
         "cashier-collection"=>UiText.Pick("Posting user","المستخدم المرحل"),
         _=>UiText.Get("Name")
     };
-    public static string Count(string kind)=>kind is "collection" or "cashier-collection" or "branch-collection" or "refund" or "supplier-payment"?UiText.Pick("Entries","القيود"):UiText.Pick("Documents","المستندات");
+    public static string Count(string kind)=>kind is "sales" or "sales-return"?UiText.Pick("Lines","السطور"):kind is "collection" or "cashier-collection" or "branch-collection" or "refund" or "supplier-payment"?UiText.Pick("Entries","القيود"):UiText.Pick("Documents","المستندات");
 }
 

@@ -106,7 +106,16 @@ Check(known.EffectiveValue==9 && known.PostedUnitCost==3,"Historical effective v
 var unknown=new OpeningStockValueRow{Quantity=4,OpeningValue=null,ReversedQuantity=1,ReversedValue=null};
 Check(unknown.EffectiveValue==null && unknown.PostedUnitCost==null,"Unknown opening cost not zero");
 unknown.ReversedQuantity=4;Check(unknown.EffectiveValue==0,"Fully reversed opening has zero effective value");
+known.Unit="PCS";unknown.Unit="LTR";
+var mixed=new[]{known,unknown,new OpeningStockValueRow{Unit="LTR",Quantity=2,OpeningValue=null,ReversedQuantity=0,ReversedValue=0}};
+var units=OpeningStockValueUnitTotal.Group(mixed.AsQueryable()).ToDictionary(x=>x.Unit);
+Check(units.Count==2 && units["PCS"].OpeningQuantity==4 && units["LTR"].OpeningQuantity==6,"Opening quantities grouped separately by unit");
+Check(units["PCS"].EffectiveQuantity==3 && units["PCS"].KnownEffectiveValue==9,"Known partial reversal totals");
+Check(units["LTR"].EffectiveQuantity==2 && units["LTR"].UnknownEffectiveCosts==1 && units["LTR"].KnownEffectiveValue==0,"Unknown costs and fully reversed unknown rows stay distinct");
 using var db=new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer("Server=localhost;Database=DBGSP_AnwaarBabjee;Integrated Security=True;TrustServerCertificate=True").Options);
+var aggregateSql=OpeningStockValueUnitTotal.Group(db.Database.SqlQueryRaw<OpeningStockValueRow>(
+    "SELECT CONVERT(bigint,1) MovementId,CONVERT(int,1) VoucherId,N'V1' Number,CONVERT(datetime2,'20261223') PostedUtc,N'BRAND' Brand,N'PART' PartNumber,N'PCS' Unit,CONVERT(decimal(18,3),3) Quantity,CONVERT(decimal(18,3),9) OpeningValue,CONVERT(decimal(18,3),1) ReversedQuantity,CONVERT(decimal(18,3),3) ReversedValue")).ToQueryString();
+Check(aggregateSql.Contains("GROUP BY") && aggregateSql.Contains("SUM("),"Unit totals translate to a server-side aggregate");
 var migration=db.GetService<IMigrator>().GenerateScript("20261221100000_InvoiceProductDescription","20261221110000_BulkOpeningStock",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CASE WHEN @Kind=1 THEN 5000 ELSE 100 END","CASE WHEN EXISTS(SELECT 1 FROM dbo.StockVouchers","@ownsTransaction","ISNULL(@Kind,0)<>1","OBJECT_DEFINITION", "DATALENGTH","CREATE OR ALTER","UPPER(LEFT(@core,15))","UPPER(LEFT(@wrapper,15))","WHILE LEFT(@core,1)","dbo.CanReopenStock"})
     Check(migration.Contains(marker),"Migration contract: "+marker);

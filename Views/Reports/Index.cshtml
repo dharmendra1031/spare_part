@@ -1,8 +1,13 @@
 @model ReportSummaryPage
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["VisualCharts"]=true;ViewData["Title"]=ReportText.Title(Model.Kind); var vatEnabled=(await Access.SettingsAsync())?.Vat==true;}
+@{ViewData["InlineListPager"]=true;ViewData["VisualCharts"]=true;ViewData["Title"]=ReportText.Title(Model.Kind); var vatEnabled=(await Access.SettingsAsync())?.Vat==true;}
 @{
     var kinds=new List<string>();
+    var allScope=Context.Session.GetInt32("BranchId")==Garage_spare_parts.Data.BranchContext.AllBranches;
+    var returnOnly=ReportText.ReturnOnly(Model.Kind);
+    var columnCount=returnOnly?4:6;
+    if(!allScope)
+    {
     if(await Access.CanAsync("Purchase","View")){kinds.Add("purchase");kinds.Add("purchase-return");if(vatEnabled)kinds.Add("purchase-vat");}
     if(await Access.CanAsync("SupplierAccounts","View"))kinds.Add("supplier-payment");
     if(await Access.CanAsync("Expenses","View"))kinds.Add("expense");
@@ -12,6 +17,7 @@
         kinds.AddRange(["daily-sales","collection","cashier-collection","refund"]);
         if(vatEnabled)kinds.Add("sales-vat");
     }
+    }
     if(await Access.CanAsync("Reports","Consolidated"))
     {
         if(await Access.CanAsync("Sales","View"))kinds.AddRange(["branch-sales","branch-collection"]);
@@ -19,9 +25,9 @@
         if(await Access.CanAsync("Expenses","View"))kinds.Add("branch-expense");
     }
 }
-<div class="page-heading"><h1>@ViewData["Title"]</h1></div>
-<section class="form-panel">
-<form method="get" asp-action="Index" data-enter-next>
+<div class="page-heading"><h1>@ViewData["Title"]</h1>@if(allScope){<a class="button secondary" asp-controller="Home" asp-action="Index">@UiText.Pick("Dashboard / Branch","لوحة المعلومات / الفرع")</a>}</div>
+<section class="form-panel report-flow">
+<form method="get" asp-action="Index" data-enter-next class="report-filter-form">
 <div class="form-grid">
 <div class="field"><label for="kind">@UiText.Pick("Report","التقرير")</label><select id="kind" name="kind">@foreach(var kind in kinds){<option value="@kind" selected="@(kind==Model.Kind)">@ReportText.Title(kind)</option>}</select></div>
 <div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required></div>
@@ -45,25 +51,22 @@ else{<p class="muted">@(ReportText.IsVat(Model.Kind)?UiText.Pick("Current branch
 @if(Model.Kind=="cashier-collection"){<p class="muted">@UiText.Pick("Actual posting user and payment method. Refunds and receipt corrections reduce net collections on their posting dates. This is not a till opening/closing reconciliation.","المستخدم المرحل وطريقة الدفع. تخصم المبالغ المستردة وتصحيحات القبض في تواريخ ترحيلها. هذا ليس تسوية افتتاح وإغلاق الصندوق.")</p>}
 </details>
 <div class="visual-report-totals">
-    @if(Model.Kind is not ("purchase-return" or "sales-return" or "refund"))
+    @if(!returnOnly)
     {
         <article class="visual-total blue"><span>@ReportText.Gross(Model.Kind)</span><strong><bdi>@Model.GrossTotal.ToString("N3")</bdi></strong></article>
         <article class="visual-total red"><span>@ReportText.Reversals(Model.Kind)</span><strong><bdi>@Model.ReversalTotal.ToString("N3")</bdi></strong></article>
     }
     <article class="visual-total @(Model.NetTotal<0?"red":"green")"><span>@ReportText.NetTotal(Model.Kind)</span><strong><bdi>@Model.NetTotal.ToString("N3")</bdi></strong></article>
 </div>
-<div class="visual-report-split">
-@await Html.PartialAsync("_VisualChart",new VisualChart(ReportText.Net(Model.Kind),Model.ChartScope,"KD",Model.ChartPoints))
+<details class="report-chart-disclosure" open>
+    <summary>@UiText.Pick("Chart","الرسم البياني")</summary>
+    @await Html.PartialAsync("_VisualChart",new VisualChart(ReportText.Net(Model.Kind),Model.ChartScope,"KD",Model.ChartPoints))
+</details>
 <div class="visual-report-table">
 <div class="table-scroll"><table class="data-table">
-<thead><tr><th>@ReportText.Code(Model.Kind)</th><th>@ReportText.Party(Model.Kind)</th><th>@ReportText.Count(Model.Kind)</th><th>@ReportText.Gross(Model.Kind)</th><th>@ReportText.Reversals(Model.Kind)</th><th>@ReportText.Net(Model.Kind)</th></tr></thead>
-<tbody>@foreach(var row in Model.Rows){<tr><td><bdi>@row.Code</bdi></td><td dir="auto">@row.Name</td><td class="amount-cell">@row.DocumentCount</td><td class="amount-cell">@row.GrossAmount.ToString("N3")</td><td class="amount-cell">@row.ReversalAmount.ToString("N3")</td><td class="amount-cell">@row.NetAmount.ToString("N3")</td></tr>}
-@if(Model.Rows.Count==0){<tr><td colspan="6">@UiText.Get("No records found.")</td></tr>}</tbody><tfoot><tr><th colspan="5">@ReportText.NetTotal(Model.Kind)</th><th class="amount-cell">@Model.NetTotal.ToString("N3")</th></tr></tfoot></table></div>
-<div class="pager">
-@if(Model.Page>1){<a class="button secondary" asp-action="Index" asp-route-kind="@Model.Kind" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
-<span>@UiText.Get("Page") @Model.Page</span>
-@if(Model.HasNext){<a class="button secondary" asp-action="Index" asp-route-kind="@Model.Kind" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
-</div>
-</div>
+<thead><tr><th>@ReportText.Code(Model.Kind)</th><th>@ReportText.Party(Model.Kind)</th><th>@ReportText.Count(Model.Kind)</th>@if(!returnOnly){<th>@ReportText.Gross(Model.Kind)</th><th>@ReportText.Reversals(Model.Kind)</th>}<th>@ReportText.Net(Model.Kind)</th></tr></thead>
+<tbody>@foreach(var row in Model.Rows){<tr><td><bdi>@row.Code</bdi></td><td dir="auto">@row.Name</td><td class="amount-cell">@row.DocumentCount</td>@if(!returnOnly){<td class="amount-cell">@row.GrossAmount.ToString("N3")</td><td class="amount-cell">@row.ReversalAmount.ToString("N3")</td>}<td class="amount-cell">@row.NetAmount.ToString("N3")</td></tr>}
+@if(Model.Rows.Count==0){<tr><td colspan="@columnCount">@UiText.Get("No records found.")</td></tr>}</tbody><tfoot><tr><th colspan="@(columnCount-1)">@ReportText.NetTotal(Model.Kind)</th><th class="amount-cell">@Model.NetTotal.ToString("N3")</th></tr></tfoot></table></div>
+@if(ViewData["ListPages"] is int){<partial name="_ListPager" />}
 </div>
 </section>

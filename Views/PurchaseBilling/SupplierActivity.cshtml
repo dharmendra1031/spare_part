@@ -1,9 +1,9 @@
 @model SupplierActivityPage
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["Title"]=Model.Title;var headers=Model.Headers;}
+@{ViewData["VisualCharts"]=true;ViewData["InlineListPager"]=true;ViewData["Title"]=Model.Title;var headers=Model.Headers;}
 <div class="page-heading"><h1>@Model.Title</h1></div>
-<section class="form-panel">
-<form method="get" asp-action="@Model.Action" data-enter-next>
+<section class="form-panel report-flow">
+<form method="get" asp-action="@Model.Action" data-enter-next class="report-filter-form">
 <div class="form-grid">
 <partial name="_ReferenceField" model='new ReferenceField("supplierId","Supplier",Model.Stock?"PurchaseSupplier":"AccountSupplier",Model.SupplierId,Model.Stock)' />
 <div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input id="from" name="from" type="date" value="@Model.From.ToString("yyyy-MM-dd")" required></div>
@@ -15,7 +15,23 @@
 @if(Model.Stock && Model.SupplierId is null){<p>@UiText.Pick("Select a supplier.","اختر مورداً.")</p>}
 else{
 @if(Model.Supplier is not null){<h2>@Model.Supplier</h2>}
-<p>@Model.Totals(UiText.Pick("Page totals","إجمالي الصفحة"))</p>
+<div class="report-filtered-summary">
+    <strong>@UiText.Pick("Filtered totals (all pages)","إجمالي النتائج (كل الصفحات)")</strong>
+    @foreach(var total in Model.FilteredTotals)
+    {
+        <div class="report-unit-total">
+        @if(Model.Stock)
+        {
+            <bdi>@total.UnitCode</bdi><span>@headers[3]: <strong>@total.First.ToString("N3")</strong></span><span>@headers[4]: <strong>@total.Second.ToString("N3")</strong></span><span>@headers[5]: <strong>@total.Net.ToString("N3")</strong></span>
+        }
+        else
+        {
+            <span>@headers[2]: <strong>@total.Opening.ToString("N3")</strong></span><span>@headers[3]: <strong>@total.First.ToString("N3")</strong></span><span>@headers[4]: <strong>@total.Second.ToString("N3")</strong></span><span>@headers[5]: <strong>@total.Net.ToString("N3")</strong></span>
+        }
+        </div>
+    }
+    @if(Model.FilteredTotals.Count==0){<span class="muted">@UiText.Get("No records found.")</span>}
+</div>
 <div class="table-scroll"><table class="data-table">
 <thead><tr>@foreach(var header in headers){<th>@header</th>}</tr></thead>
 <tbody>
@@ -26,10 +42,6 @@ else{
 }
 @if(Model.Rows.Count==0){<tr><td colspan="6">@UiText.Get("No records found.")</td></tr>}
 </tbody></table></div>
-<div class="pager">
-@if(Model.Page>1){<a class="button secondary" asp-action="@Model.Action" asp-route-supplierId="@Model.SupplierId" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
-<span>@UiText.Get("Page") @Model.Page</span>
-@if(Model.HasNext){<a class="button secondary" asp-action="@Model.Action" asp-route-supplierId="@Model.SupplierId" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
-</div>
+@if(ViewData["ListPages"] is int){<partial name="_ListPager" />}
 }
 </section>

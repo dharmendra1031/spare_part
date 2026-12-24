@@ -23,12 +23,15 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         page=Math.Clamp(page,1,100000);
         var query=db.Database.SqlQuery<StockBalanceRow>($"""
             SELECT p.Id ProductId,p.Code,COALESCE(p.Barcode,N'') Barcode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,
+              COALESCE(CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(brand.ArabicName,N''),brand.Name) ELSE brand.Name END,N'') Brand,
               u.Code Unit,COALESCE(b.Quantity,CONVERT(decimal(18,3),0)) Quantity,p.MinimumStock,p.MaximumStock
             FROM dbo.Products p JOIN dbo.Lookups u ON u.Id=p.UnitId
+            LEFT JOIN dbo.Lookups brand ON brand.Id=p.BrandId AND brand.Kind=7
             LEFT JOIN dbo.StockBalances b ON b.ProductId=p.Id AND b.BranchId={branch ?? BranchId}
             WHERE (p.Active=1 OR b.ProductId IS NOT NULL) AND
                 (p.Code LIKE {EscapePrefix(q)} ESCAPE N'~' OR p.Name LIKE {EscapePrefix(q)} ESCAPE N'~'
-                    OR p.ArabicName LIKE {EscapePrefix(q)} ESCAPE N'~' OR p.Barcode LIKE {EscapePrefix(q)} ESCAPE N'~')
+                    OR p.ArabicName LIKE {EscapePrefix(q)} ESCAPE N'~' OR p.Barcode LIKE {EscapePrefix(q)} ESCAPE N'~'
+                    OR brand.Name LIKE {EscapePrefix(q)} ESCAPE N'~' OR brand.ArabicName LIKE {EscapePrefix(q)} ESCAPE N'~')
             """);
         query = status switch
         {

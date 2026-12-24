@@ -1,10 +1,10 @@
 @model CashBookPage
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["Title"]=UiText.Pick("Daily cash book","دفتر النقد اليومي");var latest=Model.Latest;var culture=System.Globalization.CultureInfo.InvariantCulture;}
+@{ViewData["VisualCharts"]=true;ViewData["Title"]=UiText.Pick("Daily cash book","دفتر النقد اليومي");var latest=Model.Latest;var culture=System.Globalization.CultureInfo.InvariantCulture;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1></div>
 @if(TempData["CashError"] is string error){<p class="validation">@error</p>}
-<section class="form-panel">
-<form method="get" asp-action="Index" data-enter-next><div class="form-grid"><div class="field"><label for="date">@UiText.Get("Date")</label><input type="date" id="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" max="@Model.Today.ToString("yyyy-MM-dd")" required></div></div><button class="button secondary" type="submit">@UiText.Get("Search")</button></form>
+<section class="form-panel report-flow">
+<form method="get" asp-action="Index" data-enter-next class="report-filter-form"><div class="form-grid"><div class="field"><label for="date">@UiText.Get("Date")</label><input type="date" id="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" max="@Model.Today.ToString("yyyy-MM-dd")" required></div></div><button class="button secondary" type="submit">@UiText.Get("Search")</button></form>
 <small class="muted">@UiText.Pick("Branch cash only (Kuwait posting day); KNET, card and bank excluded. Not a drawer lock.","نقد الفرع فقط حسب يوم الترحيل في الكويت؛ لا يشمل كي نت أو البطاقة أو البنك. ليس قفلاً لصندوق فردي.")</small>
 <div class="master-grid">
 <div class="master-tile"><span>@UiText.Pick("Opening (KD)","افتتاحي (د.ك)")</span><strong>@(Model.Day?.OpeningAmount.ToString("N3")??"—")</strong></div>

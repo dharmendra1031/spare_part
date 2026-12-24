@@ -68,6 +68,18 @@ foreach(var route in new[]{("Operations","Terminal"),("Operations","Series"),("M
     Check(!BranchContext.CanOpenInAll(route.Item1,route.Item2),"Branch-scoped or destructive master route stays blocked "+route);
 foreach(var route in new[]{("Sales","Create"),("Sales","Print"),("Purchase","Direct"),("Inventory","Transfer"),("Operations","General"),("CashBook","Index"),("References","ProductSearch")})
     Check(!BranchContext.CanOpenInAll(route.Item1,route.Item2),"All mode blocks "+route);
+// These are the only consolidated report routes allowed in All mode.
+foreach(var kind in new[]{"branch-sales","branch-purchase","branch-collection","branch-expense"})
+{
+    Check(BranchContext.CanOpenConsolidatedReportInAll("Reports","Index","GET",kind,true),"Admin consolidated GET allowed "+kind);
+    Check(!BranchContext.CanOpenConsolidatedReportInAll("Reports","Index","POST",kind,true),"Consolidated POST blocked "+kind);
+    Check(!BranchContext.CanOpenConsolidatedReportInAll("Reports","Index","GET",kind,false),"Non-Admin consolidated GET blocked "+kind);
+    Check(!BranchContext.CanOpenConsolidatedReportInAll("Reports","ProductMovement","GET",kind,true),"Wrong report action blocked "+kind);
+    Check(!BranchContext.CanOpenConsolidatedReportInAll("Sales","Index","GET",kind,true),"Wrong controller blocked "+kind);
+}
+foreach(var kind in new string?[]{null,"","purchase","daily-sales","collection","branch-other"})
+    Check(!BranchContext.CanOpenConsolidatedReportInAll("Reports","Index","GET",kind,true),"Branch-local/unknown kind blocked "+kind);
+Check(!BranchContext.CanOpenInAll("Reports","Index"),"Generic report route remains denied in All mode");
 var overview=Token("Admin");
 Check(await Valid("Admin",overview),"All scope switch token valid");
 BranchContext.Set(session,7,1);

@@ -23,6 +23,14 @@ on:
       - 'Controllers/CostReportsController.cs'
       - 'wwwroot/css/visual-charts.css'
       - 'Tools/Test-VisualChartsLayout.py'
+      - 'Views/Shared/_ListPager.cshtml'
+      - 'Views/Inventory/**'
+      - 'Views/PurchaseBilling/**'
+      - 'Views/Sales/Statement.cshtml'
+      - 'Data/ReportAggregates.cs'
+      - 'Data/FinancialSummaryPdf.cs'
+      - 'Data/ReportCsv.cs'
+      - 'Tools/Test-VatReports.ps1'
   workflow_dispatch:
 permissions:
   contents: read
@@ -63,5 +71,8 @@ jobs:
           name: chart-layout-fixtures
           path: ${{ runner.temp }}/visual-chart-layout/*.png
           retention-days: 3
+      - name: Bilingual report PDF and return CSV checks
+        shell: pwsh
+        run: ./Tools/Test-VatReports.ps1
       - name: Transfer totals regression
         run: node Tools/Test-StockTransferTotals.cjs

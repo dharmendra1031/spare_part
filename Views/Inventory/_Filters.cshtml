@@ -5,7 +5,7 @@
     var filter = Model.Filter ?? new StockFilter();
     var stockOut = action=="History" && filter.Kind==StockKind.Out;
 }
-<form asp-action="@action" method="get" class="form-grid">
+<form asp-action="@action" method="get" class="form-grid report-filter-form">
     <div class="field"><label for="stock-search">@UiText.Get("Search")</label><input id="stock-search" type="search" name="q" value="@Model.Search" maxlength="150"></div>
     <partial name="_ReferenceField" model='new ReferenceField("branch", UiText.Get("Branch"), "StockReportBranch", filter.Branch)' />
     @if(action=="Ledger")

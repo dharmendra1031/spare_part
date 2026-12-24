@@ -85,9 +85,16 @@ public class PurchaseBillingController(AppDbContext db,AccessControl access,Purc
         var listQuery=groups;
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        var total=await query.SumAsync(x=>x.Total-x.Returned-x.Paid,ct);
-        var overdue=await query.Where(x=>x.DueDate<today).SumAsync(x=>x.Total-x.Returned-x.Paid,ct);
-        return View(new SupplierAgingPage(supplierId,today,page,rows.Count>10,rows.Take(10).ToList()){FilteredTotal=total,FilteredOverdue=overdue});
+        // All aging buckets use the full selected supplier filter, not the current page.
+        var buckets=await query.GroupBy(_=>1).Select(g=>new SupplierAgingRow{
+            Undated=g.Sum(x=>x.DueDate==null?x.Total-x.Returned-x.Paid:0m),
+            Current=g.Sum(x=>x.DueDate>=today?x.Total-x.Returned-x.Paid:0m),
+            Days1To30=g.Sum(x=>x.DueDate<today && x.DueDate>=day30?x.Total-x.Returned-x.Paid:0m),
+            Days31To60=g.Sum(x=>x.DueDate<day30 && x.DueDate>=day60?x.Total-x.Returned-x.Paid:0m),
+            Days61To90=g.Sum(x=>x.DueDate<day60 && x.DueDate>=day90?x.Total-x.Returned-x.Paid:0m),
+            Over90=g.Sum(x=>x.DueDate<day90?x.Total-x.Returned-x.Paid:0m)
+        }).SingleOrDefaultAsync(ct)??new SupplierAgingRow();
+        return View(new SupplierAgingPage(supplierId,today,page,rows.Count>10,rows.Take(10).ToList()){FilteredTotal=buckets.Total,FilteredOverdue=buckets.Overdue,FilteredBuckets=buckets});
     }
 
     private async Task<IActionResult> List(bool payables,string? q,int? supplierId,int page,CancellationToken ct)
@@ -489,7 +496,8 @@ public class PurchaseBillingController(AppDbContext db,AccessControl access,Purc
         var listQuery=ordered;
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var items=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        return View("SupplierActivity",new SupplierActivityPage(kind,supplierId,first,last,page,items.Count>10,items.Take(10).ToList(),supplier));
+        var totals=await ReportAggregates.SupplierActivityAsync(query,kind=="stock",ct);
+        return View("SupplierActivity",new SupplierActivityPage(kind,supplierId,first,last,page,items.Count>10,items.Take(10).ToList(),supplier){FilteredTotals=totals});
     }
 
     private Task<PurchaseBillSource?> Source(int id,CancellationToken ct)=>db.Database.SqlQuery<PurchaseBillSource>($"""

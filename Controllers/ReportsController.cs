@@ -77,6 +77,9 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
         if(csv && !await access.CanAsync("Reports","Export")) return Forbid();
         var branch=HttpContext.Session.GetInt32("BranchId")!.Value;
+        // Defense in depth: All is not a physical branch. Only explicit consolidated
+        // report kinds may proceed in that scope.
+        if(branch==BranchContext.AllBranches && (!ReportText.Consolidated(kind) || !await access.IsAdminAsync()))return Forbid();
         var dateStart=first.ToDateTime(TimeOnly.MinValue);
         var dateEnd=last.ToDateTime(TimeOnly.MinValue).AddDays(1);
         var includeAccountCash=await access.CanAsync("CustomerAccounts","View");
@@ -375,7 +378,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
             var identity=await branding.GetAsync(ct);
             Response.Headers.CacheControl="no-store";
             var profile=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
-            var printBranch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branch,ct);
+            var printBranch=ReportText.Consolidated(kind)?null:await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branch,ct);
             return File(FinancialSummaryPdf.Render(kind,first,last,identity.CompanyName,exportRows.Sum(x=>x.NetAmount),exportRows,profile,printBranch,User.Identity?.Name??""),
                 "application/pdf");
         }

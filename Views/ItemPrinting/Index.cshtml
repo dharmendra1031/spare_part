@@ -1,6 +1,6 @@
 @model ItemPrintingPage
 @inject Garage_spare_parts.Data.AccessControl Access
-@{
+@{ViewData["VisualCharts"]=true;
     ViewData["Title"] = UiText.Pick("Item Printing Report", "تقرير طباعة الأصناف");
     ViewData["InlineListPager"] = true;
     var serial = (Model.Page - 1) * Garage_spare_parts.Data.ListPaging.PageSize;
@@ -8,8 +8,8 @@
 <div class="page-heading">
     <h1>@ViewData["Title"]</h1>
 </div>
-<section class="form-panel">
-    <form asp-action="Index" method="get" id="item-printing-filters" data-keyboard-native>
+<section class="form-panel report-flow">
+    <form asp-action="Index" method="get" id="item-printing-filters" data-keyboard-native class="report-filter-form">
         <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px">
             @if (await Access.CanAsync("Lookup.Brand", "View"))
             {
@@ -76,17 +76,7 @@
             </tfoot>
         </table>
     </div>
-    <div class="pager">
-        @if (Model.Page > 1)
-        {
-            <a class="button secondary" asp-action="Index" asp-route-brandId="@Model.BrandId" asp-route-categoryId="@Model.CategoryId" asp-route-supplierId="@Model.SupplierId" asp-route-page="@(Model.Page - 1)">@UiText.Get("Previous")</a>
-        }
-        <span>@UiText.Get("Page") @Model.Page</span>
-        @if (Model.HasNext)
-        {
-            <a class="button secondary" asp-action="Index" asp-route-brandId="@Model.BrandId" asp-route-categoryId="@Model.CategoryId" asp-route-supplierId="@Model.SupplierId" asp-route-page="@(Model.Page + 1)">@UiText.Get("Next")</a>
-        }
-    </div>
+    @if(ViewData["ListPages"] is int){<partial name="_ListPager" />}
 </section>
 
 @section Scripts {

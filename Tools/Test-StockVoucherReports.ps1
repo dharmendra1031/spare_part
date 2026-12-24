@@ -53,6 +53,18 @@ foreach(var language in new[]{"en-KW","ar-KW"})
         foreach(var cost in new[]{true,false})
             Render(language+"-"+kind+(cost?"-cost":"-no-cost"),kind,rows,cost);
     }
+    foreach(var count in new[]{0,5,120})
+    {
+        var stock=Enumerable.Range(1,count).Select(i=>new StockBalanceRow{
+            Code=$"ST-{i:000}",Brand=i%2==0?"ACDELCO":"VARTA",Name="55D23L",Barcode=$"62711010{i:00000}",
+            Unit=i%5==0?"LTR":"PCS",Quantity=i%4==0?0:12,MinimumStock=2,MaximumStock=20}).ToArray();
+        var bytes=InventoryReportPdf.Balances(stock,"",null,company,source,"Sample operator");
+        using var pdf=PdfReader.Open(new MemoryStream(bytes),PdfDocumentOpenMode.Import);
+        if(pdf.PageCount<1 || count==120 && pdf.PageCount<2 || pdf.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-297)>0.5||Math.Abs(p.Height.Millimeter-210)>0.5))
+            throw new Exception("Invalid stock balance report layout.");
+        File.WriteAllBytes(Path.Combine(outDir,$"{language}-stock-balance-brand-{count}.pdf"),bytes);
+        Console.WriteLine($"PASS stock balances brand/barcode {language} {count} rows ({pdf.PageCount} A4 landscape pages)");
+    }
     var many=Enumerable.Range(1,60).Select(i=>new StockVoucherPrintLine{Barcode=$"B{i:000}",Brand="Sample brand",PartNumber=$"PART-{i:000}",Unit="PCS",Quantity=-2,LineCost=2,SalePrice=2,BeforeQuantity=5,AfterQuantity=3}).ToArray();
     Render(language+"-damage-multi",StockKind.Damage,many,true,true);
     Render(language+"-damage-multi-no-cost",StockKind.Damage,many,false,true);

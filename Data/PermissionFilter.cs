@@ -40,20 +40,26 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
             return;
         }
 
-        // All permits organization-wide Administration, never a transaction/stock/number-series branch.
+        var args = context.ActionArguments;
+        // All permits organization-wide administration and explicit read-only consolidated
+        // summaries, never a transaction or branch-scoped report. Normal module permissions
+        // and the report's own Consolidated/Print/Export guards still apply.
         if(BranchContext.IsAll(context.HttpContext.Session) && !BranchContext.CanOpenInAll(controller,action))
         {
-            if(HttpMethods.IsGet(context.HttpContext.Request.Method))
+            var kind=args.TryGetValue("kind",out var requestedKind)?requestedKind as string:null;
+            if(!BranchContext.CanOpenConsolidatedReportInAll(controller,action,context.HttpContext.Request.Method,kind,await access.IsAdminAsync()))
             {
-                if(context.Controller is Controller page)
-                    page.TempData["Message"]=UiText.Pick("Choose a branch on the dashboard before opening this page.","اختر فرعًا من لوحة المعلومات قبل فتح هذه الصفحة.");
-                context.Result=new RedirectToActionResult("Index","Home",null);
+                if(HttpMethods.IsGet(context.HttpContext.Request.Method))
+                {
+                    if(context.Controller is Controller page)
+                        page.TempData["Message"]=UiText.Pick("Choose a branch on the dashboard before opening this page.","اختر فرعًا من لوحة المعلومات قبل فتح هذه الصفحة.");
+                    context.Result=new RedirectToActionResult("Index","Home",null);
+                }
+                else context.Result=new ForbidResult();
+                return;
             }
-            else context.Result=new ForbidResult();
-            return;
         }
 
-        var args = context.ActionArguments;
         args.TryGetValue("input", out var input);
         var id = input switch
         {

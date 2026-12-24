@@ -103,6 +103,7 @@ public record SupplierAgingPage(int? SupplierId,DateOnly Date,int Page,bool HasN
 {
     public decimal FilteredTotal {get;init;}
     public decimal FilteredOverdue {get;init;}
+    public SupplierAgingRow FilteredBuckets {get;init;}=new();
 }
 
 // A dated statement of recorded transactions. Opening is prior posted activity, not a master opening balance.
@@ -140,9 +141,18 @@ public class SupplierActivityRow
     public decimal Second { get; set; }
     public decimal Net { get; set; }
 }
+public sealed class SupplierActivityTotal
+{
+    public string? UnitCode {get;set;}
+    public decimal Opening {get;set;}
+    public decimal First {get;set;}
+    public decimal Second {get;set;}
+    public decimal Net {get;set;}
+}
 public sealed record SupplierActivityPage(string Kind,int? SupplierId,DateOnly From,DateOnly To,int Page,bool HasNext,
     IReadOnlyList<SupplierActivityRow> Rows,string? Supplier)
 {
+    public IReadOnlyList<SupplierActivityTotal> FilteredTotals {get;init;}=[];
     public bool Stock=>Kind=="stock";
     public string Action=>Stock?"StockPurchases":"BalanceSummary";
     public string Title=>Stock?UiText.Pick("Supplier-wise stock purchase","مشتريات المخزون حسب المورد"):UiText.Pick("Supplier posted balance summary","ملخص أرصدة الموردين المرحلة");

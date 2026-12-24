@@ -59,6 +59,10 @@ foreach(var language in new[]{"en-KW","ar-KW"})
             var bytes=FinancialSummaryPdf.Render(kind,new DateOnly(2026,12,1),new DateOnly(2026,12,8),"Test",rows.Sum(x=>x.NetAmount),rows);
             if(bytes.Length<100 || System.Text.Encoding.ASCII.GetString(bytes,0,4)!="%PDF") throw new Exception("Invalid operational report PDF.");
             File.WriteAllBytes(Path.Combine(args[0],$"{language}-{kind}-{empty}.pdf"),bytes);
+            var csv=System.Text.Encoding.UTF8.GetString(ReportCsv.Render(kind,rows)).TrimStart('\uFEFF').Trim();
+            var csvLines=csv.Split('\n',StringSplitOptions.RemoveEmptyEntries);
+            var expected=ReportText.ReturnOnly(kind)?4:6;
+            if(csvLines.Any(line=>line.Split(',').Length!=expected))throw new Exception("Return/payment export columns mismatch.");
             additions++;
         }
     }

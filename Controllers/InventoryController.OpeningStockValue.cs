@@ -1,5 +1,6 @@
 using ClosedXML.Excel;
 using Garage_spare_parts.Models;
+using Garage_spare_parts.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,14 +9,14 @@ namespace Garage_spare_parts.Controllers;
 public partial class InventoryController
 {
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
-    public async Task<IActionResult> OpeningStockValue(DateOnly? from,DateOnly? to,bool excel=false,CancellationToken ct=default)
+    public async Task<IActionResult> OpeningStockValue(DateOnly? from,DateOnly? to,bool excel=false,int page=1,CancellationToken ct=default)
     {
         if(!ModelState.IsValid || !DatesValid(from,to))return BadRequest();
         if(excel && !await CanExport())return Forbid();
         var start=from is DateOnly a?KuwaitMidnight(a):(DateTime?)null;
         var end=to is DateOnly b?KuwaitMidnight(b.AddDays(1)):(DateTime?)null;
-        var rows=await Db.Database.SqlQuery<OpeningStockValueRow>($"""
-            SELECT v.Id VoucherId,v.Number,v.PostedUtc,COALESCE(b.Name,N'') Brand,p.Name PartNumber,u.Name Unit,
+        var query=Db.Database.SqlQuery<OpeningStockValueRow>($"""
+            SELECT m.Id MovementId,v.Id VoucherId,v.Number,v.PostedUtc,COALESCE(b.Name,N'') Brand,p.Name PartNumber,u.Code Unit,
                    m.Quantity,m.CostAmount OpeningValue,
                    CONVERT(decimal(18,3),COALESCE(reversed.Quantity,0)) ReversedQuantity,
                    CONVERT(decimal(18,3),CASE WHEN reversed.Lines=0 THEN 0
@@ -34,15 +35,20 @@ public partial class InventoryController
             WHERE v.Kind=1 AND m.BranchId={BranchId}
                 AND ({start} IS NULL OR v.PostedUtc>={start})
                 AND ({end} IS NULL OR v.PostedUtc<{end})
-            """).OrderBy(x=>x.PostedUtc).ThenBy(x=>x.VoucherId).ThenBy(x=>x.Brand).ThenBy(x=>x.PartNumber)
-            .Take(10001).ToListAsync(ct);
-        if(rows.Count>10000)return BadRequest(UiText.Pick("Narrow the report by date.","ضيّق التقرير حسب التاريخ."));
+            """);
+        var ordered=query.OrderBy(x=>x.PostedUtc).ThenBy(x=>x.VoucherId).ThenBy(x=>x.Brand).ThenBy(x=>x.PartNumber).ThenBy(x=>x.MovementId);
         if(!excel)
         {
-            ViewData["From"]=from;ViewData["To"]=to;
+            var totals=(await OpeningStockValueUnitTotal.Group(query).ToListAsync(ct)).OrderBy(x=>x.Unit).ToList();
+            page=ListPaging.Prepare(this,totals.Sum(x=>x.Count),page);
+            var pageRows=await ordered.Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize).ToListAsync(ct);
             ViewData["CanExport"]=await CanExport();
-            return View(rows);
+            return View(new OpeningStockValuePage(from,to,page,pageRows,totals));
         }
+        // Export the complete date filter (never only the selected screen page).
+        var rows=await ordered.Take(10001).ToListAsync(ct);
+        if(rows.Count>10000)return BadRequest(UiText.Pick("Narrow the report by date.","ضيّق التقرير حسب التاريخ."));
+        var exportTotals=OpeningStockValueUnitTotal.Group(rows.AsQueryable()).OrderBy(x=>x.Unit).ToList();
         using var book=new XLWorkbook();
         var sheet=book.AddWorksheet("Opening Stock Value");
         string[] headers=["Voucher","Posted date (Kuwait)","Brand","PartNumber","UOM","Opening quantity","Posted cost per unit KD","Opening value KD",
@@ -60,10 +66,23 @@ public partial class InventoryController
         }
         var total=rows.Count+3;
         sheet.Cell(total,5).Value="Known value only";
-        sheet.Cell(total,6).Value=rows.Sum(x=>x.Quantity);sheet.Cell(total,8).Value=rows.Sum(x=>x.OpeningValue??0m);
-        sheet.Cell(total,9).Value=rows.Sum(x=>x.ReversedQuantity);sheet.Cell(total,10).Value=rows.Sum(x=>x.ReversedValue??0m);
-        sheet.Cell(total,11).Value=rows.Sum(x=>x.EffectiveQuantity);sheet.Cell(total,12).Value=rows.Sum(x=>x.EffectiveValue??0m);
-        sheet.Cell(total+1,5).Value="Unknown effective cost rows";sheet.Cell(total+1,12).Value=rows.Count(x=>!x.EffectiveValue.HasValue);
+        sheet.Cell(total,8).Value=exportTotals.Sum(x=>x.KnownOpeningValue);
+        sheet.Cell(total,10).Value=exportTotals.Sum(x=>x.KnownReversedValue);
+        sheet.Cell(total,12).Value=exportTotals.Sum(x=>x.KnownEffectiveValue);
+        sheet.Cell(total+1,5).Value="Unknown effective cost rows";sheet.Cell(total+1,12).Value=exportTotals.Sum(x=>x.UnknownEffectiveCosts);
+        sheet.Cell(total+3,5).Value="Unit quantity totals";
+        sheet.Cell(total+3,6).Value="Opening";
+        sheet.Cell(total+3,9).Value="Reversed";
+        sheet.Cell(total+3,11).Value="Effective";
+        sheet.Row(total+3).Style.Font.Bold=true;
+        for(var i=0;i<exportTotals.Count;i++)
+        {
+            var unit=exportTotals[i];var r=total+4+i;
+            sheet.Cell(r,5).Value=unit.Unit;
+            sheet.Cell(r,6).Value=unit.OpeningQuantity;
+            sheet.Cell(r,9).Value=unit.ReversedQuantity;
+            sheet.Cell(r,11).Value=unit.EffectiveQuantity;
+        }
         sheet.Row(1).Style.Font.Bold=true;sheet.Row(total).Style.Font.Bold=true;
         sheet.Column(2).Style.DateFormat.Format="dd-MM-yyyy HH:mm";
         sheet.Columns(6,12).Style.NumberFormat.Format="0.000";

@@ -30,7 +30,16 @@
     }
     else
     {
-        <span class="pager-current">@UiText.Pick("Page","صفحة") @currentPage / @last</span>
+        <form method="get" action="@(ViewContext.HttpContext.Request.PathBase.ToString()+ViewContext.HttpContext.Request.Path.ToString())" class="pager-current" style="display:flex;align-items:center;gap:.35rem;flex-wrap:wrap">
+            @foreach(var pair in ViewContext.HttpContext.Request.Query.Where(x=>!string.Equals(x.Key,"page",StringComparison.OrdinalIgnoreCase)))
+            {
+                foreach(var value in pair.Value){<input type="hidden" name="@pair.Key" value="@value">}
+            }
+            <label for="list-page-number">@UiText.Pick("Page","صفحة")</label>
+            <input id="list-page-number" name="page" type="number" inputmode="numeric" class="button secondary" style="inline-size:5rem;padding-inline:.25rem" value="@currentPage" min="1" max="@last" required>
+            <span dir="ltr">/ @last</span>
+            <button type="submit" class="button secondary">@UiText.Pick("Go","انتقال")</button>
+        </form>
     }
     @foreach(var link in new[]{(Label:UiText.Pick("Next","التالي"),Target:currentPage+1,Enabled:currentPage<last),(Label:UiText.Pick("Last","الأخيرة"),Target:last,Enabled:currentPage<last)})
     {

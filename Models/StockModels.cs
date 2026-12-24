@@ -74,6 +74,7 @@ public class StockProductOption
 }
 public class StockBalanceRow
 {
+    public string Brand { get; set; } = "";
     public string Barcode { get; set; } = "";
     public int ProductId { get; set; }
     public string Code { get; set; } = "";

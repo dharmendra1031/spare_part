@@ -37,7 +37,7 @@ public static class InventoryReportPdf
             UiText.Pick("Search","بحث")+": "+(search.Length==0?UiText.Get("All"):search),
             summary,UiText.Pick("— = No maximum","— = بلا حد أقصى"),
             headers,rows.Select(row=>new object[]{row.Code,row.Name,row.Unit,row.Quantity,row.MinimumStock,
-                (object?)row.MaximumStock??DBNull.Value,row.Barcode,statusText(row),Qty(row.Quantity,row.Unit),Qty(row.MinimumStock,row.Unit),Qty(row.MaximumStock,row.Unit)}),company,branch,printedBy,stockBalances:true);
+                (object?)row.MaximumStock??DBNull.Value,row.Barcode,statusText(row),Qty(row.Quantity,row.Unit),Qty(row.MinimumStock,row.Unit),Qty(row.MaximumStock,row.Unit),row.Brand}),company,branch,printedBy,stockBalances:true);
     }
 
     public static byte[] Ledger(IReadOnlyList<StockMovementRow> rows,string search,string? product,DateOnly? from,DateOnly? to,StockKind? kind,CompanyProfile? company,Branch branch,string printedBy,StockLedgerSummary? summary=null)

@@ -781,6 +781,14 @@ try {
     foreach(var filter in new[]{0,20,1999,9999}){var s=summarySource.Where(x=>x.Id>filter);var v=valuationSource.Where(x=>x.ProductId>filter);var p=aggregateProfitSource.Where(x=>x.ProductId>filter);await VerifyReport("Summary",()=>BeforeSummary(s),()=>ReportAggregates.SummaryAsync(s));await VerifyReport("Valuation",()=>BeforeValue(v),()=>ReportAggregates.ValuationAsync(v));await VerifyReport("Profit",()=>BeforeProfit(p),()=>ReportAggregates.ProfitAsync(p));}
     var chartGroups=await summarySource.OrderByDescending(x=>Math.Abs(x.NetAmount)).ThenBy(x=>x.Code).ThenBy(x=>x.Id).Take(6).ToListAsync();
     if(chartGroups.Count!=6 || chartGroups.Zip(chartGroups.Skip(1)).Any(p=>Math.Abs(p.First.NetAmount)<Math.Abs(p.Second.NetAmount)))throw new Exception("Report chart full-filter ranking failed.");
+    var activitySource=db.Database.SqlQueryRaw<SupplierActivityRow>("SELECT Id,CONVERT(nvarchar(20),Id) Code,N'fixture' Name,CASE WHEN Id%2=0 THEN N'PCS' ELSE N'KG' END UnitCode,CONVERT(decimal(28,3),Id) Opening,CONVERT(decimal(28,3),Id*2) [First],CONVERT(decimal(28,3),Id) [Second],CONVERT(decimal(28,3),Id*2) Net FROM "+reportSource);
+    var allActivity=await activitySource.Where(x=>x.Id>20).ToListAsync();
+    var unitTotals=await ReportAggregates.SupplierActivityAsync(activitySource.Where(x=>x.Id>20),true);
+    if(unitTotals.Count!=2 || unitTotals.Any(x=>x.Net!=allActivity.Where(y=>y.UnitCode==x.UnitCode).Sum(y=>y.Net)))throw new Exception("Supplier unit totals mismatch");
+    var moneyTotals=await ReportAggregates.SupplierActivityAsync(activitySource.Where(x=>x.Id>20),false);
+    if(moneyTotals.Count!=1 || moneyTotals[0].Net!=allActivity.Sum(x=>x.Net))throw new Exception("Supplier filtered money totals mismatch");
+    if((await ReportAggregates.SupplierActivityAsync(activitySource.Where(x=>x.Id<0),false)).Count!=0)throw new Exception("Empty supplier totals mismatch");
+    Console.WriteLine("PASS supplier full-filter and unit-separated report aggregates.");
     var onlyUnknown=valuationSource.Where(x=>x.CostValue==null);await VerifyReport("Unknown cost",()=>BeforeValue(onlyUnknown),()=>ReportAggregates.ValuationAsync(onlyUnknown));
     var onlyUnknownProfit=aggregateProfitSource.Where(x=>x.Cost==null);await VerifyReport("Unknown profit",()=>BeforeProfit(onlyUnknownProfit),()=>ReportAggregates.ProfitAsync(onlyUnknownProfit));
     var knownProfit=aggregateProfitSource.Where(x=>x.Cost!=null);await VerifyReport("Known profit",()=>BeforeProfit(knownProfit),()=>ReportAggregates.ProfitAsync(knownProfit));

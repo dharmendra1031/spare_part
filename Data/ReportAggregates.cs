@@ -10,4 +10,12 @@ public static class ReportAggregates
  => await query.GroupBy(_=>1).Select(g=>new ReportTotals(g.Count(),g.Sum(x=>x.CostValue??0m),g.LongCount(x=>x.CostValue==null),0m,0m)).SingleOrDefaultAsync(ct)??new(0,0m);
  public static async Task<ReportTotals> ProfitAsync(IQueryable<ProductProfitRow> query,CancellationToken ct=default)
  => await query.GroupBy(_=>1).Select(g=>new ReportTotals(g.Count(),g.Sum(x=>x.Cost.HasValue?(decimal?)(x.Revenue-x.Cost.Value):null)??0m,g.LongCount(x=>x.Cost==null),0m,0m)).SingleOrDefaultAsync(ct)??new(0,0m);
+ public static async Task<List<SupplierActivityTotal>> SupplierActivityAsync(IQueryable<SupplierActivityRow> query,bool byUnit,CancellationToken ct=default)
+ => byUnit
+    ? await query.GroupBy(x=>x.UnitCode).Select(g=>new SupplierActivityTotal{
+        UnitCode=g.Key,Opening=g.Sum(x=>x.Opening),First=g.Sum(x=>x.First),Second=g.Sum(x=>x.Second),Net=g.Sum(x=>x.Net)
+      }).OrderBy(x=>x.UnitCode).ToListAsync(ct)
+    : await query.GroupBy(_=>1).Select(g=>new SupplierActivityTotal{
+        Opening=g.Sum(x=>x.Opening),First=g.Sum(x=>x.First),Second=g.Sum(x=>x.Second),Net=g.Sum(x=>x.Net)
+      }).ToListAsync(ct);
 }

@@ -1,5 +1,5 @@
 @model StockPage<StockMovementRow>
-@{
+@{ViewData["VisualCharts"]=true;
     ViewData["Title"]=UiText.Pick("Stock ledger","دفتر المخزون");
     ViewData["InlineListPager"]=true;
     ViewData["StockRunning"]=true;
@@ -10,7 +10,7 @@
         : UiText.Pick("Balances and totals include all movements for the selected product and date range; search and voucher type only filter the displayed rows.","تشمل الأرصدة والإجماليات جميع حركات الصنف والفترة المحددين؛ البحث ونوع السند يرشحان الصفوف المعروضة فقط.");
 }
 <div class="page-heading"><div class="inventory-report-heading"><h1>@ViewData["Title"]</h1><details class="inventory-report-info"><summary aria-label="@UiText.Pick("Report information","معلومات التقرير")" title="@UiText.Pick("Report information","معلومات التقرير")">ⓘ</summary><p>@ledgerInfo</p></details></div><partial name="_Navigation" /></div>
-<section class="form-panel stock-ledger-panel">
+<section class="form-panel stock-ledger-panel report-flow">
     <partial name="_Filters" model="Model.Pager" />
     @if(summary is not null)
     {

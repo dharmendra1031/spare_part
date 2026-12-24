@@ -69,6 +69,7 @@ public static class SupplierStatementPdf
             statementRows.Columns.Add("AvailableDisplay",typeof(string));
             statementRows.Columns.Add("MinimumDisplay",typeof(string));
             statementRows.Columns.Add("MaximumDisplay",typeof(string));
+            statementRows.Columns.Add("StockBrand",typeof(string));
         }
         foreach(var row in rows) statementRows.Rows.Add(row);
         data.Tables["StatementHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value);

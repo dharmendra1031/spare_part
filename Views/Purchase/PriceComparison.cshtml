@@ -1,9 +1,9 @@
 @model PriceComparisonPage
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["Title"]=Model.Title;}
+@{ViewData["VisualCharts"]=true;ViewData["InlineListPager"]=true;ViewData["Title"]=Model.Title;}
 <div class="page-heading"><h1>@Model.Title</h1><a class="button secondary" asp-action="Index" asp-route-kind="Quotation">@UiText.Pick("Purchase quotations","عروض أسعار الشراء")</a></div>
-<section class="form-panel">
-<form method="get" asp-action="PriceComparison" data-enter-next>
+<section class="form-panel report-flow">
+<form method="get" asp-action="PriceComparison" data-enter-next class="report-filter-form">
 <div class="form-grid">
 <partial name="_ReferenceField" model='new ReferenceField("productId","Product","PurchaseProduct",Model.ProductId,true)' />
 <partial name="_ReferenceField" model='new ReferenceField("supplierId","Supplier","PurchaseSupplier",Model.SupplierId,false)' />
@@ -17,8 +17,4 @@
 @foreach(var r in Model.Rows){<tr><td><a class="table-link" asp-action="Details" asp-route-id="@r.Id">@r.Number</a></td><td>@r.SupplierName</td><td>@r.DocumentDate.ToString("dd-MM-yyyy")</td><td>@r.ValidUntil?.ToString("dd-MM-yyyy")</td><td>@r.StatusAt(Model.Today)</td><td>@r.ProductCode — @r.ProductName</td><td>@r.UnitCode</td><td>@r.Quantity.ToString("N3")</td><td>@r.Rate.ToString("N3")</td><td>@r.Discount.ToString("N3")</td><td>@r.NetRate.ToString("N3")</td><td>@r.TaxAmount.ToString("N3")</td><td>@r.Total.ToString("N3")</td></tr>}
 @if(Model.Rows.Count==0){<tr><td colspan="13">@(Model.ProductId==null?UiText.Pick("Select a product to compare quotations.","اختر صنفاً لمقارنة العروض."):UiText.Get("No records found."))</td></tr>}
 </tbody></table></div>
-<div class="pager">
-@if(Model.Page>1){<a class="button secondary" asp-action="PriceComparison" asp-route-productId="@Model.ProductId" asp-route-supplierId="@Model.SupplierId" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
-<span>@UiText.Get("Page") @Model.Page</span>
-@if(Model.HasNext){<a class="button secondary" asp-action="PriceComparison" asp-route-productId="@Model.ProductId" asp-route-supplierId="@Model.SupplierId" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
-</div></section>
+@if(ViewData["ListPages"] is int){<partial name="_ListPager" />}</section>

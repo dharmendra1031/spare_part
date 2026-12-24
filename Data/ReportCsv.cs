@@ -15,6 +15,12 @@ public static class ReportCsv
     public static byte[] Render(string kind,IReadOnlyList<ReportSummaryRow> rows)
     {
         var b=new StringBuilder();
+        if(ReportText.ReturnOnly(kind))
+        {
+            b.AppendLine(string.Join(",",new[]{ReportText.Code(kind),ReportText.Party(kind),ReportText.Count(kind),ReportText.Net(kind)}.Select(Cell)));
+            foreach(var r in rows)b.AppendLine(string.Join(",",Cell(r.Code),Cell(r.Name),r.DocumentCount.ToString(CultureInfo.InvariantCulture),r.NetAmount.ToString("0.000",CultureInfo.InvariantCulture)));
+            return new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(b.ToString())).ToArray();
+        }
         b.AppendLine(string.Join(",",new[]{ReportText.Code(kind),ReportText.Party(kind),ReportText.Count(kind),ReportText.Gross(kind),ReportText.Reversals(kind),ReportText.Net(kind)}.Select(Cell)));
         foreach(var r in rows)
             b.AppendLine(string.Join(",",Cell(r.Code),Cell(r.Name),r.DocumentCount.ToString(CultureInfo.InvariantCulture),

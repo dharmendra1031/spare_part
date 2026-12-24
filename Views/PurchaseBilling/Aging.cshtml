@@ -1,11 +1,11 @@
 @model SupplierAgingPage
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["Title"]=UiText.Pick("Supplier Payable Aging Report","تقرير أعمار مستحقات الموردين");}
+@{ViewData["VisualCharts"]=true;ViewData["InlineListPager"]=true;ViewData["Title"]=UiText.Pick("Supplier Payable Aging Report","تقرير أعمار مستحقات الموردين");}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="Payables" asp-route-supplierId="@Model.SupplierId">@UiText.Pick("Outstanding invoices","الفواتير المستحقة")</a></div>
-<section class="form-panel">
-<form method="get" asp-action="Aging" data-enter-next><div class="form-grid">
+<section class="form-panel report-flow">
+<form method="get" asp-action="Aging" data-enter-next class="report-filter-form"><div class="form-grid">
 <partial name="_ReferenceField" model='new ReferenceField("supplierId","Supplier","AccountSupplier",Model.SupplierId,false)' />
-</div><div class="form-actions"><button type="submit" class="button secondary">@UiText.Get("Search")</button><a class="button secondary" asp-action="Aging">@UiText.Get("Clear")</a>@if(await Access.CanAsync("Reports","View")&&await Access.CanAsync("Reports","Print")){<button type="submit" name="pdf" value="true" formtarget="_blank" class="button secondary">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}</div></form>
+</div><div class="form-actions"><button type="submit" class="button primary">@UiText.Get("Search")</button><a class="button secondary" asp-action="Aging">@UiText.Get("Clear")</a>@if(await Access.CanAsync("Reports","View")&&await Access.CanAsync("Reports","Print")){<button type="submit" name="pdf" value="true" formtarget="_blank" class="button secondary">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}</div></form>
 <p class="muted">@UiText.Pick("Current branch, current Kuwait date:","الفرع الحالي، تاريخ الكويت الحالي:") @Model.Date.ToString("dd-MM-yyyy") · KD</p>
 <details class="report-info"><summary>@UiText.Pick("Report information","معلومات التقرير")</summary><p>@UiText.Pick("Unpaid posted invoices net of allocated payments and reversals. Full returns excluded. Missing due dates are shown separately. Opening balances and advances are not included.","الفواتير المرحلة غير المسددة بعد الدفعات المخصصة وعكسها، دون المرتجعات الكاملة. تعرض الفواتير بلا تاريخ استحقاق منفصلة. لا تشمل الأرصدة الافتتاحية والسلف.")</p></details>
 <h2>@UiText.Pick("Filtered outstanding (KD)","المستحقات حسب المرشح (د.ك)") @Model.FilteredTotal.ToString("N3") · @UiText.Pick("Overdue (KD)","متأخر (د.ك)") @Model.FilteredOverdue.ToString("N3")</h2>
@@ -17,10 +17,6 @@
 }
 @if(Model.Rows.Count==0){<tr><td colspan="9">@UiText.Get("No records found.")</td></tr>}
 </tbody>
-<tfoot><tr><th>@UiText.Pick("Page total","إجمالي الصفحة")</th><td class="amount-cell">@Model.Rows.Sum(x=>x.Undated).ToString("N3")</td><td class="amount-cell">@Model.Rows.Sum(x=>x.Current).ToString("N3")</td><td class="amount-cell">@Model.Rows.Sum(x=>x.Days1To30).ToString("N3")</td><td class="amount-cell">@Model.Rows.Sum(x=>x.Days31To60).ToString("N3")</td><td class="amount-cell">@Model.Rows.Sum(x=>x.Days61To90).ToString("N3")</td><td class="amount-cell">@Model.Rows.Sum(x=>x.Over90).ToString("N3")</td><td class="amount-cell">@Model.Rows.Sum(x=>x.Overdue).ToString("N3")</td><td class="amount-cell">@Model.Rows.Sum(x=>x.Total).ToString("N3")</td></tr></tfoot>
+<tfoot><tr><th>@UiText.Pick("Filtered total","إجمالي النتائج")</th><td class="amount-cell">@Model.FilteredBuckets.Undated.ToString("N3")</td><td class="amount-cell">@Model.FilteredBuckets.Current.ToString("N3")</td><td class="amount-cell">@Model.FilteredBuckets.Days1To30.ToString("N3")</td><td class="amount-cell">@Model.FilteredBuckets.Days31To60.ToString("N3")</td><td class="amount-cell">@Model.FilteredBuckets.Days61To90.ToString("N3")</td><td class="amount-cell">@Model.FilteredBuckets.Over90.ToString("N3")</td><td class="amount-cell">@Model.FilteredBuckets.Overdue.ToString("N3")</td><td class="amount-cell">@Model.FilteredBuckets.Total.ToString("N3")</td></tr></tfoot>
 </table></div>
-<div class="pager">
-@if(Model.Page>1){<a class="button secondary" asp-action="Aging" asp-route-supplierId="@Model.SupplierId" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
-<span>@UiText.Get("Page") @Model.Page</span>
-@if(Model.HasNext){<a class="button secondary" asp-action="Aging" asp-route-supplierId="@Model.SupplierId" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
-</div></section>
+@if(ViewData["ListPages"] is int){<partial name="_ListPager" />}</section>

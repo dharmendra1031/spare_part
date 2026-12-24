@@ -1,6 +1,6 @@
 @model PurchaseInvoiceList
 @inject Garage_spare_parts.Data.AccessControl Access
-@{var workflow=Context.Request.Query["workflow"].ToString();ViewData["Title"]=Model.Payables?(workflow=="payment"?UiText.Pick("Supplier Payment — Select Invoice","دفعة المورد — اختر الفاتورة"):UiText.Pick("Supplier outstanding","مستحقات الموردين")):(workflow=="return"?UiText.Pick("Purchase Return — Select Invoice","مرتجع شراء — اختر الفاتورة"):UiText.Pick("Purchase invoices","فواتير الشراء"));var returning=!Model.Payables && workflow=="return";var action=Model.Payables?"Payables":"Index";var canDetails=await Access.CanAsync("Purchase","View");}
+@{ViewData["InlineListPager"]=true;var workflow=Context.Request.Query["workflow"].ToString();ViewData["Title"]=Model.Payables?(workflow=="payment"?UiText.Pick("Supplier Payment — Select Invoice","دفعة المورد — اختر الفاتورة"):UiText.Pick("Supplier outstanding","مستحقات الموردين")):(workflow=="return"?UiText.Pick("Purchase Return — Select Invoice","مرتجع شراء — اختر الفاتورة"):UiText.Pick("Purchase invoices","فواتير الشراء"));var returning=!Model.Payables && workflow=="return";var action=Model.Payables?"Payables":"Index";var canDetails=await Access.CanAsync("Purchase","View");}
 <div class="page-heading"><h1>@ViewData["Title"]</h1>
 @if(!Model.Payables){<div class="transaction-actions">
 @if(!returning && await Garage_spare_parts.Data.PermissionFilter.CanDirectPurchaseAsync(Access)){<a class="button primary" asp-controller="Purchase" asp-action="Direct">@UiText.Pick("Direct Purchase","شراء مباشر")</a>}
@@ -22,8 +22,4 @@ else{<a class="button secondary" asp-action="Aging" asp-route-supplierId="@Model
 }
 @if(Model.Rows.Count==0){<tr><td colspan="@(Model.Payables?9:returning?7:6)">@UiText.Get("No records found.")</td></tr>}
 </tbody></table></div>
-<div class="pager">
-@if(Model.Page>1){<a class="button secondary" asp-action="@action" asp-route-q="@Model.Search" asp-route-supplierId="@Model.SupplierId" asp-route-workflow="@workflow" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
-<span>@UiText.Get("Page") @Model.Page</span>
-@if(Model.HasNext){<a class="button secondary" asp-action="@action" asp-route-q="@Model.Search" asp-route-supplierId="@Model.SupplierId" asp-route-workflow="@workflow" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
-</div></section>
+@if(ViewData["ListPages"] is int){<partial name="_ListPager" />}</section>
