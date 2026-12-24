@@ -40,9 +40,9 @@ public sealed class BatteryCoresController(AppDbContext db,AccessControl access)
             var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
             var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
             Response.Headers.CacheControl="no-store";
-            return File(SupplierStatementPdf.RenderTable(UiText.Pick("Retail battery core custody","حيازة بطاريات البيع القديمة"),q+" | "+(state==0?UiText.Get("All"):BatteryCoreRow.Label(state)),UiText.Get("Quantity")+": "+export.Sum(x=>(long)x.Quantity),UiText.Pick("Physical custody only","حيازة فعلية فقط"),
-                [UiText.Pick("Invoice / product / identity","الفاتورة والصنف والهوية"),UiText.Pick("Quantity / location / receipt","الكمية والموقع والاستلام"),UiText.Pick("Status / disposition","الحالة والتصرف"),"—","—","—"],
-                export.Select(x=>new object[]{x.Invoice+" | "+x.Product+" | "+x.Identity,x.Quantity+" | "+x.Location+" | "+KuwaitTime.Format(x.ReceivedUtc),BatteryCoreRow.Label(x.Status)+" | "+KuwaitTime.Format(x.DisposedUtc)+" | "+x.DispositionNote,0m,DBNull.Value,DBNull.Value}),company,branch,User.Identity?.Name??"",textOnly:true),"application/pdf");
+            return File(SeparatedReportPdf.Render(ReportLayout.BatteryCoreCustodyA4,UiText.Pick("Retail battery core custody","حيازة بطاريات البيع القديمة"),q+" | "+(state==0?UiText.Get("All"):BatteryCoreRow.Label(state)),UiText.Get("Quantity")+": "+export.Sum(x=>(long)x.Quantity),UiText.Pick("Physical custody only","حيازة فعلية فقط"),
+                [UiText.Pick("Invoice / product / identity","الفاتورة والصنف والهوية"),UiText.Pick("Quantity / location / receipt","الكمية والموقع والاستلام"),UiText.Pick("Status / disposition","الحالة والتصرف")],
+                export.Select(x=>new object[]{x.Invoice+" | "+x.Product+" | "+x.Identity,x.Quantity+" | "+x.Location+" | "+KuwaitTime.Format(x.ReceivedUtc),BatteryCoreRow.Label(x.Status)+" | "+KuwaitTime.Format(x.DisposedUtc)+" | "+x.DispositionNote}),company,branch,User.Identity?.Name??""),"application/pdf");
         }
         page=Math.Clamp(page,1,100000);
         var listQuery=query.OrderByDescending(x=>x.Id);

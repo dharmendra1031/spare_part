@@ -44,6 +44,7 @@ on:
       - 'Reports/SupplierPriceComparisonA4*'
       - 'Reports/SalesReturnA4*'
       - 'Reports/BusinessProfitA4*'
+      - 'Reports/BatteryCoreCustodyA4*'
   workflow_dispatch:
 permissions:
   contents: read

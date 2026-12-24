@@ -19,7 +19,7 @@ using Garage_spare_parts.Models;
 var assembly=typeof(FinancialSummaryPdf).Assembly;
 foreach(var (layout,columns) in new (string,int)[]{
  ("FinancialSummary",6),("ReturnSummaryA4",4),("CustomerStatementA4",8),("SupplierStatementDetailedA4",8),
- ("StockLedgerA4",9),("PurchaseBillA4",7),("PurchaseReturnA4",7),("SupplierPriceComparisonA4",14),("SalesReturnA4",7),("BusinessProfitA4",2)})
+ ("StockLedgerA4",9),("PurchaseBillA4",7),("PurchaseReturnA4",7),("SupplierPriceComparisonA4",14),("SalesReturnA4",7),("BusinessProfitA4",2),("BatteryCoreCustodyA4",3)})
 {
     using var schema=assembly.GetManifestResourceStream("Garage_spare_parts.Reports."+layout+"DataSet.xsd")??throw new Exception("Missing fixed schema "+layout);
     using var ds=new System.Data.DataSet();ds.ReadXmlSchema(schema);
@@ -38,13 +38,17 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
         new[]{"Metric","KD"},new object?[][]{new object?[]{"Known revenue",12.345m},new object?[]{"Unknown cost",null}},new CompanyProfile{Name="Test"},new Branch{Code="1",Name="Branch"},"Tester",null,null})!;
     if(operating.Length<100 || System.Text.Encoding.ASCII.GetString(operating,0,4)!="%PDF")throw new Exception("Fixed operating profit PDF invalid.");
     File.WriteAllBytes(Path.Combine(args[0],$"{lang}-operating-profit.pdf"),operating);
+    var battery=(byte[])render.Invoke(null,new object?[]{Enum.Parse(layoutType,"BatteryCoreCustodyA4"),"Battery cores","Dec 2026","1","",
+        new[]{"Invoice","Quantity","Status"},new object?[][]{new object?[]{"INV-001","1","Held"}},new CompanyProfile{Name="Test"},new Branch{Code="1",Name="Branch"},"Tester",null,null})!;
+    if(battery.Length<100 || System.Text.Encoding.ASCII.GetString(battery,0,4)!="%PDF")throw new Exception("Fixed battery custody PDF invalid.");
+    File.WriteAllBytes(Path.Combine(args[0],$"{lang}-battery-custody.pdf"),battery);
     foreach(var kind in new[]{"branch-sales","branch-purchase","branch-collection","branch-expense"})
     {
         var pdf=FinancialSummaryPdf.Render(kind,new DateOnly(2026,12,1),new DateOnly(2026,12,24),"Test",3.25m,[new ReportSummaryRow{Id=1,Code="1",Name="Branch",NetAmount=3.25m,GrossAmount=3.25m,DocumentCount=1}],new CompanyProfile{Name="Test"},null,"Tester");
         if(pdf.Length<100 || System.Text.Encoding.ASCII.GetString(pdf,0,4)!="%PDF")throw new Exception("Consolidated fixed PDF invalid.");
     }
 }
-Console.WriteLine("PASS 10 fixed RDLC schemas, operating profit and consolidated print without a physical branch.");
+Console.WriteLine("PASS 11 fixed RDLC schemas, operating profit and consolidated print without a physical branch.");
 int count=0;
 foreach(var language in new[]{"en-KW","ar-KW"})
 {
