@@ -20,7 +20,8 @@ internal static class DashboardRead
         SalesDashboardRow? sales=null;
         var trendSales=new Dictionary<DateTime,decimal>();
         var trendPurchase=new Dictionary<DateTime,decimal>();
-        var queries=new List<(string Sql,Action<DbDataReader> Read,bool Optional)>();
+        var trendParts=new Dictionary<DateTime,decimal>();
+        var queries=new List<(string Sql,Action<DbDataReader> Read,bool Optional,bool Multiple)>();
         if (permissions.Inventory) queries.Add(("""
                 SELECT COUNT_BIG(CASE WHEN p.Active=1 AND b.Quantity>0 AND b.Quantity<=p.MinimumStock THEN 1 END) LowCount,
                 COUNT_BIG(CASE WHEN p.Active=1 AND COALESCE(b.Quantity,0)<=0 THEN 1 END) OutCount,
@@ -28,22 +29,11 @@ internal static class DashboardRead
                 COUNT_BIG(CASE WHEN b.ProductId IS NOT NULL AND b.CostValue IS NULL THEN 1 END) UnknownCostCount
                 FROM dbo.Products p LEFT JOIN dbo.StockBalances b ON b.ProductId=p.Id AND b.BranchId=@branch
                 WHERE p.Active=1 OR b.ProductId IS NOT NULL
-                """,r=>stock=new StockDashboardRow{LowCount=r.GetInt64(0),OutCount=r.GetInt64(1),KnownCost=r.GetDecimal(2),UnknownCostCount=r.GetInt64(3)},false));
-        if (permissions.Purchase) queries.Add(("""
-                SELECT CONVERT(decimal(28,3),COALESCE(SUM(x.Amount),0)) [Value] FROM (
-                    SELECT l.NetAmount+l.TaxAmount Amount FROM dbo.PurchaseInvoices i
-                    JOIN dbo.PurchaseInvoiceLines l ON l.InvoiceId=i.Id
-                    WHERE i.BranchId=@branch AND i.PostedUtc>=@start AND i.PostedUtc<@end
-                    UNION ALL
-                    SELECT -(l.NetAmount+l.TaxAmount) FROM dbo.PurchaseReturns r
-                    JOIN dbo.PurchaseReturnLines l ON l.ReturnId=r.Id
-                    WHERE r.BranchId=@branch AND r.PostedUtc>=@start AND r.PostedUtc<@end
-                ) x
-                """,r=>purchase=r.GetDecimal(0),false));
+                """,r=>stock=new StockDashboardRow{LowCount=r.GetInt64(0),OutCount=r.GetInt64(1),KnownCost=r.GetDecimal(2),UnknownCostCount=r.GetInt64(3)},false,false));
         if (permissions.Expenses) queries.Add(("""
                 SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0)) [Value]
                 FROM dbo.Expenses WHERE BranchId=@branch AND ExpenseDate=@localToday
-                """,r=>expense=r.GetDecimal(0),false));
+                """,r=>expense=r.GetDecimal(0),false,false));
         if (permissions.SupplierAccounts) queries.Add(("""
                 SELECT CONVERT(decimal(28,3),COALESCE(SUM(CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(c.Amount,0))-CONVERT(decimal(28,3),(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0))))+CONVERT(decimal(28,3),COALESCE(r.Amount,0))),0)) Outstanding,
                 CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN i.DueDate<@businessDate THEN CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(c.Amount,0))-CONVERT(decimal(28,3),(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0))))+CONVERT(decimal(28,3),COALESCE(r.Amount,0)) ELSE 0 END),0)) Overdue
@@ -54,36 +44,12 @@ internal static class DashboardRead
                 OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),NetAmount+TaxAmount)) Amount FROM dbo.PurchaseReturnLines WHERE InvoiceId=i.Id) c
                 OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),RefundAmount)) Amount FROM dbo.PurchaseReturns WHERE InvoiceId=i.Id) r
                 WHERE i.BranchId=@branch AND CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(c.Amount,0))>(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0)))-CONVERT(decimal(28,3),COALESCE(r.Amount,0))
-                """,r=>supplierAccounts=new SupplierDashboardRow{Outstanding=r.GetDecimal(0),Overdue=r.GetDecimal(1)},false));
+                """,r=>supplierAccounts=new SupplierDashboardRow{Outstanding=r.GetDecimal(0),Overdue=r.GetDecimal(1)},false,false));
         if (permissions.Sales) queries.Add(("""
-                SELECT CONVERT(decimal(28,3),COALESCE((
-                    SELECT SUM(x.Amount) FROM (
-                        SELECT CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount) Amount
-                        FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
-                        WHERE i.BranchId=@branch AND i.PostedUtc>=@start AND i.PostedUtc<@end
-                        UNION ALL
-                        SELECT -CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)
-                        FROM dbo.SalesReturns r JOIN dbo.SalesReturnLines l ON l.ReturnId=r.Id
-                        WHERE r.BranchId=@branch AND r.PostedUtc>=@start AND r.PostedUtc<@end
-                    ) x
-                ),0)) TodaySales,
-                CONVERT(decimal(28,3),COALESCE((
-                    SELECT SUM(x.Amount) FROM (
-                        SELECT CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount) Amount
-                        FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
-                        WHERE i.BranchId=@branch AND i.PostedUtc>=@start AND i.PostedUtc<@end AND l.ProductId IS NOT NULL
-                        UNION ALL
-                        SELECT -CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)
-                        FROM dbo.SalesReturns r JOIN dbo.SalesReturnLines l ON l.ReturnId=r.Id
-                        WHERE r.BranchId=@branch AND r.PostedUtc>=@start AND r.PostedUtc<@end AND l.ProductId IS NOT NULL
-                    ) x
-                ),0)) TodayPartsSales,
-                CONVERT(decimal(28,3),COALESCE((
-                    SELECT SUM(CONVERT(decimal(28,3),p.Amount))
-                    FROM dbo.CustomerCashMovements p
-                    WHERE p.BranchId=@branch AND (p.AccountEntry=0 OR @includeAccountCash=1) AND p.PostedUtc>=@start AND p.PostedUtc<@end
-                ),0)) TodayCollection
-                """,r=>sales=new SalesDashboardRow{TodaySales=r.GetDecimal(0),TodayPartsSales=r.GetDecimal(1),TodayCollection=r.GetDecimal(2)},false));
+                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CONVERT(decimal(28,3),p.Amount)),0)) TodayCollection
+                FROM dbo.CustomerCashMovements p
+                WHERE p.BranchId=@branch AND (p.AccountEntry=0 OR @includeAccountCash=1) AND p.PostedUtc>=@start AND p.PostedUtc<@end
+                """,r=>sales=new SalesDashboardRow{TodayCollection=r.GetDecimal(0)},false,false));
         if (permissions.CustomerAccounts) queries.Add(("""
                 SELECT CONVERT(decimal(28,3),COALESCE(SUM(CONVERT(decimal(28,3),a.Total)-CONVERT(decimal(28,3),COALESCE(r.Returned,0))-CONVERT(decimal(28,3),(CONVERT(decimal(28,3),COALESCE(p.Paid,0))+CONVERT(decimal(28,3),COALESCE(aa.Amount,0))))),0)) [Value]
                 FROM dbo.SalesInvoices i
@@ -92,25 +58,28 @@ internal static class DashboardRead
                 OUTER APPLY(SELECT SUM(Amount) Amount FROM dbo.AdvanceAllocations WHERE SalesInvoiceId=i.Id) aa
                 OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),NetAmount+TaxAmount)) Returned FROM dbo.SalesReturnLines WHERE InvoiceId=i.Id) r
                 WHERE i.BranchId=@branch AND i.CustomerId IS NOT NULL
-                """,r=>customerOutstanding=r.GetDecimal(0),false));
+                """,r=>customerOutstanding=r.GetDecimal(0),false,false));
         if (permissions.CashBook) queries.Add(("""
                 SELECT CONVERT(decimal(28,3),d.OpeningAmount+a.InAmount-a.OutAmount) [Value] FROM dbo.CashDays d
                 CROSS APPLY dbo.CashDayTotals(d.BranchId,d.BusinessDate) a WHERE d.BranchId=@branch AND d.BusinessDate=@businessDate
-                """,r=>expectedCash=r.GetDecimal(0),true));
+                """,r=>expectedCash=r.GetDecimal(0),true,false));
+        // Today's totals and the seven-day chart share the same grouped line read.
+        // No JSON roundtrip and no repeated scan of today's sales/purchase lines.
         if (permissions.Sales) queries.Add(("""
-                SELECT (SELECT CONVERT(date,DATEADD(hour,3,x.PostedUtc)) [Date],
-                CONVERT(decimal(28,3),SUM(x.Amount)) Amount FROM (
-                    SELECT i.PostedUtc,CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount) Amount
+                SELECT CONVERT(date,DATEADD(hour,3,x.PostedUtc)) [Date],
+                CONVERT(decimal(28,3),SUM(x.Amount)) Amount,
+                CONVERT(decimal(28,3),SUM(CASE WHEN x.ProductId IS NOT NULL THEN x.Amount ELSE 0 END)) PartsAmount FROM (
+                    SELECT i.PostedUtc,l.ProductId,CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount) Amount
                     FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
                     WHERE i.BranchId=@branch AND i.PostedUtc>=@trendStart AND i.PostedUtc<@end
                     UNION ALL
-                    SELECT r.PostedUtc,-CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)
+                    SELECT r.PostedUtc,l.ProductId,-CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)
                     FROM dbo.SalesReturns r JOIN dbo.SalesReturnLines l ON l.ReturnId=r.Id
                     WHERE r.BranchId=@branch AND r.PostedUtc>=@trendStart AND r.PostedUtc<@end
-                ) x GROUP BY CONVERT(date,DATEADD(hour,3,x.PostedUtc)) FOR JSON PATH)
-                """,r=>ReadTrend(r,trendSales),false));
+                ) x GROUP BY CONVERT(date,DATEADD(hour,3,x.PostedUtc))
+                """,r=>{var date=r.GetDateTime(0);trendSales.Add(date,r.GetDecimal(1));trendParts.Add(date,r.GetDecimal(2));},true,true));
         if (permissions.Purchase) queries.Add(("""
-                SELECT (SELECT CONVERT(date,DATEADD(hour,3,x.PostedUtc)) [Date],
+                SELECT CONVERT(date,DATEADD(hour,3,x.PostedUtc)) [Date],
                 CONVERT(decimal(28,3),SUM(x.Amount)) Amount FROM (
                     SELECT i.PostedUtc,l.NetAmount+l.TaxAmount Amount FROM dbo.PurchaseInvoices i
                     JOIN dbo.PurchaseInvoiceLines l ON l.InvoiceId=i.Id
@@ -119,8 +88,8 @@ internal static class DashboardRead
                     SELECT r.PostedUtc,-(l.NetAmount+l.TaxAmount) FROM dbo.PurchaseReturns r
                     JOIN dbo.PurchaseReturnLines l ON l.ReturnId=r.Id
                     WHERE r.BranchId=@branch AND r.PostedUtc>=@trendStart AND r.PostedUtc<@end
-                ) x GROUP BY CONVERT(date,DATEADD(hour,3,x.PostedUtc)) FOR JSON PATH)
-                """,r=>ReadTrend(r,trendPurchase),false));
+                ) x GROUP BY CONVERT(date,DATEADD(hour,3,x.PostedUtc))
+                """,r=>trendPurchase.Add(r.GetDateTime(0),r.GetDecimal(1)),true,true));
         if(queries.Count>0)
         {
             await db.Database.OpenConnectionAsync(ct);
@@ -145,7 +114,11 @@ internal static class DashboardRead
                 for(var i=0;i<queries.Count;i++)
                 {
                     var query=queries[i];
-                    if(await reader.ReadAsync(ct))
+                    if(query.Multiple)
+                    {
+                        while(await reader.ReadAsync(ct)) query.Read(reader);
+                    }
+                    else if(await reader.ReadAsync(ct))
                     {
                         query.Read(reader);
                         if(await reader.ReadAsync(ct)) throw new InvalidOperationException("Expected one dashboard result row.");
@@ -156,6 +129,12 @@ internal static class DashboardRead
             }
             finally {await db.Database.CloseConnectionAsync();}
         }
+        if(permissions.Purchase) purchase=trendPurchase.GetValueOrDefault(localToday.Date);
+        if(sales!=null)
+        {
+            sales.TodaySales=trendSales.GetValueOrDefault(localToday.Date);
+            sales.TodayPartsSales=trendParts.GetValueOrDefault(localToday.Date);
+        }
         var trend=permissions.Sales || permissions.Purchase
             ? Enumerable.Range(-6,7).Select(offset=>localToday.AddDays(offset)).Select(day=>new DashboardTrendDay(day,
                 permissions.Sales?trendSales.GetValueOrDefault(day):null,
@@ -163,12 +142,5 @@ internal static class DashboardRead
             : new List<DashboardTrendDay>();
         return new DashboardSummary(null,null,stock,purchase,expense,supplierAccounts?.Outstanding,sales,customerOutstanding,supplierAccounts?.Overdue,expectedCash)
             {Trend=trend};
-    }
-    private static void ReadTrend(DbDataReader reader,Dictionary<DateTime,decimal> values)
-    {
-        if(reader.IsDBNull(0)) return;
-        using var json=System.Text.Json.JsonDocument.Parse(reader.GetString(0));
-        foreach(var row in json.RootElement.EnumerateArray())
-            values.Add(row.GetProperty("Date").GetDateTime().Date,row.GetProperty("Amount").GetDecimal());
     }
 }

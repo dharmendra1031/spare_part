@@ -380,20 +380,26 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
                 "application/pdf");
         }
         page=Math.Clamp(page,1,100000);
-        var totals=await ReportAggregates.SummaryAsync(query,ct);
-        var listQuery=ordered;
-        page=ListPaging.Prepare(this,totals.Count,page);
-        var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        // Charts use the full authorized filter, not the currently displayed page.
+        // Date series are bounded to one branch and at most 367 dates.
+        // Read once, then use the same rows for totals, chart and table pagination.
         var byDate=kind is "daily-sales" or "sales-vat";
+        ReportTotals totals;
+        List<ReportSummaryRow> rows;
         IReadOnlyList<ChartPoint> chart;
         if(byDate)
         {
-            var days=await ordered.ToListAsync(ct); // bounded to at most 367 dates
+            var days=await ordered.ToListAsync(ct);
+            totals=new ReportTotals(days.Count,days.Sum(x=>x.NetAmount),0,days.Sum(x=>x.GrossAmount),days.Sum(x=>x.ReversalAmount));
+            page=ListPaging.Prepare(this,totals.Count,page);
+            rows=days.Skip((page-1)*10).Take(11).ToList();
             chart=VisualCharts.DatePoints(first,last,days);
         }
         else
         {
+            // Non-date groups can contain many items; keep database pagination.
+            totals=await ReportAggregates.SummaryAsync(query,ct);
+            page=ListPaging.Prepare(this,totals.Count,page);
+            rows=await ordered.Skip((page-1)*10).Take(11).ToListAsync(ct);
             var groups=await query.OrderByDescending(x=>Math.Abs(x.NetAmount)).ThenBy(x=>x.Code).ThenBy(x=>x.Id).Take(6).ToListAsync(ct);
             chart=groups.Select(x=>new ChartPoint(x.Name+" ("+x.Code+")",[new ChartValue("",x.NetAmount,"blue")])).ToList();
         }

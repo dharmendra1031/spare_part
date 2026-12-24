@@ -1,139 +1,134 @@
 @model DashboardSummary
 @inject Garage_spare_parts.Data.AccessControl Access
-@inject Garage_spare_parts.Data.Branding Branding
 @{
     ViewData["VisualCharts"]=true;
-    ViewData["Title"] = UiText.Pick("Dashboard","لوحة المعلومات");
+    ViewData["Title"]=UiText.Pick("Dashboard","لوحة المعلومات");
     var all=ViewData["AllBranches"] is true;
-    var brand = await Branding.GetAsync(Context.RequestAborted);
-}
-<div class="dashboard-overview">
-<div class="page-heading">
-    <div>
-        <p class="eyebrow">@UiText.Get("WORKSPACE / OVERVIEW")</p>
-        <h1>@ViewData["Title"]</h1>
-        
-    </div>
-    @if(await Access.IsAdminAsync() && ViewData["AdminBranchChoices"] is IReadOnlyList<DashboardBranchChoice> branchChoices)
-    {
-        var activeId=ViewData["ActiveBranchId"] is int id?id:0;
-        <form asp-controller="Account" asp-action="SwitchBranch" method="post" asp-antiforgery="true" class="dashboard-branch-switch" style="display:flex;align-items:flex-end;flex-wrap:wrap;gap:.4rem">
-            <div class="field" style="margin:0;min-width:min(19rem,75vw);flex:1">
-                <label for="dashboard-branch">@UiText.Pick("Dashboard scope","نطاق لوحة المعلومات")</label>
-                <select id="dashboard-branch" name="branchId" required>
-                    <option value="0" selected="@(activeId==0)">@UiText.Pick("All active branches","جميع الفروع النشطة")</option>
-                    @foreach(var option in branchChoices)
-                    {
-                        <option value="@option.Id" selected="@(option.Id==activeId)">@option.Code — @option.Name</option>
-                    }
-                </select>
-            </div>
-            <button class="button primary" type="submit">@UiText.Pick("Switch Branch","تغيير الفرع")</button>
-            <small class="muted" style="flex-basis:100%">@UiText.Pick("Finish unsaved bills before switching. Reopen old forms after switching.","أكمل الفواتير غير المحفوظة قبل التغيير. أعد فتح النماذج القديمة بعد التغيير.")</small>
-        </form>
-    }
-    else
-    {
-        <span class="status">@UiText.Pick("Current branch","الفرع الحالي"): @await Access.CurrentBranchAsync()</span>
-    }
-</div>
-@if(all)
-{
-    <p class="notice">@UiText.Pick("All active branches overview. Choose a branch above to open detailed records or enter transactions.","نظرة عامة على جميع الفروع النشطة. اختر فرعًا أعلاه لفتح السجلات التفصيلية أو إدخال المعاملات.")</p>
-    @if(ViewData["MissingCashBranches"] is int missing && missing>0)
-    {
-        <p class="muted">@UiText.Pick("Expected cash total unavailable; branches with no cash day today:","إجمالي النقد المتوقع غير متاح؛ الفروع التي ليس لها يوم نقدي اليوم:") @missing</p>
-    }
-}
+    var primary=new List<(string Label,string Amount,string Tone,string Icon,string? Link,string? Note)>();
+    var secondary=new List<(string Label,string Amount,string Tone,string Icon,string? Link,string? Note)>();
+    string? BranchLink(string action,string controller,object? route=null)=>all?null:Url.Action(action,controller,route);
+    var moneyUnit=UiText.Pick("Net · KD","الصافي · د.ك");
+    var vat=(await Access.SettingsAsync())?.Vat==true;
+    var salesUnit=vat?UiText.Pick("Net incl. VAT · KD","الصافي شامل الضريبة · د.ك"):moneyUnit;
+    if(Model.Sales is {} sale)
+        primary.Add((UiText.Pick("Sales today","مبيعات اليوم"),sale.TodaySales.ToString("N3"),"green","↗",BranchLink("Index","Reports",new{kind="daily-sales"}),salesUnit));
+    if(Model.TodayPurchase is decimal purchase)
+        primary.Add((UiText.Pick("Purchases today","مشتريات اليوم"),purchase.ToString("N3"),"blue","↙",BranchLink("Index","Reports",new{kind="purchase"}),salesUnit));
+    if(Model.Sales is {} collection)
+        primary.Add((UiText.Pick("Collection today","تحصيل اليوم"),collection.TodayCollection.ToString("N3"),"teal","↓",BranchLink("Index","Reports",new{kind="collection"}),moneyUnit));
+    if(Model.TodayExpense is decimal expense)
+        primary.Add((UiText.Pick("Expenses today","مصروفات اليوم"),expense.ToString("N3"),"red","↑",BranchLink("Index","Expenses"),moneyUnit));
 
-<section class="business-summary dashboard-hero" aria-labelledby="business-heading">
-    <img class="company-logo-preview" src="@(brand.HasLogo ? Url.Action("Logo", "Company") : Url.Content("~/images/erp-mark.svg"))" alt="">
-    <div><p class="eyebrow">@brand.Mode</p><h2 id="business-heading">@brand.CompanyName</h2></div>
-</section>
-
-@if(Model.CustomerCount.HasValue || Model.SupplierCount.HasValue || Model.Stock!=null || Model.TodayPurchase.HasValue || Model.TodayExpense.HasValue || Model.SupplierOutstanding.HasValue || Model.Sales!=null || Model.CustomerOutstanding.HasValue || Model.ExpectedCash.HasValue)
-{
-    <section class="operations dashboard-section" aria-labelledby="summary-title">
-        <div class="section-heading"><h2 id="summary-title">@UiText.Pick("Business figures","مؤشرات الأعمال")</h2></div>
-        <div class="master-grid dashboard-grid visual-dashboard-cards">
-            @if(Model.CustomerCount is long customers){<a class="master-tile dashboard-tile dashboard-people" asp-controller="Customers" asp-action="Index"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/></svg></span><span>@UiText.Pick("Active customers · all branches","العملاء النشطون · جميع الفروع")</span><strong>@customers.ToString("N0")</strong></a>}
-            @if(Model.SupplierCount is long suppliers){<a class="master-tile dashboard-tile dashboard-people" asp-controller="Suppliers" asp-action="Index"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/></svg></span><span>@UiText.Pick("Active suppliers · all branches","الموردون النشطون · جميع الفروع")</span><strong>@suppliers.ToString("N0")</strong></a>}
-            @if(Model.Stock is { } stock)
-            {
-                <a class="master-tile dashboard-tile dashboard-low" asp-controller="Inventory" asp-action="Index" asp-route-status="low"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Zm0 7v4m0 3h.01"/></svg></span><span>@(all?UiText.Pick("Low stock · branch-items","مخزون منخفض · أصناف الفروع"):UiText.Pick("Low stock items","الأصناف منخفضة المخزون"))</span><strong>@stock.LowCount.ToString("N0")</strong></a>
-                <a class="master-tile dashboard-tile dashboard-out" asp-controller="Inventory" asp-action="Index" asp-route-status="out"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg></span><span>@(all?UiText.Pick("Out of stock · branch-items","مخزون نافد · أصناف الفروع"):UiText.Pick("Out of stock items","الأصناف النافدة"))</span><strong>@stock.OutCount.ToString("N0")</strong></a>
-                @if(await Access.CanViewCostAsync()){<a class="master-tile dashboard-tile dashboard-stock" asp-controller="CostReports" asp-action="Valuation"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10"/></svg></span><span>@UiText.Pick("Known stock value · KD","قيمة المخزون المعروفة · د.ك")</span><strong>@stock.KnownCost.ToString("N3")</strong><small>@UiText.Pick("Unknown cost items","أصناف ذات تكلفة مجهولة"): @stock.UnknownCostCount</small></a>}
-            }
-            @if(Model.Sales is { } sales)
-            {
-                <a class="master-tile dashboard-tile dashboard-money visual-primary-sales" asp-controller="Reports" asp-action="Index" asp-route-kind="daily-sales"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.1M18 12h.1"/></svg></span><span>@UiText.Pick("Today's net sales incl. VAT · KD","صافي المبيعات اليوم شامل الضريبة · د.ك")</span><strong>@sales.TodaySales.ToString("N3")</strong></a>
-                @if((await Access.SettingsAsync())!.SpareParts){<a class="master-tile dashboard-tile dashboard-money" asp-controller="Reports" asp-action="Index" asp-route-kind="sales"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.1M18 12h.1"/></svg></span><span>@UiText.Pick("Today's net parts sales incl. VAT · KD","صافي مبيعات القطع اليوم شامل الضريبة · د.ك")</span><strong>@sales.TodayPartsSales.ToString("N3")</strong></a>}
-                <a class="master-tile dashboard-tile dashboard-money visual-primary-collection" asp-controller="Reports" asp-action="Index" asp-route-kind="collection"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.1M18 12h.1"/></svg></span><span>@UiText.Pick("Today's net collection · KD","صافي التحصيل اليوم · د.ك")</span><strong>@sales.TodayCollection.ToString("N3")</strong></a>
-            }
-            @if(Model.ExpectedCash is decimal expectedCash){<a class="master-tile dashboard-tile dashboard-money" asp-controller="CashBook" asp-action="Index"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.1M18 12h.1"/></svg></span><span>@(all?UiText.Pick("Expected cash · all active branches · KD","النقد المتوقع لجميع الفروع النشطة · د.ك"):UiText.Pick("Expected branch cash today · KD","النقد المتوقع للفرع اليوم · د.ك"))</span><strong>@expectedCash.ToString("N3")</strong></a>}
-            @if(Model.CustomerOutstanding is decimal receivable){<a class="master-tile dashboard-tile dashboard-due" asp-controller="Sales" asp-action="Accounts"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg></span><span>@UiText.Pick("Unpaid sales invoices · KD","فواتير المبيعات غير المسددة · د.ك")</span><strong>@receivable.ToString("N3")</strong></a>}
-            @if(Model.TodayPurchase is decimal purchase){<a class="master-tile dashboard-tile dashboard-expense visual-primary-purchase" asp-controller="Reports" asp-action="Index" asp-route-kind="purchase"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M6 10h12M8 14h8m-4 0v7m-4-4 4 4 4-4"/></svg></span><span>@UiText.Pick("Today's net posted purchases · KD","صافي مشتريات اليوم المرحلة · د.ك")</span><strong>@purchase.ToString("N3")</strong></a>}
-            @if(Model.TodayExpense is decimal expense){<a class="master-tile dashboard-tile dashboard-expense visual-primary-expense" asp-controller="Expenses" asp-action="Index"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M6 10h12M8 14h8m-4 0v7m-4-4 4 4 4-4"/></svg></span><span>@UiText.Pick("Today's net expenses · KD","صافي مصروفات اليوم · د.ك")</span><strong>@expense.ToString("N3")</strong></a>}
-            @if(Model.SupplierOutstanding is decimal payable){<a class="master-tile dashboard-tile dashboard-due" asp-controller="PurchaseBilling" asp-action="Payables"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg></span><span>@UiText.Pick("Unpaid purchase invoices · KD","فواتير الشراء غير المسددة · د.ك")</span><strong>@payable.ToString("N3")</strong></a>}
-            @if(Model.SupplierOverdue is decimal overdue){<a class="master-tile dashboard-tile dashboard-due" asp-controller="PurchaseBilling" asp-action="Aging"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg></span><span>@UiText.Pick("Overdue purchase invoices · KD","فواتير الشراء المتأخرة · د.ك")</span><strong>@overdue.ToString("N3")</strong><small>@UiText.Pick("Based on recorded due dates","حسب تواريخ الاستحقاق المسجلة")</small></a>}
-        </div>
-    </section>
+    if(Model.Stock is {} stock && await Access.CanViewCostAsync())
+        secondary.Add((UiText.Pick("Known stock value","قيمة المخزون المعروفة"),stock.KnownCost.ToString("N3"),"blue","▣",BranchLink("Valuation","CostReports"),
+           UiText.Pick("KD · Unknown cost items:","د.ك · أصناف بتكلفة مجهولة:")+" "+stock.UnknownCostCount));
+    if(Model.CustomerOutstanding is decimal receivable)
+        secondary.Add((UiText.Pick("Unpaid sales","مبيعات غير مسددة"),receivable.ToString("N3"),"amber","!",BranchLink("Accounts","Sales"),"KD"));
+    if(Model.SupplierOutstanding is decimal payable)
+        secondary.Add((UiText.Pick("Unpaid purchases","مشتريات غير مسددة"),payable.ToString("N3"),"amber","!",BranchLink("Payables","PurchaseBilling"),"KD"));
+    if(Model.SupplierOverdue is decimal overdue)
+        secondary.Add((UiText.Pick("Overdue purchases","مشتريات متأخرة"),overdue.ToString("N3"),"red","!",BranchLink("Aging","PurchaseBilling"),"KD"));
+    if(Model.ExpectedCash is decimal cash)
+        secondary.Add((UiText.Pick("Expected cash today","النقد المتوقع اليوم"),cash.ToString("N3"),"teal","▣",BranchLink("Index","CashBook"),"KD"));
+    if(Model.CustomerCount is long customers)
+        secondary.Add((UiText.Pick("Active customers","العملاء النشطون"),customers.ToString("N0"),"blue","●",BranchLink("Index","Customers"),UiText.Pick("All branches","جميع الفروع")));
+    if(Model.SupplierCount is long suppliers)
+        secondary.Add((UiText.Pick("Active suppliers","الموردون النشطون"),suppliers.ToString("N0"),"blue","●",BranchLink("Index","Suppliers"),UiText.Pick("All branches","جميع الفروع")));
 }
-
-@if(Model.Trend.Count>0 || Model.Stock!=null || Model.Sales!=null || Model.TodayExpense.HasValue)
-{
-    <div class="visual-dashboard-charts">
-        @if(Model.Trend.Count>0)
+<div class="dashboard-overview compact-dashboard">
+    <div class="page-heading compact-dashboard-heading">
+        <div><h1>@ViewData["Title"]</h1><p class="compact-dashboard-date">@DateTime.UtcNow.AddHours(3).ToString("dd MMM yyyy")</p></div>
+        @if(await Access.IsAdminAsync() && ViewData["AdminBranchChoices"] is IReadOnlyList<DashboardBranchChoice> branchChoices)
         {
-            var trendPoints=new List<ChartPoint>();
-            foreach(var day in Model.Trend)
-            {
-                var values=new List<ChartValue>();
-                if(day.Sales.HasValue)values.Add(new ChartValue(UiText.Pick("Sales","المبيعات"),day.Sales,"green"));
-                if(day.Purchase.HasValue)values.Add(new ChartValue(UiText.Pick("Purchases","المشتريات"),day.Purchase,"blue"));
-                trendPoints.Add(new ChartPoint(day.Date.ToString("dd MMM"),values));
-            }
-            @await Html.PartialAsync("_VisualChart",new VisualChart(UiText.Pick("Last 7 days","آخر ٧ أيام"),UiText.Pick("Net posted sales and purchases · including applicable VAT","صافي المبيعات والمشتريات المرحلة · شامل الضريبة عند تطبيقها"),"KD",trendPoints))
+            var activeId=ViewData["ActiveBranchId"] is int id?id:0;
+            <form asp-controller="Account" asp-action="SwitchBranch" method="post" asp-antiforgery="true" class="dashboard-branch-switch">
+                <div class="field"><label for="dashboard-branch">@UiText.Pick("Dashboard scope","نطاق لوحة المعلومات")</label>
+                    <select id="dashboard-branch" name="branchId" required>
+                        <option value="0" selected="@(activeId==0)">@UiText.Pick("All active branches","جميع الفروع النشطة")</option>
+                        @foreach(var option in branchChoices){<option value="@option.Id" selected="@(option.Id==activeId)">@option.Code — @option.Name</option>}
+                    </select>
+                </div>
+                <button class="button primary" type="submit" title="@UiText.Pick("Finish unsaved bills before switching and reopen old forms.","أكمل الفواتير غير المحفوظة قبل التغيير وأعد فتح النماذج القديمة.")">@UiText.Pick("Switch Branch","تغيير الفرع")</button>
+            </form>
         }
-        <div class="visual-dashboard-side">
-            @if(Model.Stock is {} chartStock)
-            {
-                var stockPoints=new List<ChartPoint>{
-                    new(UiText.Pick("Low stock","مخزون منخفض"),[new ChartValue("",chartStock.LowCount,"amber")]),
-                    new(UiText.Pick("Out of stock","مخزون نافد"),[new ChartValue("",chartStock.OutCount,"red")])};
-                @await Html.PartialAsync("_VisualChart",new VisualChart(UiText.Pick("Stock attention","تنبيهات المخزون"),all?UiText.Pick("Branch-item counts needing attention","عدد أصناف الفروع التي تحتاج إلى متابعة"):UiText.Pick("Items needing attention","أصناف تحتاج إلى متابعة"),UiText.Pick("Items","أصناف"),stockPoints))
-            }
-            @if(Model.Sales!=null || Model.TodayExpense.HasValue)
-            {
-                var moneyPoints=new List<ChartPoint>();
-                if(Model.Sales is {} chartSales)moneyPoints.Add(new ChartPoint(UiText.Pick("Collection","التحصيل"),[new ChartValue("",chartSales.TodayCollection,"teal")]));
-                if(Model.TodayExpense is decimal chartExpense)moneyPoints.Add(new ChartPoint(UiText.Pick("Expenses","المصروفات"),[new ChartValue("",chartExpense,"red")]));
-                @await Html.PartialAsync("_VisualChart",new VisualChart(UiText.Pick("Today's money activity","النشاط المالي اليوم"),UiText.Pick("Net collections and expenses · not profit","صافي التحصيل والمصروفات · ليس الربح"),"KD",moneyPoints))
-            }
-        </div>
+        else
+        {
+            <span class="status">@UiText.Pick("Current branch","الفرع الحالي"): @await Access.CurrentBranchAsync()</span>
+        }
     </div>
-}
-
-@if (await Access.IsAdminAsync() || await Access.CanSeeMastersAsync())
-{
-    <section class="operations dashboard-section dashboard-links" aria-labelledby="operations-title">
-        <div class="section-heading"><h2 id="operations-title">@UiText.Pick("Quick Access","الوصول السريع")</h2></div>
-        <div class="master-grid dashboard-grid">
-            @if (await Access.IsAdminAsync())
+    @if(all)
+    {
+        <p class="compact-dashboard-scope">@UiText.Pick("All active branches · choose a branch to open detailed records. Finish unsaved bills before switching.","جميع الفروع النشطة · اختر فرعًا لفتح السجلات التفصيلية. أكمل الفواتير غير المحفوظة قبل التغيير.")</p>
+        @if(ViewData["MissingCashBranches"] is int missing && missing>0)
+        {
+            <p class="muted">@UiText.Pick("Expected cash unavailable; branches without a cash day:","النقد المتوقع غير متاح؛ الفروع دون يوم نقدي:") @missing</p>
+        }
+    }
+    @if(primary.Count>0)
+    {
+        <div class="compact-primary-grid" aria-label="@UiText.Pick("Today","اليوم")">
+            @foreach(var tile in primary)
             {
-                <a class="master-tile dashboard-tile dashboard-people" asp-controller="Users" asp-action="Index"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/></svg></span><strong>@UiText.Get("User management")</strong><span>@UiText.Get("Accounts and branch assignments")</span></a>
-                <a class="master-tile dashboard-tile dashboard-admin" asp-controller="Roles" asp-action="Index"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8m-8 6h8"/></svg></span><strong>@UiText.Get("Roles & permissions")</strong><span>@UiText.Get("Manage action access")</span></a>
-            }
-            @if (await Access.CanAsync("Settings", "Settings"))
-            {
-                @if(await Access.IsAdminAsync()){<a class="master-tile dashboard-tile dashboard-admin" asp-controller="Settings" asp-action="Modules"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8m-8 6h8"/></svg></span><strong>@UiText.Get("Business modules")</strong><span>@UiText.Get("Configure active modules")</span></a>}
-            }
-            @if (await Access.CanSeeMastersAsync())
-            {
-                <a class="master-tile dashboard-tile dashboard-admin" asp-controller="Masters" asp-action="Index"><span class="dashboard-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8m-8 6h8"/></svg></span><strong>@UiText.Get("Master setup")</strong><span>@UiText.Get("Authorized reference data")</span></a>
+                <a class="compact-metric @tile.Tone" href="@tile.Link">
+                    <span class="compact-metric-icon" aria-hidden="true">@tile.Icon</span>
+                    <span class="compact-metric-label">@tile.Label</span>
+                    <strong><bdi>@tile.Amount</bdi></strong>
+                    <small>@tile.Note</small>
+                </a>
             }
         </div>
-    </section>
-}
-
+    }
+    @if(Model.Trend.Count>0 || Model.Stock!=null)
+    {
+        <div class="visual-dashboard-charts compact-charts @(Model.Trend.Count==0 || Model.Stock==null?"single-chart":"")">
+            @if(Model.Trend.Count>0)
+            {
+                var trendPoints=new List<ChartPoint>();
+                foreach(var day in Model.Trend)
+                {
+                    var values=new List<ChartValue>();
+                    if(day.Sales.HasValue)values.Add(new ChartValue(UiText.Pick("Sales","المبيعات"),day.Sales,"green"));
+                    if(day.Purchase.HasValue)values.Add(new ChartValue(UiText.Pick("Purchases","المشتريات"),day.Purchase,"blue"));
+                    trendPoints.Add(new ChartPoint(day.Date.ToString("dd MMM"),values));
+                }
+                @await Html.PartialAsync("_VisualChart",new VisualChart(UiText.Pick("Last 7 days","آخر ٧ أيام"),salesUnit,"KD",trendPoints))
+            }
+            @if(Model.Stock is {} alertStock)
+            {
+                <section class="visual-chart compact-stock-alerts">
+                    <header class="visual-chart-heading"><div><h3>@UiText.Pick("Stock alerts","تنبيهات المخزون")</h3><p>@(all?UiText.Pick("Branch-item counts","عدد أصناف الفروع"):UiText.Pick("Items needing attention","أصناف تحتاج إلى متابعة"))</p></div></header>
+                    <a class="compact-stock amber" href="@BranchLink("Index","Inventory",new{status="low"})">
+                        <span class="compact-stock-icon" aria-hidden="true">!</span><span>@UiText.Pick("Low stock","مخزون منخفض")</span><strong>@alertStock.LowCount.ToString("N0")</strong>
+                    </a>
+                    <a class="compact-stock red" href="@BranchLink("Index","Inventory",new{status="out"})">
+                        <span class="compact-stock-icon" aria-hidden="true">×</span><span>@UiText.Pick("Out of stock","مخزون نافد")</span><strong>@alertStock.OutCount.ToString("N0")</strong>
+                    </a>
+                    @if(alertStock.LowCount>0 || alertStock.OutCount>0)
+                    {
+                        var alertTotal=(decimal)alertStock.LowCount+alertStock.OutCount;
+                        var lowWidth=(100m*alertStock.LowCount/alertTotal).ToString("0.####",System.Globalization.CultureInfo.InvariantCulture)+"%";
+                        var outWidth=(100m*alertStock.OutCount/alertTotal).ToString("0.####",System.Globalization.CultureInfo.InvariantCulture)+"%";
+                        <div class="compact-stock-bar" aria-hidden="true"><span class="amber" style="width:@lowWidth"></span><span class="red" style="width:@outWidth"></span></div>
+                    }
+                    @if(alertStock.LowCount==0 && alertStock.OutCount==0){<p class="compact-stock-ok">@UiText.Pick("✓ No stock alerts","✓ لا توجد تنبيهات مخزون")</p>}
+                </section>
+            }
+        </div>
+    }
+    @if(secondary.Count>0)
+    {
+        <section class="compact-secondary" aria-labelledby="other-figures">
+            <h2 id="other-figures">@UiText.Pick("Other figures","مؤشرات أخرى")</h2>
+            <div class="compact-secondary-grid">
+                @foreach(var tile in secondary)
+                {
+                    <a class="compact-metric @tile.Tone" href="@tile.Link">
+                        <span class="compact-metric-label">@tile.Label</span>
+                        <strong><bdi>@tile.Amount</bdi></strong>
+                        <small>@tile.Note</small>
+                    </a>
+                }
+            </div>
+        </section>
+    }
 </div>

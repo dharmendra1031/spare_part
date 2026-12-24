@@ -6,6 +6,13 @@ root=Path(__file__).resolve().parents[1]
 css=(root/"wwwroot/css/site.css").read_text(encoding="utf-8")+"\n"+(root/"wwwroot/css/visual-charts.css").read_text(encoding="utf-8")
 view=(root/"Views/Shared/_VisualChart.cshtml").read_text(encoding="utf-8")
 assert "visual-chart-fill" in view and "visual-chart-axis" in view and "Unknown" in view
+home=(root/"Views/Home/Index.cshtml").read_text(encoding="utf-8")
+assert "dashboard-hero" not in home and "Today's money activity" not in home and "TodayPartsSales" not in home
+assert "compact-primary-grid" in home and "compact-stock-bar" in home and "compact-secondary-grid" in home
+assert "else if(allZero" in view
+reportview=(root/"Views/Reports/Index.cshtml").read_text(encoding="utf-8")
+assert '<select id="kind" name="kind">' in reportview
+assert "asp-route-kind=\"daily-sales\"" not in reportview
 out=Path(os.environ.get("RUNNER_TEMP","/tmp"))/"visual-chart-layout"
 out.mkdir(parents=True,exist_ok=True)
 def chart(title, labels, dual=False):
@@ -21,7 +28,7 @@ def chart(title, labels, dual=False):
         rows.append(f'<div class="visual-chart-row"><bdi class="visual-chart-label">{label}</bdi><div class="visual-chart-series">{line}</div></div>')
     return f'<section class="visual-chart"><header class="visual-chart-heading"><div><h3>{title}</h3><p>Whole selected period · net posted activity</p></div><span class="visual-chart-unit">KD</span></header><div class="visual-chart-rows">{"".join(rows)}</div></section>'
 def fixture(rtl,report):
-    content=('<div class="visual-report-totals">'+''.join(f'<article class="visual-total {tone}"><span>{label}</span><strong>1,234.567</strong></article>' for label,tone in [('Posted','blue'),('Returns','red'),('Net','green')])+'</div><div class="visual-report-split">'+chart("Net sales",["19 Dec","20 Dec","21 Dec","22 Dec","23 Dec","24 Dec"])+'<div class="visual-report-table"><div class="table-scroll"><table class="data-table"><thead><tr>'+''.join(f'<th>Column {i}</th>' for i in range(6))+'</tr></thead><tbody><tr>'+''.join('<td>123.456</td>' for _ in range(6))+'</tr></tbody></table></div></div></div>') if report else '<div class="visual-dashboard-charts">'+chart("Last 7 days",[f"{i} Dec" for i in range(18,25)],True)+'<div class="visual-dashboard-side">'+chart("Stock attention",["Low stock","Out of stock"])+chart("Money activity",["Collection","Expenses"])+'</div></div>'
+    content=('<div class="visual-report-totals">'+''.join(f'<article class="visual-total {tone}"><span>{label}</span><strong>1,234.567</strong></article>' for label,tone in [('Posted','blue'),('Returns','red'),('Net','green')])+'</div><div class="visual-report-split">'+chart("Net sales",["19 Dec","20 Dec","21 Dec","22 Dec","23 Dec","24 Dec"])+'<div class="visual-report-table"><div class="table-scroll"><table class="data-table"><thead><tr>'+''.join(f'<th>Column {i}</th>' for i in range(6))+'</tr></thead><tbody><tr>'+''.join('<td>123.456</td>' for _ in range(6))+'</tr></tbody></table></div></div></div>') if report else ('<div class="compact-primary-grid">'+''.join(f'<a class="compact-metric {tone}"><span class="compact-metric-icon">↗</span><span class="compact-metric-label">{title}</span><strong>1,234.567</strong><small>Net · KD</small></a>' for title,tone in [("Sales today","green"),("Purchases today","blue"),("Collection today","teal"),("Expenses today","red")])+'</div><div class="visual-dashboard-charts compact-charts">'+chart("Last 7 days",[f"{i} Dec" for i in range(18,25)],True)+'<section class="visual-chart compact-stock-alerts"><h3>Stock alerts</h3><a class="compact-stock amber"><span class="compact-stock-icon">!</span><span>Low stock</span><strong>4</strong></a><a class="compact-stock red"><span class="compact-stock-icon">×</span><span>Out of stock</span><strong>80</strong></a><div class="compact-stock-bar"><span class="amber" style="width:5%"></span><span class="red" style="width:95%"></span></div></section></div><div class="compact-secondary-grid"><a class="compact-metric blue"><span>Known stock value</span><strong>1,234.567</strong></a><a class="compact-metric blue"><span>Active customers</span><strong>2</strong></a></div>')
     return f'<!doctype html><html dir="{"rtl" if rtl else "ltr"}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>{css}</style></head><body><main style="padding:12px">{content}</main></body></html>'
 with sync_playwright() as p:
     browser=p.chromium.launch(channel="msedge" if os.name=="nt" else "chromium",headless=True)

@@ -7,6 +7,7 @@
     decimal Position(decimal amount)=>range==0?0m:(amount-min)/range*100m;
     string Percent(decimal value)=>value.ToString("0.####",System.Globalization.CultureInfo.InvariantCulture)+"%";
     var zero=Position(0);
+    var allZero=all.Length>0 && all.All(v=>v==0m);
 }
 <section class="visual-chart" aria-label="@Model.Title">
     <header class="visual-chart-heading"><div><h3>@Model.Title</h3><p>@Model.Scope</p></div><span class="visual-chart-unit">@Model.Unit</span></header>
@@ -14,9 +15,12 @@
     {
         <div class="visual-chart-empty">@UiText.Pick("No data available","لا توجد بيانات متاحة")</div>
     }
+    else if(allZero && Model.Points.SelectMany(p=>p.Values).All(v=>v.Amount.HasValue))
+    {
+        <div class="visual-chart-empty visual-zero"><strong>@(Model.Unit=="KD"?"0.000":"0")</strong><span>@UiText.Pick("All net values are zero in this view","جميع القيم الصافية صفر في هذا العرض")</span></div>
+    }
     else
     {
-        @if(all.All(v=>v==0m)){<p class="visual-chart-empty-small">@UiText.Pick("All recorded values are zero","جميع القيم المسجلة صفر")</p>}
         <div class="visual-chart-rows">
             @foreach(var point in Model.Points)
             {
