@@ -524,6 +524,9 @@ foreach(var marker in new[]{"DeliveryStatus int NULL","CK_NotificationQueue_Deli
 var posFloorSql=db.GetService<IMigrator>().GenerateScript("20261223190000_DamageVoucherReferences","20261224120000_PosCostPriceFloor",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"PostSalesInvoice","i.Rate<p.SellingPrice","p.PurchasePrice","Rate=p.SellingPrice","THROW 51713","i.Discount<d.Amount"})
     if(!posFloorSql.Contains(marker,StringComparison.Ordinal))throw new Exception("POS cost floor contract missing "+marker);
+var directFloorSql=db.GetService<IMigrator>().GenerateScript("20261224120000_PosCostPriceFloor","20261224130000_PosCostFloorAllDirectSales",MigrationsSqlGenerationOptions.Idempotent);
+foreach(var marker in new[]{"PostSalesInvoice","All directly entered sales","p.PurchasePrice","THROW 51713","Unexpected POS cost-floor validation anchor"})
+    if(!directFloorSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Direct-sales cost floor contract missing "+marker);
 Console.WriteLine("PASS: historical migration and active retail contracts; no SQL connection or external messaging.");
 
 sealed class OfflineRoleManager(IServiceProvider services) : UserManager<AppUser>(

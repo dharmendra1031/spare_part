@@ -28,16 +28,12 @@ public sealed class PosCostPriceFloor : Migration
    FROM @input i JOIN dbo.Products p ON p.Id=i.ProductId
    CROSS APPLY(SELECT ROUND(i.Quantity*p.SellingPrice,3)-ROUND(i.Quantity*i.Rate,3) AS Amount) d
    WHERE i.Rate<p.SellingPrice;
+   IF EXISTS(SELECT 1 FROM @input i JOIN dbo.Products p ON p.Id=i.ProductId
+      WHERE i.Discount>999999999999 OR
+        ROUND(i.Quantity*i.Rate,3)-i.Discount <
+        ROUND(i.Quantity*CASE WHEN p.PurchasePrice>0 THEN p.PurchasePrice ELSE p.SellingPrice END,3))
+      THROW 51713,'Rate or discount is below the minimum allowed selling price.',1;
  END;
- -- All directly entered sales use the same minimum (counter, barcode, customer
- -- and replacement invoices). This executes before old-battery exchange credit.
- -- Approved historical quotation conversion has its own locked-price contract.
- IF EXISTS(SELECT 1 FROM @input i JOIN dbo.Products p ON p.Id=i.ProductId
-    WHERE i.Rate<=0 OR i.Discount>999999999999
-       OR i.Rate<CASE WHEN p.PurchasePrice>0 THEN p.PurchasePrice ELSE p.SellingPrice END
-       OR ROUND(i.Quantity*i.Rate,3)-i.Discount <
-          ROUND(i.Quantity*CASE WHEN p.PurchasePrice>0 THEN p.PurchasePrice ELSE p.SellingPrice END,3))
-    THROW 51713,'Rate or discount is below the minimum allowed selling price.',1;
 """;
         migrationBuilder.Sql($"""
 DECLARE @sql nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesInvoice',N'P'));

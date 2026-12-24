@@ -475,6 +475,8 @@ try {
         await db.GetService<IMigrator>().MigrateAsync("20261223190000_DamageVoucherReferences");
         if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223190000_DamageVoucherReferences")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Damage voucher migration history incomplete.");
         await db.GetService<IMigrator>().MigrateAsync("20261224120000_PosCostPriceFloor");
+        if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261224120000_PosCostPriceFloor")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("POS cost-floor migration history incomplete.");
+        await db.GetService<IMigrator>().MigrateAsync("20261224130000_PosCostFloorAllDirectSales");
         if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history incomplete.");
         if(Id("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.StockVouchers') AND name IN(N'DamageReferenceNumber',N'DamageReferenceDate',N'DamageInvoiceType')")!=3 ||
             Id("SELECT COUNT(*) FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.StockVouchers') AND name=N'CK_StockVouchers_DamageReferences' AND is_disabled=0 AND is_not_trusted=0")!=1)
