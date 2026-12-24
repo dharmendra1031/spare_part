@@ -7,9 +7,15 @@ on:
       - 'Controllers/InventoryController*.cs'
       - 'Views/Inventory/**'
       - 'Data/OpeningStockWorkbook.cs'
+      - 'Data/OpeningStockBulkRead.cs'
       - 'Data/ReceivingPriceUpdates.cs'
       - 'Data/PermissionFilter.cs'
       - 'Models/OpeningStockExcelModels.cs'
+      - 'Models/OpeningStockBulkModels.cs'
+      - 'wwwroot/js/opening-stock-bulk.js'
+      - 'wwwroot/css/opening-stock-bulk.css'
+      - 'Tools/Test-OpeningStockBulk.js'
+      - 'Views/Shared/_Sidebar.cshtml'
       - 'Migrations/20261221110000_BulkOpeningStock.cs'
       - 'Tools/Test-OpeningStockWorkbook.ps1'
       - 'Program.cs'
@@ -32,3 +38,5 @@ jobs:
       - name: Workbook, historic value and migration contract (no database)
         shell: pwsh
         run: ./Tools/Test-OpeningStockWorkbook.ps1
+      - name: Bulk opening grid validation
+        run: node Tools/Test-OpeningStockBulk.js

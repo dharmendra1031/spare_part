@@ -528,6 +528,23 @@ try {
     }).ToArray();
     db.Products.AddRange(perfProducts);await db.SaveChangesAsync();db.ChangeTracker.Clear();
     var empty=perfProducts[0];
+    // Actual SQL projection used by the bulk opening screen. Do not expose historical cost without permission.
+    var openingRows=await OpeningStockBulkRead.Query(db,b1.Id,true)
+        .Where(x=>x.ProductId==product.Id||x.ProductId==empty.Id||x.ProductId==fracProduct.Id).ToListAsync();
+    if(openingRows.Count!=3)throw new Exception("Bulk opening item list incomplete.");
+    var posted=openingRows.Single(x=>x.ProductId==product.Id);
+    var pending=openingRows.Single(x=>x.ProductId==empty.Id);
+    var fractional=openingRows.Single(x=>x.ProductId==fracProduct.Id);
+    if(posted.Eligible||posted.OpeningQuantity!=10||posted.OpeningValue!=50||
+       !pending.Eligible||pending.OpeningQuantity!=0||pending.OpeningValue!=null||
+       fractional.Eligible||fractional.OpeningQuantity!=0.5m||fractional.OpeningValue!=null)
+        throw new Exception("Bulk opening eligibility, historical quantity or cost mismatch.");
+    var branchTwoOpening=await OpeningStockBulkRead.Query(db,b2.Id,true).Where(x=>x.ProductId==product.Id).SingleAsync();
+    if(branchTwoOpening.Eligible||branchTwoOpening.OpeningQuantity!=0)throw new Exception("Transfer-only product should be locked, without exposing branch one's opening.");
+    var noCost=await OpeningStockBulkRead.Query(db,b1.Id,false).Where(x=>x.ProductId==product.Id).SingleAsync();
+    if(noCost.OpeningValue!=null||noCost.PostedUnitCost!=null)throw new Exception("Unauthorized historical cost exposure.");
+    Console.WriteLine("BULK OPENING SQL PASS: eligible, posted, transferred, unknown cost and cost permission.");
+
     var lookupActual=await PosProductSearch.Lookup(db,null,product.Barcode,[],false,false,b1.Id,true).SingleAsync();
     if(lookupActual.Id!=product.Id || lookupActual.Available!=priorStock || lookupActual.Rate!=8)throw new Exception("Barcode lookup stock/rate mismatch.");
     var other=await PosProductSearch.Lookup(db,product.Id,null,[],false,false,b2.Id,true).SingleAsync();

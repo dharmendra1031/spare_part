@@ -2,6 +2,7 @@
 @{var action=ViewContext.RouteData.Values["action"]?.ToString(); StockKind? kind=action=="History" && Enum.TryParse<StockKind>(Context.Request.Query["kind"].ToString(),true,out var parsed) && Enum.IsDefined(parsed) && parsed!=StockKind.Reversal?parsed:null;}
 <div class="transaction-actions">
     <a class="button secondary" asp-action="Index">@UiText.Pick("Current stock","المخزون الحالي")</a>
+    @if(kind==StockKind.Opening){<a class="button secondary" asp-action="OpeningStockBulk">@UiText.Pick("Opening stock items","أصناف الرصيد الافتتاحي")</a>}
     <a class="button secondary" asp-action="History">@UiText.Pick("Voucher history","سجل السندات")</a>
     <a class="button secondary" asp-action="Ledger">@UiText.Pick("Stock ledger","حركات المخزون")</a>
     @if(await Access.CanViewCostAsync() && await Access.CanAsync("Reports","View")){<a class="button secondary" asp-action="OpeningStockValue">@UiText.Pick("Opening Stock Value","قيمة الرصيد الافتتاحي")</a><a class="button secondary" asp-controller="CostReports" asp-action="Valuation">@UiText.Pick("Stock valuation","تقييم المخزون")</a>}

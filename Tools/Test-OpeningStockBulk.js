@@ -1,0 +1,18 @@
+const assert=require("node:assert/strict");
+const {parseRow,thousandths,format}=require("../wwwroot/js/opening-stock-bulk.js");
+const row=(qty,cost="",price="",piece=true)=>parseRow({qty,cost,price,piece});
+assert.deepEqual(row(""),{empty:true});
+assert.equal(row("","1").error,"qty-required");
+assert.equal(row("0").error,"qty-error");
+assert.equal(row("1.5").error,"qty-error");
+assert.equal(row("1.5","","",false).q,1500n);
+assert.equal(row("2").extended,null);
+assert.equal(row("2","0").extended,0n);
+assert.equal(row("2","3.125","9").extended,6250n);
+assert.equal(row("0.001","0.500","",false).extended,1n);
+assert.equal(row("1","1.0001").error,"price-error");
+assert.equal(row("1","","0").error,"price-error");
+assert.equal(row("2","999999999999999.999").error,"price-error");
+assert.equal(row("1e3").error,"qty-error");
+assert.equal(format(thousandths("999999999999999.999")),"999999999999999.999");
+console.log("PASS: bulk opening quantity validation, optional prices, and exact cost totals.");

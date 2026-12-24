@@ -142,6 +142,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
             allowed = action switch
             {
                 "Index" or "History" or "Details" or "Ledger" => await access.CanAsync("Inventory", "View"),
+                "OpeningStockBulk" => await access.CanAsync("Inventory","View") && (HttpMethods.IsGet(context.HttpContext.Request.Method) || (await access.CanAsync("Inventory","Add") && await access.CanAsync("Inventory","Post"))),
                 "OpeningStockValue" => await access.CanViewCostAsync() && await access.CanAsync("Inventory","View") && await access.CanAsync("Reports","View"),
                 "Print" => await access.CanAsync("Inventory", "View") && await access.CanAsync("Inventory", "Print"),
                 "Create" or "ItemCost" or "ProductSearch" or "TransferProducts" or "OpeningStockExcel" or "OpeningStockTemplate" => await access.CanAsync("Inventory", "Add") && await access.CanAsync("Inventory", "Post"),

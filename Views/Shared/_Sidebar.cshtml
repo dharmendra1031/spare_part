@@ -78,7 +78,7 @@
         {
             <p class="nav-label" data-nav-group="inventory">@UiText.Pick("Inventory", "المخزون")</p>
             <a class="nav-link" asp-controller="Inventory" asp-action="Index">@UiText.Pick("Current stock", "المخزون الحالي")</a>
-            <a class="nav-link" asp-controller="Inventory" asp-action="History" asp-route-kind="Opening">@UiText.Pick("Opening Stock","رصيد افتتاحي")</a>
+            <a class="nav-link" asp-controller="Inventory" asp-action="OpeningStockBulk">@UiText.Pick("Opening Stock","رصيد افتتاحي")</a>
             <a class="nav-link" asp-controller="Inventory" asp-action="History" asp-route-kind="In">@UiText.Pick("Stock In","إدخال مخزون")</a>
             <a class="nav-link" asp-controller="Inventory" asp-action="History" asp-route-kind="Out">@UiText.Pick("Stock Out","إخراج مخزون")</a>
             <a class="nav-link" asp-controller="Inventory" asp-action="History" asp-route-kind="Transfer">@UiText.Pick("Stock Transfer","تحويل مخزون")</a>

@@ -1,0 +1,73 @@
+@model Garage_spare_parts.Models.OpeningStockBulkPage
+@using System.Globalization
+@inject Garage_spare_parts.Data.AccessControl Access
+@{
+    ViewData["Title"]=UiText.Pick("Opening Stock","الرصيد الافتتاحي");
+    var ci=CultureInfo.InvariantCulture;
+    string Number(decimal? value)=>value?.ToString("0.###",ci)??"";
+    var brands=Model.Rows.Select(x=>x.Brand).Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().OrderBy(x=>x).ToList();
+}
+<div class="page-heading">
+    <div><h1>@ViewData["Title"]</h1><p class="muted">@UiText.Get("Branch"): @(await Access.CurrentBranchAsync())</p></div>
+    <div class="transaction-actions">
+        <a class="button secondary" asp-action="History" asp-route-kind="Opening">@UiText.Pick("Voucher History","سجل السندات")</a>
+        @if(await Access.CanViewCostAsync() && await Access.CanAsync("Reports","View")){<a class="button secondary" asp-action="OpeningStockValue">@UiText.Pick("Opening Stock Value","قيمة الرصيد الافتتاحي")</a>}
+        @if(Model.CanPost){<a class="button secondary" asp-action="OpeningStockExcel">@UiText.Pick("Excel upload","رفع ملف إكسل")</a>}
+    </div>
+</div>
+<form asp-action="OpeningStockBulk" method="post" class="form-panel opening-bulk" id="opening-bulk" data-keyboard-native novalidate
+      data-qty-error="@UiText.Pick("Enter a positive quantity; whole pieces only for PCS.","أدخل كمية موجبة؛ أعداد صحيحة للقطع.")"
+      data-price-error="@UiText.Pick("Check the price (maximum three decimals).","تحقق من السعر (ثلاث منازل عشرية كحد أقصى).")"
+      data-qty-required="@UiText.Pick("Enter a quantity before entering prices.","أدخل الكمية قبل الأسعار.")"
+      data-empty-error="@UiText.Pick("Enter opening quantity for at least one item.","أدخل الرصيد الافتتاحي لصنف واحد على الأقل.")">
+    <div asp-validation-summary="All" class="validation" role="alert"></div>
+    <input type="hidden" name="Kind" value="@((int)StockKind.Opening)" />
+    <input type="hidden" name="Token" value="@Model.Token" />
+    <input type="hidden" name="previewBranchId" value="@Model.BranchId" />
+    <div class="opening-bulk-tools">
+        <div class="field"><label for="opening-bulk-search">@UiText.Get("Search")</label><input id="opening-bulk-search" type="search" placeholder="@UiText.Pick("Barcode, brand or part number","باركود أو علامة أو رقم قطعة")" maxlength="150" /></div>
+        <div class="field"><label for="opening-bulk-brand">@UiText.Pick("Brand","العلامة التجارية")</label><select id="opening-bulk-brand" data-native-select><option value="">@UiText.Pick("All brands","كل العلامات")</option>@foreach(var brand in brands){<option value="@brand">@brand</option>}</select></div>
+        <div class="field"><label for="opening-bulk-status">@UiText.Get("Status")</label><select id="opening-bulk-status" data-native-select><option value="">@UiText.Pick("All","الكل")</option><option value="new">@UiText.Pick("Eligible","متاح")</option><option value="posted">@UiText.Pick("Posted","مرحل")</option><option value="locked">@UiText.Pick("Locked","مقفل")</option></select></div>
+        <span class="muted" aria-live="polite"><span id="opening-bulk-count">@Model.Rows.Count</span> @UiText.Pick("items","أصناف")</span>
+    </div>
+    <p class="opening-bulk-hint muted">@UiText.Pick("Enter quantities for eligible items only. Blank cost stays unknown; blank selling price keeps the current price. Posted items are locked.","أدخل الكميات للأصناف المتاحة فقط. التكلفة الفارغة غير معروفة وسعر البيع الفارغ لا يغير السعر الحالي. الأصناف المرحلة مقفلة.")</p>
+    <div class="table-scroll opening-bulk-table" tabindex="0">
+        <table class="data-table">
+            <thead><tr><th>@UiText.Get("Barcode")</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part No.","رقم القطعة")</th><th>@UiText.Get("Unit")</th><th>@UiText.Pick("Opening Qty","الكمية الافتتاحية")</th>@if(Model.CanViewCost){<th>@UiText.Pick("Cost Price (KD)","سعر التكلفة (د.ك)")</th>}<th>@UiText.Pick("Selling Price (KD)","سعر البيع (د.ك)")</th><th>@UiText.Get("Status")</th></tr></thead>
+            <tbody>
+            @foreach(var row in Model.Rows)
+            {
+                var status=row.Eligible?"new":row.OpeningQuantity>0?"posted":"locked";
+                var edit=row.Eligible && Model.CanPost;
+                var piece=Garage_spare_parts.Data.PieceQuantityRules.IsPiece(row.Unit,row.UnitName);
+                Model.Entered.TryGetValue(row.ProductId,out var entered);
+                var qty=entered?.Quantity>0?Number(entered.Quantity):"";
+                <tr data-opening-row data-product-id="@row.ProductId" data-brand="@row.Brand" data-status="@status" data-search="@row.Barcode @row.Code @row.Brand @row.PartNumber" data-piece="@(piece?"true":"false")" data-selling="@Number(entered?.ExpectedSellingPrice??row.SellingPrice)" class="@(edit?"opening-editable":"opening-locked")">
+                    <td dir="ltr">@row.Barcode</td><td>@row.Brand</td><td dir="ltr">@row.PartNumber</td><td>@row.Unit</td>
+                    <td dir="ltr">@if(edit){<input data-opening-qty type="number" step="@(piece?"1":"0.001")" min="@(piece?"1":"0.001")" max="999999999999999.999" value="@qty" inputmode="decimal" aria-label="@UiText.Pick("Opening quantity","الكمية الافتتاحية") @row.PartNumber" />}else{@Number(row.OpeningQuantity)}</td>
+                    @if(Model.CanViewCost){<td dir="ltr">@if(edit){<input data-opening-cost type="number" step="0.001" min="0" max="999999999999999.999" value="@Number(entered?.UnitCost)" inputmode="decimal" aria-label="@UiText.Pick("Cost price","سعر التكلفة") @row.PartNumber" />}else{@(row.PostedUnitCost?.ToString("0.000",ci)??"—")}</td>}
+                    <td dir="ltr">@if(edit && Model.CanEditSellingPrice){<input data-opening-selling type="number" step="0.001" min="0.001" max="999999999" value="@Number(entered?.NewSellingPrice)" placeholder="@Number(row.SellingPrice)" title="@UiText.Pick("Blank keeps current price","الفارغ يبقي السعر الحالي")" inputmode="decimal" aria-label="@UiText.Pick("Selling price","سعر البيع") @row.PartNumber" />}else{@row.SellingPrice.ToString("0.000",ci)}</td>
+                    <td><span class="@(status=="new"?"opening-new":status=="posted"?"opening-posted":"opening-blocked")">@(status=="new"?UiText.Pick("Eligible","متاح"):status=="posted"?UiText.Pick("Posted / Locked","مرحل / مقفل"):UiText.Pick("Locked","مقفل"))</span></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <p id="opening-bulk-empty" class="empty" hidden>@UiText.Get("No records found.")</p>
+    </div>
+    @if(Model.CanPost)
+    {
+        <div class="opening-bulk-footer">
+            <div class="opening-bulk-total" aria-live="polite"><strong>@UiText.Pick("New entries","إدخالات جديدة"): <span id="opening-entered-count">0</span></strong><strong>@UiText.Pick("Total Qty","إجمالي الكمية"): <span id="opening-entered-qty" dir="ltr">0</span></strong>
+                @if(Model.CanViewCost){<span>@UiText.Pick("Known Total Cost (KD)","إجمالي التكلفة المعروفة (د.ك)"): <strong id="opening-entered-cost" dir="ltr">0.000</strong></span><span class="muted">@UiText.Pick("Unknown cost rows","تكلفة غير معروفة"): <span id="opening-unknown-cost">0</span></span>}
+            </div>
+            <div class="opening-bulk-save"><div class="field"><label for="opening-note">@UiText.Pick("Notes","ملاحظات")</label><input id="opening-note" name="Note" required maxlength="250" value="@Model.Note" /></div>
+                <button type="submit" id="opening-bulk-save" class="button primary" disabled>@UiText.Get("Save")</button></div>
+        </div>
+    }
+    <div id="opening-post-lines"></div>
+    <p id="opening-bulk-error" class="validation" role="alert" hidden></p>
+</form>
+@section Scripts {
+    <link rel="stylesheet" href="~/css/opening-stock-bulk.css" asp-append-version="true" />
+    <script src="~/js/opening-stock-bulk.js" asp-append-version="true" defer></script>
+}

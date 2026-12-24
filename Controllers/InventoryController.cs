@@ -59,6 +59,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
 
     private async Task<IActionResult> StockEditor(StockInput input,CancellationToken ct)
     {
+        if(ViewData["BulkOpeningStock"] is true)return await BulkOpeningStockEditor(input,ct);
         if(input.Kind is StockKind.Transfer or StockKind.Damage)return await TransferEditor(input,ct);
         var settings=(await access.SettingsAsync())!;
         ViewData["BarcodeEnabled"]=settings.BarcodeScanning;
@@ -170,8 +171,17 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             ModelState.AddModelError("",UiText.Pick("Enter a positive selling price with up to three decimals.","أدخل سعر بيع موجباً بثلاث منازل عشرية كحد أقصى."));
         if(!ModelState.IsValid) return await StockEditor(input,ct);
         var changes=priceLines.Select(x=>new ReceivingPriceChange(x.ProductId,x.ExpectedSellingPrice!.Value,x.NewSellingPrice!.Value)).ToList();
-        try { return RedirectToAction(nameof(Details),new {id=await ReceivingPriceUpdates.PostAsync(db,access.UserId!.Value,"Opening stock",changes,
-            ()=>posting.PostAsync(BranchId,access.UserId!.Value,input,null,ct),ct,serializable:input.Kind==StockKind.Opening)}); }
+        try
+        {
+            var id=await ReceivingPriceUpdates.PostAsync(db,access.UserId!.Value,"Opening stock",changes,
+                ()=>posting.PostAsync(BranchId,access.UserId!.Value,input,null,ct),ct,serializable:input.Kind==StockKind.Opening);
+            if(ViewData["BulkOpeningStock"] is true)
+            {
+                TempData["Message"]=UiText.Pick("Opening stock posted. Posted items are now locked.","تم ترحيل الرصيد الافتتاحي. الأصناف المرحلة مقفلة الآن.");
+                return RedirectToAction(nameof(OpeningStockBulk));
+            }
+            return RedirectToAction(nameof(Details),new {id});
+        }
         catch(ReceivingPriceConflict) { ModelState.AddModelError("",UiText.Pick("Selling price changed. Reopen the voucher and check the current price; nothing was posted.","تغير سعر البيع. أعد فتح السند وتحقق من السعر الحالي؛ لم يتم الترحيل.")); return await StockEditor(input,ct); }
         catch(SqlException ex) when (Known(ex)) { ModelState.AddModelError("",Error(ex.Number)); return await StockEditor(input,ct); }
     }
