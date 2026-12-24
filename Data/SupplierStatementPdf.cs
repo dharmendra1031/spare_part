@@ -19,9 +19,9 @@ public static class SupplierStatementPdf
             model.PaymentsOnly?UiText.Pick("Reversed (KD)","المعكوس (د.ك)"):UiText.Pick("Debit (KD)","مدين (د.ك)"),
             model.PaymentsOnly?UiText.Pick("Paid (KD)","المدفوع (د.ك)"):UiText.Pick("Credit (KD)","دائن (د.ك)"),
             UiText.Pick("Running balance (KD)","الرصيد الجاري (د.ك)")];
-        return SeparatedReportPdf.Render(model.Title,model.Supplier+" | "+ReportPeriod.Range(model.From,model.To),
-            total,model.Scope,headers,[1.3,1.5,1.8,1.4,1.1,1.05,1.05,1.3],model.Rows.Select(row=>new object?[]{row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm"),
-                row.Number,SupplierStatementPage.Entry(row),row.InvoiceNumber,row.Reference,row.Debit,row.Credit,row.Balance}),company,branch,printedBy,5);
+        return SeparatedReportPdf.Render(ReportLayout.SupplierStatementDetailedA4,model.Title,model.Supplier+" | "+ReportPeriod.Range(model.From,model.To),
+            total,model.Scope,headers,model.Rows.Select(row=>new object?[]{row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm"),
+                row.Number,SupplierStatementPage.Entry(row),row.InvoiceNumber,row.Reference,row.Debit,row.Credit,row.Balance}),company,branch,printedBy);
     }
 
     public static byte[] RenderActivity(SupplierActivityPage model,CompanyProfile? company,Branch branch,string printedBy)
@@ -53,24 +53,15 @@ public static class SupplierStatementPdf
 
     // Reuse the existing landscape report, including logo, branch, repeating headers and page footer.
     internal static byte[] RenderTable(string title,string period,string total,string scope,string[] headers,IEnumerable<object[]> rows,
-        CompanyProfile? company,Branch branch,string printedBy,bool textOnly=false,bool stockBalances=false)
+        CompanyProfile? company,Branch branch,string printedBy,bool stockBalances=false)
     {
         var assembly=typeof(SupplierStatementPdf).Assembly;
         const string prefix="Garage_spare_parts.Reports.SupplierStatement";
-        using var schema=assembly.GetManifestResourceStream(prefix+"DataSet.xsd")??throw new InvalidOperationException("Statement dataset missing.");
-        using var template=assembly.GetManifestResourceStream(stockBalances?"Garage_spare_parts.Reports.StockBalance.rdlc":textOnly?"Garage_spare_parts.Reports.JobDocument.rdlc":prefix+".rdlc")??throw new InvalidOperationException("Report RDLC missing.");
+        using var schema=assembly.GetManifestResourceStream(stockBalances?"Garage_spare_parts.Reports.StockBalanceDataSet.xsd":prefix+"DataSet.xsd")??throw new InvalidOperationException("Statement dataset missing.");
+        using var template=assembly.GetManifestResourceStream(stockBalances?"Garage_spare_parts.Reports.StockBalance.rdlc":prefix+".rdlc")??throw new InvalidOperationException("Report RDLC missing.");
         using var data=new DataSet();
         data.ReadXmlSchema(schema);
         var statementRows=data.Tables["StatementRows"]!;
-        if(stockBalances)
-        {
-            statementRows.Columns.Add("Barcode",typeof(string));
-            statementRows.Columns.Add("StockStatus",typeof(string));
-            statementRows.Columns.Add("AvailableDisplay",typeof(string));
-            statementRows.Columns.Add("MinimumDisplay",typeof(string));
-            statementRows.Columns.Add("MaximumDisplay",typeof(string));
-            statementRows.Columns.Add("StockBrand",typeof(string));
-        }
         foreach(var row in rows) statementRows.Rows.Add(row);
         data.Tables["StatementHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value);
         using var report=new LocalReport();

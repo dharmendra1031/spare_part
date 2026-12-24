@@ -18,10 +18,26 @@ $escaped = [System.Security.SecurityElement]::Escape($project)
 "@ | Set-Content -Path (Join-Path $temp 'StockVoucherRenderTest.csproj') -Encoding UTF8
 @'
 using System.Globalization;
+using System.Data;
 using Garage_spare_parts.Data;
 using Garage_spare_parts.Models;
 using PdfSharp.Pdf.IO;
 var outDir=args[0];
+// Fixed stock balance schema must provide all RDLC fields in row-binding order before any data is populated.
+using(var schema=typeof(InventoryReportPdf).Assembly.GetManifestResourceStream("Garage_spare_parts.Reports.StockBalanceDataSet.xsd")
+    ?? throw new Exception("StockBalanceDataSet.xsd is not embedded."))
+using(var data=new DataSet())
+{
+    data.ReadXmlSchema(schema);
+    var expected=new[]{"EntryDate","Document","Reference","Debit","Credit","Balance","Barcode","StockStatus",
+        "AvailableDisplay","MinimumDisplay","MaximumDisplay","StockBrand"};
+    var columns=data.Tables["StatementRows"]!.Columns.Cast<DataColumn>().ToArray();
+    if(!columns.Select(x=>x.ColumnName).SequenceEqual(expected) ||
+        columns.Where(x=>x.Ordinal is >=3 and <=5).Any(x=>x.DataType!=typeof(decimal)) ||
+        columns.Where(x=>x.Ordinal<3 || x.Ordinal>=6).Any(x=>x.DataType!=typeof(string)))
+        throw new Exception("Stock balance dataset columns or types do not match the fixed projection.");
+    Console.WriteLine("PASS fixed stock balance dataset field order and types");
+}
 var company=new CompanyProfile{Name="Sample Battery Company",ArabicName="شركة بطاريات اختبار",Phone="87654321"};
 var source=new Branch{Code="101",Name="First store",ArabicName="المخزن الأول",Address="Kuwait"};
 var target=new Branch{Code="201",Name="Second store",ArabicName="المخزن الثاني"};

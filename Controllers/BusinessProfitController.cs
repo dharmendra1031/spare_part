@@ -57,8 +57,8 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
   if(output=="pdf")
   {
    var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
-   return File(SupplierStatementPdf.RenderTable(UiText.Pick("Business operating profit","الربح التشغيلي للأعمال"),first.ToString("dd-MM-yyyy")+" – "+last.ToString("dd-MM-yyyy"),UiText.Pick("Retail","التجزئة"),result.Scope,
-   [UiText.Pick("Metric","المؤشر"),"KD","—","—","—","—"],metrics.Select(m=>new object[]{m.Label,Amount(m.Value),"",0m,DBNull.Value,DBNull.Value}),company,branches.Single(b=>b.Id==id),User.Identity?.Name??"",textOnly:true),"application/pdf");
+   return File(SeparatedReportPdf.Render(ReportLayout.BusinessProfitA4,UiText.Pick("Business operating profit","الربح التشغيلي للأعمال"),first.ToString("dd-MM-yyyy")+" – "+last.ToString("dd-MM-yyyy"),UiText.Pick("Retail","التجزئة"),result.Scope,
+   [UiText.Pick("Metric","المؤشر"),"KD"],metrics.Select(m=>new object?[]{m.Label,Amount(m.Value)}),company,branches.Single(b=>b.Id==id),User.Identity?.Name??""),"application/pdf");
   }
   return View(result);
  }

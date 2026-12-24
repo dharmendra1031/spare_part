@@ -7,17 +7,17 @@ public static class FinancialSummaryPdf
         CompanyProfile? profile=null,Branch? branch=null,string printedBy="")
     {
         if(ReportText.ReturnOnly(kind))
-            return SeparatedReportPdf.Render(ReportText.Title(kind),ReportPeriod.Range(from,to),
+            return SeparatedReportPdf.Render(ReportLayout.ReturnSummaryA4,ReportText.Title(kind),ReportPeriod.Range(from,to),
                 ReportText.NetTotal(kind)+" "+net.ToString("N3"),"",[ReportText.Code(kind),ReportText.Party(kind),ReportText.Count(kind),ReportText.Net(kind)],
-                [1.2,3.5,.9,1.5],rows.Select(r=>new object?[]{r.Code,r.Name,r.DocumentCount,r.NetAmount}),
-                profile,branch,printedBy,2,portrait:true,companyLabel:company);
+                rows.Select(r=>new object?[]{r.Code,r.Name,r.DocumentCount,r.NetAmount}),
+                profile,branch,printedBy,companyLabel:company);
         string[] headers=[ReportText.Code(kind),ReportText.Party(kind),ReportText.Count(kind),ReportText.Gross(kind),
             ReportText.IsVat(kind)?ReportText.Reversals(kind):UiText.Pick("Reversals (KD)","العكس (د.ك)"),ReportText.Net(kind)];
-        return SeparatedReportPdf.Render(ReportText.Title(kind),ReportPeriod.Range(from,to),
+        return SeparatedReportPdf.Render(ReportLayout.FinancialSummary,ReportText.Title(kind),ReportPeriod.Range(from,to),
             ReportText.NetTotal(kind)+" "+net.ToString("N3"),"",headers,
-            [.9,1.95,.85,1.1,1.15,1.15],
+            
             rows.Select(r=>new object?[]{r.Code,r.Name,r.DocumentCount,r.GrossAmount,r.ReversalAmount,r.NetAmount}),
-            profile,branch,printedBy,2,portrait:true,companyLabel:company,
+            profile,branch,printedBy,companyLabel:company,
             branchLabel:ReportText.Consolidated(kind)?UiText.Pick("Authorized branches","الفروع المصرح بها"):null);
     }
 }

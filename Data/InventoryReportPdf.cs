@@ -63,7 +63,7 @@ public static class InventoryReportPdf
         var scope=summary is null
             ?UiText.Pick("Running balance is per product. Select a product for opening, in/out totals and closing; no mixed-product totals.","الرصيد الجاري لكل صنف. اختر صنفاً للأرصدة والإجماليات؛ لا جمع للأصناف المختلفة.")
             :UiText.Pick("Balances and totals include all posted movements for the product and date range. Search and voucher type only filter displayed movement rows.","تشمل الأرصدة والإجماليات جميع حركات الصنف والفترة المرحّلة. البحث ونوع السند يرشحان صفوف الحركات فقط.");
-        return SeparatedReportPdf.Render(UiText.Pick("Stock ledger","دفتر المخزون"),period,total,scope,headers,[1.3,1.3,1.1,.7,1.7,.6,1.2,1.2,1.4],reportRows,company,branch,printedBy,6);
+        return SeparatedReportPdf.Render(ReportLayout.StockLedgerA4,UiText.Pick("Stock ledger","دفتر المخزون"),period,total,scope,headers,reportRows,company,branch,printedBy);
     }
 
 }

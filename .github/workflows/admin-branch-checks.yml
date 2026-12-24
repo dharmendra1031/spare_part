@@ -31,6 +31,19 @@ on:
       - 'Data/FinancialSummaryPdf.cs'
       - 'Data/ReportCsv.cs'
       - 'Tools/Test-VatReports.ps1'
+      - 'Data/SeparatedReportPdf.cs'
+      - 'Data/SupplierStatementPdf.cs'
+      - 'Controllers/BusinessProfitController.cs'
+      - 'Reports/FinancialSummary*'
+      - 'Reports/ReturnSummaryA4*'
+      - 'Reports/CustomerStatementA4*'
+      - 'Reports/SupplierStatementDetailedA4*'
+      - 'Reports/StockLedgerA4*'
+      - 'Reports/PurchaseBillA4*'
+      - 'Reports/PurchaseReturnA4*'
+      - 'Reports/SupplierPriceComparisonA4*'
+      - 'Reports/SalesReturnA4*'
+      - 'Reports/BusinessProfitA4*'
   workflow_dispatch:
 permissions:
   contents: read
