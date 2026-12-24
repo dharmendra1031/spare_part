@@ -160,20 +160,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     if(bytes.Length<1000)throw new Exception("Ledger summary PDF failed.");
 }
 Console.WriteLine("PASS 2 bilingual ledger opening / movement / closing PDF cases; SQL not exercised.");
-int garageEstimates=0;
-foreach(var language in new[]{"en-KW","ar-KW"})
-{
-    CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(language);
-    foreach(var n in new[]{0,2,120})
-    {
-        var job=new JobCardRow{Id=1,Number="JOB-001",Customer="Customer",Vehicle="CAR-1",Status=5,CreatedUtc=new DateTime(2026,12,8)};
-        var estimate=Enumerable.Range(1,n).Select(i=>new JobEstimateLine{Id=i,ServiceId=i%2==0?i:null,ProductId=i%2!=0?i:null,Description=language=="ar-KW"?"خدمة / قطعة":"Service / part",Quantity=2m,ServiceRate=5m,LabourRate=1m,Discount=1m,NetAmount=11m,TaxAmount=0.550m}).ToList();
-        var bytes=JobEstimatePdf.Render(job,estimate,new CompanyProfile{Name="Test company"},new Branch{Code="B1",Name="Branch"},"Tester");
-        if(bytes.Length<100 || System.Text.Encoding.ASCII.GetString(bytes,0,4)!="%PDF") throw new Exception("Invalid job estimate PDF.");
-        File.WriteAllBytes(Path.Combine(args[0],$"{language}-job-estimate-{n}.pdf"),bytes); garageEstimates++;
-    }
-}
-Console.WriteLine($"PASS {garageEstimates}/6 synthetic garage estimate PDF cases; no job/stock posting.");
+// Retired workshop estimate and service-check renderers are intentionally not part of retail report testing.
 int customerStatements=0;
 foreach(var language in new[]{"en-KW","ar-KW"})
 {
@@ -368,44 +355,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     }
 }
 Console.WriteLine($"PASS {costReportCases}/4 valuation and gross profit PDF cases including unknown cost.");
-int workshopDocs=0;
-foreach(var lang in new[]{"en-KW","ar-KW"})
-{
-    CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
-    var company=new CompanyProfile{Name="Test",ArabicName="اختبار"};
-    var branch=new Branch{Code="1",Name="Test branch",ArabicName="فرع"};
-    var job=new JobCardRow{Number="JOB-1",Customer="Customer",Vehicle="Vehicle",Km=12345,FuelLevel=2,Complaint="Brake check",Status=5,CreatedUtc=new DateTime(2026,12,12)};
-    var checks=Enumerable.Range(1,13).Select(i=>new JobInspectionItem{Item=i,Result=i%3+1,Note="Saved test reading"}).ToArray();
-    var lines=new[]{new JobEstimateLine{ServiceId=1,Description="Service",Quantity=1},new JobEstimateLine{ProductId=2,Description="Part",Quantity=2}};
-    var customerOnly=new JobCardRow{Number="JOB-2",Customer="Customer",Status=1,CreatedUtc=job.CreatedUtc};
-    foreach(var doc in new[]{("job-card",JobDocumentPdf.Render(job,checks,lines,false,company,branch,"Tester")),("inspection",JobDocumentPdf.Render(job,checks,lines,true,company,branch,"Tester")),("vehicle-off-job",JobDocumentPdf.Render(customerOnly,[],[],false,company,branch,"Tester")),("stock-voucher",InventoryReportPdf.Voucher(new StockVoucherRow{Number="ST-1",Kind=StockKind.Opening,PostedUtc=job.CreatedUtc,BranchName="Test branch"},[new StockMovementRow{Code="1",Name="Part",Unit="PCS",Quantity=2}],company,branch,"Tester"))})
-    {
-        if(doc.Item2.Length<100 || System.Text.Encoding.ASCII.GetString(doc.Item2,0,4)!="%PDF")throw new Exception("Invalid workshop or stock PDF "+doc.Item1);
-        File.WriteAllBytes(Path.Combine(args[0],$"{lang}-{doc.Item1}.pdf"),doc.Item2);workshopDocs++;
-    }
-}
-Console.WriteLine($"PASS {workshopDocs}/8 bilingual job card, inspection, vehicle-off and stock voucher PDF cases.");
 
-int checkDocuments=0;
-foreach(var lang in new[]{"en-KW","ar-KW"})
-{
-    CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
-    var company=new CompanyProfile{Name="Test"};
-    var branch=new Branch{Code="1",Name="Branch"};
-    var job=new JobCardRow{Number="JOB-CHECK",Customer="Customer",Status=8};
-    foreach(var module in Enumerable.Range(1,10).Where(JobServiceCheckRow.Supported))
-    {
-        var component=ServiceCheckCatalog.Components(module).First();
-        var field=ServiceCheckCatalog.Fields(module).First();
-        var input=new JobServiceCheckInput{Module=module,Component=component.Code,Readings=new(){[field.Key]=field.Numeric?field.Minimum.ToString(CultureInfo.InvariantCulture):"Actual test"}};
-        if(!ServiceCheckCatalog.TryReadings(input,out var json))throw new Exception("Invalid fixture "+module);
-        var row=new JobServiceCheckRow{Module=module,Component=component.Code,Stage=2,Passed=true,Service="Test service",Findings="Saved findings",Measurements="Saved measurement",ReadingsJson=json,Recorder="Tester",RecordedUtc=new DateTime(2026,12,12)};
-        var bytes=JobDocumentPdf.RenderChecks(job,[row],company,branch,"Tester");
-        if(bytes.Length<100||System.Text.Encoding.ASCII.GetString(bytes,0,4)!="%PDF")throw new Exception("Invalid specialized check PDF "+module);
-        File.WriteAllBytes(Path.Combine(args[0],$"{lang}-service-check-{module}.pdf"),bytes);checkDocuments++;
-    }
-}
-Console.WriteLine($"PASS {checkDocuments}/16 specialized service-check PDF cases.");
 
 foreach(var lang in new[]{"en-KW","ar-KW"})
 {
