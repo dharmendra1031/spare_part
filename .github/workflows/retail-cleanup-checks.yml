@@ -8,6 +8,9 @@ on:
       - 'Data/AccessControl.cs'
       - 'Data/PermissionFilter.cs'
       - 'Models/BusinessSettings.cs'
+      - 'wwwroot/js/pos-voice.js'
+      - 'Tools/Test-PosVoice.cjs'
+      - 'Migrations/20261224110000_VoicePosPreference.cs'
       - 'Views/Settings/**'
       - 'Views/Shared/_Sidebar.cshtml'
       - 'Views/Masters/**'
@@ -29,6 +32,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Voice POS command safety
+        run: node Tools/Test-PosVoice.cjs
       - name: Release and Razor
         run: dotnet build Garage_spare_parts.csproj -c Release
       - name: Retail only feature and route contract

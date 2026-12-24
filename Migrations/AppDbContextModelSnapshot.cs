@@ -335,6 +335,9 @@ namespace Garage_spare_parts.Migrations
                     b.Property<bool>("RequireCustomerMobile")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("VoicePosEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("AllowPaidInvoiceEditCancel")
                         .HasColumnType("bit");
 

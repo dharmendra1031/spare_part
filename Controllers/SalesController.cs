@@ -760,6 +760,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         if(counter)
         {
             ViewData["PosBranchCode"]=setup.BranchCode;
+            ViewData["VoicePosEnabled"]=setup.VoicePosEnabled;
             ViewData["PosFilterOptions"]=setup.FilterOptions;
         }
         var customer=settings.Customer && (setup.RequireCustomer || mobile || ViewData["PosMode"] as string=="customer");
