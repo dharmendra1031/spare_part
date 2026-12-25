@@ -454,3 +454,10 @@ body:has(#sales-form.pos-simple-counter) .workspace>.footer{display:none}
  #sales-form .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row{min-block-size:1.85rem;padding-block:.1rem}
  #sales-form .pos-product-search-dialog .pos-compact-row .pos-product-picture{block-size:1.45rem}
 }
+
+/* Sale type precedes the existing two customer fields without reducing cart height. */
+#sales-form.pos-simple-counter .pos-sale-type{display:flex;align-items:center;gap:.3rem;min-inline-size:0;margin-inline-start:auto;font-size:.76rem}
+#sales-form.pos-simple-counter .pos-sale-type label{font-size:.76rem;white-space:nowrap}
+#sales-form.pos-simple-counter .pos-sale-type select{width:auto;min-inline-size:0;max-inline-size:7rem;min-height:24px;padding:.05rem .3rem;background:#fff;border:1px solid #8194a6;border-radius:.25rem}
+#sales-form.pos-simple-counter .pos-sale-type select:focus-visible{outline:2px solid #1374c4;outline-offset:-2px}
+#sales-form.pos-simple-counter .pos-sale-type[hidden]{display:none}

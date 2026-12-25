@@ -160,6 +160,18 @@
     <div class="pos-order-area" id="pos-order-area">
     <section class="pos-customer" id="pos-customer-sale">
         <div class="pos-panel-heading"><h2>@(simpleCounter?UiText.Pick("Customer Information","معلومات العميل"):ViewData["Title"])</h2>
+        @if(simpleCounter && Model.Settings.Customer)
+        {
+            var creditSelected=Model.Settings.CreditSales && (input.CounterCreditChoice=="credit" || input.CounterCreditChoice=="partial");
+            <div class="pos-sale-type">
+                <label for="counter-sale-type">@UiText.Pick("Sale Type","نوع البيع")</label>
+                <select id="counter-sale-type" data-native-select data-enter-native
+                        data-contact-required="@UiText.Pick("Enter a customer name and an eight-digit mobile number for credit sales.","أدخل اسم العميل ورقم الجوال المكون من ثمانية أرقام للبيع الآجل.")">
+                    <option value="cash" selected="@(!creditSelected)">@UiText.Pick("Cash","نقدي")</option>
+                    @if(Model.Settings.CreditSales){<option value="credit" selected="@creditSelected">@UiText.Pick("Credit","آجل")</option>}
+                </select>
+            </div>
+        }
         @if(canViewSales && ViewData["SavedInvoiceId"] is int lastId)
         {
             <a class="button secondary" asp-action="Details" asp-route-id="@lastId" asp-route-print="@(ViewData["SavedPrint"] is true)" target="_blank" rel="noopener">@UiText.Pick("Last invoice", "فتح الفاتورة المحفوظة")</a>
@@ -275,7 +287,7 @@
     @if(simpleCounter)
     {
         <div id="counter-payment-hint" class="muted" role="status" hidden></div>
-        <input type="hidden" id="counter-credit-choice" name="CounterCreditChoice" value=""
+        <input type="hidden" id="counter-credit-choice" name="CounterCreditChoice" value="@input.CounterCreditChoice"
                data-method="@UiText.Pick("Select a payment method.","اختر طريقة الدفع.")"
                data-short="@UiText.Pick("Check cash received or choose Partial payment.","تحقق من النقد المستلم أو اختر الدفع الجزئي.")">
     }
@@ -285,7 +297,7 @@
             var p=Model.PaymentTypes[i];
             <button type="button" class="button secondary pos-payment-choice" data-pay-method="@i" data-cash-method="@(string.Equals(p.Code,"CASH",StringComparison.OrdinalIgnoreCase)?"true":"false")" aria-pressed="false"><span aria-hidden="true">@(p.Code.Equals("CASH",StringComparison.OrdinalIgnoreCase)?"▤":"▣")</span> @(UiText.Arabic && !string.IsNullOrEmpty(p.ArabicName)?p.ArabicName:p.Name)</button>
         }
-        @if(Model.Settings.CreditSales && Model.Settings.Customer){<button type="button" class="button secondary pos-credit" id="sale-credit-choice" data-credit-choice>@UiText.Pick("Credit Sale","بيع آجل")</button>}
+        @if(!simpleCounter && Model.Settings.CreditSales && Model.Settings.Customer){<button type="button" class="button secondary pos-credit" id="sale-credit-choice" data-credit-choice>@UiText.Pick("Credit Sale","بيع آجل")</button>}
         @if(Model.Settings.SplitPayment && Model.PaymentTypes.Count>=2){
             <button type="button" class="button secondary pos-split-choice" id="sale-split-choice" aria-pressed="false">@UiText.Pick("Split Payment","الدفع المجزأ")</button>
         }

@@ -12,7 +12,7 @@ def page_html(saved=0, branch='2'):
     </head><body><header><button id="pos-find-invoice">Previous invoices</button></header>
     <main id="main-content"><form action="/Sales/Create" id="sales-form" method="post"
     data-counter-pos="true" data-saved-invoice-id="{saved or ''}" data-counter-ready="true" data-default-cash="true"
-    data-barcode-enabled="true" data-stock-check="true" data-stock-tracked="true" data-item-url="/Sales/Item"
+    data-credit="true" data-customer-required="Select a customer." data-pay-required="Choose payment." data-barcode-enabled="true" data-stock-check="true" data-stock-tracked="true" data-item-url="/Sales/Item"
     data-save-error="Unconfirmed" data-error="Invalid" data-stock-error="Insufficient stock" data-price-error="Set price" data-price-not-set="Price not set" data-available="Available" data-out-of-stock="Out of stock">
     <input type="hidden" name="Token" value="token-{saved}"><input type="hidden" name="__RequestVerificationToken" value="csrf-{saved}">
     <input type="hidden" id="terminal" name="TerminalId" value="2">
@@ -29,6 +29,11 @@ def page_html(saved=0, branch='2'):
     <button type="button" id="pos-close-product-search">Close</button><label><input type="checkbox" id="pos-compare-mode" data-brand-label="Brand" data-part-label="Part No." data-price-label="Sale Price (KD)" data-qty-label="Available Qty" data-table-title="Matching items" data-table-hint="Click a part number" data-items-label="items" data-chart-title="Sale price comparison" data-chart-current-page="Current search page" data-chart-same-part="Same part number" data-chart-low="Lowest price" data-chart-high="Highest price" data-chart-no-price="No selling prices" data-chart-note="Only prices on this page">Compare brands</label><div id="sale-catalog-grid"></div>
     <p id="sale-catalog-status"></p><span id="sale-catalog-page"></span><button type="button" id="sale-catalog-prev">Prev</button>
     <button type="button" id="sale-catalog-next">Next</button></dialog></section>
+    <div id="counter-contact" data-url="/References/Search" data-reselect="Select a match" data-hint="Enter 8 digits" data-add="true" data-mobile="false" data-new="New customer" data-error="Check mobile">
+      <select id="counter-sale-type" data-native-select data-enter-native data-contact-required="Name and eight-digit mobile required"><option value="cash" selected>Cash</option><option value="credit">Credit</option></select>
+      <input type="hidden" name="CustomerId" id="CustomerId"><input type="tel" name="CounterMobile" id="pos-customer-mobile" maxlength="8"><input name="CounterName" id="pos-customer-name">
+      <button type="button" id="counter-customer-clear" hidden>Clear</button><div id="counter-contact-status"></div><div id="counter-matches"></div>
+    </div>
     <div id="pos-historical-customer" hidden></div><div id="pos-historical-lines" hidden></div><div id="pos-historical-summary" hidden></div>
     <div id="sale-lines"></div>
     <template id="sale-template"><section data-sale-line>
@@ -68,6 +73,9 @@ with sync_playwright() as p:
             if q.get('id')==['2']:
                 r.fulfill(json={'id':2,'rate':'12.000','available':'7','unit':'PCS','text':'Varta 55D23L'});return
             r.fulfill(json={'id':1,'rate':'10.000','available':str(4-state['success']),'unit':'PCS','text':'Battery'});return
+        if path=='/References/Search':
+            rows=[{'id':19,'text':'Ahmed 12345678','customerName':'Ahmed','customerMobile':'12345678'}] if q.get('q')==['12345678'] else []
+            r.fulfill(json=rows);return
         if path=='/Sales/PreviousInvoices':
             state['history']+=1;r.fulfill(content_type='text/html',body='<div data-pos-history-list>Results</div>');return
         if path=='/Sales/Print':
@@ -111,6 +119,9 @@ with sync_playwright() as p:
         expect(pg.locator('#pos-current-invoice-number')).to_have_text(f'INV-{sid+1:06d}')
         expect(pg.locator('#sale-total')).to_have_value('0.000')
         expect(pg.locator('#sale-count')).to_have_text('0')
+        expect(pg.locator('#counter-sale-type')).to_have_value('cash')
+        expect(pg.locator('#pos-customer-mobile')).to_have_value('')
+        expect(pg.locator('#pos-customer-name')).to_have_value('')
         expect(pg.locator('#sale-save')).to_be_disabled()
         expect(pg.locator('#last-invoice')).to_have_attribute('href',f'/Sales/Details/{sid}')
         expect(pg.locator('#sale-catalog-search')).to_be_focused()
@@ -198,6 +209,43 @@ with sync_playwright() as p:
     expect(pg.locator('#sale-total')).to_have_value('12.000')
     assert state['catalog'][-1]=='Varta'
     print('PASS comparison opt-in/default cards, same query, zero stock, no cost, toggle without refetch, price chart parity, unset prices ignored, mixed models labeled, correct cart item.')
+    # Real browser, actual production JS: select Credit before adding a line or customer.
+    pg.goto('https://pos.example/Sales/Create')
+    expect(pg.locator('#counter-sale-type')).to_have_value('cash')
+    expect(pg.locator('#pos-customer-mobile')).to_have_attribute('aria-required','false')
+    pg.locator('#counter-sale-type').select_option('credit')
+    expect(pg.locator('#pos-customer-mobile')).to_be_focused()
+    expect(pg.locator('#pos-customer-mobile')).to_have_attribute('aria-required','true')
+    pg.locator('#pos-customer-mobile').fill('1234')
+    expect(pg.locator('#CustomerId')).to_have_value('')
+    pg.locator('#pos-customer-mobile').fill('12345678')
+    expect(pg.locator('#CustomerId')).to_have_value('19')
+    expect(pg.locator('#pos-customer-name')).to_have_value('Ahmed')
+    pg.locator('#sale-catalog-search').fill('123')
+    pg.locator('#sale-catalog-search').press('Enter')
+    expect(pg.locator('#sale-total')).to_have_value('10.000')
+    expect(pg.locator('#sale-due')).to_have_text('10.000')
+    expect(pg.locator('#sale-paid')).to_have_text('0.000')
+    expect(pg.locator('#counter-credit-choice')).to_have_value('credit')
+    expect(pg.locator('#sale-save')).to_be_enabled()
+    pg.locator('#counter-customer-clear').click()
+    expect(pg.locator('#sale-save')).to_be_disabled()
+    expect(pg.locator('#counter-credit-choice')).to_have_value('')
+    pg.locator('#counter-sale-type').select_option('cash')
+    expect(pg.locator('#pos-customer-mobile')).to_have_attribute('aria-required','false')
+    expect(pg.locator('#sale-paid')).to_have_text('10.000')
+    expect(pg.locator('#sale-due')).to_have_text('0.000')
+    expect(pg.locator('#sale-save')).to_be_enabled()
+    pg.locator('#counter-sale-type').select_option('credit')
+    expect(pg.locator('#sale-save')).to_be_disabled()
+    expect(pg.locator('#pos-customer-mobile')).to_be_focused()
+    pg.locator('#pos-customer-mobile').fill('12345678')
+    expect(pg.locator('#CustomerId')).to_have_value('19')
+    expect(pg.locator('#sale-save')).to_be_enabled()
+    pg.locator('#sale-payment-options [data-pay-method]').click()
+    expect(pg.locator('#counter-sale-type')).to_have_value('cash')
+    expect(pg.locator('#sale-due')).to_have_text('0.000')
+    print('PASS cash default and optional contact, credit dropdown focus, exact mobile bind, full due, invalid contact blocks, cash switch and normal payment.')
     assert not errors,errors
     print('PASS: rejected cart retained, two consecutive invoice saves with new form token/CSRF, barcode focus, fresh stock lookups, single history listener, direct print POST, invalid branch refresh GET fallback.')
     b.close()

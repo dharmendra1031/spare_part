@@ -25,6 +25,7 @@
             previousNumber=number.textContent;previousCount=count.textContent;priorCatalogInert=catalog?.inert??false;
             form.dataset.historyBound="true";
             hide(form.querySelector(".pos-customer-fields"));
+            hide(form.querySelector(".pos-sale-type"));
             hide(form.querySelector(".pos-cart-head"));hide(document.getElementById("sale-lines"));
             for(const node of [...slots[2].node.parentElement.children])if(node!==slots[2].node&&!node.classList.contains("pos-panel-heading"))hide(node);
             if(catalog)catalog.inert=true;

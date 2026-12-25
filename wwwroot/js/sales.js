@@ -14,6 +14,20 @@
     const contact=document.getElementById("counter-contact");
     const hasCustomer=()=>form.querySelector('[name="CustomerId"]')?.value || contact?.dataset.ready==="true";
     const creditIntent=document.getElementById("counter-credit-choice");
+    const saleType=document.getElementById("counter-sale-type");
+    const creditSelected=()=>saleType?.value==="credit";
+    const creditContactReady=()=>!!hasCustomer() && (!saleType ||
+        (contact?.dataset.blocked!=="true" &&
+         /^[0-9]{8}$/.test(document.getElementById("pos-customer-mobile")?.value.trim()||"") &&
+         !!document.getElementById("pos-customer-name")?.value.trim()));
+    function selectSaleType(type){
+        if(!saleType)return;
+        saleType.value=type;
+        const required=type==="credit";
+        for(const id of ["pos-customer-mobile","pos-customer-name"]){
+            document.getElementById(id)?.setAttribute("aria-required",String(required));
+        }
+    }
     let approvedTotal=null;
     function setCreditIntent(choice=""){
         if(!creditIntent)return;
@@ -27,7 +41,7 @@
     // Cash is the initial choice only for a fresh Counter POS. Drafts, corrections
     // and other modes retain their explicit payment amounts.
     const defaultCashTender=inlineCash && counterCash>=0 && form.dataset.defaultCash==="true" ? counterCash : null;
-    fullTender=defaultCashTender;
+    fullTender=creditSelected()?null:defaultCashTender;
     let editedCash=false;
     if(inlineCash && counterCash>=0)inlineCash.addEventListener("input",()=>{editedCash=true;});
     function clearCash(){setCreditIntent();editedCash=false;cashFields.forEach(field=>{if(field)field.value="";});}
@@ -269,8 +283,12 @@
             calculated=true;
             const due=total-paid;
             if(creditIntent){
-                if(!validLines || approvedTotal!==total || !hasCustomer())setCreditIntent();
+                if(!validLines || approvedTotal!==total || !(creditSelected()?creditContactReady():hasCustomer()))setCreditIntent();
+                // The explicit Credit dropdown is a deliberate sale type, independent of when
+                // the cart and customer are entered. Partial payment still requires confirmation.
+                if(validLines && due>0n && paid===0n && creditSelected() && creditContactReady() && form.dataset.credit==="true")setCreditIntent("credit");
                 if(due>0n && creditIntent.value!==(paid===0n?"credit":"partial"))ok=false;
+                if(saleType && (creditSelected() ? !creditContactReady() || due<=0n : due>0n))ok=false;
             }
             const customer=hasCustomer();
             ok=ok && contact?.dataset.blocked!=="true" && total>0n && due>=0n && (due===0n || (form.dataset.credit==="true"&&!!customer))
@@ -300,7 +318,9 @@
         else if(duplicate)issue=form.dataset.duplicate||form.dataset.invalid;
         else if(calculated && total===0n && ids.size && pending===0)issue=form.dataset.zeroTotal||form.dataset.invalid;
         else if(validLines && calculated){
-            if(creditIntent && paid<total && !creditIntent.value)
+            if(creditSelected() && !creditContactReady())issue=saleType.dataset.contactRequired;
+            else if(creditSelected() && paid>=total)issue=form.dataset.payRequired;
+            else if(creditIntent && paid<total && !creditIntent.value)
                 issue=paid===0n?creditIntent.dataset.method:partialChoice?creditIntent.dataset.short:form.dataset.payRequired;
             else if(paid>total)issue=form.dataset.overpaid||form.dataset.invalid;
             else if(usedTenders>1 && form.dataset.split!=="true")issue=form.dataset.splitRequired||form.dataset.invalid;
@@ -382,7 +402,7 @@
                         else if(used<2)issue=issue||paymentDialog.dataset.splitMin;
                         else if(draftPaid!==total)issue=issue||paymentDialog.dataset.splitTotal;
                     }else{
-                        if(form.dataset.credit!=="true" || !customer)issue=issue||form.dataset.customerRequired||form.dataset.invalid;
+                        if(form.dataset.credit!=="true" || !customer || !creditContactReady())issue=issue||saleType?.dataset.contactRequired||form.dataset.customerRequired||form.dataset.invalid;
                         else if(used!==1 || draftPaid<=0n || draftPaid>=total)issue=issue||paymentDialog.dataset.partialValid;
                     }
                 }
@@ -416,7 +436,8 @@
             const values=refreshModal();
             if(!values)return;
             fullTender=null;clearCash();
-            if(modalMode==="partial")setCreditIntent("partial");
+            if(modalMode==="partial"){selectSaleType("credit");setCreditIntent("partial");}
+            else selectSaleType("cash");
             tenders.forEach((t,i)=>t.value=format(values[i]));
             if(modalMode==="cash"&&cashFields[cashIndex])cashFields[cashIndex].value=format(amount(modal.received.value));
             error.hidden=true;paymentDialog.close();sync();
@@ -434,7 +455,7 @@
         if(!sync().validLines){showError();return;}
         modalMode=mode;cashIndex=i;
         if(mode==="split" && (form.dataset.split!=="true" || tenders.length<2))return;
-        if(mode==="partial" && (form.dataset.credit!=="true" || !hasCustomer())){showError(form.dataset.customerRequired);return;}
+        if(mode==="partial" && (form.dataset.credit!=="true" || !creditContactReady())){showError(saleType?.dataset.contactRequired||form.dataset.customerRequired);if(saleType)document.getElementById("pos-customer-mobile")?.focus();return;}
         modal.title.textContent=mode==="cash"?paymentDialog.dataset.cashTitle:mode==="partial"?paymentDialog.dataset.partialTitle:paymentDialog.dataset.splitTitle;
         paymentDialog.querySelectorAll("[data-draft-fill]").forEach(b=>b.hidden=mode==="partial");
         modal.cashPanel.hidden=mode!=="cash";modal.splitPanel.hidden=mode==="cash";
@@ -574,7 +595,7 @@
             if(inlineCash && i===counterCash && fullTender===i){
                 inlineCash.focus();inlineCash.select();return;
             }
-            fullTender=i;clearCash();
+            selectSaleType("cash");fullTender=i;clearCash();
             tenders.forEach((t,n)=>t.value=n===i?format(total):"0.000");
             if(paymentDetails && !paymentDialog)paymentDetails.open=false;
             error.hidden=true;sync();return;
@@ -834,6 +855,18 @@
                 button.setAttribute("aria-selected","true");
                 field.setAttribute("aria-activedescendant",button.id);
                 button.scrollIntoView({block:"nearest"});
+            });
+        }
+        if(saleType){
+            selectSaleType(saleType.value);
+            saleType.addEventListener("change",()=>{
+                const type=saleType.value;
+                selectSaleType(type);
+                clearCash();
+                fullTender=type==="credit"?null:(inlineCash && counterCash>=0?counterCash:null);
+                tenders.forEach(t=>t.value="0.000");
+                error.hidden=true;sync();
+                if(type==="credit")customerMobile.focus();
             });
         }
         if(customerSelect.value || customerName.value || customerMobile.value)find(customerMobile,!!customerSelect.value);

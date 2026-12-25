@@ -219,6 +219,22 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
                     "اختر العميل وأكد البيع الآجل أو الدفع الجزئي."));
                 return await PosSaveFailure(input,ajax,ct);
             }
+            // An account sale needs a real name and Kuwait mobile even when walk-ins are allowed.
+            var creditName=input.CounterName;
+            var creditMobile=input.CounterMobile;
+            if(!hasContact && input.CustomerId is >0)
+            {
+                var known=await db.Customers.AsNoTracking().Where(x=>x.Id==input.CustomerId && x.Active)
+                    .Select(x=>new{x.Name,x.Mobile}).SingleOrDefaultAsync(ct);
+                creditName=known?.Name;creditMobile=known?.Mobile;
+            }
+            if(string.IsNullOrWhiteSpace(creditName) || string.IsNullOrEmpty(creditMobile) ||
+                creditMobile.Length!=8 || creditMobile.Any(ch=>ch is < '0' or > '9'))
+            {
+                ModelState.AddModelError("",UiText.Pick("Enter a customer name and an eight-digit mobile number for credit sales.",
+                    "أدخل اسم العميل ورقم الجوال المكون من ثمانية أرقام للبيع الآجل."));
+                return await PosSaveFailure(input,ajax,ct);
+            }
         }
         var customerId=input.CustomerId;
         var mobile=input.CounterMobile;
