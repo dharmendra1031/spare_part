@@ -1212,53 +1212,121 @@
                 }catch(e){if(seq!==sequence||e.name==="AbortError")return;amountLabel.textContent=account.dataset.error;retry.hidden=false;}
             }
             window.jQuery(customer).on("change",refreshAccount);retry.addEventListener("click",refreshAccount);refreshAccount();
-            const popup=document.getElementById("pos-customer-popup");
-            if(popup){
-                const heading=document.getElementById("pos-customer-popup-title"),body=document.getElementById("pos-customer-popup-body"),
-                      status=document.getElementById("pos-customer-popup-status"),closer=document.getElementById("pos-customer-popup-close"),
-                      retryPopup=document.getElementById("pos-customer-popup-retry"),full=document.getElementById("pos-customer-popup-full");
-                let popRequest,popSeq=0,kind="",id="",page=1,opener=null;
-                async function loadPopup(next=1){
-                    page=next;const seq=++popSeq;popRequest?.abort();popRequest=new AbortController();
-                    body.replaceChildren();status.hidden=false;status.textContent=popup.dataset.loading;retryPopup.hidden=true;
-                    try{
-                        const url=new URL(popup.dataset.url,location.origin);
-                        if(url.origin!==location.origin)throw Error("origin");
-                        url.searchParams.set("kind",kind);url.searchParams.set("customerId",id);url.searchParams.set("page",String(page));
-                        const response=await fetch(url,{headers:{Accept:"text/html"},cache:"no-store",signal:popRequest.signal});
-                        if(!response.ok || response.redirected)throw Error("popup");
-                        const template=document.createElement("template");template.innerHTML=await response.text();
-                        const content=template.content.querySelector("[data-pos-customer-popup-content]");
-                        if(!content)throw Error("response");
-                        if(seq!==popSeq||!popup.open||customer.value!==id||!popup.isConnected)return;
-                        body.replaceChildren(content);status.hidden=true;
-                    }catch(e){if(seq!==popSeq||e.name==="AbortError"||!popup.open)return;status.textContent=popup.dataset.error;retryPopup.hidden=false;}
-                }
-                account.addEventListener("click",e=>{
-                    const link=e.target.closest("[data-customer-account-link]");
-                    if(!link||!link.hasAttribute("href")||!popup.showModal)return;
-                    const choice=link.dataset.customerAccountLink;
-                    if(!["ledger","accounts","history"].includes(choice)||!/^\d+$/.test(customer.value)||Number(customer.value)<=0)return;
-                    if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
-                    e.preventDefault();kind=choice;id=customer.value;opener=link;heading.textContent=link.textContent.trim();
-                    full.href=link.href;if(!popup.open)popup.showModal();closer.focus();loadPopup();
-                });
-                body.addEventListener("click",e=>{
-                    const invoice=e.target.closest("[data-pos-bind-invoice]");
-                    if(invoice&&form.dataset.historyReady==="true"&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){
-                        const invoiceId=Number(invoice.dataset.posBindInvoice);
-                        if(Number.isSafeInteger(invoiceId)&&invoiceId>0){
-                            e.preventDefault();popup.close();form.dispatchEvent(new CustomEvent("pos:bind-invoice",{detail:{id:invoiceId}}));return;
-                        }
-                    }
-                    const b=e.target.closest("[data-pos-popup-page]");
-                    if(b&&!b.disabled){const next=Number(b.dataset.posPopupPage);if(Number.isInteger(next)&&next>0)loadPopup(next);}
-                });
-                retryPopup.addEventListener("click",()=>loadPopup(page));
-                closer.addEventListener("click",()=>popup.close());
-                popup.addEventListener("close",()=>{++popSeq;popRequest?.abort();body.replaceChildren();status.hidden=true;retryPopup.hidden=true;opener?.focus();});
+        }
+        const popup=document.getElementById("pos-customer-popup");
+        if(popup){
+            const heading=document.getElementById("pos-customer-popup-title"),body=document.getElementById("pos-customer-popup-body"),
+                  status=document.getElementById("pos-customer-popup-status"),closer=document.getElementById("pos-customer-popup-close"),
+                  retryPopup=document.getElementById("pos-customer-popup-retry"),tabs=document.getElementById("pos-customer-popup-tabs");
+            let popRequest,popSeq=0,kind="accounts",id="",page=1,opener=null,mode="account",invoiceId=0,returnLine=0,fullReturn=false,busy=false,lastUrl=null;
+            const positive=v=>Number.isSafeInteger(Number(v))&&Number(v)>0;
+            function setStatus(message){status.textContent=message||"";status.hidden=!message;}
+            function setBusy(value){busy=value;closer.disabled=value;for(const t of tabs.querySelectorAll("button"))t.disabled=value;}
+            function modal(nextMode,button,title){
+                mode=nextMode;opener=button;heading.textContent=title;tabs.hidden=mode!=="account";retryPopup.hidden=true;
+                if(!popup.open)popup.showModal();closer.focus();
             }
-
+            async function loadContent(url,options={}){
+                lastUrl=url;const seq=++popSeq;popRequest?.abort();popRequest=new AbortController();
+                body.replaceChildren();setStatus(popup.dataset.loading);retryPopup.hidden=true;
+                try{
+                    if(url.origin!==location.origin)throw Error("origin");
+                    const response=await fetch(url,{headers:{Accept:"text/html"},cache:"no-store",...options,signal:popRequest.signal});
+                    if(!response.ok||response.redirected)throw Error("popup");
+                    const template=document.createElement("template");template.innerHTML=await response.text();
+                    const content=template.content.querySelector("[data-pos-customer-popup-content]");
+                    if(!content)throw Error("response");
+                    if(seq!==popSeq||!popup.open||!popup.isConnected)return;
+                    body.replaceChildren(content);setStatus("");window.initializeSalesReturn?.(body.querySelector("[data-return-preview]")||null);
+                }catch(e){if(seq!==popSeq||e.name==="AbortError"||!popup.open)return;setStatus(popup.dataset.error);retryPopup.hidden=!!options.method;}
+            }
+            function loadPopup(next=1){
+                page=next;
+                for(const button of tabs.querySelectorAll("[data-pos-popup-tab]"))button.setAttribute("aria-pressed",String(button.dataset.posPopupTab===kind));
+                const url=new URL(popup.dataset.url,location.origin);
+                url.searchParams.set("kind",kind);url.searchParams.set("customerId",id);url.searchParams.set("page",String(page));
+                return loadContent(url);
+            }
+            function loadReceipt(){
+                const url=new URL(popup.dataset.receiptUrl,location.origin);
+                url.searchParams.set("id",String(invoiceId));url.searchParams.set("customerId",id);
+                return loadContent(url);
+            }
+            function loadReturn(){
+                const url=new URL(popup.dataset.returnUrl,location.origin);
+                url.searchParams.set("id",String(invoiceId));url.searchParams.set("posPopup","true");
+                if(returnLine)url.searchParams.set("lineId",String(returnLine));
+                if(fullReturn)url.searchParams.set("full","true");
+                return loadContent(url);
+            }
+            account?.addEventListener("click",e=>{
+                const link=e.target.closest("[data-customer-account-link]");
+                if(!link||!link.hasAttribute("href")||!popup.showModal||!positive(customer?.value))return;
+                e.preventDefault();kind="accounts";id=customer.value;
+                modal("account",link,popup.dataset.accountTitle);loadPopup();
+            });
+            tabs.addEventListener("click",e=>{
+                const button=e.target.closest("[data-pos-popup-tab]");
+                if(button&&!busy){kind=button.dataset.posPopupTab;loadPopup();}
+            });
+            form.addEventListener("click",e=>{
+                const receipt=e.target.closest("[data-pos-bound-receipt]"),ret=e.target.closest("[data-pos-bound-return]"),correct=e.target.closest("[data-pos-correct-invoice]");
+                if(form.dataset.historyBound!=="true")return;
+                if(correct&&form.querySelector("#sale-lines [data-sale-line]")){e.preventDefault();alert(popup.dataset.cartWarning);return;}
+                if(receipt&&positive(receipt.dataset.posBoundReceipt)&&positive(receipt.dataset.customerId)){
+                    e.preventDefault();invoiceId=Number(receipt.dataset.posBoundReceipt);id=receipt.dataset.customerId;
+                    modal("receipt",receipt,popup.dataset.receiptTitle);loadReceipt();
+                }else if(ret&&positive(ret.dataset.posBoundReturn)){
+                    e.preventDefault();invoiceId=Number(ret.dataset.posBoundReturn);returnLine=positive(ret.dataset.returnLine)?Number(ret.dataset.returnLine):0;fullReturn=ret.dataset.fullReturn==="true";
+                    modal("return",ret,popup.dataset.returnTitle);loadReturn();
+                }
+            });
+            body.addEventListener("click",e=>{
+                if(busy)return;
+                const invoice=e.target.closest("[data-pos-bind-invoice]");
+                if(invoice){
+                    e.preventDefault();
+                    if(form.dataset.historyReady==="true"&&positive(invoice.dataset.posBindInvoice)){
+                        const next=Number(invoice.dataset.posBindInvoice);popup.close();
+                        form.dispatchEvent(new CustomEvent("pos:bind-invoice",{detail:{id:next}}));
+                    }else setStatus(popup.dataset.error);
+                    return;
+                }
+                const b=e.target.closest("[data-pos-popup-page]");
+                if(b&&!b.disabled&&positive(b.dataset.posPopupPage))loadPopup(Number(b.dataset.posPopupPage));
+                if(e.target.closest("[data-pos-return-recalculate]"))loadReturn();
+            });
+            body.addEventListener("submit",async e=>{
+                const entry=e.target;
+                if(!(entry instanceof HTMLFormElement))return;
+                e.preventDefault();if(busy||!entry.checkValidity())return;
+                const url=new URL(entry.action,location.origin);
+                if(url.origin!==location.origin){setStatus(popup.dataset.error);return;}
+                if(entry.hasAttribute("data-return-preview")){
+                    // Calculation only: no posting, keep same modal.
+                    const data=new FormData(entry);await loadContent(url,{method:"POST",body:data});return;
+                }
+                if(mode!=="receipt"&&mode!=="return")return;
+                const data=new FormData(entry);setBusy(true);setStatus(popup.dataset.loading);retryPopup.hidden=true;
+                const controls=[...entry.querySelectorAll("button[type=submit],button:not([type])")];for(const b of controls)b.disabled=true;
+                let confirmed=false,uncertain=false;
+                try{
+                    const response=await fetch(url,{method:"POST",body:data,headers:{Accept:"application/json"},cache:"no-store"});
+                    if(response.redirected)throw Error("redirect");
+                    const result=await response.json();
+                    if(!response.ok){setStatus(result.message||popup.dataset.error);uncertain=response.status===409;return;}
+                    if(result.saved!==true||Number(result.invoiceId)!==invoiceId)throw Error("response");
+                    confirmed=true;const postedId=invoiceId,message=mode==="receipt"?popup.dataset.paid:popup.dataset.returned;
+                    setBusy(false);popup.close();
+                    if(customer&&account&&!account.hidden)document.getElementById("pos-customer-account-retry")?.click();
+                    form.dispatchEvent(new CustomEvent("pos:bind-invoice",{detail:{id:postedId,notice:message}}));
+                }catch(e){uncertain=true;setStatus(popup.dataset.unknown);}
+                finally{setBusy(false);if(!confirmed&&!uncertain){for(const b of controls)b.disabled=false;}}
+            });
+            retryPopup.addEventListener("click",()=>{if(mode==="receipt")loadReceipt();else if(mode==="return")loadReturn();else loadPopup(page);});
+            closer.addEventListener("click",()=>{if(!busy)popup.close();});
+            popup.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+            popup.addEventListener("close",()=>{++popSeq;popRequest?.abort();body.replaceChildren();setStatus("");retryPopup.hidden=true;opener?.focus();});
         }
         if(customerMode && customer && !customer.value){
             const selection=customer.nextElementSibling?.querySelector(".select2-selection");

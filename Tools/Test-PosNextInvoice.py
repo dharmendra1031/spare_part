@@ -34,7 +34,7 @@ def page_html(saved=0, branch='2'):
       <input type="hidden" name="CustomerId" id="CustomerId"><input type="tel" name="CounterMobile" id="pos-customer-mobile" maxlength="8"><input name="CounterName" id="pos-customer-name">
       <button type="button" id="counter-customer-clear" hidden>Clear</button><div id="counter-contact-status"></div><div id="counter-matches"></div>
     </div>
-    <details id="pos-customer-account" hidden data-url="/Sales/PosCustomerAccount" data-ledger="/Sales/Ledger" data-accounts="/Sales/Accounts" data-history="/Sales/Index?workflow=customer" data-loading="Loading" data-error="Error"><summary>Previous balance <span id="pos-customer-outstanding"></span></summary><a data-customer-account-link="ledger" target="_blank">Customer ledger</a><a data-customer-account-link="accounts" target="_blank">Outstanding invoices</a><a data-customer-account-link="history" target="_blank">Invoice history</a><button type="button" id="pos-customer-account-retry" hidden>Retry</button></details>
+    <details id="pos-customer-account" hidden data-url="/Sales/PosCustomerAccount" data-ledger="/Sales/Ledger" data-accounts="/Sales/Accounts" data-history="/Sales/Index?workflow=customer" data-loading="Loading" data-error="Error"><summary>Previous balance <span id="pos-customer-outstanding"></span></summary><a data-customer-account-link="accounts">Customer Account</a><button type="button" id="pos-customer-account-retry" hidden>Retry</button></details>
     <div id="pos-historical-customer" hidden></div><div id="pos-historical-lines" hidden></div><div id="pos-historical-summary" hidden></div>
     <div id="sale-lines"></div>
     <template id="sale-template"><section data-sale-line>
@@ -49,14 +49,14 @@ def page_html(saved=0, branch='2'):
     <input id="cash-received-0" name="Payments[0].CashReceived" type="hidden" value=""></div>
     <input id="sale-total" name="ConfirmedTotal" value="0.000" readonly><p id="sale-paid"></p><p id="sale-due"></p>
     <button data-sale-submit type="submit" id="sale-save" disabled>Save</button><button data-sale-submit type="submit" id="sale-save-print" name="print" value="true" disabled>Save &amp; Print</button></form>
-    <dialog id="pos-customer-popup" data-url="/Sales/PosCustomerPopup" data-loading="Loading customer records" data-error="Unable to load"><h2 id="pos-customer-popup-title"></h2><button type="button" id="pos-customer-popup-close">Close</button><p id="pos-customer-popup-status" hidden></p><div id="pos-customer-popup-body"></div><a id="pos-customer-popup-full" target="_blank">Open full page</a><button type="button" id="pos-customer-popup-retry" hidden>Retry</button></dialog>
+    <dialog id="pos-customer-popup" data-url="/Sales/PosCustomerPopup" data-loading="Loading customer records" data-error="Unable to load" data-receipt-url="/Sales/PosCustomerReceipt" data-return-url="/Sales/PartialReturn" data-account-title="Customer Account" data-return-title="Return" data-receipt-title="Receive payment" data-paid="Payment recorded" data-returned="Return recorded" data-unknown="Unknown payment result"><h2 id="pos-customer-popup-title"></h2><button type="button" id="pos-customer-popup-close">Close</button><p id="pos-customer-popup-status" hidden></p><div id="pos-customer-popup-body"></div><nav id="pos-customer-popup-tabs"><button data-pos-popup-tab="accounts">Outstanding</button><button data-pos-popup-tab="ledger">Ledger</button><button data-pos-popup-tab="history">Invoices</button></nav><button type="button" id="pos-customer-popup-retry" hidden>Retry</button></dialog>
     <dialog id="pos-invoice-dialog" data-search-url="/Sales/PreviousInvoices" data-detail-url="/Sales/PreviousInvoice">
     <button id="pos-invoice-close">Close</button><input id="pos-invoice-query"><input id="pos-invoice-name"><input id="pos-invoice-mobile">
     <button id="pos-invoice-search">Search</button><p id="pos-invoice-message"></p><div id="pos-invoice-results"></div></dialog></main></body></html>'''
 with sync_playwright() as p:
     b=p.chromium.launch(channel='msedge',headless=True)
     c=b.new_context()
-    state={'posts':[], 'prints':[], 'lookups':0, 'history':0, 'success':0, 'fail':True, 'bad_refresh':False, 'catalog':[]}
+    state={'receipts':[], 'returns':[], 'posts':[], 'prints':[], 'lookups':0, 'history':0, 'success':0, 'fail':True, 'bad_refresh':False, 'catalog':[]}
     def route(r):
         u=urlsplit(r.request.url);q=parse_qs(u.query);path=u.path
         if path.startswith(('/js/','/lib/')):
@@ -84,9 +84,22 @@ with sync_playwright() as p:
             assert q.get('customerId')==['19']
             kind=q.get('kind',[''])[0];page=int(q.get('page',['1'])[0])
             r.fulfill(content_type='text/html',body=f'<section data-pos-customer-popup-content>{kind} page {page}<button type="button" data-pos-popup-page="{page+1}">Next</button><a href="/Sales/Details/99" data-pos-bind-invoice="99">INV-000099</a></section>');return
+        if path=='/Sales/PosCustomerReceipt':
+            if r.request.method=='POST':
+                state['receipts'].append(r.request.post_data)
+                r.fulfill(json={'saved':True,'invoiceId':99,'customerId':19,'paymentId':8});return
+            assert q.get('id')==['99'] and q.get('customerId')==['19']
+            r.fulfill(content_type='text/html',body='<section data-pos-customer-popup-content><form action="/Sales/PosCustomerReceipt" method="post"><input name="InvoiceId" value="99"><input name="customerId" value="19"><input name="Amount" value="2.000"><button type="submit">Confirm payment</button></form></section>');return
+        if path=='/Sales/PartialReturn':
+            assert q.get('id')==['99'] and q.get('lineId')==['42'] and q.get('posPopup')==['true']
+            r.fulfill(content_type='text/html',body='<section data-pos-customer-popup-content><form action="/Sales/PreviewReturn" data-return-preview method="post"><input name="id" value="99"><input name="lines[0].LineId" value="42"><button type="submit">Calculate return</button></form></section>');return
+        if path=='/Sales/PreviewReturn':
+            r.fulfill(content_type='text/html',body='<section data-pos-customer-popup-content><form action="/Sales/ReturnSelected" method="post"><input name="id" value="99"><button type="submit">Post return</button></form></section>');return
+        if path=='/Sales/ReturnSelected':
+            state['returns'].append(r.request.post_data);r.fulfill(json={'saved':True,'invoiceId':99});return
         if path=='/Sales/PreviousInvoice':
             assert q.get('id')==['99']
-            r.fulfill(content_type='text/html',body='<div data-pos-history-detail><template data-history-number>INV-000099</template><template data-history-count>1</template><template data-history-customer><button type="button" data-history-resume>New Bill</button></template><template data-history-lines><p>Old item</p></template><template data-history-summary><p>Old summary</p></template></div>');return
+            r.fulfill(content_type='text/html',body='<div data-pos-history-detail><template data-history-number>INV-000099</template><template data-history-count>1</template><template data-history-customer><button type="button" data-history-resume>New Bill</button></template><template data-history-lines><p>Old item</p><button type="button" data-pos-bound-return="99" data-return-line="42">Return</button></template><template data-history-summary><p>Old summary</p><button type="button" data-pos-bound-receipt="99" data-customer-id="19">Receive payment</button></template></div>');return
         if path=='/Sales/PreviousInvoices':
             state['history']+=1;r.fulfill(content_type='text/html',body='<div data-pos-history-list>Results</div>');return
         if path=='/Sales/Print':
@@ -257,32 +270,34 @@ with sync_playwright() as p:
     expect(pg.locator('#counter-sale-type')).to_have_value('cash')
     expect(pg.locator('#sale-due')).to_have_text('0.000')
     print('PASS cash default and optional contact, credit dropdown focus, exact mobile bind, full due, invalid contact blocks, cash switch and normal payment.')
-    # Three quick views open within POS, keep customer/cart, and page without navigating.
+    # One customer account, tabs, paging, then bind invoice; payment and item return stay in POS.
     expect(pg.locator('#pos-customer-account')).to_be_visible()
     pg.locator('#pos-customer-account summary').click()
+    pg.locator('[data-customer-account-link="accounts"]').click()
     for kind in ['ledger','accounts','history']:
-        link=pg.locator('[data-customer-account-link="'+kind+'"]')
-        expect(link).to_be_visible()
-        link.click()
-        expect(pg.locator('#pos-customer-popup')).to_be_visible()
+        pg.locator('[data-pos-popup-tab="'+kind+'"]').click()
         expect(pg.locator('#pos-customer-popup-body')).to_contain_text(kind+' page 1')
         pg.locator('#pos-customer-popup-body [data-pos-popup-page]').click()
         expect(pg.locator('#pos-customer-popup-body')).to_contain_text(kind+' page 2')
-        pg.locator('#pos-customer-popup-close').click()
-        expect(pg.locator('#pos-customer-popup')).not_to_be_visible()
-        expect(pg.locator('#CustomerId')).to_have_value('19')
-        expect(pg.locator('#sale-total')).to_have_value('10.000')
-    pg.locator('[data-customer-account-link="history"]').click()
-    expect(pg.locator('#pos-customer-popup-body [data-pos-bind-invoice]')).to_be_visible()
     pg.locator('#pos-customer-popup-body [data-pos-bind-invoice]').click()
     expect(pg.locator('#pos-current-invoice-number')).to_have_text('INV-000099')
     expect(pg.locator('#sales-form')).to_have_attribute('data-history-bound','true')
+    pg.locator('[data-pos-bound-receipt]').click()
+    expect(pg.locator('#pos-customer-popup-body')).to_contain_text('Confirm payment')
+    pg.get_by_role('button',name='Confirm payment').click()
+    expect(pg.locator('#pos-historical-summary')).to_contain_text('Payment recorded')
+    assert len(state['receipts'])==1
+    pg.locator('[data-pos-bound-return]').click()
+    pg.get_by_role('button',name='Calculate return').click()
+    expect(pg.locator('#pos-customer-popup-body')).to_contain_text('Post return')
+    pg.get_by_role('button',name='Post return').click()
+    expect(pg.locator('#pos-historical-summary')).to_contain_text('Return recorded')
+    assert len(state['returns'])==1
     pg.locator('[data-history-resume]').click()
     expect(pg.locator('#sales-form')).not_to_have_attribute('data-history-bound','true')
     expect(pg.locator('#CustomerId')).to_have_value('19')
     expect(pg.locator('#sale-total')).to_have_value('10.000')
-    print('PASS customer account quick popups, pagination, close, invoice bind/resume, retained POS cart/customer.')
-
+    print('PASS unified customer popup, invoice bind, receipt, item return and original cart restored.')
     assert not errors,errors
     print('PASS: rejected cart retained, two consecutive invoice saves with new form token/CSRF, barcode focus, fresh stock lookups, single history listener, direct print POST, invalid branch refresh GET fallback.')
     b.close()

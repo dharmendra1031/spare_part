@@ -12,7 +12,7 @@
     const number=document.getElementById("pos-current-invoice-number"),count=document.getElementById("sale-count");
     if(!form||!number||!count||!open||form.dataset.historyReady==="true")return;
     form.dataset.historyReady="true";
-    let request,sequence=0,page=1,lastQuery={},previousNumber="",previousCount="";
+    let request,sequence=0,page=1,lastQuery={},previousNumber="",previousCount="",postedNotice="";
     let hidden=new Map(), priorCatalogInert=false;
     function hide(node){if(!node||hidden.has(node))return;hidden.set(node,{hidden:node.hidden,inert:node.inert});node.hidden=true;node.inert=true;}
     function bindInvoice(fragment){
@@ -32,6 +32,7 @@
         }
         slots.forEach((s,i)=>{s.node.replaceChildren(templates[i].content.cloneNode(true));s.node.hidden=false;});
         number.textContent=invoice.content.textContent.trim();count.textContent=items.content.textContent.trim();
+        if(postedNotice){const notice=document.createElement("p");notice.className="notice";notice.setAttribute("role","status");notice.textContent=postedNotice;slots[2].node.prepend(notice);postedNotice="";}
         dialog.close();slots[0].node.querySelector("[data-history-resume]")?.focus();return true;
     }
     function resume(){
@@ -99,6 +100,7 @@
     form.addEventListener("pos:bind-invoice",e=>{
         const id=e.detail?.id;
         if(form.isConnected===false || form.dataset.submitting || !Number.isSafeInteger(id) || id<=0)return;
+        postedNotice=typeof e.detail?.notice==="string"?e.detail.notice:"";
         if(!dialog.open)dialog.showModal();
         load("detail",{id});
     });

@@ -90,6 +90,8 @@ public class SaleInvoiceRow
 }
 public class SaleLineRow
 {
+    public int LineId { get; set; }
+    public decimal RemainingQuantity {get;set;}
     public string? ExtraBatteryUnits { get; set; }
     public string BatterySummary()
     {

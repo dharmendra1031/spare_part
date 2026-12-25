@@ -603,6 +603,33 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         return File(pdf,"application/pdf");
     }
 
+    // POS receipt is always tied to the already bound, branch-scoped invoice.
+    [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
+    public async Task<IActionResult> PosCustomerReceipt(int id,int customerId,CancellationToken ct)
+    {
+        if(!ModelState.IsValid || id<=0 || customerId<=0)return BadRequest();
+        var invoice=await Invoices().SingleOrDefaultAsync(x=>x.Id==id && x.CustomerId==customerId,ct);
+        if(invoice==null || invoice.Returned || invoice.Cancelled || invoice.Due<=0)return NotFound();
+        return PartialView("_PosCustomerReceipt",new SaleReceiptEditor(invoice,
+            new SaleReceiptInput{InvoiceId=id,Token=Guid.NewGuid(),Amount=invoice.Due},await PaymentTypes(ct)));
+    }
+
+    [HttpPost,ValidateAntiForgeryToken,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
+    public async Task<IActionResult> PosCustomerReceipt(SaleReceiptInput input,int customerId,CancellationToken ct)
+    {
+        if(customerId<=0 || !ModelState.IsValid || input.Token==Guid.Empty || input.Amount!=decimal.Round(input.Amount,3))
+            return BadRequest(new{message=UiText.Pick("Check the receipt amount and payment method.","تحقق من مبلغ القبض وطريقة الدفع.")});
+        var invoice=await Invoices().SingleOrDefaultAsync(x=>x.Id==input.InvoiceId && x.CustomerId==customerId,ct);
+        if(invoice==null || invoice.Returned || invoice.Cancelled)return NotFound();
+        if(input.Amount>invoice.Due)return BadRequest(new{message=UiText.Pick("Outstanding changed. Reload the invoice before receiving payment.","تغير المبلغ المستحق. أعد تحميل الفاتورة قبل القبض.")});
+        try{
+            var paymentId=await PostReceipt(input,null,ct);
+            return Json(new{saved=true,customerId,invoiceId=input.InvoiceId,paymentId});
+        }catch(SqlException e) when(CorrectionError(e)){
+            return Conflict(new{message=CorrectionMessage(e.Number)});
+        }
+    }
+
     [HttpGet]
     public async Task<IActionResult> Receipt(int id,CancellationToken ct)
     {
@@ -662,20 +689,21 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         return new(invoice,lines,tenders);
     }
     [HttpGet]
-    public async Task<IActionResult> PartialReturn(int id,CancellationToken ct,bool full=false)
+    public async Task<IActionResult> PartialReturn(int id,CancellationToken ct,bool full=false,bool posPopup=false,int? lineId=null)
     {
         var model=await ReturnData(id,ct);
         if(model is null) return NotFound();
         if(model.Invoice.HasExchange)return Conflict(UiText.Pick("Exchange invoices need a separate old-battery return process.","تحتاج فواتير الاستبدال إلى إجراء مستقل لإرجاع البطارية القديمة."));
-        if(!full) return View(model);
+        if(!full){if(posPopup){if(lineId.HasValue){var selectedLine=model.Lines.SingleOrDefault(l=>l.LineId==lineId.Value && l.Remaining>0);if(selectedLine is null)return NotFound();model=model with{Lines=new[]{selectedLine}};}ViewData["PosPopupReturn"]=true;ViewData["PosReturnLine"]=lineId;return PartialView("_ReturnForm",model);}return View(model);}
         if(!model.Invoice.CanCancel)return Conflict(UiText.Pick("Invoice cannot be cancelled. Check delivery, returns and paid invoice settings.","لا يمكن إلغاء الفاتورة. تحقق من التسليم والمرتجعات وإعدادات المدفوع."));
         var selected=model.Lines.Where(x=>x.Remaining>0).Select(x=>new ReturnQuantity {LineId=x.LineId,Quantity=x.Remaining}).ToList();
         if(selected.Count==0) return NotFound();
         ViewData["FullReturnPreview"]=true;
-        return View(model with {Selected=selected,Value=model.Invoice.NetTotal,Refund=model.Invoice.Paid,Token=Guid.NewGuid()});
+        var preview=model with {Selected=selected,Value=model.Invoice.NetTotal,Refund=model.Invoice.Paid,Token=Guid.NewGuid()};
+        if(posPopup){ViewData["PosPopupReturn"]=true;return PartialView("_ReturnForm",preview);}return View(preview);
     }
     [HttpPost]
-    public async Task<IActionResult> PreviewReturn(int id,List<ReturnQuantity> lines,CancellationToken ct)
+    public async Task<IActionResult> PreviewReturn(int id,List<ReturnQuantity> lines,CancellationToken ct,bool posPopup=false)
     {
         if(!ModelState.IsValid || lines.Count is <1 or >100 || lines.Any(x=>x.Quantity<0 || x.Quantity!=decimal.Round(x.Quantity,3))) return BadRequest();
         var model=await ReturnData(id,ct);
@@ -692,10 +720,11 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
             value+=ReturnAllocation.Allocate(line.NetAmount,line.Quantity,cumulative)-line.PriorNet+
                 ReturnAllocation.Allocate(line.TaxAmount,line.Quantity,cumulative)-line.PriorTax;
         }
-        return View("PartialReturn",model with{Selected=selected,Value=value,Refund=Math.Max(0m,model.Invoice.Paid-model.Invoice.NetTotal+value),Token=Guid.NewGuid()});
+        var preview=model with{Selected=selected,Value=value,Refund=Math.Max(0m,model.Invoice.Paid-model.Invoice.NetTotal+value),Token=Guid.NewGuid()};
+        if(posPopup){ViewData["PosPopupReturn"]=true;return PartialView("_ReturnForm",preview);}return View("PartialReturn",preview);
     }
     [HttpPost]
-    public async Task<IActionResult> ReturnSelected(int id,Guid token,string note,List<ReturnQuantity> lines,List<ReturnTender> refunds,decimal confirmedReturnAmount,decimal confirmedRefund,bool confirmed,CancellationToken ct,bool cancelInvoice=false)
+    public async Task<IActionResult> ReturnSelected(int id,Guid token,string note,List<ReturnQuantity> lines,List<ReturnTender> refunds,decimal confirmedReturnAmount,decimal confirmedRefund,bool confirmed,CancellationToken ct,bool cancelInvoice=false,bool posPopup=false)
     {
         if(!ModelState.IsValid || !confirmed || token==Guid.Empty || string.IsNullOrWhiteSpace(note) || note.Length>250 ||
             lines.Count is <1 or >100 || refunds.Count>100 || refunds.Any(x=>x.Amount<0 || x.Amount!=decimal.Round(x.Amount,3))) return BadRequest();
@@ -718,7 +747,8 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
                 Param("@Refunds",SqlDbType.NVarChar,JsonSerializer.Serialize(refunds.Where(x=>x.Amount>0)),-1),
                 Amount("@ConfirmedReturnAmount",confirmedReturnAmount),Param("@CancelInvoice",SqlDbType.Bit,cancelInvoice));
         }
-        catch(SqlException e) when(CorrectionError(e)){TempData["SalesError"]=CorrectionMessage(e.Number);}
+        catch(SqlException e) when(CorrectionError(e)){if(posPopup)return Conflict(new{message=CorrectionMessage(e.Number)});TempData["SalesError"]=CorrectionMessage(e.Number);return RedirectToAction(nameof(Details),new{id});}
+        if(posPopup)return Json(new{saved=true,invoiceId=id});
         return RedirectToAction(nameof(Details),new{id});
     }
     [HttpGet]
@@ -842,7 +872,8 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         var invoice=await Invoices().SingleOrDefaultAsync(x=>x.Id==id,ct);
         if(invoice==null) return null;
         var lines=await db.Database.SqlQuery<SaleLineRow>($"""
-            SELECT l.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(l.ArabicName,N''),l.ProductName) ELSE l.ProductName END ProductName,
+            SELECT l.Id LineId,CONVERT(decimal(18,3),l.Quantity-COALESCE((SELECT SUM(r.Quantity) FROM dbo.SalesReturnLines r WHERE r.InvoiceId=l.InvoiceId AND r.LineId=l.Id),0)) RemainingQuantity,
+            l.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(l.ArabicName,N''),l.ProductName) ELSE l.ProductName END ProductName,
             l.ProductName EnglishName,l.ArabicName,l.UnitCode,l.ProductDescription,u.Name UnitName,l.Quantity,l.Rate,l.Discount,l.TaxRate,l.NetAmount,l.TaxAmount,
             b.Name BrandEnglish,b.ArabicName BrandArabic,l.ExtraBatteryUnits,l.BatterySerial,l.InstallationDate,l.WarrantyMonths,l.ExchangeCredit,
             core.[Identity] OldBatteryIdentity,core.Quantity OldBatteryQuantity

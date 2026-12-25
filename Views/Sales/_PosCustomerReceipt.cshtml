@@ -1,0 +1,17 @@
+@model SaleReceiptEditor
+@{var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
+<section data-pos-customer-popup-content class="pos-customer-popup-content">
+    <div class="pos-popup-contact"><div><strong>@Model.Invoice.CustomerName</strong><small>@Model.Invoice.Number</small></div><div class="pos-popup-due"><span>@UiText.Pick("Outstanding (KD)","المستحق (د.ك)")</span><strong dir="ltr">@Model.Invoice.Due.ToString("N3")</strong></div></div>
+    <form asp-action="PosCustomerReceipt" method="post" id="pos-customer-receipt-form" class="form-panel">
+        <input type="hidden" name="InvoiceId" value="@input.InvoiceId">
+        <input type="hidden" name="customerId" value="@Model.Invoice.CustomerId">
+        <input type="hidden" name="Token" value="@input.Token">
+        <div class="form-grid pos-popup-receipt-fields">
+            <div class="field"><label for="pos-receipt-method">@UiText.Pick("Payment method","طريقة الدفع")</label><select id="pos-receipt-method" name="PaymentTypeId" required data-native-select><option value="">@UiText.Get("Select")</option>@foreach(var p in Model.PaymentTypes){<option value="@p.Id" selected="@(p.Code=="CASH")">@(UiText.Arabic&&!string.IsNullOrEmpty(p.ArabicName)?p.ArabicName:p.Name)</option>}</select></div>
+            <div class="field"><label for="pos-receipt-amount">@UiText.Pick("Receive amount (KD)","مبلغ القبض (د.ك)")</label><input id="pos-receipt-amount" name="Amount" type="number" min="0.001" max="@Model.Invoice.Due.ToString(culture)" step="0.001" value="@input.Amount.ToString(culture)" required></div>
+            <div class="field"><label for="pos-receipt-reference">@UiText.Pick("Reference (optional)","مرجع اختياري")</label><input id="pos-receipt-reference" name="Reference" maxlength="100" autocomplete="off"></div>
+        </div>
+        <p class="muted">@UiText.Pick("Confirm only the amount actually received. No new invoice will be created.","أكد المبلغ المقبوض فعليا فقط. لن يتم إنشاء فاتورة جديدة.")</p>
+        <div class="form-actions"><button type="submit" class="button primary">@UiText.Pick("Confirm payment","تأكيد القبض")</button></div>
+    </form>
+</section>

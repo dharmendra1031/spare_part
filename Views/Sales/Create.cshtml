@@ -211,7 +211,7 @@
             }
             @if(canViewCustomerAccounts){<details class="pos-customer-account" id="pos-customer-account" hidden data-url="@Url.Action("PosCustomerAccount")" data-ledger="@Url.Action("Ledger")" data-accounts="@Url.Action("Accounts")" data-history="@Url.Action("Index",new{workflow="customer"})" data-loading="@UiText.Pick("Loading…","جار التحميل…")" data-error="@UiText.Pick("Unable to load balance. Try again.","تعذر تحميل الرصيد. حاول مرة أخرى.")">
                 <summary><strong>@UiText.Pick("Previous balance (KD)","الرصيد السابق (د.ك)")</strong> <span id="pos-customer-outstanding" aria-live="polite">—</span></summary>
-                <div class="pos-account-links"><a data-customer-account-link="ledger" class="button secondary" target="_blank" rel="noopener">@UiText.Pick("Customer ledger","كشف حساب العميل")</a><a data-customer-account-link="accounts" class="button secondary" target="_blank" rel="noopener">@UiText.Pick("Outstanding invoices","الفواتير المستحقة")</a>@if(canViewSales && await Access.CanAsync("Customers","View")){<a data-customer-account-link="history" class="button secondary" target="_blank" rel="noopener">@UiText.Pick("Invoice history","سجل الفواتير")</a>}</div>
+                <div class="pos-account-links"><a data-customer-account-link="accounts" class="button secondary">@UiText.Pick("Customer Account","حساب العميل")</a></div>
                 <button type="button" id="pos-customer-account-retry" class="button secondary" hidden>@UiText.Pick("Retry","إعادة المحاولة")</button>
             </details>}
             @if(canViewSales && !simpleCounter)
@@ -388,15 +388,24 @@
     <div id="pos-invoice-results" class="pos-dialog-results"></div>
 </dialog>
 }
-@if(canViewCustomerAccounts){
+@if(canViewCustomerAccounts || canViewSales){
 <dialog id="pos-customer-popup" class="pos-customer-popup" aria-labelledby="pos-customer-popup-title"
-    data-url="@Url.Action("PosCustomerPopup")"
+    data-url="@Url.Action("PosCustomerPopup")" data-receipt-url="@Url.Action("PosCustomerReceipt")" data-return-url="@Url.Action("PartialReturn")"
+    data-returned="@UiText.Pick("Return recorded successfully.","تم تسجيل المرتجع بنجاح.")" data-return-title="@UiText.Pick("Return items","إرجاع الأصناف")" data-receipt-title="@UiText.Pick("Receive payment","قبض دفعة")"
+    data-cart-warning="@UiText.Pick("Finish or clear the current sale before editing an old invoice.","أكمل أو امسح البيع الحالي قبل تعديل فاتورة قديمة.")"
+    data-account-title="@UiText.Pick("Customer Account","حساب العميل")" data-paid="@UiText.Pick("Payment recorded successfully.","تم تسجيل الدفعة بنجاح.")"
+    data-unknown="@UiText.Pick("Payment result is uncertain. Check the invoice/ledger before trying again.","نتيجة الدفع غير مؤكدة. تحقق من الفاتورة أو كشف الحساب قبل إعادة المحاولة.")"
     data-loading="@UiText.Pick("Loading customer records…","جار تحميل سجلات العميل…")"
     data-error="@UiText.Pick("Unable to load customer records. Retry.","تعذر تحميل سجلات العميل. حاول مرة أخرى.")">
     <header class="pos-customer-popup-heading"><h2 id="pos-customer-popup-title"></h2><button type="button" id="pos-customer-popup-close" class="button secondary" aria-label="@UiText.Get("Close")">×</button></header>
+    <nav id="pos-customer-popup-tabs" class="pos-customer-popup-tabs" aria-label="@UiText.Pick("Customer account views","عروض حساب العميل")">
+        <button type="button" class="button" data-pos-popup-tab="accounts" aria-pressed="true">@UiText.Pick("Outstanding","المستحقات")</button>
+        <button type="button" class="button" data-pos-popup-tab="ledger" aria-pressed="false">@UiText.Pick("Ledger","كشف الحساب")</button>
+        @if(canViewSales && await Access.CanAsync("Customers","View")){<button type="button" class="button" data-pos-popup-tab="history" aria-pressed="false">@UiText.Pick("Invoices","الفواتير")</button>}
+    </nav>
     <p id="pos-customer-popup-status" role="status" aria-live="polite" hidden></p>
     <div id="pos-customer-popup-body" class="pos-customer-popup-body"></div>
-    <footer class="pos-customer-popup-footer"><a id="pos-customer-popup-full" class="button secondary" target="_blank" rel="noopener">@UiText.Pick("Open full page","فتح الصفحة الكاملة")</a><button type="button" id="pos-customer-popup-retry" class="button secondary" hidden>@UiText.Pick("Retry","إعادة المحاولة")</button></footer>
+    <footer class="pos-customer-popup-footer"><button type="button" id="pos-customer-popup-retry" class="button secondary" hidden>@UiText.Pick("Retry","إعادة المحاولة")</button></footer>
 </dialog>
 }
-@section Scripts { @if(simpleCounter){<link rel="stylesheet" href="~/css/battery-counter.css" asp-append-version="true"><script src="~/js/pos-clock.js" asp-append-version="true" defer></script>} <script src="~/js/sales.js" asp-append-version="true" defer></script><script src="~/js/pos-invoice-history.js" asp-append-version="true" defer></script><script src="~/js/pos-save.js" asp-append-version="true" defer></script>@if(!simpleCounter && canQuickCustomer){<script src="~/js/pos-quick-customer.js" asp-append-version="true" defer></script>} }
+@section Scripts { @if(simpleCounter){<link rel="stylesheet" href="~/css/battery-counter.css" asp-append-version="true"><script src="~/js/pos-clock.js" asp-append-version="true" defer></script>} <script src="~/js/sales.js" asp-append-version="true" defer></script><script src="~/js/pos-invoice-history.js" asp-append-version="true" defer></script><script src="~/js/sales-return.js" asp-append-version="true" defer></script><script src="~/js/pos-save.js" asp-append-version="true" defer></script>@if(!simpleCounter && canQuickCustomer){<script src="~/js/pos-quick-customer.js" asp-append-version="true" defer></script>} }

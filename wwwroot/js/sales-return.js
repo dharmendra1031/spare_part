@@ -1,7 +1,8 @@
 // Informational preview only; the server recalculates and validates every return before posting.
 (() => {
-    const form=document.querySelector("[data-return-preview]");
-    if(!form)return;
+    function initializeSalesReturn(form=document.querySelector("[data-return-preview]")){
+    if(!form||form.dataset.returnReady==="true")return;
+    form.dataset.returnReady="true";
     function milli(value){
         const match=/^(\d+)(?:\.(\d*))?$/.exec(String(value));
         if(!match)return null;
@@ -36,4 +37,7 @@
     form.addEventListener("input",refresh);
     form.addEventListener("change",refresh);
     refresh();
+    }
+    window.initializeSalesReturn=initializeSalesReturn;
+    initializeSalesReturn();
 })();

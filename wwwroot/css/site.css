@@ -1224,3 +1224,11 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .pos-popup-empty{text-align:center;padding:1rem!important}
 .pos-popup-pager,.pos-customer-popup-footer{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.55rem .25rem}
 .pos-customer-popup-footer{justify-content:flex-end;padding:.55rem .85rem;border-top:1px solid #d5e0eb;flex:none;background:#f3f7fa}
+
+.pos-customer-popup-tabs{display:flex;gap:.35rem;flex-wrap:wrap;padding:.55rem .85rem;background:#edf4fa;border-bottom:1px solid #d5e0eb;flex:none}
+.pos-customer-popup-tabs[hidden]{display:none}
+.pos-customer-popup-tabs .button{flex:1 1 7rem;background:white;color:#123653;border-color:#b9cad9;font-weight:700}
+.pos-customer-popup-tabs .button[aria-pressed=true]{background:#174c80;color:white;border-color:#174c80}
+.pos-popup-receipt-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
+#sales-form .pos-history-return-enabled{grid-template-columns:minmax(0,2fr) repeat(5,minmax(0,1fr)) minmax(4rem,.8fr)}
+#sales-form .pos-return-item{padding:.2rem .35rem;font-size:.75rem;min-height:1.65rem}
