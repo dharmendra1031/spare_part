@@ -7,7 +7,8 @@ namespace Garage_spare_parts.Migrations;
 [Migration("20261224130000_PosCostFloorAllDirectSales")]
 public sealed class PosCostFloorAllDirectSales : Migration
 {
-    private static string Literal(string value)=>value.Replace("\r\n","\n").Replace("\r","\n").Replace("'","''");
+    // Avoid physical newlines inside SQL string literals, including mixed Windows checkout endings.
+    private static string Literal(string value)=>string.Join("+NCHAR(10)+",value.Replace("\r\n","\n").Replace("\r","\n").Split('\n').Select(line=>"CONVERT(nvarchar(max),N'"+line.Replace("'","''")+"')"));
 
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -48,7 +49,7 @@ IF NOT EXISTS(SELECT 1 FROM (VALUES(N'ALTER PROCEDURE '),(N'ALTER PROC ')) p(Pre
  WHERE LEFT(@header,LEN(p.Prefix+n.ObjectName))=p.Prefix+n.ObjectName
  AND SUBSTRING(@header,LEN(p.Prefix+n.ObjectName)+1,1) IN(N' ',N'@',N'('))
  THROW 51906,'Unexpected sales posting procedure header.',1;
-DECLARE @old nvarchar(max)=N'{Literal(oldCheck)}', @new nvarchar(max)=N'{Literal(newCheck)}';
+DECLARE @old nvarchar(max)={Literal(oldCheck)}, @new nvarchar(max)={Literal(newCheck)};
 DECLARE @oldBytes bigint=DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql COLLATE Latin1_General_100_BIN2,@old,N''));
 DECLARE @newBytes bigint=DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql COLLATE Latin1_General_100_BIN2,@new,N''));
 IF @oldBytes=DATALENGTH(@old) AND @newBytes=0
@@ -57,7 +58,10 @@ BEGIN
  EXEC sys.sp_executesql @sql;
 END
 ELSE IF @oldBytes<>0 OR @newBytes<>DATALENGTH(@new)
- THROW 51906,'Unexpected POS cost-floor validation anchor.',1;
+BEGIN
+ DECLARE @failure nvarchar(2048)=CONCAT(N'Unexpected POS cost-floor validation anchor. Server=',@@SERVERNAME,N'; Database=',DB_NAME(),N'; Old=',@oldBytes,N'/',DATALENGTH(@old),N'; New=',@newBytes,N'/',DATALENGTH(@new),N'; Position=',CHARINDEX(@old,@sql COLLATE Latin1_General_100_BIN2));
+ THROW 51906,@failure,1;
+END;
 """);
     }
 

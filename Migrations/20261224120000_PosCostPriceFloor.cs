@@ -7,7 +7,8 @@ namespace Garage_spare_parts.Migrations;
 [Migration("20261224120000_PosCostPriceFloor")]
 public sealed class PosCostPriceFloor : Migration
 {
-    private static string Literal(string value)=>value.Replace("\r\n","\n").Replace("\r","\n").Replace("'","''");
+    // Avoid physical newlines inside SQL string literals, including mixed Windows checkout endings.
+    private static string Literal(string value)=>string.Join("+NCHAR(10)+",value.Replace("\r\n","\n").Replace("\r","\n").Split('\n').Select(line=>"CONVERT(nvarchar(max),N'"+line.Replace("'","''")+"')"));
 
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -50,12 +51,12 @@ IF NOT EXISTS(SELECT 1 FROM (VALUES(N'ALTER PROCEDURE '),(N'ALTER PROC ')) p(Pre
  WHERE LEFT(@header,LEN(p.Prefix+n.ObjectName))=p.Prefix+n.ObjectName
  AND SUBSTRING(@header,LEN(p.Prefix+n.ObjectName)+1,1) IN(N' ',N'@',N'('))
  THROW 51906,'Unexpected sales posting procedure header.',1;
-DECLARE @old nvarchar(max)=N'{Literal(oldPredicate)}', @anchor nvarchar(max)=N'{Literal(anchor)}';
+DECLARE @old nvarchar(max)={Literal(oldPredicate)}, @anchor nvarchar(max)={Literal(anchor)};
 IF DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql COLLATE Latin1_General_100_BIN2,@old,N''))<>DATALENGTH(@old)
  OR DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql COLLATE Latin1_General_100_BIN2,@anchor,N''))<>DATALENGTH(@anchor)
  THROW 51906,'Unexpected sales price validation anchor.',1;
-SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@old,N'{Literal(newPredicate)}');
-SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@anchor,@anchor+NCHAR(10)+N'{Literal(guard)}');
+SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@old,{Literal(newPredicate)});
+SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@anchor,@anchor+NCHAR(10)+{Literal(guard)});
 EXEC sys.sp_executesql @sql;
 """);
     }

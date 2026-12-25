@@ -8,7 +8,8 @@ namespace Garage_spare_parts.Migrations;
 [Migration("20261225130000_HistoricalVoucherSnapshots")]
 public sealed class HistoricalVoucherSnapshots : Migration
 {
-    private static string Literal(string value)=>value.Replace("\r\n","\n").Replace("\r","\n").Replace("'","''");
+    // Avoid physical newlines inside SQL string literals, including mixed Windows checkout endings.
+    private static string Literal(string value)=>string.Join("+NCHAR(10)+",value.Replace("\r\n","\n").Replace("\r","\n").Split('\n').Select(line=>"CONVERT(nvarchar(max),N'"+line.Replace("'","''")+"')"));
 
     // A previous migration may have changed other parts of the procedure.
     // Replace only the verified insertion statement and fail closed on drift.
@@ -29,10 +30,10 @@ IF NOT EXISTS(SELECT 1 FROM (VALUES(N'ALTER PROCEDURE '),(N'ALTER PROC ')) p(Pre
  WHERE LEFT(@header,LEN(p.Prefix+n.ObjectName))=p.Prefix+n.ObjectName
  AND SUBSTRING(@header,LEN(p.Prefix+n.ObjectName)+1,1) IN(N' ',N'@',N'('))
  THROW 51930,'Unexpected historical snapshot posting procedure header.',1;
-DECLARE @anchor nvarchar(max)=N'{Literal(anchor)}';
+DECLARE @anchor nvarchar(max)={Literal(anchor)};
 IF DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql COLLATE Latin1_General_100_BIN2,@anchor,N''))<>DATALENGTH(@anchor)
  THROW 51930,'Unexpected historical snapshot posting anchor.',1;
-SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@anchor,N'{Literal(replacement)}');
+SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@anchor,{Literal(replacement)});
 EXEC sys.sp_executesql @sql;
 """);
     }

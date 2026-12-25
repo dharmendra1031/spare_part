@@ -7,7 +7,8 @@ namespace Garage_spare_parts.Migrations;
 [Migration("20261225110000_QuotationCostFloor")]
 public sealed class QuotationCostFloor : Migration
 {
-    private static string Literal(string value)=>value.Replace("\r\n","\n").Replace("\r","\n").Replace("'","''");
+    // Avoid physical newlines inside SQL string literals, including mixed Windows checkout endings.
+    private static string Literal(string value)=>string.Join("+NCHAR(10)+",value.Replace("\r\n","\n").Replace("\r","\n").Split('\n').Select(line=>"CONVERT(nvarchar(max),N'"+line.Replace("'","''")+"')"));
 
     // Alter only the known procedure anchors, in the migration transaction.
     private static void Replace(MigrationBuilder migration,string procedure,string anchor,string replacement)
@@ -27,7 +28,7 @@ IF NOT EXISTS(SELECT 1 FROM (VALUES(N'ALTER PROCEDURE '),(N'ALTER PROC ')) p(Pre
  WHERE LEFT(@header,LEN(p.Prefix+n.ObjectName))=p.Prefix+n.ObjectName
  AND SUBSTRING(@header,LEN(p.Prefix+n.ObjectName)+1,1) IN(N' ',N'@',N'('))
  THROW 51906,'Unexpected quotation procedure header.',1;
-DECLARE @anchor nvarchar(max)=N'{Literal(anchor)}',@replacement nvarchar(max)=N'{Literal(replacement)}';
+DECLARE @anchor nvarchar(max)={Literal(anchor)},@replacement nvarchar(max)={Literal(replacement)};
 IF DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql COLLATE Latin1_General_100_BIN2,@anchor,N''))<>DATALENGTH(@anchor)
  OR CHARINDEX(@replacement,@sql COLLATE Latin1_General_100_BIN2)>0 THROW 51906,'Unexpected quotation cost-floor anchor.',1;
 SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@anchor,@replacement);
