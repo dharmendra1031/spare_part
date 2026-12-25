@@ -38,7 +38,7 @@ public sealed class PosCostPriceFloor : Migration
         migrationBuilder.Sql($"""
 DECLARE @sql nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesInvoice',N'P'));
 IF @sql IS NULL THROW 51906,'Sales posting procedure is missing.',1;
-SET @sql=REPLACE(@sql,NCHAR(13)+NCHAR(10),NCHAR(10));
+SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,NCHAR(13)+NCHAR(10),NCHAR(10));
 WHILE LEFT(@sql,1) IN(N' ',NCHAR(9),NCHAR(10),NCHAR(13),NCHAR(65279)) SET @sql=STUFF(@sql,1,1,N'');
 IF UPPER(LEFT(@sql,15))=N'CREATE OR ALTER' SET @sql=STUFF(@sql,1,15,N'ALTER');
 ELSE IF UPPER(LEFT(@sql,7))=N'CREATE ' SET @sql=STUFF(@sql,1,6,N'ALTER');
@@ -51,11 +51,11 @@ IF NOT EXISTS(SELECT 1 FROM (VALUES(N'ALTER PROCEDURE '),(N'ALTER PROC ')) p(Pre
  AND SUBSTRING(@header,LEN(p.Prefix+n.ObjectName)+1,1) IN(N' ',N'@',N'('))
  THROW 51906,'Unexpected sales posting procedure header.',1;
 DECLARE @old nvarchar(max)=N'{Literal(oldPredicate)}', @anchor nvarchar(max)=N'{Literal(anchor)}';
-IF DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql,@old,N''))<>DATALENGTH(@old)
- OR DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql,@anchor,N''))<>DATALENGTH(@anchor)
+IF DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql COLLATE Latin1_General_100_BIN2,@old,N''))<>DATALENGTH(@old)
+ OR DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql COLLATE Latin1_General_100_BIN2,@anchor,N''))<>DATALENGTH(@anchor)
  THROW 51906,'Unexpected sales price validation anchor.',1;
-SET @sql=REPLACE(@sql,@old,N'{Literal(newPredicate)}');
-SET @sql=REPLACE(@sql,@anchor,@anchor+NCHAR(10)+N'{Literal(guard)}');
+SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@old,N'{Literal(newPredicate)}');
+SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@anchor,@anchor+NCHAR(10)+N'{Literal(guard)}');
 EXEC sys.sp_executesql @sql;
 """);
     }

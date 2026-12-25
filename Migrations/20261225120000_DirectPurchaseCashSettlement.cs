@@ -64,7 +64,7 @@ public sealed class DirectPurchaseCashSettlement : Migration
         builder.Sql($"""
             DECLARE @sql nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'dbo.{procedure}',N'P'));
             IF @sql IS NULL THROW 51907,'Direct purchase settlement procedure missing.',1;
-            SET @sql=REPLACE(@sql,NCHAR(13)+NCHAR(10),NCHAR(10));
+            SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,NCHAR(13)+NCHAR(10),NCHAR(10));
             WHILE LEFT(@sql,1) IN(N' ',NCHAR(9),NCHAR(10),NCHAR(13),NCHAR(65279)) SET @sql=STUFF(@sql,1,1,N'');
             IF UPPER(LEFT(@sql,15))=N'CREATE OR ALTER' SET @sql=STUFF(@sql,1,15,N'ALTER');
             ELSE IF UPPER(LEFT(@sql,7))=N'CREATE ' SET @sql=STUFF(@sql,1,6,N'ALTER');

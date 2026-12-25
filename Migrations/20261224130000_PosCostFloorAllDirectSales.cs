@@ -36,7 +36,7 @@ public sealed class PosCostFloorAllDirectSales : Migration
         migrationBuilder.Sql($"""
 DECLARE @sql nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesInvoice',N'P'));
 IF @sql IS NULL THROW 51906,'Sales posting procedure is missing.',1;
-SET @sql=REPLACE(@sql,NCHAR(13)+NCHAR(10),NCHAR(10));
+SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,NCHAR(13)+NCHAR(10),NCHAR(10));
 WHILE LEFT(@sql,1) IN(N' ',NCHAR(9),NCHAR(10),NCHAR(13),NCHAR(65279)) SET @sql=STUFF(@sql,1,1,N'');
 IF UPPER(LEFT(@sql,15))=N'CREATE OR ALTER' SET @sql=STUFF(@sql,1,15,N'ALTER');
 ELSE IF UPPER(LEFT(@sql,7))=N'CREATE ' SET @sql=STUFF(@sql,1,6,N'ALTER');
@@ -49,11 +49,11 @@ IF NOT EXISTS(SELECT 1 FROM (VALUES(N'ALTER PROCEDURE '),(N'ALTER PROC ')) p(Pre
  AND SUBSTRING(@header,LEN(p.Prefix+n.ObjectName)+1,1) IN(N' ',N'@',N'('))
  THROW 51906,'Unexpected sales posting procedure header.',1;
 DECLARE @old nvarchar(max)=N'{Literal(oldCheck)}', @new nvarchar(max)=N'{Literal(newCheck)}';
-DECLARE @oldBytes bigint=DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql,@old,N''));
-DECLARE @newBytes bigint=DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql,@new,N''));
+DECLARE @oldBytes bigint=DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql COLLATE Latin1_General_100_BIN2,@old,N''));
+DECLARE @newBytes bigint=DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql COLLATE Latin1_General_100_BIN2,@new,N''));
 IF @oldBytes=DATALENGTH(@old) AND @newBytes=0
 BEGIN
- SET @sql=REPLACE(@sql,@old,@new);
+ SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@old,@new);
  EXEC sys.sp_executesql @sql;
 END
 ELSE IF @oldBytes<>0 OR @newBytes<>DATALENGTH(@new)

@@ -24,7 +24,7 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" || config.Dat
 using var master = new SqlConnection(config.ConnectionString);
 for (int i=0;;i++) { try { master.Open(); break; } catch(SqlException) when(i<45) { await Task.Delay(2000); } }
 var name = "LegacyCleanupFixture_" + Guid.NewGuid().ToString("N");
-using(var create = new SqlCommand($"CREATE DATABASE [{name}];",master)) await create.ExecuteNonQueryAsync();
+using(var create = new SqlCommand($"CREATE DATABASE [{name}] COLLATE Arabic_CI_AS;",master)) await create.ExecuteNonQueryAsync();
 try {
     config.InitialCatalog=name;
     config.Pooling=false;
@@ -482,7 +482,8 @@ try {
         winDefinition=System.Text.RegularExpressions.Regex.Replace(winDefinition,@"^(CREATE\s+OR\s+ALTER|CREATE|ALTER)\s+", "ALTER ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         Exec(winDefinition.Replace("\r\n","\n").Replace("\n","\r\n"));
         if(!Convert.ToString(Scalar("SELECT OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesInvoice',N'P'))"))!.Contains("\r\n"))throw new Exception("Windows procedure CRLF fixture not reproduced.");
-        Console.WriteLine("WINDOWS CRLF 115 PROCEDURE FIXTURE READY");
+        if(Convert.ToString(Scalar("SELECT CONVERT(nvarchar(128),DATABASEPROPERTYEX(DB_NAME(),'Collation'))"))!="Arabic_CI_AS")throw new Exception("Arabic collation fixture not reproduced.");
+        Console.WriteLine("WINDOWS CRLF 115 PROCEDURE FIXTURE READY (Arabic_CI_AS)");
         await db.GetService<IMigrator>().MigrateAsync("20261224130000_PosCostFloorAllDirectSales");
         Console.WriteLine("WINDOWS CRLF 116 RESUME PASS");
         await db.GetService<IMigrator>().MigrateAsync("20261225110000_QuotationCostFloor");
