@@ -28,6 +28,8 @@ public static class BranchContext
     public static bool CanOpenConsolidatedReportInAll(string controller,string action,string method,string? kind,bool admin)
         =>admin && controller=="Reports" && action=="Index" && HttpMethods.IsGet(method)
             && ReportText.Consolidated(kind??"");
+    public static bool CanOpenCustomerMasterInAll(string controller,string action,string method,bool admin)
+        =>admin && controller=="Customers" && action=="Index" && HttpMethods.IsGet(method);
     public const string NonceKey="BranchContextNonce";
     public static void Set(ISession session,int userId,int branchId)
     {

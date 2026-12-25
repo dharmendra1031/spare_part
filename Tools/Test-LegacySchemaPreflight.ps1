@@ -955,6 +955,39 @@ try {
         Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind={(int)DocumentKind.StockOpening}")!=seriesBefore)
         throw new Exception("Opening price conflict did not rollback stock and number.");
     Console.WriteLine($"BULK OPENING SQL 420 ITEM POST PASS: {bulkMs:F2} ms, 840 PCS, 210 known/210 unknown cost, 3 price updates, duplicate and rollback guards.");
+    // Real SQL branch-specific customer due test uses its own synthetic customer and product.
+    var dueCustomer=new Customer{Code="QA-DUE-BRANCH",Name="Branch due fixture",Mobile="87654321"};
+    db.Customers.Add(dueCustomer);await db.SaveChangesAsync();
+    var dueProduct=perfProducts[421];
+    var dueTerminal2=await db.PosTerminals.AsNoTracking().SingleAsync(x=>x.BranchId==b2.Id && x.Active);
+    var dueOldCredit=Id("SELECT CONVERT(int,CreditSales) FROM dbo.ModuleSettings WHERE Id=1");
+    Exec("UPDATE dbo.ModuleSettings SET CreditSales=1,Accounting=1 WHERE Id=1");
+    try{
+        foreach(var bx in new[]{b1.Id,b2.Id})
+            Exec($"EXEC dbo.PostStockVoucher @BranchId={bx},@UserId={user.Id},@Kind=1,@Token={Token()},@Note=N'Customer due fixture',@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=dueProduct.Id,Quantity=8,CostAmount=40}})));
+        int DueSale(int branchId,int terminalId,int qty,string payment)=>Id($"EXEC dbo.PostSalesInvoice @BranchId={branchId},@UserId={user.Id},@TerminalId={terminalId},@CustomerId={dueCustomer.Id},@Token={Token()},@Lines="+
+            Q(JsonSerializer.Serialize(new[]{new{ProductId=dueProduct.Id,Quantity=qty,Rate=8,Discount=0,MasterRate=8}}))+
+            $",@Payments={payment},@ConfirmedTotal={qty*8},@Counter=1");
+        var dueSale1=DueSale(b1.Id,terminal.Id,2,"N'[]'");
+        var dueSale2=DueSale(b2.Id,dueTerminal2.Id,1,"N'[]'");
+        DueSale(b1.Id,terminal.Id,1,Pay(8));
+        async Task<List<CustomerDueRow>> DueRows(int branchId,bool adminAll)=>await CustomerDueRead.LoadAsync(db,branchId,adminAll,new[]{dueCustomer.Id},default);
+        var dueFirst=await DueRows(b1.Id,false);
+        var dueSecond=await DueRows(b2.Id,false);
+        var dueAll=await DueRows(0,true);
+        if(dueFirst.Count!=1||dueFirst[0].BranchId!=b1.Id||dueFirst[0].Due!=16m||
+            dueSecond.Count!=1||dueSecond[0].BranchId!=b2.Id||dueSecond[0].Due!=8m||
+            dueAll.Count!=2||dueAll.Sum(x=>x.Due)!=24m)
+            throw new Exception("Customer due branch isolation or total mismatch.");
+        try{await DueRows(0,false);throw new Exception("Non-admin All customer due accepted.");}
+        catch(ArgumentOutOfRangeException){}
+        var noCustomerDue=await CustomerDueRead.LoadAsync(db,b2.Id,false,new[]{int.MaxValue},default);
+        if(noCustomerDue.Count!=0)throw new Exception("Unrequested customer due returned.");
+        Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={dueSale1},@Token={Token()},@Note=N'Credit return test',@ConfirmedRefund=0,@Confirmed=1,@ConfirmedReturnAmount=16");
+        if((await DueRows(b1.Id,false)).Count!=0 || (await DueRows(b2.Id,false)).Single().Due!=8m)
+            throw new Exception("Credit return did not reduce own branch due only.");
+        Console.WriteLine("CUSTOMER DUE SQL PASS: same customer two branches, 16/8/24 KD, cash sale excluded, credit return, nonadmin All denied.");
+    }finally{Exec($"UPDATE dbo.ModuleSettings SET CreditSales={dueOldCredit} WHERE Id=1");}
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

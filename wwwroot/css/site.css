@@ -1193,3 +1193,9 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
     #opening-bulk .opening-bulk-save{flex:1 1 100%}
     #opening-bulk .opening-bulk-footer{gap:.3rem;padding:.3rem}
 }
+
+/* Customer master: keep amounts aligned and status legible without changing other masters. */
+.customer-master-list .customer-status{display:inline-block;border-radius:.25rem;padding:.18rem .5rem;font-size:.8rem;font-weight:700;white-space:nowrap}
+.customer-master-list .customer-status.is-active{background:#dcefe5;color:#07563e}
+.customer-master-list .customer-status.is-inactive{background:#e9edf1;color:#475569}
+.customer-master-list .data-table .amount-cell{font-variant-numeric:tabular-nums;text-align:end;white-space:nowrap}

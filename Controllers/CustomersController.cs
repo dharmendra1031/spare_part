@@ -10,33 +10,58 @@ namespace Garage_spare_parts.Controllers;
 [Authorize]
 public class CustomersController(AppDbContext db, AccessControl access) : Controller
 {
-    public async Task<IActionResult> Index(string? q, int page = 1, CancellationToken ct = default)
+    [HttpGet]
+    public async Task<IActionResult> Index(string? q, int page = 1, CancellationToken ct = default, string? status=null)
     {
         if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.Customer, ct)) return NotFound();
         q = q?.Trim();
         if (q?.Length > 150) return BadRequest();
         page = Math.Clamp(page, 1, 100000);
+        var branchId=HttpContext.Session.GetInt32("BranchId");
+        var branchLabel=await access.CurrentBranchAsync();
+        if(branchId is null || branchLabel is null) return Forbid();
+        var all=branchId==BranchContext.AllBranches;
+        if(all && !await access.IsAdminAsync())return Forbid();
+        status=status is "active" or "inactive"?status:"all";
         var query = db.Customers.AsNoTracking();
+        if(status!="all")query=query.Where(x=>x.Active==(status=="active"));
         if (!string.IsNullOrEmpty(q))
             query = query.Where(x => x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName != null && x.ArabicName.StartsWith(q)) || (x.Mobile != null && x.Mobile.StartsWith(q)));
         var listQuery=query.OrderBy(x => x.Code).ThenBy(x => x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11)
             .Select(x => new MasterRow(x.Id, x.Code, x.Name, x.Mobile, x.Active) { ArabicName = x.ArabicName }).ToListAsync(ct);
-        return View("MasterIndex", new MasterList("Customers", q, page, rows.Count > 10, rows.Take(10).ToList()));
+        var visible=rows.Take(ListPaging.PageSize).ToList();
+        var showDue=await access.CanAsync("CustomerAccounts","View");
+        var branches=showDue && all?await db.Branches.AsNoTracking().Where(b=>b.Active).OrderBy(b=>b.Code)
+            .Select(b=>new CustomerDueBranch(b.Id,b.Code)).ToListAsync(ct):new List<CustomerDueBranch>();
+        var due=showDue?await CustomerDueRead.LoadAsync(db,branchId.Value,all,visible.Select(x=>x.Id).ToArray(),ct)
+            :new List<CustomerDueRow>();
+        return View(new CustomerListPage(q,status,page,visible,branchLabel,all,showDue,branches,due));
+    }
+
+    private void RememberList(string? returnQ,string? returnStatus,int returnPage)
+    {
+        ViewData["CustomerReturnQ"]=returnQ?.Length<=150?returnQ:null;
+        ViewData["CustomerReturnStatus"]=returnStatus is "active" or "inactive"?returnStatus:"all";
+        ViewData["CustomerReturnPage"]=Math.Clamp(returnPage,1,100000);
     }
 
     [HttpGet]
-    public async Task<IActionResult> Edit(int id = 0, CancellationToken ct = default)
+    public async Task<IActionResult> Edit(int id = 0, CancellationToken ct = default,
+        string? returnQ=null,string? returnStatus=null,int returnPage=1)
     {
+        RememberList(returnQ,returnStatus,returnPage);
         if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.Customer, ct)) return NotFound();
         var item = id == 0 ? new Customer() : await db.Customers.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         return item == null ? NotFound() : View(item);
     }
 
     [HttpPost]
-    public async Task<IActionResult> Edit(Customer input, CancellationToken ct)
+    public async Task<IActionResult> Edit(Customer input, CancellationToken ct,
+        string? returnQ=null,string? returnStatus=null,int returnPage=1)
     {
+        RememberList(returnQ,returnStatus,returnPage);
         if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.Customer, ct)) return NotFound();
         ModelState.Remove(nameof(input.Code)); // The server allocates codes.
         if (!ModelState.IsValid) return View(input);
@@ -93,7 +118,7 @@ public class CustomersController(AppDbContext db, AccessControl access) : Contro
             return View(input);
         }
         TempData["Message"] = "Record saved.";
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index),new {q=ViewData["CustomerReturnQ"],status=ViewData["CustomerReturnStatus"],page=ViewData["CustomerReturnPage"]});
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(16384)]

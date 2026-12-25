@@ -1,0 +1,66 @@
+@model CustomerListPage
+@inject Garage_spare_parts.Data.AccessControl Access
+@{
+    ViewData["Title"]=UiText.Pick("Customer Master","بيانات العملاء");
+    ViewData["InlineListPager"]=true;
+    var canAdd=!Model.AllBranches && await Access.CanAsync("Customers","Add");
+    var canEdit=!Model.AllBranches && await Access.CanAsync("Customers","Edit");
+    var canDelete=!Model.AllBranches && MasterDeleteTarget.Find("Customers")!=null && await Access.CanAsync("Customers","Delete");
+    var canQuoteHistory=!Model.AllBranches && await Access.CanAsync("SalesQuotations","View");
+    var columns=6+(Model.ShowDue?1+Model.Branches.Count:0);
+}
+<div class="page-heading">
+    <div><p class="eyebrow">@UiText.Pick("MASTERS","البيانات الأساسية")</p>
+        <h1>@ViewData["Title"]</h1>
+        <p class="muted">@UiText.Pick("Common customers","العملاء المشتركون") · @Model.BranchLabel</p>
+    </div>
+    <div class="master-heading-actions"><partial name="_BackToMaster" />
+        @if(canAdd){<a class="button primary" asp-action="Edit" asp-route-returnQ="@Model.Search" asp-route-returnStatus="@Model.Status" asp-route-returnPage="@Model.Page">@UiText.Pick("+ New Customer","+ عميل جديد")</a>}
+    </div>
+</div>
+@if(TempData["MasterDeleteError"] is string error){<p class="validation" role="alert">@error</p>}
+<div class="form-panel customer-master-list">
+    <form asp-action="Index" method="get" class="search-bar">
+        <input type="search" name="q" value="@Model.Search" maxlength="150" placeholder="@UiText.Pick("Search code, name or mobile","بحث بالرمز أو الاسم أو الجوال")" aria-label="@UiText.Pick("Search customers","بحث العملاء")">
+        <select name="status" data-native-select aria-label="@UiText.Pick("Customer status","حالة العميل")" class="button secondary">
+            <option value="all" selected="@(Model.Status=="all")">@UiText.Pick("All statuses","كل الحالات")</option>
+            <option value="active" selected="@(Model.Status=="active")">@UiText.Pick("Active","نشط")</option>
+            <option value="inactive" selected="@(Model.Status=="inactive")">@UiText.Pick("Inactive","غير نشط")</option>
+        </select>
+        <button class="button secondary" type="submit">@UiText.Get("Search")</button>
+        <a class="button secondary" asp-action="Index">@UiText.Pick("Clear","مسح")</a>
+    </form>
+    @if(Model.AllBranches){<p class="muted">@UiText.Pick("All active branches — read-only. Select a branch on the dashboard to open ledgers or make changes.","جميع الفروع النشطة — للقراءة فقط. اختر فرعاً من لوحة المعلومات لفتح كشف الحساب أو إجراء التعديلات.")</p>}
+    <div class="table-scroll"><table class="data-table">
+        <thead><tr><th>#</th><th>@UiText.Get("Customer code")</th><th>@UiText.Pick("Customer Name","اسم العميل")</th><th>@UiText.Get("Mobile")</th>
+            @if(Model.ShowDue){
+                @foreach(var branch in Model.Branches){<th class="amount-cell">@UiText.Pick("Branch","فرع") @branch.Code @UiText.Pick("Due (KD)","المستحق (د.ك)")</th>}
+                <th class="amount-cell">@(Model.AllBranches?UiText.Pick("Total Due (KD)","إجمالي المستحق (د.ك)"):UiText.Pick("Branch Due (KD)","مستحق الفرع (د.ك)"))</th>
+            }
+            <th>@UiText.Get("Status")</th><th>@UiText.Pick("Action","الإجراء")</th>
+        </tr></thead>
+        <tbody>
+        @for(var i=0;i<Model.Rows.Count;i++){
+            var row=Model.Rows[i];
+            var name=UiText.Arabic && !string.IsNullOrWhiteSpace(row.ArabicName)?row.ArabicName:row.Name;
+            <tr><td>@((Model.Page-1)*Garage_spare_parts.Data.ListPaging.PageSize+i+1)</td><td><bdi dir="ltr">@row.Code</bdi></td><td dir="auto">@name</td>
+                <td><bdi dir="ltr">@(string.IsNullOrWhiteSpace(row.Detail)?"—":row.Detail)</bdi></td>
+                @if(Model.ShowDue){
+                    @foreach(var branch in Model.Branches){<td class="amount-cell"><bdi dir="ltr">@Model.Due(row.Id,branch.Id).ToString("N3")</bdi></td>}
+                    <td class="amount-cell"><strong><bdi dir="ltr">@Model.Due(row.Id).ToString("N3")</bdi></strong></td>
+                }
+                <td><span class="customer-status @(row.Active?"is-active":"is-inactive")">@(row.Active?UiText.Pick("Active","نشط"):UiText.Pick("Inactive","غير نشط"))</span></td>
+                <td>
+                    @if(canEdit){<a class="table-link" asp-action="Edit" asp-route-id="@row.Id" asp-route-returnQ="@Model.Search" asp-route-returnStatus="@Model.Status" asp-route-returnPage="@Model.Page">@UiText.Get("Edit")</a>}
+                    @if(Model.ShowDue && !Model.AllBranches){<a class="table-link" asp-controller="Sales" asp-action="Ledger" asp-route-customerId="@row.Id">@UiText.Pick("Ledger","كشف الحساب")</a>}
+                    @if(canDelete){<a class="table-link" asp-controller="MasterDelete" asp-action="Confirm" asp-route-module="Customers" asp-route-id="@row.Id">@UiText.Pick("Delete","حذف")</a>}
+                    @if(canQuoteHistory){<a class="table-link" asp-controller="SalesQuotations" asp-action="Index" asp-route-customerId="@row.Id">@UiText.Pick("Quotations","عروض الأسعار")</a>}
+                    @if(Model.AllBranches){<span class="muted">—</span>}
+                </td>
+            </tr>
+        }
+        @if(Model.Rows.Count==0){<tr><td colspan="@columns" class="empty">@UiText.Pick("No records found.","لا توجد سجلات.")</td></tr>}
+        </tbody>
+    </table></div>
+    <partial name="_ListPager" />
+</div>

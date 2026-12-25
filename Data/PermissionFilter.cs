@@ -47,7 +47,9 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
         if(BranchContext.IsAll(context.HttpContext.Session) && !BranchContext.CanOpenInAll(controller,action))
         {
             var kind=args.TryGetValue("kind",out var requestedKind)?requestedKind as string:null;
-            if(!BranchContext.CanOpenConsolidatedReportInAll(controller,action,context.HttpContext.Request.Method,kind,await access.IsAdminAsync()))
+            var admin=await access.IsAdminAsync();
+            if(!BranchContext.CanOpenConsolidatedReportInAll(controller,action,context.HttpContext.Request.Method,kind,admin) &&
+               !BranchContext.CanOpenCustomerMasterInAll(controller,action,context.HttpContext.Request.Method,admin))
             {
                 if(HttpMethods.IsGet(context.HttpContext.Request.Method))
                 {
