@@ -1212,6 +1212,53 @@
                 }catch(e){if(seq!==sequence||e.name==="AbortError")return;amountLabel.textContent=account.dataset.error;retry.hidden=false;}
             }
             window.jQuery(customer).on("change",refreshAccount);retry.addEventListener("click",refreshAccount);refreshAccount();
+            const popup=document.getElementById("pos-customer-popup");
+            if(popup){
+                const heading=document.getElementById("pos-customer-popup-title"),body=document.getElementById("pos-customer-popup-body"),
+                      status=document.getElementById("pos-customer-popup-status"),closer=document.getElementById("pos-customer-popup-close"),
+                      retryPopup=document.getElementById("pos-customer-popup-retry"),full=document.getElementById("pos-customer-popup-full");
+                let popRequest,popSeq=0,kind="",id="",page=1,opener=null;
+                async function loadPopup(next=1){
+                    page=next;const seq=++popSeq;popRequest?.abort();popRequest=new AbortController();
+                    body.replaceChildren();status.hidden=false;status.textContent=popup.dataset.loading;retryPopup.hidden=true;
+                    try{
+                        const url=new URL(popup.dataset.url,location.origin);
+                        if(url.origin!==location.origin)throw Error("origin");
+                        url.searchParams.set("kind",kind);url.searchParams.set("customerId",id);url.searchParams.set("page",String(page));
+                        const response=await fetch(url,{headers:{Accept:"text/html"},cache:"no-store",signal:popRequest.signal});
+                        if(!response.ok || response.redirected)throw Error("popup");
+                        const template=document.createElement("template");template.innerHTML=await response.text();
+                        const content=template.content.querySelector("[data-pos-customer-popup-content]");
+                        if(!content)throw Error("response");
+                        if(seq!==popSeq||!popup.open||customer.value!==id||!popup.isConnected)return;
+                        body.replaceChildren(content);status.hidden=true;
+                    }catch(e){if(seq!==popSeq||e.name==="AbortError"||!popup.open)return;status.textContent=popup.dataset.error;retryPopup.hidden=false;}
+                }
+                account.addEventListener("click",e=>{
+                    const link=e.target.closest("[data-customer-account-link]");
+                    if(!link||!link.hasAttribute("href")||!popup.showModal)return;
+                    const choice=link.dataset.customerAccountLink;
+                    if(!["ledger","accounts","history"].includes(choice)||!/^\d+$/.test(customer.value)||Number(customer.value)<=0)return;
+                    if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+                    e.preventDefault();kind=choice;id=customer.value;opener=link;heading.textContent=link.textContent.trim();
+                    full.href=link.href;if(!popup.open)popup.showModal();closer.focus();loadPopup();
+                });
+                body.addEventListener("click",e=>{
+                    const invoice=e.target.closest("[data-pos-bind-invoice]");
+                    if(invoice&&form.dataset.historyReady==="true"&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){
+                        const invoiceId=Number(invoice.dataset.posBindInvoice);
+                        if(Number.isSafeInteger(invoiceId)&&invoiceId>0){
+                            e.preventDefault();popup.close();form.dispatchEvent(new CustomEvent("pos:bind-invoice",{detail:{id:invoiceId}}));return;
+                        }
+                    }
+                    const b=e.target.closest("[data-pos-popup-page]");
+                    if(b&&!b.disabled){const next=Number(b.dataset.posPopupPage);if(Number.isInteger(next)&&next>0)loadPopup(next);}
+                });
+                retryPopup.addEventListener("click",()=>loadPopup(page));
+                closer.addEventListener("click",()=>popup.close());
+                popup.addEventListener("close",()=>{++popSeq;popRequest?.abort();body.replaceChildren();status.hidden=true;retryPopup.hidden=true;opener?.focus();});
+            }
+
         }
         if(customerMode && customer && !customer.value){
             const selection=customer.nextElementSibling?.querySelector(".select2-selection");

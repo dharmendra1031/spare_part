@@ -1,0 +1,33 @@
+@model object
+@inject Garage_spare_parts.Data.AccessControl Access
+@{
+    var page=Model switch { CustomerLedgerPage l=>l.Page, SaleAccountsPage a=>a.Page, SaleHistory h=>h.Page, _=>1 };
+    var more=Model switch { CustomerLedgerPage l=>l.HasNext, SaleAccountsPage a=>a.HasNext, SaleHistory h=>h.HasNext, _=>false };
+    var canPost=await Access.CanAsync("CustomerAccounts","Post");
+    var canBind=await Access.CanAsync("Sales","View");
+}
+<section data-pos-customer-popup-content class="pos-customer-popup-content">
+    <div class="pos-popup-contact"><div><strong>@ViewData["PosPopupName"]</strong><small dir="ltr">@ViewData["PosPopupMobile"]</small></div>
+        @if(Model is SaleAccountsPage summary){<div class="pos-popup-due"><span>@UiText.Pick("Outstanding (KD)","المستحق (د.ك)")</span><strong dir="ltr">@summary.Outstanding.ToString("N3")</strong></div>}
+    </div>
+    <div class="pos-popup-table-scroll">
+    @if(Model is CustomerLedgerPage ledger){
+        <table class="data-table pos-popup-table"><thead><tr><th>@UiText.Pick("Date / time","التاريخ والوقت")</th><th>@UiText.Pick("Document","المستند")</th><th>@UiText.Pick("Invoice no.","رقم الفاتورة")</th><th>@UiText.Pick("Reference","المرجع")</th><th>@UiText.Pick("Debit (KD)","مدين (د.ك)")</th><th>@UiText.Pick("Credit (KD)","دائن (د.ك)")</th><th>@UiText.Pick("Balance (KD)","الرصيد (د.ك)")</th></tr></thead><tbody>
+        @foreach(var row in ledger.Rows){<tr><td>@row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</td><td>@row.Number — @SaleText.Entry(row.EntryKind) @row.PaymentCode</td><td>@if(canBind && row.InvoiceId>0 && !string.IsNullOrEmpty(row.InvoiceNumber)){<a class="table-link" data-pos-bind-invoice="@row.InvoiceId" asp-action="Details" asp-route-id="@row.InvoiceId" target="_blank" rel="noopener">@row.InvoiceNumber</a>}else{@row.InvoiceNumber}</td><td>@row.Reference</td><td class="pos-popup-money">@row.Debit.ToString("N3")</td><td class="pos-popup-money">@row.Credit.ToString("N3")</td><td class="pos-popup-money"><strong>@row.Balance.ToString("N3")</strong></td></tr>}
+        @if(ledger.Rows.Count==0){<tr><td colspan="7" class="pos-popup-empty">@UiText.Get("No records found.")</td></tr>}</tbody></table>
+    }else if(Model is SaleAccountsPage accounts){
+        <table class="data-table pos-popup-table"><thead><tr><th>@UiText.Pick("Invoice no.","رقم الفاتورة")</th><th>@UiText.Pick("Date","التاريخ")</th><th>@UiText.Pick("Net invoice (KD)","صافي الفاتورة (د.ك)")</th><th>@UiText.Pick("Paid (KD)","المدفوع (د.ك)")</th><th>@UiText.Pick("Due (KD)","المتبقي (د.ك)")</th>@if(canPost){<th>@UiText.Get("Action")</th>}</tr></thead><tbody>
+        @foreach(var row in accounts.Rows){<tr><td>@if(canBind){<a class="table-link" data-pos-bind-invoice="@row.Id" asp-action="Details" asp-route-id="@row.Id" target="_blank" rel="noopener">@row.Number</a>}else{@row.Number}</td><td>@row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy")</td><td class="pos-popup-money">@row.NetTotal.ToString("N3")</td><td class="pos-popup-money">@row.Paid.ToString("N3")</td><td class="pos-popup-money pos-popup-unpaid">@row.Due.ToString("N3")</td>@if(canPost){<td><a class="table-link" asp-action="Receipt" asp-route-id="@row.Id" target="_blank" rel="noopener">@UiText.Pick("Receive payment","قبض دفعة")</a></td>}</tr>}
+        @if(accounts.Rows.Count==0){<tr><td colspan="@(canPost?6:5)" class="pos-popup-empty">@UiText.Get("No records found.")</td></tr>}</tbody></table>
+    }else if(Model is SaleHistory history){
+        <table class="data-table pos-popup-table"><thead><tr><th>@UiText.Pick("Invoice no.","رقم الفاتورة")</th><th>@UiText.Pick("Date / time","التاريخ والوقت")</th><th>@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th><th>@UiText.Pick("Paid (KD)","المدفوع (د.ك)")</th><th>@UiText.Pick("Due (KD)","المتبقي (د.ك)")</th></tr></thead><tbody>
+        @foreach(var row in history.Rows){<tr><td><a class="table-link" data-pos-bind-invoice="@row.Id" asp-action="Details" asp-route-id="@row.Id" target="_blank" rel="noopener">@row.Number</a>@if(row.Cancelled){<small> — @UiText.Pick("Cancelled","ملغاة")</small>}else if(row.Returned){<small> — @UiText.Pick("Fully returned","مرتجع بالكامل")</small>}else if(row.ReturnNumber!=null){<small> — @UiText.Pick("Partial return","مرتجع جزئي")</small>}</td><td>@row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</td><td class="pos-popup-money">@row.Total.ToString("N3")</td><td class="pos-popup-money">@row.Paid.ToString("N3")</td><td class="pos-popup-money">@row.Due.ToString("N3")</td></tr>}
+        @if(history.Rows.Count==0){<tr><td colspan="5" class="pos-popup-empty">@UiText.Get("No records found.")</td></tr>}</tbody></table>
+    }
+    </div>
+    <div class="pos-popup-pager">
+        <button class="button secondary" type="button" data-pos-popup-page="@(page-1)" disabled="@(page<=1)">@UiText.Get("Previous")</button>
+        <span>@UiText.Get("Page") @page</span>
+        <button class="button secondary" type="button" data-pos-popup-page="@(page+1)" disabled="@(!more)">@UiText.Get("Next")</button>
+    </div>
+</section>

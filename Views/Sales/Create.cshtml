@@ -160,18 +160,6 @@
     <div class="pos-order-area" id="pos-order-area">
     <section class="pos-customer" id="pos-customer-sale">
         <div class="pos-panel-heading"><h2>@(simpleCounter?UiText.Pick("Customer Information","معلومات العميل"):ViewData["Title"])</h2>
-        @if(simpleCounter && Model.Settings.Customer)
-        {
-            var creditSelected=Model.Settings.CreditSales && (input.CounterCreditChoice=="credit" || input.CounterCreditChoice=="partial");
-            <div class="pos-sale-type">
-                <label for="counter-sale-type">@UiText.Pick("Sale Type","نوع البيع")</label>
-                <select id="counter-sale-type" data-native-select data-enter-native
-                        data-contact-required="@UiText.Pick("Enter a customer name and an eight-digit mobile number for credit sales.","أدخل اسم العميل ورقم الجوال المكون من ثمانية أرقام للبيع الآجل.")">
-                    <option value="cash" selected="@(!creditSelected)">@UiText.Pick("Cash","نقدي")</option>
-                    @if(Model.Settings.CreditSales){<option value="credit" selected="@creditSelected">@UiText.Pick("Credit","آجل")</option>}
-                </select>
-            </div>
-        }
         @if(canViewSales && ViewData["SavedInvoiceId"] is int lastId)
         {
             <a class="button secondary" asp-action="Details" asp-route-id="@lastId" asp-route-print="@(ViewData["SavedPrint"] is true)" target="_blank" rel="noopener">@UiText.Pick("Last invoice", "فتح الفاتورة المحفوظة")</a>
@@ -200,9 +188,18 @@
                      data-new="@UiText.Pick("New customer · saved with invoice","عميل جديد · يحفظ مع الفاتورة")"
                      data-error="@UiText.Pick("Check mobile or select a customer.","تحقق من الجوال أو اختر عميلاً.")">
                     <input type="hidden" name="CustomerId" id="CustomerId" value="@input.CustomerId">
+                    @{ var creditSelected=Model.Settings.CreditSales && (input.CounterCreditChoice=="credit" || input.CounterCreditChoice=="partial"); }
+            <div class="field pos-sale-type">
+                <label for="counter-sale-type">@UiText.Pick("Sale Type","نوع البيع")</label>
+                <select id="counter-sale-type" data-native-select data-enter-native
+                        data-contact-required="@UiText.Pick("Enter a customer name and an eight-digit mobile number for credit sales.","أدخل اسم العميل ورقم الجوال المكون من ثمانية أرقام للبيع الآجل.")">
+                    <option value="cash" selected="@(!creditSelected)">@UiText.Pick("Cash","نقدي")</option>
+                    @if(Model.Settings.CreditSales){<option value="credit" selected="@creditSelected">@UiText.Pick("Credit","آجل")</option>}
+                </select>
+            </div>
                     <div class="field"><label for="pos-customer-mobile">@UiText.Pick("Mobile Number","رقم الجوال")</label><input type="tel" name="CounterMobile" value="@input.CounterMobile" id="pos-customer-mobile" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="counter-matches" dir="ltr" maxlength="8" autocomplete="off" inputmode="numeric"></div>
-                    <div class="field"><label for="pos-customer-name">@UiText.Pick("Customer Name","اسم العميل")</label><input name="CounterName" value="@input.CounterName" id="pos-customer-name" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="counter-matches" dir="auto" maxlength="150" autocomplete="off"></div>
-                    <button type="button" id="counter-customer-clear" class="button secondary" hidden aria-label="@UiText.Pick("Clear customer","مسح العميل")" title="@UiText.Pick("Clear customer","مسح العميل")">×</button>
+                    <div class="field pos-customer-name-field"><label for="pos-customer-name">@UiText.Pick("Customer Name","اسم العميل")</label><input name="CounterName" value="@input.CounterName" id="pos-customer-name" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="counter-matches" dir="auto" maxlength="150" autocomplete="off">
+                    <button type="button" id="counter-customer-clear" class="button secondary" hidden aria-label="@UiText.Pick("Clear customer","مسح العميل")" title="@UiText.Pick("Clear customer","مسح العميل")">×</button></div>
                     <div class="counter-matches" id="counter-contact-status" role="status"></div>
                     <div class="counter-matches" id="counter-matches" role="listbox" aria-label="@UiText.Pick("Matching customers","العملاء المطابقون")"></div>
                 </div>
@@ -389,6 +386,17 @@
     </div>
     <p id="pos-invoice-message" role="status" aria-live="polite" hidden></p>
     <div id="pos-invoice-results" class="pos-dialog-results"></div>
+</dialog>
+}
+@if(canViewCustomerAccounts){
+<dialog id="pos-customer-popup" class="pos-customer-popup" aria-labelledby="pos-customer-popup-title"
+    data-url="@Url.Action("PosCustomerPopup")"
+    data-loading="@UiText.Pick("Loading customer records…","جار تحميل سجلات العميل…")"
+    data-error="@UiText.Pick("Unable to load customer records. Retry.","تعذر تحميل سجلات العميل. حاول مرة أخرى.")">
+    <header class="pos-customer-popup-heading"><h2 id="pos-customer-popup-title"></h2><button type="button" id="pos-customer-popup-close" class="button secondary" aria-label="@UiText.Get("Close")">×</button></header>
+    <p id="pos-customer-popup-status" role="status" aria-live="polite" hidden></p>
+    <div id="pos-customer-popup-body" class="pos-customer-popup-body"></div>
+    <footer class="pos-customer-popup-footer"><a id="pos-customer-popup-full" class="button secondary" target="_blank" rel="noopener">@UiText.Pick("Open full page","فتح الصفحة الكاملة")</a><button type="button" id="pos-customer-popup-retry" class="button secondary" hidden>@UiText.Pick("Retry","إعادة المحاولة")</button></footer>
 </dialog>
 }
 @section Scripts { @if(simpleCounter){<link rel="stylesheet" href="~/css/battery-counter.css" asp-append-version="true"><script src="~/js/pos-clock.js" asp-append-version="true" defer></script>} <script src="~/js/sales.js" asp-append-version="true" defer></script><script src="~/js/pos-invoice-history.js" asp-append-version="true" defer></script><script src="~/js/pos-save.js" asp-append-version="true" defer></script>@if(!simpleCounter && canQuickCustomer){<script src="~/js/pos-quick-customer.js" asp-append-version="true" defer></script>} }

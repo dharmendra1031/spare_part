@@ -1200,3 +1200,27 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .customer-master-list .customer-status.is-active{background:#dcefe5;color:#07563e}
 .customer-master-list .customer-status.is-inactive{background:#e9edf1;color:#475569}
 .customer-master-list .data-table .amount-cell{font-variant-numeric:tabular-nums;text-align:end;white-space:nowrap}
+
+/* POS customer quick views: read-only tables inside a native modal. */
+.pos-customer-popup{width:min(68rem,calc(100% - 1.2rem));max-width:calc(100% - 1.2rem);max-height:calc(100dvh - 2rem);padding:0;border:1px solid #b9cad9;border-radius:12px;box-shadow:0 18px 50px #081f3640;background:white;color:#122d42;overflow:hidden}
+.pos-customer-popup[open]{display:flex;flex-direction:column}
+.pos-customer-popup::backdrop{background:#081f3680}
+.pos-customer-popup-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.72rem 1rem;background:#123653;color:white;flex:none}
+.pos-customer-popup-heading h2{font-size:1.05rem;margin:0;color:inherit}
+.pos-customer-popup-heading .button{font-size:1.1rem;min-width:2.2rem;padding:.15rem .65rem}
+.pos-customer-popup-body{min-height:0;overflow:auto;padding:.65rem .85rem}
+.pos-customer-popup-status,#pos-customer-popup-status{padding:.8rem 1rem;margin:0}
+.pos-popup-contact{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;padding:.65rem .8rem;margin-bottom:.7rem;border-radius:7px;background:#edf4fa}
+.pos-popup-contact strong,.pos-popup-contact small{display:block}
+.pos-popup-due{display:flex;flex-direction:column;gap:.15rem;text-align:end;background:#8a4b08;color:white;border-radius:6px;padding:.35rem .7rem}
+.pos-popup-due strong{font-size:1.1rem}
+.pos-popup-table-scroll{overflow:auto;max-height:50dvh;border:1px solid #d5e0eb;border-radius:7px}
+.pos-popup-table{width:100%;margin:0;min-width:34rem}
+.pos-popup-table th{position:sticky;top:0;background:#174c80;color:#fff;z-index:1}
+.pos-popup-table td,.pos-popup-table th{padding:.42rem .55rem;line-height:1.3}
+.pos-popup-table tbody tr:nth-child(even){background:#f3f7fa}
+.pos-popup-money{text-align:end;font-variant-numeric:tabular-nums}
+.pos-popup-unpaid{color:#8a4b08;font-weight:700}
+.pos-popup-empty{text-align:center;padding:1rem!important}
+.pos-popup-pager,.pos-customer-popup-footer{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.55rem .25rem}
+.pos-customer-popup-footer{justify-content:flex-end;padding:.55rem .85rem;border-top:1px solid #d5e0eb;flex:none;background:#f3f7fa}

@@ -95,6 +95,14 @@
     if(open.posHistoryHandler)open.removeEventListener("click",open.posHistoryHandler);
     open.posHistoryHandler=openLookup;
     open.addEventListener("click",openLookup);
+    // Reuse the same branch-authorized historical invoice renderer from customer quick views.
+    form.addEventListener("pos:bind-invoice",e=>{
+        const id=e.detail?.id;
+        if(form.isConnected===false || form.dataset.submitting || !Number.isSafeInteger(id) || id<=0)return;
+        if(!dialog.open)dialog.showModal();
+        load("detail",{id});
+    });
+
     quick?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();if(!e.repeat)openLookup();}});
     close.addEventListener("click",()=>dialog.close());
     dialog.addEventListener("close",()=>{++sequence;request?.abort();results.replaceChildren();status("");if(form?.dataset.historyBound==="true")slots[0].node.querySelector("[data-history-resume]")?.focus();else (quick||open).focus();});

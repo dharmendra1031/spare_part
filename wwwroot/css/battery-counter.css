@@ -455,9 +455,18 @@ body:has(#sales-form.pos-simple-counter) .workspace>.footer{display:none}
  #sales-form .pos-product-search-dialog .pos-compact-row .pos-product-picture{block-size:1.45rem}
 }
 
-/* Sale type precedes the existing two customer fields without reducing cart height. */
-#sales-form.pos-simple-counter .pos-sale-type{display:flex;align-items:center;gap:.3rem;min-inline-size:0;margin-inline-start:auto;font-size:.76rem}
+/* One compact customer row: sale type, mobile, name. */
+#sales-form.pos-simple-counter #counter-contact:has(.pos-sale-type){grid-template-columns:minmax(4.4rem,.55fr) minmax(0,1fr) minmax(0,1.1fr);align-items:end}
+#sales-form.pos-simple-counter .pos-sale-type{min-inline-size:0;margin:0}
 #sales-form.pos-simple-counter .pos-sale-type label{font-size:.76rem;white-space:nowrap}
-#sales-form.pos-simple-counter .pos-sale-type select{width:auto;min-inline-size:0;max-inline-size:7rem;min-height:24px;padding:.05rem .3rem;background:#fff;border:1px solid #8194a6;border-radius:.25rem}
-#sales-form.pos-simple-counter .pos-sale-type select:focus-visible{outline:2px solid #1374c4;outline-offset:-2px}
+#sales-form.pos-simple-counter .pos-sale-type select{width:100%;min-inline-size:0;background:#06522f;color:#fff;border:1px solid #06522f;border-radius:.3rem;font-weight:700;cursor:pointer}
+#sales-form.pos-simple-counter .pos-sale-type select:has(option[value=credit]:checked){background:#8a4b08;border-color:#8a4b08}
+#sales-form.pos-simple-counter .pos-sale-type select option{background:#fff;color:#122d42}
+#sales-form.pos-simple-counter .pos-sale-type select:focus-visible{outline:2px solid #1374c4;outline-offset:1px}
 #sales-form.pos-simple-counter .pos-sale-type[hidden]{display:none}
+#counter-contact .pos-customer-name-field{position:relative;min-inline-size:0}
+#counter-contact .pos-customer-name-field label{padding-inline-end:1.15rem}
+@media(min-width:48rem) and (max-width:56rem){
+ #sales-form.pos-simple-counter #counter-contact:has(.pos-sale-type){grid-template-columns:minmax(4.4rem,.6fr) minmax(0,1fr)}
+ #sales-form.pos-simple-counter #counter-contact .pos-customer-name-field{grid-column:1/-1}
+}

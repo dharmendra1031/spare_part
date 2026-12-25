@@ -448,6 +448,29 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         var outstanding=await Invoices().Where(x=>x.CustomerId==customerId && x.Total-x.ReturnedAmount>x.Paid).SumAsync(x=>x.Total-x.ReturnedAmount-x.Paid,ct);
         return Json(new {customerId,outstanding=outstanding.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture)});
     }
+    // Read-only, customer-specific view for the three POS quick links.
+    [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
+    public async Task<IActionResult> PosCustomerPopup(string kind,int customerId,int page=1,CancellationToken ct=default)
+    {
+        if(!ModelState.IsValid || customerId<=0 || kind is not ("ledger" or "accounts" or "history") || page<1 || page>100000) return BadRequest();
+        if((await access.SettingsAsync()) is not {SpareParts:true,Sales:true,Customer:true} ||
+           !await access.CanAsync("Sales","Add") || !await access.CanAsync("Sales","Post") ||
+           !await access.CanAsync("CustomerAccounts","View")) return Forbid();
+        if(kind=="history" && (!await access.CanAsync("Sales","View") || !await access.CanAsync("Customers","View"))) return Forbid();
+        var contact=await db.Customers.AsNoTracking().Where(c=>c.Id==customerId && c.Active)
+            .Select(c=>new{c.Name,c.Mobile}).SingleOrDefaultAsync(ct);
+        if(contact==null)return NotFound();
+        // Invoke the same branch-scoped, bounded page queries as the full screens.
+        IActionResult result=kind switch {
+            "ledger"=>await Ledger(customerId,page,ct),
+            "accounts"=>await Accounts(customerId,page,ct),
+            _=>await Index(customerId:customerId,page:page,ct:ct)
+        };
+        if(result is not ViewResult view)return result;
+        ViewData["PosPopupName"]=contact.Name;
+        ViewData["PosPopupMobile"]=contact.Mobile;
+        return PartialView("_PosCustomerPopup",view.Model);
+    }
     [HttpGet]
     public async Task<IActionResult> Accounts(int? customerId,int page=1,CancellationToken ct=default)
     {
