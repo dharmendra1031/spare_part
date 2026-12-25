@@ -27,7 +27,7 @@
             hide(form.querySelector(".pos-customer-fields"));
             hide(form.querySelector(".pos-sale-type"));
             hide(form.querySelector(".pos-cart-head"));hide(document.getElementById("sale-lines"));
-            for(const node of [...slots[2].node.parentElement.children])if(node!==slots[2].node&&!node.classList.contains("pos-panel-heading"))hide(node);
+            for(const node of [...slots[2].node.parentElement.children])if(!slots.some(slot=>slot.node===node)&&!node.classList.contains("pos-panel-heading"))hide(node);
             if(catalog)catalog.inert=true;
         }
         slots.forEach((s,i)=>{s.node.replaceChildren(templates[i].content.cloneNode(true));s.node.hidden=false;});
