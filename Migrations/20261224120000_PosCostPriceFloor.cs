@@ -7,7 +7,7 @@ namespace Garage_spare_parts.Migrations;
 [Migration("20261224120000_PosCostPriceFloor")]
 public sealed class PosCostPriceFloor : Migration
 {
-    private static string Literal(string value)=>value.Replace("'","''");
+    private static string Literal(string value)=>value.Replace("\r\n","\n").Replace("\r","\n").Replace("'","''");
 
     protected override void Up(MigrationBuilder migrationBuilder)
     {

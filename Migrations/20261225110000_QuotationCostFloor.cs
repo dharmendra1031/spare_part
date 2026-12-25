@@ -7,7 +7,7 @@ namespace Garage_spare_parts.Migrations;
 [Migration("20261225110000_QuotationCostFloor")]
 public sealed class QuotationCostFloor : Migration
 {
-    private static string Literal(string value)=>value.Replace("'","''");
+    private static string Literal(string value)=>value.Replace("\r\n","\n").Replace("\r","\n").Replace("'","''");
 
     // Alter only the known procedure anchors, in the migration transaction.
     private static void Replace(MigrationBuilder migration,string procedure,string anchor,string replacement)

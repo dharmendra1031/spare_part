@@ -8,7 +8,7 @@ namespace Garage_spare_parts.Migrations;
 [Migration("20261225130000_HistoricalVoucherSnapshots")]
 public sealed class HistoricalVoucherSnapshots : Migration
 {
-    private static string Literal(string value)=>value.Replace("'","''");
+    private static string Literal(string value)=>value.Replace("\r\n","\n").Replace("\r","\n").Replace("'","''");
 
     // A previous migration may have changed other parts of the procedure.
     // Replace only the verified insertion statement and fail closed on drift.

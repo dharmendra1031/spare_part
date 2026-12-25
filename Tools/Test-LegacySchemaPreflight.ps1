@@ -476,7 +476,15 @@ try {
         if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261223190000_DamageVoucherReferences")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Damage voucher migration history incomplete.");
         await db.GetService<IMigrator>().MigrateAsync("20261224120000_PosCostPriceFloor");
         if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261224120000_PosCostPriceFloor")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("POS cost-floor migration history incomplete.");
+        // Reproduce a database already upgraded to 115 by the old Windows build.
+        // SQL Server retains the procedure text with CRLF; 116 must accept that exact body.
+        var winDefinition=Convert.ToString(Scalar("SELECT OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesInvoice',N'P'))"))!.TrimStart();
+        winDefinition=System.Text.RegularExpressions.Regex.Replace(winDefinition,@"^(CREATE\s+OR\s+ALTER|CREATE|ALTER)\s+", "ALTER ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        Exec(winDefinition.Replace("\r\n","\n").Replace("\n","\r\n"));
+        if(!Convert.ToString(Scalar("SELECT OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesInvoice',N'P'))"))!.Contains("\r\n"))throw new Exception("Windows procedure CRLF fixture not reproduced.");
+        Console.WriteLine("WINDOWS CRLF 115 PROCEDURE FIXTURE READY");
         await db.GetService<IMigrator>().MigrateAsync("20261224130000_PosCostFloorAllDirectSales");
+        Console.WriteLine("WINDOWS CRLF 116 RESUME PASS");
         await db.GetService<IMigrator>().MigrateAsync("20261225110000_QuotationCostFloor");
         await db.GetService<IMigrator>().MigrateAsync("20261225120000_DirectPurchaseCashSettlement");
         await db.GetService<IMigrator>().MigrateAsync("20261225130000_HistoricalVoucherSnapshots");
@@ -1147,7 +1155,19 @@ try {
     await drop.ExecuteNonQueryAsync();
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs')
+$migrationSourceBackup=@{}
 try {
+    if($env:GITHUB_ACTIONS -ne 'true'){throw 'CRLF fixture requires a disposable CI checkout.'}
+    # Compile the five affected migrations with Windows checkout line endings, even on Linux CI.
+    foreach($file in @('20261224120000_PosCostPriceFloor.cs','20261224130000_PosCostFloorAllDirectSales.cs','20261225110000_QuotationCostFloor.cs','20261225120000_DirectPurchaseCashSettlement.cs','20261225130000_HistoricalVoucherSnapshots.cs')){
+        $path=Join-Path $root "Migrations/$file"
+        $migrationSourceBackup[$path]=[IO.File]::ReadAllBytes($path)
+        $source=[IO.File]::ReadAllText($path).Replace("`r`n","`n").Replace("`n","`r`n")
+        [IO.File]::WriteAllText($path,$source,[Text.UTF8Encoding]::new($false))
+    }
     & dotnet run --project (Join-Path $temp 'Contract.csproj') -c Release -- (Join-Path $root 'Database/34_LegacyCleanupPreflight.sql') (Join-Path $env:RUNNER_TEMP 'legacy-sql-definitions.json') (Join-Path $root 'Database/37_OptionalRetailPreflight.sql') (Join-Path $env:RUNNER_TEMP 'retail-sql-definitions.json') (Join-Path $root 'Database/40_PosWarrantyPreflight.sql') (Join-Path $env:RUNNER_TEMP 'pos-warranty-sql-definitions.json') (Join-Path $root 'Database/43_ResidualColumnsPreflight.sql') (Join-Path $env:RUNNER_TEMP 'residual-sql-definitions.json') (Join-Path $root 'Controllers/CostReportsController.cs') (Join-Path $root 'Database/46_RetailDatabaseAudit.sql')
     if($LASTEXITCODE -ne 0){throw 'Full-schema migration/dependency audit failed.'}
-} finally {Remove-Item -LiteralPath $temp -Recurse -Force}
+} finally {
+    foreach($path in $migrationSourceBackup.Keys){[IO.File]::WriteAllBytes($path,$migrationSourceBackup[$path])}
+    Remove-Item -LiteralPath $temp -Recurse -Force
+}

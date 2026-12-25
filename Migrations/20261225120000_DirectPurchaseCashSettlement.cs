@@ -60,7 +60,7 @@ public sealed class DirectPurchaseCashSettlement : Migration
 
     private static void Patch(MigrationBuilder builder,string procedure,(string OldText,string NewText)[] changes)
     {
-        static string Literal(string text)=>"N'"+text.Replace("'","''")+"'";
+        static string Literal(string text)=>"N'"+text.Replace("\r\n","\n").Replace("\r","\n").Replace("'","''")+"'";
         builder.Sql($"""
             DECLARE @sql nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'dbo.{procedure}',N'P'));
             IF @sql IS NULL THROW 51907,'Direct purchase settlement procedure missing.',1;
