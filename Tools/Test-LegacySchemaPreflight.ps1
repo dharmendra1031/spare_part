@@ -484,6 +484,19 @@ try {
         if(!Convert.ToString(Scalar("SELECT OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesInvoice',N'P'))"))!.Contains("\r\n"))throw new Exception("Windows procedure CRLF fixture not reproduced.");
         if(Convert.ToString(Scalar("SELECT CONVERT(nvarchar(128),DATABASEPROPERTYEX(DB_NAME(),'Collation'))"))!="Arabic_CI_AS")throw new Exception("Arabic collation fixture not reproduced.");
         Console.WriteLine("WINDOWS CRLF 115 PROCEDURE FIXTURE READY (Arabic_CI_AS)");
+        // Reproduce the exact read-only check from the affected local server (708 bytes).
+        var oldAnchor=string.Join("\n",new[]{
+            "   IF EXISTS(SELECT 1 FROM @input i JOIN dbo.Products p ON p.Id=i.ProductId",
+            "      WHERE i.Discount>999999999999 OR",
+            "        ROUND(i.Quantity*i.Rate,3)-i.Discount <",
+            "        ROUND(i.Quantity*CASE WHEN p.PurchasePrice>0 THEN p.PurchasePrice ELSE p.SellingPrice END,3))",
+            "      THROW 51713,'Rate or discount is below the minimum allowed selling price.',1;",
+            " END;"});
+        var storedAnchor=Convert.ToString(Scalar("SELECT OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesInvoice',N'P'))"))!.Replace("\r\n","\n");
+        if(System.Text.Encoding.Unicode.GetByteCount(oldAnchor)!=708 || storedAnchor.IndexOf(oldAnchor,StringComparison.Ordinal)<0)
+            throw new Exception("Actual local migration 115 anchor contract not reproduced.");
+        Console.WriteLine("LOCAL 708-BYTE SQL ANCHOR FIXTURE PASS");
+
         await db.GetService<IMigrator>().MigrateAsync("20261224130000_PosCostFloorAllDirectSales");
         Console.WriteLine("WINDOWS CRLF 116 RESUME PASS");
         await db.GetService<IMigrator>().MigrateAsync("20261225110000_QuotationCostFloor");
