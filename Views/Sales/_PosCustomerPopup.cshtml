@@ -1,7 +1,7 @@
 @model object
 @inject Garage_spare_parts.Data.AccessControl Access
 @{
-    var page=Model switch { CustomerLedgerPage l=>l.Page, SaleAccountsPage a=>a.Page, SaleHistory h=>h.Page, _=>1 };
+    var currentPage=Model switch { CustomerLedgerPage l=>l.Page, SaleAccountsPage a=>a.Page, SaleHistory h=>h.Page, _=>1 };
     var more=Model switch { CustomerLedgerPage l=>l.HasNext, SaleAccountsPage a=>a.HasNext, SaleHistory h=>h.HasNext, _=>false };
     var canPost=await Access.CanAsync("CustomerAccounts","Post");
     var canBind=await Access.CanAsync("Sales","View");
@@ -26,8 +26,8 @@
     }
     </div>
     <div class="pos-popup-pager">
-        <button class="button secondary" type="button" data-pos-popup-page="@(page-1)" disabled="@(page<=1)">@UiText.Get("Previous")</button>
-        <span>@UiText.Get("Page") @page</span>
-        <button class="button secondary" type="button" data-pos-popup-page="@(page+1)" disabled="@(!more)">@UiText.Get("Next")</button>
+        <button class="button secondary" type="button" data-pos-popup-page="@(currentPage-1)" disabled="@(currentPage<=1)">@UiText.Get("Previous")</button>
+        <span>@UiText.Get("Page") @currentPage</span>
+        <button class="button secondary" type="button" data-pos-popup-page="@(currentPage+1)" disabled="@(!more)">@UiText.Get("Next")</button>
     </div>
 </section>

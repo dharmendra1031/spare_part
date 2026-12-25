@@ -464,7 +464,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         IActionResult result=kind switch {
             "ledger"=>await Ledger(customerId,page,ct),
             "accounts"=>await Accounts(customerId,page,ct),
-            _=>await Index(customerId:customerId,page:page,ct:ct)
+            _=>await Index(q:null,customerId:customerId,invoiceNo:null,customerName:null,mobileNo:null,page:page,ct:ct)
         };
         if(result is not ViewResult view)return result;
         ViewData["PosPopupName"]=contact.Name;
