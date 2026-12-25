@@ -194,7 +194,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
             TempData["NewInvoicePrint"]=id;
             return RedirectToAction("Details","Sales",new{id,print});
         }
-        catch(SqlException ex) when(ex.Number is >=52410 and <=52412 or >=51700 and <=51712 or >=51000 and <=51012 or 1205 or 1222 or 2601 or 2627 or 8115)
+        catch(SqlException ex) when(ex.Number is >=52410 and <=52413 or >=51700 and <=51712 or >=51000 and <=51012 or 1205 or 1222 or 2601 or 2627 or 8115)
         {
             if(ex.Number==52411)
             {
@@ -202,6 +202,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
                 return RedirectToAction(nameof(Details),new{id=input.Id});
             }
             ModelState.AddModelError("",ex.Number switch {
+                52413=>UiText.Pick("Quotation price after discounts is below the allowed minimum. Revise and approve the quotation again.","سعر العرض بعد الخصومات أقل من الحد الأدنى المسموح به. عدّل العرض واعتمده مرة أخرى."),
                 52412=>UiText.Pick("Product unit, tax or active status changed. Review the quotation.","تغيرت الوحدة أو الضريبة أو حالة الصنف. راجع العرض."),
                 51706=>UiText.Pick("The approved customer snapshot does not meet this branch's required name/mobile settings. Review the quotation.","بيانات العميل المعتمدة لا تحقق شروط الاسم أو الجوال في هذا الفرع. راجع العرض."),
                 51710=>UiText.Pick("Check actual payments and credit/split settings.","تحقق من الدفعات وإعدادات الآجل والتجزئة."),
@@ -252,13 +253,14 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
     private static SqlParameter Amount(string name,decimal value)=>new(name,SqlDbType.Decimal){Precision=28,Scale=9,Value=value};
     private static bool Three(decimal x)=>x==decimal.Round(x,3);
     private static byte[]? Decode(string? version){try{var bytes=Convert.FromBase64String(version??"");return bytes.Length==8?bytes:null;}catch(FormatException){return null;}}
-    private static bool Known(SqlException ex)=>ex.Number is >=52400 and <=52409 or 1205 or 1222 or 2601 or 2627 or 8115;
+    private static bool Known(SqlException ex)=>ex.Number is >=52400 and <=52409 or 52413 or 1205 or 1222 or 2601 or 2627 or 8115;
     private static string Error(int n)=>n switch
     {
         52402=>UiText.Pick("Check quotation and discount permissions.","تحقق من صلاحيات العرض والخصم."),
         52403=>UiText.Pick("Quotation changed. Reopen it.","تغير العرض. أعد فتحه."),
         52404=>UiText.Pick("Invalid transition or expired quotation.","حالة غير صالحة أو عرض منتهي الصلاحية."),
         52406=>UiText.Pick("Product price or tax changed. Check the draft.","تغير سعر الصنف أو الضريبة. تحقق من المسودة."),
+        52413=>UiText.Pick("Quotation price after discounts is below the allowed minimum. Revise and approve the quotation again.","سعر العرض بعد الخصومات أقل من الحد الأدنى المسموح به. عدّل العرض واعتمده مرة أخرى."),
         52407=>UiText.Pick("Check quotation discount allocation.","تحقق من توزيع خصم العرض."),
         52408 or 2601 or 2627=>UiText.Pick("Duplicate quotation. Check history.","عرض مكرر. تحقق من السجل."),
         52409=>UiText.Pick("Configure quotation numbering.","اضبط ترقيم عروض الأسعار."),

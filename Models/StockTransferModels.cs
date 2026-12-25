@@ -31,5 +31,5 @@ public sealed class TransferPrintLine
     public decimal? BeforeQuantity {get;set;}
     public decimal? AfterQuantity {get;set;}
     public decimal? LineCost {get;set;}
-    public decimal SellingPrice {get;set;}
+    public decimal? SellingPrice {get;set;}
 }

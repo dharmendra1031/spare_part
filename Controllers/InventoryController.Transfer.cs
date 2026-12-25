@@ -77,12 +77,35 @@ public partial class InventoryController
         var canViewCost=await access.CanViewCostAsync();
         // Scope to the already-authorized print branch. Posted movement is the cost source.
         var lines=await Db.Database.SqlQuery<StockVoucherPrintLine>($"""
-            SELECT m.Id MovementId,p.Code ItemCode,p.Barcode,COALESCE(br.Name,N'') Brand,br.ArabicName BrandArabic,
-                p.Name PartNumber,p.ArabicName ArabicPartNumber,u.Code Unit,m.Quantity,
-                CASE WHEN {canViewCost}=1 THEN m.CostAmount ELSE CONVERT(decimal(18,3),NULL) END LineCost,p.SellingPrice SalePrice,
+            SELECT m.Id MovementId,COALESCE(m.PrintItemCode,src.ProductCode,N'Not recorded') ItemCode,COALESCE(m.PrintBarcode,N'Not recorded') Barcode,
+                COALESCE(m.PrintBrand,N'Not recorded') Brand,m.PrintBrandArabic BrandArabic,
+                COALESCE(m.PrintPartNumber,src.ProductName,N'Not recorded (ID '+CONVERT(nvarchar(20),m.ProductId)+N')') PartNumber,
+                CASE WHEN m.PrintPartNumber IS NULL THEN src.ArabicName ELSE m.PrintArabicPartNumber END ArabicPartNumber,
+                COALESCE(m.PrintUnitCode,src.UnitCode,N'Unit ID '+CONVERT(nvarchar(20),m.UnitId)) Unit,m.Quantity,
+                CASE WHEN {canViewCost}=1 THEN m.CostAmount ELSE CONVERT(decimal(18,3),NULL) END LineCost,m.PrintSellingPrice SalePrice,
                 running.Quantity-m.Quantity BeforeQuantity,running.Quantity AfterQuantity
-            FROM dbo.StockMovements m JOIN dbo.Products p ON p.Id=m.ProductId
-            JOIN dbo.Lookups u ON u.Id=m.UnitId LEFT JOIN dbo.Lookups br ON br.Id=p.BrandId
+            FROM dbo.StockMovements m
+            OUTER APPLY (
+                -- Legacy stock movements can reuse actual linked document line snapshots,
+                -- never present today's Products/Lookups as the old posting description.
+                SELECT TOP(1) linked.ProductCode,linked.ProductName,linked.ArabicName,linked.UnitCode FROM (
+                    SELECT 1 SourceKind,l.Id LineId,l.ProductCode,l.ProductName,l.ArabicName,l.UnitCode
+                    FROM dbo.SalesInvoices s JOIN dbo.SalesLines l ON l.InvoiceId=s.Id
+                    WHERE s.StockVoucherId=m.VoucherId AND s.BranchId=m.BranchId AND l.ProductId=m.ProductId AND l.UnitId=m.UnitId
+                    UNION ALL
+                    SELECT 2,l.Id,l.ProductCode,l.ProductName,l.ArabicName,l.UnitCode
+                    FROM dbo.PurchaseReceipts r JOIN dbo.PurchaseReceiptLines rl ON rl.ReceiptId=r.Id JOIN dbo.PurchaseLines l ON l.Id=rl.OrderLineId
+                    WHERE r.StockVoucherId=m.VoucherId AND r.BranchId=m.BranchId AND l.ProductId=m.ProductId AND l.UnitId=m.UnitId
+                    UNION ALL
+                    SELECT 3,l.Id,l.ProductCode,l.ProductName,l.ArabicName,l.UnitCode
+                    FROM dbo.SalesReturns r JOIN dbo.SalesReturnLines rl ON rl.ReturnId=r.Id JOIN dbo.SalesLines l ON l.Id=rl.LineId AND l.InvoiceId=rl.InvoiceId
+                    WHERE r.StockVoucherId=m.VoucherId AND r.BranchId=m.BranchId AND l.ProductId=m.ProductId AND l.UnitId=m.UnitId
+                    UNION ALL
+                    SELECT 4,l.Id,l.ProductCode,l.ProductName,l.ArabicName,l.UnitCode
+                    FROM dbo.PurchaseReturns r JOIN dbo.PurchaseReturnLines rl ON rl.ReturnId=r.Id JOIN dbo.PurchaseLines l ON l.Id=rl.OrderLineId
+                    WHERE r.StockVoucherId=m.VoucherId AND r.BranchId=m.BranchId AND l.ProductId=m.ProductId AND l.UnitId=m.UnitId
+                ) linked WHERE m.PrintPartNumber IS NULL ORDER BY linked.SourceKind,linked.LineId
+            ) src
             OUTER APPLY(SELECT SUM(x.Quantity) Quantity FROM dbo.StockMovements x
                 WHERE x.BranchId=m.BranchId AND x.ProductId=m.ProductId AND x.Id<=m.Id) running
             WHERE m.VoucherId={voucher.Id} AND m.BranchId={branch.Id}
@@ -98,16 +121,17 @@ public partial class InventoryController
         var destination=await Db.Database.SqlQuery<int>($"SELECT DestinationId AS [Value] FROM dbo.StockVouchers WHERE Id={voucher.Id} AND Kind=7").SingleAsync(ct);
         var target=await Db.Branches.AsNoTracking().SingleAsync(b=>b.Id==destination,ct);
         var lines=await Db.Database.SqlQuery<TransferPrintLine>($"""
-            SELECT p.Code ItemCode,p.Barcode,COALESCE(br.Name,N'') Brand,br.ArabicName BrandArabic,
-                p.Name PartNumber,p.ArabicName ArabicPartNumber,u.Code Unit,
-                ABS(m.Quantity) Quantity,CASE WHEN {canViewCost}=1 THEN ABS(m.CostAmount) ELSE CONVERT(decimal(18,3),NULL) END LineCost,p.SellingPrice,
+            SELECT COALESCE(m.PrintItemCode,N'Not recorded') ItemCode,COALESCE(m.PrintBarcode,N'Not recorded') Barcode,
+                COALESCE(m.PrintBrand,N'Not recorded') Brand,m.PrintBrandArabic BrandArabic,
+                COALESCE(m.PrintPartNumber,N'Not recorded (ID '+CONVERT(nvarchar(20),m.ProductId)+N')') PartNumber,
+                m.PrintArabicPartNumber ArabicPartNumber,COALESCE(m.PrintUnitCode,N'Unit ID '+CONVERT(nvarchar(20),m.UnitId)) Unit,
+                ABS(m.Quantity) Quantity,CASE WHEN {canViewCost}=1 THEN ABS(m.CostAmount) ELSE CONVERT(decimal(18,3),NULL) END LineCost,m.PrintSellingPrice SellingPrice,
                 running.Quantity-m.Quantity BeforeQuantity,running.Quantity AfterQuantity
-            FROM dbo.StockMovements m JOIN dbo.Products p ON p.Id=m.ProductId
-            JOIN dbo.Lookups u ON u.Id=m.UnitId LEFT JOIN dbo.Lookups br ON br.Id=p.BrandId
+            FROM dbo.StockMovements m
             OUTER APPLY(SELECT SUM(x.Quantity) Quantity FROM dbo.StockMovements x
                 WHERE x.BranchId=m.BranchId AND x.ProductId=m.ProductId AND x.Id<=m.Id) running
             WHERE m.VoucherId={voucher.Id} AND m.BranchId={voucher.BranchId} AND m.Quantity<0
-            """).OrderBy(x=>x.ItemCode).ToListAsync(ct);
+            """).OrderBy(x=>x.ItemCode).ThenBy(x=>x.PartNumber).ToListAsync(ct);
         return StockTransferPdf.Render(voucher,lines,company,source,target,printedBy,canViewCost);
     }
 }

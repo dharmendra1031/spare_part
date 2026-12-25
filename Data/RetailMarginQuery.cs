@@ -3,19 +3,30 @@ using Microsoft.EntityFrameworkCore;
 namespace Garage_spare_parts.Data;
 public static class RetailMarginQuery
 {
+ // Separate posting events: a later return must never rewrite an earlier profit period.
  public static IQueryable<RetailMarginRow> Query(AppDbContext db,int branch,DateTime start,DateTime end)=>db.Database.SqlQuery<RetailMarginRow>($"""
- SELECT i.Id InvoiceId,CONVERT(decimal(28,3),a.Revenue) Revenue,CONVERT(decimal(28,3),COALESCE(r.Amount,0)) Returned,
- CASE WHEN p.Expected<>p.Known OR x.Expected<>x.Known THEN NULL ELSE CONVERT(decimal(28,3),COALESCE(p.Cost,0)-COALESCE(x.Cost,0)) END PartsCost
+ SELECT i.Id InvoiceId,CONVERT(decimal(28,3),a.Revenue) Revenue,CONVERT(decimal(28,3),0) Returned,
+ CASE WHEN p.Expected<>p.Known THEN NULL ELSE CONVERT(decimal(28,3),COALESCE(p.Cost,0)) END PartsCost
  FROM dbo.SalesInvoices i
  CROSS APPLY(SELECT SUM(CONVERT(decimal(28,3),l.NetAmount)) Revenue FROM dbo.SalesLines l WHERE l.InvoiceId=i.Id) a
- OUTER APPLY(SELECT SUM(CONVERT(decimal(28,3),l.NetAmount)) Amount FROM dbo.SalesReturnLines l WHERE l.InvoiceId=i.Id) r
  OUTER APPLY(SELECT COUNT_BIG(*) Expected,COUNT_BIG(CASE WHEN m.CostAmount IS NOT NULL AND m.Quantity=-l.Quantity THEN 1 END) Known,
        -SUM(CONVERT(decimal(28,3),m.CostAmount)) Cost FROM (SELECT ProductId,SUM(Quantity) Quantity FROM dbo.SalesLines WHERE InvoiceId=i.Id AND ProductId IS NOT NULL GROUP BY ProductId) l
        LEFT JOIN dbo.StockMovements m ON m.VoucherId=i.StockVoucherId AND m.BranchId=i.BranchId AND m.ProductId=l.ProductId) p
- OUTER APPLY(SELECT COUNT_BIG(*) Expected,COUNT_BIG(CASE WHEN m.CostAmount IS NOT NULL AND m.Quantity=l.Quantity THEN 1 END) Known,
-       SUM(CONVERT(decimal(28,3),m.CostAmount)) Cost
-       FROM dbo.SalesReturns rr JOIN (SELECT ReturnId,ProductId,SUM(Quantity) Quantity FROM dbo.SalesReturnLines WHERE ProductId IS NOT NULL GROUP BY ReturnId,ProductId) l ON l.ReturnId=rr.Id
-       LEFT JOIN dbo.StockMovements m ON m.VoucherId=rr.StockVoucherId AND m.BranchId=rr.BranchId AND m.ProductId=l.ProductId WHERE rr.InvoiceId=i.Id AND rr.BranchId=i.BranchId) x
  WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
+ UNION ALL
+ SELECT rr.InvoiceId,CONVERT(decimal(28,3),0),CONVERT(decimal(28,3),a.Returned),
+ CASE WHEN x.Expected<>x.Known THEN NULL ELSE CONVERT(decimal(28,3),COALESCE(x.Cost,0)) END
+ FROM dbo.SalesReturns rr
+ CROSS APPLY(SELECT SUM(CONVERT(decimal(28,3),l.NetAmount)) Returned FROM dbo.SalesReturnLines l WHERE l.ReturnId=rr.Id) a
+ OUTER APPLY(SELECT COUNT_BIG(*) Expected,COUNT_BIG(CASE WHEN m.CostAmount IS NOT NULL AND m.Quantity=l.Quantity THEN 1 END) Known,
+       -SUM(CONVERT(decimal(28,3),m.CostAmount)) Cost FROM (SELECT ProductId,SUM(Quantity) Quantity FROM dbo.SalesReturnLines WHERE ReturnId=rr.Id AND ProductId IS NOT NULL GROUP BY ProductId) l
+       LEFT JOIN dbo.StockMovements m ON m.VoucherId=rr.StockVoucherId AND m.BranchId=rr.BranchId AND m.ProductId=l.ProductId) x
+ WHERE rr.BranchId={branch} AND rr.PostedUtc>={start} AND rr.PostedUtc<{end}
  """);
+
+ public static Task<decimal> ExpensesAsync(AppDbContext db,int branch,DateOnly first,DateOnly last,CancellationToken ct=default)=>db.Database.SqlQuery<decimal>($"""
+ SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END),0)) AS Value
+ FROM dbo.Expenses e
+ WHERE e.BranchId={branch} AND e.ExpenseDate>={first.ToDateTime(TimeOnly.MinValue)} AND e.ExpenseDate<={last.ToDateTime(TimeOnly.MinValue)}
+ """).SingleAsync(ct);
 }

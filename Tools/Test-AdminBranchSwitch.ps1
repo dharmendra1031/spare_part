@@ -85,9 +85,10 @@ Check(!BranchContext.CanOpenCustomerMasterInAll("Customers","Index","GET",false)
 Check(!BranchContext.CanOpenCustomerMasterInAll("Customers","Index","POST",true),"Consolidated customer POST blocked");
 Check(!BranchContext.CanOpenCustomerMasterInAll("Customers","Edit","GET",true),"All customer edit blocked");
 Check(!BranchContext.CanOpenCustomerMasterInAll("Sales","Ledger","GET",true),"All customer ledger remains branch-local");
-var customerRows=new List<CustomerDueRow>{new(){CustomerId=1,BranchId=1,Due=50m},new(){CustomerId=1,BranchId=2,Due=20m},new(){CustomerId=2,BranchId=1,Due=5m}};
+var customerRows=new List<CustomerDueRow>{new(){CustomerId=1,BranchId=1,Due=50m,LedgerBalance=60m},new(){CustomerId=1,BranchId=2,Due=20m,LedgerBalance=-5m},new(){CustomerId=2,BranchId=1,Due=5m,LedgerBalance=5m}};
 var pageModel=new CustomerListPage(null,"all",1,Array.Empty<MasterRow>(),"All",true,true,Array.Empty<CustomerDueBranch>(),customerRows);
 Check(pageModel.Due(1)==70m && pageModel.Due(1,1)==50m && pageModel.Due(1,2)==20m && pageModel.Due(2)==5m && pageModel.Due(3)==0m,"Customer due scope and exact totals");
+Check(pageModel.LedgerBalance(1)==55m && pageModel.LedgerBalance(1,1)==60m && pageModel.LedgerBalance(1,2)==-5m && pageModel.LedgerBalance(3)==0m,"Signed ledger balance is separate from invoice due");
 var overview=Token("Admin");
 Check(await Valid("Admin",overview),"All scope switch token valid");
 BranchContext.Set(session,7,1);

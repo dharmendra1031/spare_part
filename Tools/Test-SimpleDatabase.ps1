@@ -71,6 +71,7 @@ if(migrationChain.Length<106 || migrationChain.Distinct().Count()!=migrationChai
    !migrationChain.Contains("20261223150000_RetirePrinterPermissions") ||
    !migrationChain.Contains("20261223160000_RetireResidualWorkshopColumns"))
     throw new Exception("Unexpected migration chain.");
+if(!migrationChain.Contains("20261225110000_QuotationCostFloor") || !migrationChain.Contains("20261225120000_DirectPurchaseCashSettlement") || !migrationChain.Contains("20261225130000_HistoricalVoucherSnapshots"))throw new Exception("Approved financial safeguards migration chain incomplete.");
 var matrixEntity=db.Model.FindEntityType(typeof(RolePermissionRow))!;
 if(matrixEntity.GetTableName()!="RolePermissions" || matrixEntity.FindPrimaryKey()!.Properties.Select(x=>x.Name).SequenceEqual(new[]{"RoleId","ModuleId"})!=true ||
    matrixEntity.GetProperties().Count(x=>x.ClrType==typeof(bool))!=12 ||

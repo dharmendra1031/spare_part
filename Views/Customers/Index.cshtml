@@ -7,7 +7,7 @@
     var canEdit=!Model.AllBranches && await Access.CanAsync("Customers","Edit");
     var canDelete=!Model.AllBranches && MasterDeleteTarget.Find("Customers")!=null && await Access.CanAsync("Customers","Delete");
     var canQuoteHistory=!Model.AllBranches && await Access.CanAsync("SalesQuotations","View");
-    var columns=6+(Model.ShowDue?1+Model.Branches.Count:0);
+    var columns=6+(Model.ShowDue?2+2*Model.Branches.Count:0);
 }
 <div class="page-heading">
     <div><p class="eyebrow">@UiText.Pick("MASTERS","البيانات الأساسية")</p>
@@ -31,11 +31,16 @@
         <a class="button secondary" asp-action="Index">@UiText.Pick("Clear","مسح")</a>
     </form>
     @if(Model.AllBranches){<p class="muted">@UiText.Pick("All active branches — read-only. Select a branch on the dashboard to open ledgers or make changes.","جميع الفروع النشطة — للقراءة فقط. اختر فرعاً من لوحة المعلومات لفتح كشف الحساب أو إجراء التعديلات.")</p>}
+    @if(Model.ShowDue){<p class="muted">@UiText.Pick("Invoice due excludes unallocated advances and opening balances. Ledger balance includes all account entries; a negative balance is customer credit.","المستحق من الفواتير لا يشمل الدفعات غير المخصصة والأرصدة الافتتاحية. يشمل رصيد كشف الحساب جميع القيود؛ الرصيد السالب لصالح العميل.")</p>}
     <div class="table-scroll"><table class="data-table">
         <thead><tr><th>#</th><th>@UiText.Get("Customer code")</th><th>@UiText.Pick("Customer Name","اسم العميل")</th><th>@UiText.Get("Mobile")</th>
             @if(Model.ShowDue){
-                @foreach(var branch in Model.Branches){<th class="amount-cell">@UiText.Pick("Branch","فرع") @branch.Code @UiText.Pick("Due (KD)","المستحق (د.ك)")</th>}
-                <th class="amount-cell">@(Model.AllBranches?UiText.Pick("Total Due (KD)","إجمالي المستحق (د.ك)"):UiText.Pick("Branch Due (KD)","مستحق الفرع (د.ك)"))</th>
+                @foreach(var branch in Model.Branches){
+                    <th class="amount-cell">@UiText.Pick("Branch","فرع") @branch.Code @UiText.Pick("Invoice Due (KD)","مستحق الفواتير (د.ك)")</th>
+                    <th class="amount-cell">@UiText.Pick("Branch","فرع") @branch.Code @UiText.Pick("Ledger Balance (KD)","رصيد الحساب (د.ك)")</th>
+                }
+                <th class="amount-cell">@(Model.AllBranches?UiText.Pick("Total Invoice Due (KD)","إجمالي مستحق الفواتير (د.ك)"):UiText.Pick("Invoice Due (KD)","مستحق الفواتير (د.ك)"))</th>
+                <th class="amount-cell">@(Model.AllBranches?UiText.Pick("Total Ledger Balance (KD)","إجمالي رصيد الحساب (د.ك)"):UiText.Pick("Ledger Balance (KD)","رصيد الحساب (د.ك)"))</th>
             }
             <th>@UiText.Get("Status")</th><th>@UiText.Pick("Action","الإجراء")</th>
         </tr></thead>
@@ -46,8 +51,12 @@
             <tr><td>@((Model.Page-1)*Garage_spare_parts.Data.ListPaging.PageSize+i+1)</td><td><bdi dir="ltr">@row.Code</bdi></td><td dir="auto">@name</td>
                 <td><bdi dir="ltr">@(string.IsNullOrWhiteSpace(row.Detail)?"—":row.Detail)</bdi></td>
                 @if(Model.ShowDue){
-                    @foreach(var branch in Model.Branches){<td class="amount-cell"><bdi dir="ltr">@Model.Due(row.Id,branch.Id).ToString("N3")</bdi></td>}
+                    @foreach(var branch in Model.Branches){
+                        <td class="amount-cell"><bdi dir="ltr">@Model.Due(row.Id,branch.Id).ToString("N3")</bdi></td>
+                        <td class="amount-cell"><bdi dir="ltr">@Model.LedgerBalance(row.Id,branch.Id).ToString("N3")</bdi></td>
+                    }
                     <td class="amount-cell"><strong><bdi dir="ltr">@Model.Due(row.Id).ToString("N3")</bdi></strong></td>
+                    <td class="amount-cell"><strong><bdi dir="ltr">@Model.LedgerBalance(row.Id).ToString("N3")</bdi></strong></td>
                 }
                 <td><span class="customer-status @(row.Active?"is-active":"is-inactive")">@(row.Active?UiText.Pick("Active","نشط"):UiText.Pick("Inactive","غير نشط"))</span></td>
                 <td>

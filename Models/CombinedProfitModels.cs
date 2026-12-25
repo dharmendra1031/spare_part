@@ -15,5 +15,5 @@ public sealed class RetailExpenseRow
 public sealed record ProfitMetric(string Label,decimal? Value);
 public sealed record RetailProfitPage(DateOnly From,DateOnly To,int BranchId,IReadOnlyList<Branch> Branches,IReadOnlyList<ProfitMetric> Metrics,long UnknownCosts,long UnclassifiedExpenses)
 {
- public string Scope=>UiText.Pick("Invoice-date cohort, net of linked returns and costs. Expenses follow their original dates, net of reversals. Incomplete historical costs or classifications suppress operating net profit. This is not a statutory period P&L.","حسب تاريخ الفاتورة بعد المرتجعات والتكاليف المرتبطة. تتبع المصروفات تواريخها الأصلية بعد العكس. لا يظهر صافي التشغيل عند وجود تكلفة أو تصنيف سابق غير مكتمل. ليست قائمة أرباح وخسائر قانونية.");
+ public string Scope=>UiText.Pick("Sales and their costs follow sales posting dates; returns and returned costs follow return posting dates. Expenses and expense reversals use their own expense dates. Incomplete historical costs suppress profit. This is not a statutory period P&L.","تُحتسب المبيعات وتكاليفها حسب تاريخ ترحيل البيع، والمرتجعات وتكاليفها حسب تاريخ ترحيل المرتجع. تُحتسب المصروفات وعكسها حسب تاريخ كل منهما. لا يظهر الربح عند وجود تكاليف تاريخية غير مكتملة. ليست قائمة أرباح وخسائر قانونية.");
 }

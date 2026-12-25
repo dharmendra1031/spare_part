@@ -50,6 +50,7 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts, ct)) return NotFound();
         var item = id == 0 ? new Product() : await db.Products.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         if(item == null) return NotFound();
+        if (!await access.CanViewCostAsync()) item.PurchasePrice=0m;
         if (id == 0) item.BarcodeFormat = await BranchBarcodeFormatAsync(ct);
         ViewData["ProductImage"]=ProductImages.Resolve(env.WebRootPath,item.Id,item.ImageUrl);
         return View(item);
@@ -62,6 +63,8 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         var state=RememberList(returnQ,returnStatus,returnPage);
         if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts, ct)) return NotFound();
         if (printBarcode && !await access.CanAsync("Products","Print")) return Forbid();
+        var canCost=await access.CanViewCostAsync();
+        if(!canCost && (input.PurchasePrice!=0m || (ModelState.TryGetValue(nameof(input.PurchasePrice),out var suppliedCost) && suppliedCost.Errors.Count>0))) return Forbid();
         input.SupplierId = null;
         string? savedBarcode = null;
         if(input.Id>0)
@@ -145,9 +148,19 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         if(!ModelState.IsValid) return View(input);
         ModelState.Remove(nameof(input.Barcode));
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        if(!await MasterDuplicateRules.LockAsync(db,"Products",ct))
+        {
+            ModelState.AddModelError("",UiText.Pick("Product master is busy. Retry saving.","دليل الأصناف مشغول. أعد محاولة الحفظ."));
+            return View(input);
+        }
         Product target;
         if (input.Id == 0)
         {
+            if(await ProductIdentityRules.ExistsAsync(db,input.Id,input.BrandId,input.Name,ct))
+            {
+                ModelState.AddModelError(nameof(input.Name),UiText.Pick("This Brand + Part Number already exists.","العلامة التجارية ورقم القطعة موجودان بالفعل."));
+                return View(input);
+            }
             target=input;
             input.Code = await MasterCodes.NextAsync(db,"Products",ct);
             input.RowVersion = null;
@@ -158,6 +171,14 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
             var item = await db.Products.SingleOrDefaultAsync(x => x.Id == input.Id, ct);
             if (item == null) return NotFound();
             target=item;
+            if (!ProductIdentityRules.Same(item.BrandId,item.Name,input.BrandId,input.Name))
+            {
+                if(await ProductIdentityRules.ExistsAsync(db,input.Id,input.BrandId,input.Name,ct))
+                {
+                    ModelState.AddModelError(nameof(input.Name),UiText.Pick("This Brand + Part Number already exists.","العلامة التجارية ورقم القطعة موجودان بالفعل."));
+                    return View(input);
+                }
+            }
             if (input.RowVersion is not { Length: 8 }) return BadRequest();
             db.Entry(item).Property(x => x.RowVersion).OriginalValue = input.RowVersion;
             input.Code = item.Code; // Existing codes are immutable.
@@ -177,9 +198,10 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
                 return View(input);
             }
             item.UnitId = input.UnitId;
-            if (item.PurchasePrice != input.PurchasePrice || item.SellingPrice != input.SellingPrice)
-                db.AccessAudits.Add(new AccessAudit { ActorId=access.UserId, TargetId=item.Id, TargetType="Product", Action="Product prices changed", Details=System.Text.Json.JsonSerializer.Serialize(new { OldPurchasePrice=item.PurchasePrice, NewPurchasePrice=input.PurchasePrice, OldSellingPrice=item.SellingPrice, NewSellingPrice=input.SellingPrice }), ChangedUtc=DateTime.UtcNow });
-            item.PurchasePrice = input.PurchasePrice;
+            var newCost=canCost?input.PurchasePrice:item.PurchasePrice;
+            if (item.PurchasePrice != newCost || item.SellingPrice != input.SellingPrice)
+                db.AccessAudits.Add(new AccessAudit { ActorId=access.UserId, TargetId=item.Id, TargetType="Product", Action="Product prices changed", Details=System.Text.Json.JsonSerializer.Serialize(new { OldPurchasePrice=item.PurchasePrice, NewPurchasePrice=newCost, OldSellingPrice=item.SellingPrice, NewSellingPrice=input.SellingPrice }), ChangedUtc=DateTime.UtcNow });
+            item.PurchasePrice = newCost;
             item.SellingPrice = input.SellingPrice;
             item.MinimumStock = input.MinimumStock;
             item.MaximumStock = input.MaximumStock;

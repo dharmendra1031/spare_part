@@ -4,6 +4,7 @@
 @{
     ViewData["Title"] = UiText.Pick("Opening Stock Excel Upload", "رفع الرصيد الافتتاحي من إكسل");
     var culture = CultureInfo.InvariantCulture;
+    var canCost=await Access.CanViewCostAsync();
 }
 <div class="page-heading">
     <h1>@ViewData["Title"]</h1>
@@ -17,6 +18,7 @@
     <p><strong>@UiText.Pick("Branch:", "الفرع:")</strong> @(await Access.CurrentBranchAsync())</p>
     <p>@UiText.Pick("Brand and Part Number are prefilled from Product Master. Enter quantity; Cost Price and Selling Price are optional. Leave rows with no stock blank. Blank cost stays unknown; blank selling price keeps the master price. Upload is preview only.",
         "العلامة التجارية ورقم القطعة من سجل الأصناف. أدخل الكمية؛ التكلفة وسعر البيع اختياريان. اترك الصفوف بلا مخزون فارغة. التكلفة الفارغة غير معروفة وسعر البيع الفارغ لا يغير السعر الحالي. الرفع للمعاينة فقط.")</p>
+    @if(!canCost){<p>@UiText.Pick("Leave Cost Price blank; only authorized roles may enter costs.","اترك سعر التكلفة فارغاً؛ إدخال التكلفة للأدوار المخولة فقط.")</p>}
     @if(Model.Errors.Count > 0)
     {
         <ul class="validation" role="alert">
@@ -39,20 +41,20 @@
             <table class="data-table">
                 <thead><tr>
                     <th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part Number","رقم القطعة")</th><th>@UiText.Get("Unit")</th>
-                    <th>@UiText.Pick("Quantity", "الكمية")</th><th>@UiText.Pick("Cost Price (KD)", "تكلفة الوحدة (د.ك)")</th><th>@UiText.Pick("Opening Value (KD)","القيمة الافتتاحية (د.ك)")</th><th>@UiText.Pick("New Selling Price (KD)","سعر البيع الجديد (د.ك)")</th>
+                    <th>@UiText.Pick("Quantity", "الكمية")</th>@if(canCost){<th>@UiText.Pick("Cost Price (KD)", "تكلفة الوحدة (د.ك)")</th><th>@UiText.Pick("Opening Value (KD)","القيمة الافتتاحية (د.ك)")</th>}<th>@UiText.Pick("New Selling Price (KD)","سعر البيع الجديد (د.ك)")</th>
                 </tr></thead>
                 <tbody>
                 @foreach(var row in Model.Rows)
                 {
                     <tr><td>@row.Brand</td><td dir="ltr">@row.Product</td><td>@row.Unit</td>
                         <td dir="ltr">@row.Quantity.ToString("0.000", culture)</td>
-                        <td dir="ltr">@(row.UnitCost?.ToString("0.000", culture) ?? "—")</td>
-                        <td dir="ltr">@(row.CostAmount?.ToString("0.000",culture)??"—")</td><td dir="ltr">@(row.SellingPrice?.ToString("0.000",culture)??"—")</td></tr>
+                        @if(canCost){<td dir="ltr">@(row.UnitCost?.ToString("0.000", culture) ?? "—")</td>
+                        <td dir="ltr">@(row.CostAmount?.ToString("0.000",culture)??"—")</td>}<td dir="ltr">@(row.SellingPrice?.ToString("0.000",culture)??"—")</td></tr>
                 }
                 </tbody>
             </table>
         </div>
-        <p><strong>@UiText.Pick("Products","الأصناف"):</strong> @Model.Rows.Count · <strong>@UiText.Pick("Known opening value (KD)","القيمة الافتتاحية المعروفة (د.ك)"):</strong> @Model.Rows.Sum(x=>x.CostAmount??0m).ToString("N3") · <strong>@UiText.Pick("Unknown cost rows","صفوف بتكلفة غير معروفة"):</strong> @Model.Rows.Count(x=>!x.UnitCost.HasValue)</p>
+        <p><strong>@UiText.Pick("Products","الأصناف"):</strong> @Model.Rows.Count @if(canCost){<text> · <strong>@UiText.Pick("Known opening value (KD)","القيمة الافتتاحية المعروفة (د.ك)"):</strong> @Model.Rows.Sum(x=>x.CostAmount??0m).ToString("N3") · <strong>@UiText.Pick("Unknown cost rows","صفوف بتكلفة غير معروفة"):</strong> @Model.Rows.Count(x=>!x.UnitCost.HasValue)</text>}</p>
         <form asp-action="Create" method="post" class="transaction-actions">
             <input type="hidden" name="Kind" value="@((int)StockKind.Opening)" />
             <input type="hidden" name="Token" value="@Model.Token" />
@@ -62,7 +64,7 @@
                 var row = Model.Rows[i];
                 <input type="hidden" name="Lines[@i].ProductId" value="@row.ProductId" />
                 <input type="hidden" name="Lines[@i].Quantity" value="@row.Quantity.ToString("0.000", culture)" />
-                <input type="hidden" name="Lines[@i].UnitCost" value="@(row.UnitCost?.ToString("0.000", culture))" />
+                @if(canCost){<input type="hidden" name="Lines[@i].UnitCost" value="@(row.UnitCost?.ToString("0.000", culture))" />}
                 @if(row.SellingPrice.HasValue){
                     <input type="hidden" name="Lines[@i].NewSellingPrice" value="@row.SellingPrice.Value.ToString("0.000",culture)" />
                     <input type="hidden" name="Lines[@i].ExpectedSellingPrice" value="@(row.ExpectedSellingPrice?.ToString("0.000",culture))" />

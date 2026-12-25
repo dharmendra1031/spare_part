@@ -7,7 +7,7 @@
 <div class="field"><label>@UiText.Pick("To date","إلى تاريخ")<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required></label></div>
 <div class="field"><label>@UiText.Get("Branch")<select name="branchId">@foreach(var b in Model.Branches){<option value="@b.Id" selected="@(b.Id==Model.BranchId)">@b.Name</option>}</select></label></div>
 <div class="form-actions"><button class="button primary" type="submit">@UiText.Get("Search")</button>@if(await Access.CanAsync("Reports","Print")){<button formtarget="_blank" class="button secondary" name="output" value="pdf">PDF</button>}@if(await Access.CanAsync("Reports","Export")){<button class="button secondary" name="output" value="csv">CSV</button>}</div>
-</form><details class="report-info"><summary>@UiText.Pick("Report information","معلومات التقرير")</summary><p>@Model.Scope</p></details><p>@UiText.Pick("Invoices with incomplete costs","فواتير بتكاليف غير مكتملة"): @Model.UnknownCosts</p>
+</form><details class="report-info"><summary>@UiText.Pick("Report information","معلومات التقرير")</summary><p>@Model.Scope</p></details><p>@UiText.Pick("Sales or returns with incomplete costs","مبيعات أو مرتجعات بتكاليف غير مكتملة"): @Model.UnknownCosts</p>
 @{
     var profitPoints=Model.Metrics.Select((m,i)=>new ChartPoint(m.Label,[new ChartValue("",m.Value,i is 1 or 3 or 5?"red":i is 4 or 6?"green":"blue")])).ToList();
 }

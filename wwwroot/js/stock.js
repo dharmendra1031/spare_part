@@ -14,6 +14,8 @@
     const branch = destination.querySelector("select");
     let index = lines.children.length;
     const inbound=()=>['1','2','4'].includes(kind.value);
+    const canCost=form.dataset.canCost!=="false";
+    const costEditable=()=>canCost&&inbound();
     const checkOutgoingStock=()=>!inbound()&&form.dataset.negativeStock!=="true";
     const unavailable=item=>item.currentQuantity!=null&&Number(item.currentQuantity)<=0;
     const adjustment=()=>['4','5'].includes(kind.value);
@@ -57,7 +59,7 @@
         if(!qty||!cost||!total)return true;
         total.value="";
         cost.setCustomValidity("");
-        if(!inbound()||cost.value===""||qty.value==="")return true;
+        if(!costEditable()||cost.value===""||qty.value==="")return true;
         try{
             const q=milli(qty.value),u=milli(cost.value),sum=(q*u+500n)/1000n;
             if(q<=0n||sum>max)throw Error("range");
@@ -73,7 +75,7 @@
         if(!product||!cost||!message)return;
         const s=state(row),seq=++s.seq,id=product.value;
         s.pending=false;cost.value="";message.textContent="";calculate(row);
-        if(!inbound()||!id||id==="0")return;
+        if(!costEditable()||!id||id==="0")return;
         s.pending=true;message.textContent=form.dataset.costLoading;
         try{
             const response=await fetch(form.dataset.costUrl+"?id="+encodeURIComponent(id),{headers:{Accept:"application/json"},cache:"no-store"});
@@ -81,7 +83,7 @@
             const result=await response.json();
             const value=result.unitCost==null?null:milli(result.unitCost);
             if(value!==null&&value>max)throw Error("range");
-            if(s.seq!==seq||product.value!==id||!inbound())return;
+            if(s.seq!==seq||product.value!==id||!costEditable())return;
             if(typeof result.currentQuantity==="string")row.dataset.beforeQty=result.currentQuantity;
             cost.value=value===null?"":format(value);message.textContent="";
         }catch{
@@ -107,7 +109,7 @@
             if(f.message)f.message.textContent=state(row).pending?form.dataset.costLoading:form.dataset.costInvalid;
         }
     },true);
-    let previousInbound=inbound(), previousKind=kind.value;
+    let previousInbound=costEditable(), previousKind=kind.value;
     function syncDestination() {
         if (kind.value === "1" && previousKind !== "1" && lines.children.length) {
             kind.value = previousKind;
@@ -120,7 +122,7 @@
         destination.hidden = !transfer;
         branch.disabled = !transfer;
         branch.required = transfer;
-        const increasing=inbound();
+        const increasing=costEditable();
         form.classList.toggle("stock-adjustment-form",adjustment());
         table?.classList.toggle("stock-price-grid",priceVisible());
         form.querySelectorAll("[data-stock-price-column],[data-stock-price-hint]").forEach(el=>el.hidden=!priceVisible());
@@ -191,7 +193,7 @@
                 row.dataset.currentPrice=item.salePrice||"0.000";
                 const price=row.querySelector("[data-selling-price]"),expected=row.querySelector("[data-expected-price]");
                 if(price&&expected){expected.value=row.dataset.currentPrice;price.value=priceEditable()&&milli(row.dataset.currentPrice)===0n?"":row.dataset.currentPrice;}
-                f.qty.value="1";f.cost.value=inbound()&&cost!==null?format(cost):"";
+                f.qty.value="1";f.cost.value=costEditable()&&cost!==null?format(cost):"";
                 syncDestination();calculate(row);
             }
             added=true;

@@ -85,6 +85,8 @@ foreach(var language in new[]{"en-KW","ar-KW"})
     Render(language+"-damage-multi",StockKind.Damage,many,true,true);
     Render(language+"-damage-multi-no-cost",StockKind.Damage,many,false,true);
     Render(language+"-damage-long-header",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="LONG-ITEM",Barcode="1234567890123",PartNumber="LONG-PART",Unit="PCS",Quantity=-1,LineCost=5,SalePrice=8,BeforeQuantity=5,AfterQuantity=4}},true,false,true,true);
+    Render(language+"-damage-old-snapshot",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="Not recorded",Barcode="Not recorded",Brand="Not recorded",PartNumber="Not recorded (ID 42)",Unit="Unit ID 1",Quantity=-1,LineCost=3,SalePrice=null}},true);
+    Render(language+"-damage-old-snapshot-no-cost",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="Not recorded",Barcode="Not recorded",Brand="Not recorded",PartNumber="Not recorded (ID 42)",Unit="Unit ID 1",Quantity=-1,LineCost=3,SalePrice=null}},false);
     Render(language+"-damage-unknown",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="LEGACY-ONLY",PartNumber="OLD-PART",Unit="PCS",Quantity=-1,LineCost=null,SalePrice=null}},true,false,false);
 }
 '@ | Set-Content -Path (Join-Path $temp 'Program.cs') -Encoding UTF8

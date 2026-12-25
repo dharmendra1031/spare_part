@@ -13,6 +13,10 @@ on:
       - 'Views/Masters/**'
       - 'Tools/Test-RetailCleanup.ps1'
       - 'Tools/Test-SimpleDatabase.ps1'
+      - 'Tools/Test-ProductIdentityCost.ps1'
+      - 'Data/ProductIdentityRules.cs'
+      - 'Data/MasterDuplicateRules.cs'
+      - 'Migrations/20261225*.cs'
       - 'Migrations/20261223110000_FixedRetailMode.cs'
       - 'Migrations/20261223100000_RetireWorkshopSettings.cs'
   workflow_dispatch:
@@ -37,3 +41,7 @@ jobs:
       - name: Database and migration source contracts
         shell: pwsh
         run: ./Tools/Test-SimpleDatabase.ps1
+
+      - name: Product identity and cost permission contracts
+        shell: pwsh
+        run: ./Tools/Test-ProductIdentityCost.ps1

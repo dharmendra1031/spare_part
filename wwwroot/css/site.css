@@ -886,6 +886,7 @@ body.app-ready:has(#sales-form) .nav-backdrop:not([hidden]) {display:block;posit
 
 /* Opening/Stock In sale price is separate from unit cost and total cost. */
 #stock-form .stock-detail-grid.stock-price-grid .stock-entry-line{min-inline-size:74rem;grid-template-columns:2rem minmax(9rem,1.3fr) minmax(3.5rem,.6fr) minmax(8rem,1.7fr) minmax(3rem,.55fr) minmax(4.5rem,.75fr) minmax(6rem,1fr) minmax(6rem,1fr) minmax(7rem,1.1fr) auto}
+#stock-form .stock-detail-grid.stock-price-grid.stock-outbound .stock-entry-line{min-inline-size:54rem;grid-template-columns:2rem minmax(9rem,1.3fr) minmax(3.5rem,.6fr) minmax(8rem,1.7fr) minmax(3rem,.55fr) minmax(4.5rem,.75fr) minmax(7rem,1.1fr) auto}
 
 #sales-form .pos-order-area > [hidden]{display:none!important}
 

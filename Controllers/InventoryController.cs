@@ -152,6 +152,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
                 "تم تغيير الفرع أو نوع السند. أعد رفع الملف."));
         ViewData["OpeningStockPreviewBranch"] = previewBranchId;
         if(input.Lines.Count>(previewBranchId.HasValue && input.Kind==StockKind.Opening?OpeningStockWorkbook.MaxRows:100)) return BadRequest();
+        if(input.Lines.Any(x=>x.UnitCost.HasValue || x.CostAmount.HasValue) && !await access.CanViewCostAsync()) return Forbid();
         var inbound=input.Kind is StockKind.Opening or StockKind.In or StockKind.AdjustmentIn;
         if((input.Kind!=StockKind.Damage && (!string.IsNullOrWhiteSpace(input.ReferenceNumber) || input.ReferenceDate.HasValue || !string.IsNullOrWhiteSpace(input.ReferenceInvoiceType))) ||
            (!string.IsNullOrEmpty(input.ReferenceInvoiceType) && input.ReferenceInvoiceType is not ("Cash" or "Credit")) ||

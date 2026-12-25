@@ -25,12 +25,7 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
   var retailCost=totals?.Cost??0m;
   var unknown=totals?.Unknown??0L;
   // The guarded retail migration rejects historical workshop attribution rows.
-  var other=await db.Database.SqlQuery<decimal>($"""
-   SELECT CONVERT(decimal(28,3),COALESCE(SUM(e.Amount),0)) AS Value
-   FROM dbo.Expenses e
-   WHERE e.BranchId={id} AND e.ExpenseDate>={first.ToDateTime(TimeOnly.MinValue)} AND e.ExpenseDate<={last.ToDateTime(TimeOnly.MinValue)}
-   AND e.OriginalId IS NULL AND NOT EXISTS(SELECT 1 FROM dbo.Expenses er WHERE er.OriginalId=e.Id)
-   """).SingleAsync(ct);
+  var other=await RetailMarginQuery.ExpensesAsync(db,id,first,last,ct);
   const long unclassified=0;
   var revenue=retailGross-retailReturns;
   decimal? gross=unknown==0?revenue-retailCost:null;

@@ -42,7 +42,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     Render(lang+"-purchase-standard",new[]{a,b},51.750m);
     var vat=new DirectPurchasePrintLine{Barcode="TEST-BARCODE",Brand="Test brand",PartNumber="TEST-DISCOUNT",Unit="PCS",Quantity=2m,CostPrice=17.5m,SalePrice=20m,NetCost=33m,TaxAmount=1.650m};
     Render(lang+"-purchase-vat",new[]{vat},34.650m);
-    var missing=new DirectPurchasePrintLine{PartNumber="OLD-PART",Unit="PCS",Quantity=1m,CostPrice=2m,NetCost=2m};
+    var missing=new DirectPurchasePrintLine{Barcode="Not recorded",Brand="Not recorded",PartNumber="OLD-PART",Unit="PCS",Quantity=1m,CostPrice=2m,NetCost=2m};
     Render(lang+"-purchase-missing-master",new[]{missing},2m);
     var longRows=Enumerable.Range(1,40).Select(i=>new DirectPurchasePrintLine{OrderLineId=i,Barcode=$"B{i:000}",Brand="Sample Brand",PartNumber=$"PART-{i:000}",Unit="PCS",Quantity=2,CostPrice=1,SalePrice=2,NetCost=2}).ToArray();
     Render(lang+"-purchase-multipage",longRows,80m,true);

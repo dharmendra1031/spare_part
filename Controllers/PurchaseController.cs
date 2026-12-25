@@ -155,10 +155,14 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         var storeId=input.DirectStoreId??BranchId;
         if(!await access.CanUseBranchAsync(storeId))return Forbid();
         input.DirectStoreId=storeId; // explicit target; never change workspace/POS session
-        // Invoice type records the supplier's terms; it does not post or imply a payment.
+        // Cash is settled in the same SQL transaction; credit remains outstanding.
         input.PaymentTerms=string.IsNullOrWhiteSpace(input.PaymentTerms)?"Credit":input.PaymentTerms.Trim();
         if(input.PaymentTerms is not ("Cash" or "Credit"))
             ModelState.AddModelError(nameof(input.PaymentTerms),UiText.Pick("Select Cash or Credit.","اختر نقدي أو آجل."));
+        if((await access.SettingsAsync())?.Accounting!=true)
+            ModelState.AddModelError("",UiText.Pick("Enable Accounting before posting Direct Purchase (cash payments and credit balances).","فعّل المحاسبة قبل الشراء المباشر (المدفوعات النقدية والأرصدة الآجلة)."));
+        else if(input.PaymentTerms=="Cash" && (!await access.CanAsync("SupplierAccounts","View") || !await access.CanAsync("SupplierAccounts","Post")))
+            ModelState.AddModelError(nameof(input.PaymentTerms),UiText.Pick("Cash purchase requires supplier payment permission. Contact your administrator.","الشراء النقدي يتطلب صلاحية دفع المورد. تواصل مع المسؤول."));
         ValidatePurchase(input,null);
         if(ModelState.IsValid && await PieceQuantityRules.HasFractionalPieceAsync(db,input.Lines.Select(x=>(x.ProductId,x.Quantity)),ct))ModelState.AddModelError("",UiText.Pick("Enter a whole quantity for PCS items.","أدخل كمية صحيحة للأصناف بالقطعة."));
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
@@ -227,6 +231,9 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
                 51408=>mismatch,
                 51011 or 51309 or 51409=>UiText.Pick("Configure purchase and stock numbering.","اضبط ترقيم المشتريات والمخزون."),
                 51413=>UiText.Pick("Check supplier credit limit.","تحقق من حد ائتمان المورد."),
+                51403=>UiText.Pick("Enable Accounting and Purchase before posting Direct Purchase.","فعّل المحاسبة والمشتريات قبل الشراء المباشر."),
+                51407 when input.PaymentTerms=="Cash"=>UiText.Pick("Check the active CASH payment type and purchase settings.","تحقق من طريقة الدفع النقدية وإعدادات الشراء."),
+                51404 when input.PaymentTerms=="Cash"=>UiText.Pick("Cash purchase requires supplier payment and branch permissions.","الشراء النقدي يتطلب صلاحيات دفع المورد والفرع."),
                 _ when Known(ex)=>Error(ex.Number),
                 _=>UiText.Pick("Purchase rejected. Check permissions, stock and supplier settings.","تعذر الشراء. تحقق من الصلاحيات والمخزون وإعدادات المورد.")
             });

@@ -477,6 +477,9 @@ try {
         await db.GetService<IMigrator>().MigrateAsync("20261224120000_PosCostPriceFloor");
         if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261224120000_PosCostPriceFloor")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("POS cost-floor migration history incomplete.");
         await db.GetService<IMigrator>().MigrateAsync("20261224130000_PosCostFloorAllDirectSales");
+        await db.GetService<IMigrator>().MigrateAsync("20261225110000_QuotationCostFloor");
+        await db.GetService<IMigrator>().MigrateAsync("20261225120000_DirectPurchaseCashSettlement");
+        await db.GetService<IMigrator>().MigrateAsync("20261225130000_HistoricalVoucherSnapshots");
         if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history incomplete.");
         if(Id("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.StockVouchers') AND name IN(N'DamageReferenceNumber',N'DamageReferenceDate',N'DamageInvoiceType')")!=3 ||
             Id("SELECT COUNT(*) FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.StockVouchers') AND name=N'CK_StockVouchers_DamageReferences' AND is_disabled=0 AND is_not_trusted=0")!=1)
@@ -574,6 +577,30 @@ try {
         throw new Exception("Unknown cost should retain the master rate as its floor.");
     Exec($"UPDATE dbo.Products SET PurchasePrice=5 WHERE Id={priceProduct.Id}");
     Console.WriteLine("POS COST FLOOR PASS: exact cost, discount normalization, multi-quantity, all direct modes, correction rollback, exchange, unknown cost and atomic reject.");
+    string QuoteLines(decimal discount)=>Q(JsonSerializer.Serialize(new[]{new{ProductId=priceProduct.Id,Quantity=1,Rate=8,Discount=discount}}));
+    string QuoteDraft(decimal lineDiscount,decimal documentDiscount,int quoteId=0,int revisionId=0)=>
+        $"EXEC dbo.SaveSalesQuotation {Common},@Id={quoteId},@Action=0,@Token={Token()},@CustomerId={customer.Id},@DocumentDate={Q(date)},@ValidUntil={Q(DateTime.UtcNow.AddHours(3).AddDays(7).ToString("yyyy-MM-dd"))},@Lines={QuoteLines(lineDiscount)},@QuoteDiscount={documentDiscount.ToString(System.Globalization.CultureInfo.InvariantCulture)}"+
+        (quoteId>0?$",@Version=0x{Convert.ToHexString((byte[])Scalar($"SELECT RowVersion FROM dbo.SalesQuotations WHERE Id={quoteId}")!)}":"")+(revisionId>0?$",@RevisionOfId={revisionId}":"");
+    string QuoteTransition(int id,int action)=>$"EXEC dbo.SaveSalesQuotation {Common},@Id={id},@Action={action},@Version=0x{Convert.ToHexString((byte[])Scalar($"SELECT RowVersion FROM dbo.SalesQuotations WHERE Id={id}")!)},@ApprovalNote=N'QA revision'";
+    string QuoteConvert(int id)=>$"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@QuotationId={id},@Token={Token()},@Lines=N'[]',@Payments={Pay(5)},@ConfirmedTotal=5";
+    var quoteCountBefore=Id("SELECT COUNT(*) FROM dbo.SalesQuotations");var quoteNextBefore=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=6");
+    RequireRejectWhole(QuoteDraft(3.001m,0),52413);RequireRejectWhole(QuoteDraft(2,1.001m),52413);
+    if(Id("SELECT COUNT(*) FROM dbo.SalesQuotations")!=quoteCountBefore||Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=6")!=quoteNextBefore)throw new Exception("Below-cost quote consumed document number or persisted draft.");
+    var qaFloorQuote=Id(QuoteDraft(2,1));RequireRejectWhole(QuoteDraft(2,1.001m,qaFloorQuote),52413);
+    if(Id($"SELECT COUNT(*) FROM dbo.SalesQuotationLines WHERE QuotationId={qaFloorQuote} AND Discount=2 AND QuoteDiscount=1 AND NetAmount=5")!=1)throw new Exception("Failed quote edit changed snapshot.");
+    Exec($"UPDATE dbo.Products SET PurchasePrice=5.001 WHERE Id={priceProduct.Id}");RequireRejectWhole(QuoteTransition(qaFloorQuote,2),52413);
+    if(Id($"SELECT Status FROM dbo.SalesQuotations WHERE Id={qaFloorQuote}")!=0)throw new Exception("Rejected approval changed status.");
+    Exec($"UPDATE dbo.Products SET PurchasePrice=5 WHERE Id={priceProduct.Id}");Exec(QuoteTransition(qaFloorQuote,2));
+    var qaInvoiceBefore=Id("SELECT COUNT(*) FROM dbo.SalesInvoices");var qaInvoiceSeries=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7");var qaStockBefore=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE ProductId={priceProduct.Id} AND BranchId={b1.Id}"));
+    Exec($"UPDATE dbo.Products SET PurchasePrice=5.001 WHERE Id={priceProduct.Id}");RequireRejectWhole(QuoteConvert(qaFloorQuote),52413);
+    if(Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=qaInvoiceBefore||Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7")!=qaInvoiceSeries||Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE ProductId={priceProduct.Id} AND BranchId={b1.Id}"))!=qaStockBefore||Id($"SELECT COUNT(*) FROM dbo.SalesQuotations WHERE Id={qaFloorQuote} AND InvoiceId IS NULL AND Status=2")!=1)throw new Exception("Rejected quote conversion changed invoice, stock, number or status.");
+    Exec(QuoteTransition(qaFloorQuote,6));RequireRejectWhole(QuoteDraft(2,1,revisionId:qaFloorQuote),52413);
+    Exec($"UPDATE dbo.Products SET PurchasePrice=5 WHERE Id={priceProduct.Id}");var qaRevision=Id(QuoteDraft(2,1,revisionId:qaFloorQuote));Exec(QuoteTransition(qaRevision,2));
+    Exec($"UPDATE dbo.Products SET SellingPrice=9 WHERE Id={priceProduct.Id}");var qaConverted=Id(QuoteConvert(qaRevision));
+    if(Id($"SELECT COUNT(*) FROM dbo.SalesLines WHERE InvoiceId={qaConverted} AND Rate=8 AND Discount=3 AND NetAmount=5")!=1)throw new Exception("Quote conversion repriced approved snapshot.");
+    Exec($"UPDATE dbo.Products SET PurchasePrice=0,SellingPrice=8 WHERE Id={priceProduct.Id}");RequireRejectWhole(QuoteDraft(0,0.001m),52413);var qaUnknown=Id(QuoteDraft(0,0));Exec(QuoteTransition(qaUnknown,2));
+    Exec($"UPDATE dbo.Products SET PurchasePrice=5 WHERE Id={priceProduct.Id}");Console.WriteLine("QUOTATION COST FLOOR PASS: line/allocated discount, exact cost, approval/conversion recheck, revision, immutable rate, unknown cost, atomic rejection");
+
     
     // Measure actual read path after all migrations, with a larger synthetic catalogue.
     var perfProducts=Enumerable.Range(1,2000).Select(i=>new Product{
@@ -986,8 +1013,120 @@ try {
         Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={dueSale1},@Token={Token()},@Note=N'Credit return test',@ConfirmedRefund=0,@Confirmed=1,@ConfirmedReturnAmount=16");
         if((await DueRows(b1.Id,false)).Count!=0 || (await DueRows(b2.Id,false)).Single().Due!=8m)
             throw new Exception("Credit return did not reduce own branch due only.");
-        Console.WriteLine("CUSTOMER DUE SQL PASS: same customer two branches, 16/8/24 KD, cash sale excluded, credit return, nonadmin All denied.");
+        // Opening and unapplied/allocated advances change ledger balance, not invoice due before allocation.
+        Exec($"EXEC dbo.PostPartyAccountEntry {Common},@Supplier=0,@PartyId={dueCustomer.Id},@Kind=1,@Amount=30,@Note=N'Opening fixture',@Token={Token()}");
+        var dueAdvance=Id($"EXEC dbo.PostPartyAccountEntry @BranchId={b2.Id},@UserId={user.Id},@Supplier=0,@PartyId={dueCustomer.Id},@Kind=3,@Amount=-3,@PaymentTypeId={cash.Id},@Note=N'Advance fixture',@Token={Token()}");
+        var openingLedger=(await DueRows(b1.Id,false)).Single();
+        var advanceLedger=(await DueRows(b2.Id,false)).Single();
+        if(openingLedger.Due!=0||openingLedger.LedgerBalance!=30m||advanceLedger.Due!=8m||advanceLedger.LedgerBalance!=5m)
+            throw new Exception("Customer invoice due and signed ledger balance mismatch.");
+        Exec($"EXEC dbo.PostAdvanceAllocation @BranchId={b2.Id},@UserId={user.Id},@Supplier=0,@PartyId={dueCustomer.Id},@AdvanceId={dueAdvance},@InvoiceId={dueSale2},@Amount=3,@Note=N'Allocate fixture',@Token={Token()}");
+        var allocated=(await DueRows(b2.Id,false)).Single();
+        if(allocated.Due!=5m||allocated.LedgerBalance!=5m||(await DueRows(0,true)).Sum(x=>x.LedgerBalance)!=35m)
+            throw new Exception("Customer advance allocation counted twice.");
+        Console.WriteLine("CUSTOMER DUE SQL PASS: same customer two branches, 16/8/24 KD, cash sale excluded, credit return, nonadmin All denied. Separate invoice due and ledger balance; opening, unapplied and allocated advance, no double-counting.");
+        Exec($"UPDATE dbo.SalesInvoices SET PostedUtc='2020-01-31T20:59:59' WHERE Id={dueSale1}; UPDATE dbo.SalesReturns SET PostedUtc='2020-01-31T21:00:00' WHERE InvoiceId={dueSale1};");
+        var periodSale=await RetailMarginQuery.Query(db,b1.Id,new DateTime(2019,12,31,21,0,0),new DateTime(2020,1,31,21,0,0)).ToListAsync();
+        var periodReturn=await RetailMarginQuery.Query(db,b1.Id,new DateTime(2020,1,31,21,0,0),new DateTime(2020,2,29,21,0,0)).ToListAsync();
+        if(periodSale.Count!=1 || periodSale[0].Revenue!=16m || periodSale[0].Returned!=0m || periodSale[0].PartsCost!=10m || periodReturn.Count!=1 || periodReturn[0].Revenue!=0m || periodReturn[0].Returned!=16m || periodReturn[0].PartsCost!=-10m) throw new Exception("Business profit cross-month Kuwait posting date or signed cost incorrect.");
+        Exec($"EXEC dbo.PostExpense {Common},@Token={Token()},@ExpenseDate={Q(date)},@CategoryId={expenseCategory.Id},@PaymentTypeId={cash.Id},@Amount=2.123,@Note=N'Period expense fixture'");
+        var periodExpense=Id("SELECT Id FROM dbo.Expenses WHERE Note=N'Period expense fixture'");
+        Exec($"EXEC dbo.PostExpense {Common},@Token={Token()},@ExpenseDate={Q(date)},@Note=N'Period reversal fixture',@OriginalId={periodExpense}");
+        Exec($"UPDATE dbo.Expenses SET ExpenseDate='2020-01-31' WHERE Id={periodExpense}; UPDATE dbo.Expenses SET ExpenseDate='2020-02-01' WHERE OriginalId={periodExpense};");
+        if(await RetailMarginQuery.ExpensesAsync(db,b1.Id,new DateOnly(2020,1,1),new DateOnly(2020,1,31))!=2.123m || await RetailMarginQuery.ExpensesAsync(db,b1.Id,new DateOnly(2020,2,1),new DateOnly(2020,2,29))!=-2.123m || await RetailMarginQuery.ExpensesAsync(db,b2.Id,new DateOnly(2020,1,1),new DateOnly(2020,2,29))!=0m) throw new Exception("Business profit expense reversal period/branch incorrect.");
+        Console.WriteLine("BUSINESS PROFIT PERIOD PASS: sales/returns on Kuwait month boundary, signed costs and expense reversal, branch isolation.");
     }finally{Exec($"UPDATE dbo.ModuleSettings SET CreditSales={dueOldCredit} WHERE Id=1");}
+    async Task<bool> BranchExposure(int branch){
+        await using var branchTx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        if(!await BranchDeactivationGuard.LockPostingAsync(db,default))throw new Exception("Branch guard locks not acquired.");
+        foreach(var resource in new[]{"GarageERP:StockPosting","GarageERP:PurchaseDocuments","GarageERP:SalesDocuments"}){
+            var lockMode=await db.Database.SqlQuery<string>($"SELECT APPLOCK_MODE('public',{resource},'Transaction') AS [Value]").SingleAsync();
+            if(lockMode!="Exclusive")throw new Exception("Missing branch posting lock: "+resource);
+            var blocked=Id($"DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource={Q(resource)},@LockMode='Exclusive',@LockOwner='Session',@LockTimeout=0; IF @r>=0 EXEC sys.sp_releaseapplock @Resource={Q(resource)},@LockOwner='Session'; SELECT @r;");
+            if(blocked>=0)throw new Exception("Concurrent posting lock not excluded.");
+        }
+        return await BranchDeactivationGuard.HasExposureAsync(db,branch,default);
+    }
+    var guardBranch=newBranch.Id;
+    if(await BranchExposure(guardBranch)||!await BranchExposure(b1.Id))throw new Exception("Branch exposure isolation or stock check failed.");
+    var guardOldAccounting=Id("SELECT CONVERT(int,Accounting) FROM dbo.ModuleSettings WHERE Id=1");
+    var guardOldCredit=Id("SELECT CONVERT(int,CreditSales) FROM dbo.ModuleSettings WHERE Id=1");
+    Exec("UPDATE dbo.ModuleSettings SET Accounting=1,CreditSales=1 WHERE Id=1");
+    try{
+        int GuardEntry(bool supplierParty,int party,int kind,decimal amount,int? payment=null,int? reverse=null)=>Id($"EXEC dbo.PostPartyAccountEntry @BranchId={guardBranch},@UserId={user.Id},@Supplier={(supplierParty?1:0)},@PartyId={party},@Kind={kind},@Amount={amount},@PaymentTypeId={(payment.HasValue?payment.Value.ToString():"NULL")},@Note=N'Branch guard fixture',@Token={Token()},@OriginalId={(reverse.HasValue?reverse.Value.ToString():"NULL")}");
+        var opening=GuardEntry(false,customer.Id,1,12);
+        var adjustment=GuardEntry(false,customer.Id,2,-12);
+        if(!await BranchExposure(guardBranch))throw new Exception("Opening balance hidden by adjustment.");
+        GuardEntry(false,customer.Id,2,12,reverse:adjustment);
+        GuardEntry(false,customer.Id,1,12,reverse:opening);
+        if(await BranchExposure(guardBranch))throw new Exception("Reversed opening/adjustment blocked branch.");
+        var guardAdvance=GuardEntry(true,supplier.Id,3,-5,payment:cash.Id);
+        if(!await BranchExposure(guardBranch))throw new Exception("Supplier advance ignored.");
+        GuardEntry(true,supplier.Id,3,-5,reverse:guardAdvance);
+        if(await BranchExposure(guardBranch))throw new Exception("Reversed supplier advance blocked branch.");
+        Exec($"EXEC dbo.PostStockVoucher @BranchId={guardBranch},@UserId={user.Id},@Kind=1,@Token={Token()},@Note=N'Branch guard stock',@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=dueProduct.Id,Quantity=1,CostAmount=5}})));
+        if(!await BranchExposure(guardBranch))throw new Exception("Positive stock ignored.");
+        var guardTerminal=Id($"SELECT Id FROM dbo.PosTerminals WHERE BranchId={guardBranch} AND Active=1");
+        var guardLine=Q(JsonSerializer.Serialize(new[]{new{ProductId=dueProduct.Id,Quantity=1,Rate=8,Discount=0,MasterRate=8}}));
+        var guardInvoice=Id($"EXEC dbo.PostSalesInvoice @BranchId={guardBranch},@UserId={user.Id},@TerminalId={guardTerminal},@CustomerId={customer.Id},@Token={Token()},@Lines={guardLine},@Payments=N'[]',@ConfirmedTotal=8,@Counter=1");
+        if(!await BranchExposure(guardBranch))throw new Exception("Credit invoice ignored after stock reaches zero.");
+        Exec($"EXEC dbo.PostCustomerReceipt @BranchId={guardBranch},@UserId={user.Id},@InvoiceId={guardInvoice},@Token={Token()},@PaymentTypeId={cash.Id},@Amount=8");
+        if(await BranchExposure(guardBranch))throw new Exception("Fully paid invoice and zero stock blocked branch.");
+        Console.WriteLine("BRANCH DEACTIVATION GUARD SQL PASS: isolation, locks, opening, adjustment, supplier advance, stock and credit balances.");
+    }finally{Exec($"UPDATE dbo.ModuleSettings SET CreditSales={guardOldCredit},Accounting={guardOldAccounting} WHERE Id=1");}
+    if(!await ProductIdentityRules.ExistsAsync(db,0,dueProduct.BrandId," "+dueProduct.Name.ToLowerInvariant()+" ",default) ||
+        await ProductIdentityRules.ExistsAsync(db,dueProduct.Id,dueProduct.BrandId,dueProduct.Name,default) ||
+        await ProductIdentityRules.ExistsAsync(db,0,int.MaxValue,dueProduct.Name,default))
+        throw new Exception("Product identity SQL trim/case/brand scope mismatch.");
+    Console.WriteLine("PRODUCT IDENTITY SQL PASS: duplicate buyer model, editing self and different brands.");
+    var directSupplier=new Supplier{Code="QADIRECT",Name="Direct fixture"};db.Suppliers.Add(directSupplier);await db.SaveChangesAsync();
+    var directPosting=new PurchasePosting(db);
+    async Task<int> DirectFixture(string mode,string reference,bool commit=true){
+        await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        await db.Database.ExecuteSqlRawAsync("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource=N'GarageERP:StockPosting',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000; IF @r<0 THROW 51100,'Lock',1; EXEC @r=sys.sp_getapplock @Resource=N'GarageERP:PurchaseDocuments',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000; IF @r<0 THROW 51100,'Lock',1;");
+        var day=DateOnly.Parse(date);var id=await directPosting.SaveAsync(1,b2.Id,user.Id,new PurchaseInput{Kind=PurchaseKind.Order,Token=Guid.NewGuid(),SupplierId=directSupplier.Id,DocumentDate=day,SupplierReference=reference,PaymentTerms=mode,Lines=[new(){ProductId=product.Id,Quantity=1,Rate=5}]},null,default);
+        var rv=await db.Database.SqlQuery<byte[]>($"SELECT RowVersion AS [Value] FROM dbo.PurchaseDocuments WHERE Id={id}").SingleAsync();
+        await directPosting.SaveAsync(2,b2.Id,user.Id,new PurchaseInput{Id=id,DocumentDate=day},rv,default);
+        var line=await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.PurchaseLines WHERE DocumentId={id}").SingleAsync();
+        var receipt=await directPosting.ReceiveAsync(b2.Id,user.Id,new ReceiptInput{OrderId=id,Token=Guid.NewGuid(),SupplierReference=reference,Lines=[new(){OrderLineId=line,Quantity=1}]},default);
+        var bill=await directPosting.InvoiceAsync(b2.Id,user.Id,new PurchaseInvoiceInput{ReceiptId=receipt,Token=Guid.NewGuid(),SupplierReference=reference,InvoiceDate=day,ConfirmedTotal=5},default);
+        if(commit)await tx.CommitAsync();else await tx.RollbackAsync();return bill;
+    }
+    var directCashBefore=Convert.ToDecimal(Scalar($"SELECT OutAmount FROM dbo.CashDayTotals({b2.Id},{Q(date)})"));
+    var directCashBill=await DirectFixture("Cash","QA-DIRECT-CASH");
+    if(Id($"SELECT COUNT(*) FROM dbo.SupplierPayments WHERE InvoiceId={directCashBill} AND BranchId={b2.Id} AND Amount=5 AND PaymentTypeId={cash.Id}")!=1 || Convert.ToDecimal(Scalar($"SELECT OutAmount FROM dbo.CashDayTotals({b2.Id},{Q(date)})"))!=directCashBefore+5)throw new Exception("Direct cash payment or cash debit missing");
+    var directCreditBill=await DirectFixture("Credit","QA-DIRECT-CREDIT");
+    if(Id($"SELECT COUNT(*) FROM dbo.SupplierPayments WHERE InvoiceId={directCreditBill}")!=0)throw new Exception("Credit auto-paid");
+    string DirectState()=>Convert.ToString(Scalar($"SELECT CONCAT((SELECT COUNT(*) FROM dbo.PurchaseDocuments),'/',(SELECT COUNT(*) FROM dbo.PurchaseReceipts),'/',(SELECT COUNT(*) FROM dbo.PurchaseInvoices),'/',(SELECT COUNT(*) FROM dbo.SupplierPayments),'/',(SELECT SUM(Quantity) FROM dbo.StockBalances WHERE BranchId={b2.Id}),'/',(SELECT SUM(NextNumber) FROM dbo.DocumentSeries WHERE BranchId={b2.Id}))"))!;
+    var directBefore=DirectState();
+    await DirectFixture("Cash","QA-DIRECT-ROLLBACK",false);
+    try{await DirectFixture("Cash","QA-DIRECT-CASH");throw new Exception("Duplicate direct purchase allowed");}catch(SqlException ex)when(ex.Number is 51406 or 2601 or 2627){}
+    var payNext=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b2.Id} AND Kind=10");
+    Exec($"UPDATE dbo.DocumentSeries SET NextNumber=999999999 WHERE BranchId={b2.Id} AND Kind=10");
+    try{await DirectFixture("Cash","QA-DIRECT-PAY-FAIL");throw new Exception("Exhausted payment number allowed");}
+    catch(SqlException ex) when(ex.Number==51409){}
+    finally{Exec($"UPDATE dbo.DocumentSeries SET NextNumber={payNext} WHERE BranchId={b2.Id} AND Kind=10");}
+    if(directBefore!=DirectState())throw new Exception("Direct rollback/duplicate/payment failure altered data");
+    Console.WriteLine("DIRECT PURCHASE SQL PASS: Cash/Credit, branch cash debit, atomic rollback, duplicate and payment number rejection.");
+    var hsBrand=new LookupItem{Kind=LookupKind.Brand,Code="QA-HS",Name="Snapshot brand"}; db.Lookups.Add(hsBrand); await db.SaveChangesAsync();
+    var hsProduct=new Product{Code="QA-HS",Barcode="991234568",Name="Snapshot item",CategoryId=category.Id,UnitId=unit.Id,BrandId=hsBrand.Id,PurchasePrice=5,SellingPrice=8}; db.Products.Add(hsProduct); await db.SaveChangesAsync();
+    string HsItem(decimal qty,decimal rate)=>Q(JsonSerializer.Serialize(new[]{new{ProductId=hsProduct.Id,Quantity=qty,Rate=rate,Discount=0,MasterRate=rate,CostAmount=qty*rate}}));
+    var hsOutbound=Q(JsonSerializer.Serialize(new[]{new{ProductId=hsProduct.Id,Quantity=1}}));
+    Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Historical snapshot opening',@Lines={HsItem(6,5)}");
+    Exec($"EXEC dbo.PostStockVoucher {Common},@DestinationId={b2.Id},@Kind=7,@Token={Token()},@Note=N'Historical snapshot transfer',@Lines={hsOutbound}");
+    Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=6,@Token={Token()},@Note=N'Historical snapshot damage',@Lines={hsOutbound}");
+    var hsOrder=Id($"EXEC dbo.SavePurchaseDocument @Operation=1,{Common},@Kind=2,@Token={Token()},@SupplierId={supplier.Id},@DocumentDate={Q(date)},@Lines={HsItem(1,5)}");
+    var hsVersion=(byte[])Scalar($"SELECT RowVersion FROM dbo.PurchaseDocuments WHERE Id={hsOrder}")!;
+    Exec($"EXEC dbo.SavePurchaseDocument @Operation=2,{Common},@Id={hsOrder},@Version=0x{Convert.ToHexString(hsVersion)}");
+    var hsLine=Id($"SELECT Id FROM dbo.PurchaseLines WHERE DocumentId={hsOrder}");
+    var hsReceive=Q(JsonSerializer.Serialize(new[]{new{OrderLineId=hsLine,Quantity=1}}));
+    var hsReceipt=Id($"EXEC dbo.PostPurchaseReceipt {Common},@OrderId={hsOrder},@Token={Token()},@SupplierReference=N'QA-HS-GRN',@Lines={hsReceive}");
+    var hsInvoice=Id($"EXEC dbo.PostPurchaseInvoice {Common},@ReceiptId={hsReceipt},@Token={Token()},@SupplierReference=N'QA-HS-INV',@InvoiceDate={Q(date)},@ConfirmedTotal=5");
+    Exec($"UPDATE dbo.Products SET Name=N'Changed name',Barcode=N'991234569',SellingPrice=12 WHERE Id={hsProduct.Id}; UPDATE dbo.Lookups SET Name=N'Changed brand' WHERE Id={hsBrand.Id};");
+    if(Id($"SELECT COUNT(*) FROM dbo.StockMovements WHERE ProductId={hsProduct.Id} AND PrintPartNumber=N'Snapshot item' AND PrintBrand=N'Snapshot brand' AND PrintBarcode=N'991234568' AND PrintSellingPrice=8 AND PrintUnitCode IS NOT NULL")!=5)throw new Exception("Stock print snapshot drifted.");
+    if(Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoiceLines WHERE InvoiceId={hsInvoice} AND PrintBrand=N'Snapshot brand' AND PrintBarcode=N'991234568' AND PrintSellingPrice=8 AND NetAmount=5")!=1)throw new Exception("Purchase snapshot drifted.");
+    if(Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoiceLines WHERE InvoiceId={invoice} AND PrintBarcode IS NOT NULL")!=0 || Id($"SELECT COUNT(*) FROM dbo.StockMovements WHERE ProductId={product.Id} AND VoucherId=(SELECT MIN(Id) FROM dbo.StockVouchers WHERE Note=N'Opening fixture') AND PrintPartNumber IS NOT NULL")!=0)throw new Exception("Legacy snapshots were invented.");
+    Console.WriteLine("HISTORICAL STOCK AND PURCHASE PRINT SNAPSHOTS PASS: original prices/names preserved, old rows not fabricated.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

@@ -43,6 +43,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     Render(lang+"-transfer-no-cost",new[]{a,b},false,false);
     Render(lang+"-transfer-no-cost-multi",Enumerable.Range(1,60).Select(i=>new TransferPrintLine{ItemCode=$"I{i:000}",Brand="Sample Brand",PartNumber=$"PART-{i:000}",Unit="PCS",Quantity=2,LineCost=2,SellingPrice=2}).ToArray(),true,false);
     Render(lang+"-transfer-unknown",new[]{a,new TransferPrintLine{ItemCode="003",PartNumber="UNKNOWN-COST",Unit="PCS",Quantity=1,LineCost=null,SellingPrice=2}});
+    Render(lang+"-transfer-legacy-missing-snapshot",new[]{a,new TransferPrintLine{ItemCode="Not recorded",Barcode="Not recorded",Brand="Not recorded",PartNumber="Not recorded (ID 42)",Unit="Unit ID 1",Quantity=1,LineCost=3,SellingPrice=null}});
     Render(lang+"-transfer-multi",Enumerable.Range(1,60).Select(i=>new TransferPrintLine{ItemCode=$"I{i:000}",Brand="Sample Brand",PartNumber=$"PART-{i:000}",Unit="PCS",Quantity=2,LineCost=2,SellingPrice=2}).ToArray(),true);
 }
 '@ | Set-Content -Path (Join-Path $temp 'Program.cs') -Encoding UTF8

@@ -39,7 +39,12 @@ public sealed class ProductToolsController(AppDbContext db,AccessControl access)
   try {using var stream=workbook.OpenReadStream();rows=ProductWorkbook.Read(stream,format=="EAN13"?BarcodeFormat.Ean13:BarcodeFormat.Code128,errors);}
   catch(Exception e) when(e is not OperationCanceledException and not OutOfMemoryException){return Failure("Invalid workbook. Use the downloaded template.");}
   if(errors.Count>0)return Failure(errors.ToArray());
+  if(rows.Any(r=>r.Item.PurchasePrice!=0m) && !await access.CanViewCostAsync())return Forbid();
   await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct);
+  if(!await MasterDuplicateRules.LockAsync(db,"Products",ct))return Failure("Product master is busy. Retry import.");
+  var partKeys=rows.Select(r=>ProductIdentityRules.PartKey(r.Item.Name)).Distinct().ToArray();
+  var existingParts=(await db.Products.AsNoTracking().Where(p=>partKeys.Contains(p.Name.Trim().ToUpper())).Select(p=>new{p.BrandId,p.Name}).ToListAsync(ct)).Select(p=>(p.BrandId,ProductIdentityRules.PartKey(p.Name))).ToHashSet();
+  var partRows=new Dictionary<(int? BrandId,string Part),int>();
   var keys=rows.SelectMany(r=>new[]{r.Category,r.Unit,r.Subcategory,r.Brand}).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
   var lookups=await db.Lookups.AsNoTracking().Where(x=>x.Active&&keys.Contains(x.Code)).ToListAsync(ct);
   var suppliers=rows.Select(x=>x.Supplier).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -64,6 +69,9 @@ public sealed class ProductToolsController(AppDbContext db,AccessControl access)
    p.SupplierId=parties.SingleOrDefault(x=>string.Equals(x.Code,r.Supplier,StringComparison.OrdinalIgnoreCase))?.Id;
    if(r.Subcategory!=null&&p.SubcategoryId==null)errors.Add(UiText.Pick($"Row {r.Row}: select an active subcategory from the selected category or leave it blank.",$"الصف {r.Row}: اختر فئة فرعية نشطة تابعة للفئة المحددة أو اتركها فارغة."));
    if(r.Brand!=null&&p.BrandId==null||r.Supplier!=null&&p.SupplierId==null)errors.Add(UiText.Pick($"Row {r.Row}: invalid brand or optional supplier code.",$"الصف {r.Row}: رمز العلامة التجارية أو المورد الاختياري غير صالح."));
+   var identity=(p.BrandId,ProductIdentityRules.PartKey(p.Name));
+   if(existingParts.Contains(identity))errors.Add(UiText.Pick($"Row {r.Row}: Brand + Part Number already exists.",$"الصف {r.Row}: العلامة التجارية ورقم القطعة موجودان بالفعل."));
+   if(!partRows.TryAdd(identity,r.Row))errors.Add(UiText.Pick($"Row {r.Row}: Brand + Part Number duplicates row {partRows[identity]}.",$"الصف {r.Row}: العلامة التجارية ورقم القطعة مكرران في الصف {partRows[identity]}."));
    var sameCode=existingCodes[p.Code].FirstOrDefault();
    var sameBarcode=existingBarcodes[p.Barcode!].FirstOrDefault();
    if(sameCode!=null)errors.Add(UiText.Pick($"Row {r.Row}: SKU {p.Code} already exists for {sameCode.Name}.",$"الصف {r.Row}: رمز الصنف {p.Code} موجود للصنف {sameCode.Name}."));

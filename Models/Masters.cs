@@ -113,10 +113,13 @@ public sealed class CustomerDueRow
     public int CustomerId { get; set; }
     public int BranchId { get; set; }
     public decimal Due { get; set; }
+    public decimal LedgerBalance { get; set; }
 }
 public sealed record CustomerListPage(string? Search,string Status,int Page,IReadOnlyList<MasterRow> Rows,
     string BranchLabel,bool AllBranches,bool ShowDue,IReadOnlyList<CustomerDueBranch> Branches,IReadOnlyList<CustomerDueRow> Balances)
 {
     public decimal Due(int customerId,int? branchId=null) =>
         Balances.Where(x=>x.CustomerId==customerId && (!branchId.HasValue || x.BranchId==branchId.Value)).Sum(x=>x.Due);
+    public decimal LedgerBalance(int customerId,int? branchId=null) =>
+        Balances.Where(x=>x.CustomerId==customerId && (!branchId.HasValue || x.BranchId==branchId.Value)).Sum(x=>x.LedgerBalance);
 }

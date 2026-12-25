@@ -118,7 +118,10 @@ INSERT @expected VALUES
 (113,N'20261223180000_WholePieceValidation'),
 (114,N'20261223190000_DamageVoucherReferences'),
 (115,N'20261224120000_PosCostPriceFloor'),
-(116,N'20261224130000_PosCostFloorAllDirectSales');
+(116,N'20261224130000_PosCostFloorAllDirectSales'),
+(117,N'20261225110000_QuotationCostFloor'),
+(118,N'20261225120000_DirectPurchaseCashSettlement'),
+(119,N'20261225130000_HistoricalVoucherSnapshots');
 IF OBJECT_ID(N'dbo.__EFMigrationsHistory',N'U') IS NULL
 BEGIN
  SELECT N'Missing migration history: schema review required' AS Diagnosis;

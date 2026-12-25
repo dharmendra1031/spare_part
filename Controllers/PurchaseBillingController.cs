@@ -155,15 +155,13 @@ public class PurchaseBillingController(AppDbContext db,AccessControl access,Purc
                 JOIN dbo.Users u ON u.UserId=i.UserId WHERE i.Id={id} AND i.BranchId={selectedStore}
                 """).SingleAsync(ct);
             var printLines=await db.Database.SqlQuery<DirectPurchasePrintLine>($"""
-                SELECT l.Id OrderLineId,p.Barcode,b.Name Brand,b.ArabicName BrandArabic,
-                       l.ProductName PartNumber,l.ArabicName ArabicPartNumber,COALESCE(u.Name,l.UnitCode) Unit,
-                       r.Quantity,l.Rate CostPrice,p.SellingPrice SalePrice,iLine.NetAmount NetCost,iLine.TaxAmount
+                SELECT l.Id OrderLineId,COALESCE(iLine.PrintBarcode,N'Not recorded') Barcode,
+                       COALESCE(iLine.PrintBrand,N'Not recorded') Brand,iLine.PrintBrandArabic BrandArabic,
+                       l.ProductName PartNumber,l.ArabicName ArabicPartNumber,l.UnitCode Unit,
+                       r.Quantity,l.Rate CostPrice,iLine.PrintSellingPrice SalePrice,iLine.NetAmount NetCost,iLine.TaxAmount
                 FROM dbo.PurchaseInvoiceLines iLine JOIN dbo.PurchaseInvoices i ON i.Id=iLine.InvoiceId
                 JOIN dbo.PurchaseLines l ON l.Id=iLine.OrderLineId
                 JOIN dbo.PurchaseReceiptLines r ON r.ReceiptId=i.ReceiptId AND r.OrderLineId=iLine.OrderLineId
-                LEFT JOIN dbo.Products p ON p.Id=l.ProductId
-                LEFT JOIN dbo.Lookups b ON b.Id=p.BrandId AND b.Kind=7
-                LEFT JOIN dbo.Lookups u ON u.Id=l.UnitId AND u.Kind=5
                 WHERE i.BranchId={selectedStore} AND i.Id={id}
                 """).OrderBy(x=>x.OrderLineId).ToListAsync(ct);
             Response.Headers.CacheControl="no-store";

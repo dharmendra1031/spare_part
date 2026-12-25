@@ -53,7 +53,16 @@ public class BranchesController(AppDbContext db, AccessControl access) : Control
         input.Name = input.Name.Trim();
         input.ArabicName = MasterCodes.Arabic(input.Name,input.ArabicName);
         var creating = input.Id == 0;
-        await using var tx=await db.Database.BeginTransactionAsync(ct);
+        var deactivationRequest = !creating && !input.Active;
+        await using var tx = await db.Database.BeginTransactionAsync(
+            deactivationRequest ? System.Data.IsolationLevel.Serializable : System.Data.IsolationLevel.ReadCommitted, ct);
+        // Take posting locks before reading the branch or its balances. A concurrent
+        // posting either commits before our checks or sees the inactive branch.
+        if (deactivationRequest && !await BranchDeactivationGuard.LockPostingAsync(db, ct))
+        {
+            ModelState.AddModelError("", UiText.Pick("Stock or account posting is busy. Please retry.", "ترحيل المخزون أو الحسابات مشغول. حاول مرة أخرى."));
+            return View(input);
+        }
         if(!await MasterDuplicateRules.LockAsync(db,"Branches",ct))
         {
             ModelState.AddModelError("",UiText.Pick("Records are busy. Please retry.","السجلات مشغولة. حاول مرة أخرى."));
@@ -92,6 +101,11 @@ public class BranchesController(AppDbContext db, AccessControl access) : Control
                 if (!input.Active && HttpContext.Session.GetInt32("BranchId") == item.Id)
                 {
                     ModelState.AddModelError(nameof(input.Active),UiText.Pick("Switch to another active branch before deactivating this branch.","انتقل إلى فرع نشط آخر قبل تعطيل هذا الفرع."));
+                    return View(input);
+                }
+                if (!input.Active && await BranchDeactivationGuard.HasExposureAsync(db, item.Id, ct))
+                {
+                    ModelState.AddModelError(nameof(input.Active), UiText.Pick("Clear stock, outstanding invoices and account balances or advances before deactivating this branch.", "صفّر المخزون وسوّ الفواتير المستحقة وأرصدة الحسابات والدفعات المقدمة قبل تعطيل هذا الفرع."));
                     return View(input);
                 }
                 db.AccessAudits.Add(new AccessAudit { ActorId=access.UserId, TargetId=item.Id, TargetType="Branch",

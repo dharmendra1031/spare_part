@@ -46,6 +46,8 @@ public partial class InventoryController
         }
 
         if (errors.Count > 0) return OpeningStockPage([], errors);
+        if(rows.Any(x=>x.UnitCost.HasValue) && !await access.CanViewCostAsync())
+            return OpeningStockPage([], [UiText.Pick("You do not have permission to enter stock costs. Leave the unit cost column blank.","لا تملك صلاحية إدخال تكلفة المخزون. اترك عمود تكلفة الوحدة فارغاً.")]);
         if(rows.Any(x=>x.SellingPrice.HasValue) && !await access.CanAsync("Products","Edit"))
             return OpeningStockPage([], [UiText.Pick("You do not have permission to change selling prices. Leave the column blank.","لا تملك صلاحية تغيير أسعار البيع. اترك العمود فارغاً.")]);
         var codes = rows.Where(x=>x.Code.Length>0).Select(x=>x.Code).Distinct().ToArray();
