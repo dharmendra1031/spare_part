@@ -72,10 +72,13 @@ internal static class PosProductSearch
             id.HasValue ? products.Where(p=>p.Id==id) : products.Where(p=>p.Barcode==barcode);
         var items=from p in products
                   join unit in db.Lookups.AsNoTracking() on p.UnitId equals unit.Id
+                  join brand in db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Brand) on p.BrandId equals (int?)brand.Id into brands
+                  from brand in brands.DefaultIfEmpty()
                   where p.Active && unit.Active && unit.Kind==LookupKind.Unit
                   select new PosLookupItem
                   {
                       Id=p.Id,Text=(arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name)+" ("+unit.Name+")",
+                      Brand=brand==null?null:arabic && brand.ArabicName!=null && brand.ArabicName!=""?brand.ArabicName:brand.Name,
                       Rate=p.SellingPrice,Unit=unit.Code,UnitName=unit.Name,Barcode=p.Barcode,ImageUrl=p.ImageUrl
                   };
         if(!inventory)return items;
@@ -84,7 +87,7 @@ internal static class PosProductSearch
                from stock in balances.DefaultIfEmpty()
                select new PosLookupItem
                {
-                   Id=item.Id,Text=item.Text,Rate=item.Rate,Unit=item.Unit,UnitName=item.UnitName,
+                   Id=item.Id,Text=item.Text,Brand=item.Brand,Rate=item.Rate,Unit=item.Unit,UnitName=item.UnitName,
                    Barcode=item.Barcode,ImageUrl=item.ImageUrl,Available=(decimal?)stock.Quantity??0m
                };
     }
@@ -136,6 +139,7 @@ internal sealed class PosLookupItem
 {
     public int Id { get; init; }
     public string Text { get; init; }="";
+    public string? Brand { get; init; }
     public decimal Rate { get; init; }
     public string Unit { get; init; }="";
     public string UnitName { get; init; }="";

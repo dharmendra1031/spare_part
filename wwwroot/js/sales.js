@@ -128,7 +128,10 @@
         qty.step=wholeQty(row)?"1":"0.001";
         qty.min=wholeQty(row)?"1":"0.001";
         const label=row.querySelector("[data-product-name]");
-        if(label){label.textContent=found.text;label.title=found.text;}
+        if(label){
+            const text=[found.brand,found.text].filter(Boolean).join(" — ");
+            label.textContent=text;label.title=text;
+        }
         const photo=row.querySelector("[data-cart-photo]");
         if(photo && found.image){
             photo.onerror=()=>{photo.hidden=true;};
@@ -443,9 +446,23 @@
             error.hidden=true;paymentDialog.close();sync();
         });
         paymentDialog.addEventListener("keydown",e=>{
-            if(e.key==="Enter" && e.target.tagName==="INPUT"){
-                e.preventDefault();if(modalMode==="cash"&&!modal.apply.disabled)modal.apply.click();
+            if(e.key!=="Enter" || e.target.tagName!=="INPUT" || e.isComposing || e.defaultPrevented ||
+               e.ctrlKey || e.altKey || e.metaKey || e.shiftKey)return;
+            e.preventDefault();e.stopPropagation();
+            if(e.repeat)return;
+            if(modalMode==="cash"){
+                if(refreshModal())modal.apply.click();
+                return;
             }
+            const i=drafts.indexOf(e.target);
+            if(i<0)return;
+            try{if(amount(e.target.value)>total){refreshModal();return;}}catch{refreshModal();return;}
+            if(refreshModal()){
+                modal.apply.focus(); // explicit Enter/click confirms the drafts, never submits the invoice.
+                return;
+            }
+            const next=drafts.slice(i+1).find(d=>!d.disabled && !d.readOnly);
+            if(next){next.focus();next.select();}
         });
         splitChoice?.addEventListener("click",()=>openPayment("split"));
         partialChoice?.addEventListener("click",()=>openPayment("partial"));

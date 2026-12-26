@@ -30,12 +30,31 @@ function run(source) {
             "sale-total":total, "sale-status":{}, "sale-paid":paid, "sale-due":due,
             "pay-0":tenders[0], "pay-1":tenders[1]
         };
+        const focus=[];
+        let paymentDialog,drafts,apply,splitChoice;
+        if(options.modal){
+            const control=name=>({value:"",tagName:"INPUT",focus(){focus.push(name);},select(){},
+                addEventListener(n,fn){this[n]=fn;},click(){this.clickHandler?.();}});
+            const button=name=>({focus(){focus.push(name);},addEventListener(n,fn){if(n==="click")this.clickHandler=fn;},click(){this.clickHandler?.();}});
+            drafts=[control("draft0"),control("draft1")];apply=button("confirm");splitChoice=button("split");
+            paymentDialog={dataset:{splitTitle:"Split",splitMin:"Two methods",splitTotal:"Must match",invalid:"Invalid"},
+                open:false,showModal(){this.open=true;},close(){this.open=false;},
+                querySelectorAll:k=>k==="[data-split-draft]"?drafts:[],addEventListener(n,fn){this[n]=fn;}};
+            Object.assign(elements,{"sale-payment-dialog":paymentDialog,"sale-split-choice":splitChoice,
+                "sale-payment-dialog-title":{},"sale-cash-panel":{},"sale-split-panel":{},
+                "sale-cash-received":control("cash"),"sale-cash-change":{},"sale-modal-total":{},
+                "sale-modal-paid":{},"sale-modal-due":{},"sale-payment-message":{},
+                "sale-payment-apply":apply,"sale-payment-close":button("close"),"sale-cash-exact":button("exact")});
+        }
         const document = {getElementById:id=>elements[id]??null};
         const window = {jQuery:()=>({on:()=>{}})};
         new Function("document","window",source)(document,window);
         product.value=options.missingProduct ? "" : "1";
         handlers.input();
-        return {tenders,submit,error,total,paid,due,fill:i=>handlers.click({
+        return {tenders,submit,error,total,paid,due,focus,drafts,apply,paymentDialog,
+            openSplit:()=>splitChoice.click(),enterDraft:(i,extra={})=>paymentDialog.keydown({key:"Enter",target:drafts[i],
+                preventDefault(){},stopPropagation(){},...extra}),
+            fill:i=>handlers.click({
             target:{closest:key=>key==="[data-fill-tender]"?{dataset:{fillTender:String(i)}}:null}
         })};
     }
@@ -43,6 +62,21 @@ function run(source) {
         if(actual!==expected) throw Error("Expected "+expected+"; got "+actual);
     };
     const cases = {
+        "Split modal Enter navigates amounts and explicitly confirms without posting":()=>{
+            const s=setup(true,"0","0","2",{modal:true});
+            s.openSplit();equal(s.paymentDialog.open,true);equal(s.focus.at(-1),"draft0");
+            s.drafts[0].value="2.123";s.enterDraft(0);equal(s.focus.at(-1),"draft1");
+            s.drafts[1].value="7.327";s.enterDraft(1);equal(s.focus.at(-1),"confirm");
+            equal(s.paymentDialog.open,true);equal(s.tenders[0].value,"0");
+            s.apply.click();equal(s.paymentDialog.open,false);equal(s.tenders[0].value,"2.123");
+            equal(s.tenders[1].value,"7.327");equal(s.due.textContent,"0.000");
+        },
+        "Split modal Enter retains focus for invalid amount and ignores repeat":()=>{
+            const s=setup(true,"0","0","2",{modal:true});
+            s.openSplit();s.drafts[0].value="100";s.enterDraft(0);equal(s.focus.at(-1),"draft0");
+            equal(s.paymentDialog.open,true);s.drafts[0].value="1";s.enterDraft(0,{repeat:true});
+            equal(s.focus.at(-1),"draft0");
+        },
         "split blank clicked tender":()=>{
             const s=setup(true,"2.123","");
             s.fill(1); equal(s.tenders[0].value,"2.123"); equal(s.tenders[1].value,"7.327");

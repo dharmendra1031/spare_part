@@ -3,8 +3,16 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parent.parent/'wwwroot'
-def page_html(saved=0, branch='2'):
+def page_html(saved=0, branch='2', split=False):
     previous=f'<a id="last-invoice" href="/Sales/Details/{saved}">Last invoice</a>' if saved else ''
+    split_buttons='<button type="button" data-pay-method="1" data-cash-method="false">Card</button><button type="button" id="sale-split-choice">Split Payment</button>' if split else ''
+    split_tender='<input name="Payments[1].PaymentTypeId" type="hidden" value="2"><input data-tender id="pay-1" name="Payments[1].Amount" type="hidden" value="0">' if split else ''
+    split_modal='''<dialog id="sale-payment-dialog" data-split-title="Split Payment" data-split-min="Two methods required" data-split-total="Must equal total" data-invalid="Invalid">
+      <h2 id="sale-payment-dialog-title"></h2><button type="button" id="sale-payment-close">Cancel</button>
+      <span id="sale-modal-total"></span><div id="sale-cash-panel" hidden><input id="sale-cash-received"><span id="sale-cash-change"></span><button id="sale-cash-exact">Exact</button></div>
+      <div id="sale-split-panel"><input id="sale-draft-0" data-split-draft type="number"><input id="sale-draft-1" data-split-draft type="number"><span id="sale-modal-paid"></span><span id="sale-modal-due"></span></div>
+      <p id="sale-payment-message" hidden></p><button type="button" id="sale-payment-apply">Confirm payment</button>
+    </dialog>''' if split else ''
     return f'''<!doctype html><html lang="en" dir="ltr"><head>
     <script src="/lib/jquery/jquery.min.js" defer></script><script src="/lib/select2/select2.min.js" defer></script>
     <script src="/js/selects.js" defer></script><script src="/js/pos-clock.js" defer></script>
@@ -12,7 +20,7 @@ def page_html(saved=0, branch='2'):
     </head><body><header><button id="pos-find-invoice">Previous invoices</button></header>
     <main id="main-content"><form action="/Sales/Create" id="sales-form" method="post"
     data-counter-pos="true" data-saved-invoice-id="{saved or ''}" data-counter-ready="true" data-default-cash="true"
-    data-credit="true" data-customer-required="Select a customer." data-pay-required="Choose payment." data-barcode-enabled="true" data-stock-check="true" data-stock-tracked="true" data-item-url="/Sales/Item"
+    data-credit="true" data-split="{str(split).lower()}" data-customer-required="Select a customer." data-pay-required="Choose payment." data-barcode-enabled="true" data-stock-check="true" data-stock-tracked="true" data-item-url="/Sales/Item"
     data-save-error="Unconfirmed" data-error="Invalid" data-stock-error="Insufficient stock" data-price-error="Set price" data-price-not-set="Price not set" data-available="Available" data-out-of-stock="Out of stock">
     <input type="hidden" name="Token" value="token-{saved}"><input type="hidden" name="__RequestVerificationToken" value="csrf-{saved}">
     <input type="hidden" id="terminal" name="TerminalId" value="2">
@@ -42,13 +50,13 @@ def page_html(saved=0, branch='2'):
     <input name="Lines[__index__].Quantity" data-qty value="1"><input name="Lines[__index__].Rate" data-rate value="0">
     <span data-line-total></span><button type="button" data-qty-change="1">+</button><button type="button" data-sale-remove>Remove</button>
     </section></template>
-    <div id="sale-payment-options"><button type="button" data-pay-method="0" data-cash-method="true">Cash</button></div>
+    <div id="sale-payment-options"><button type="button" data-pay-method="0" data-cash-method="true">Cash</button>{split_buttons}</div>
     <input type="hidden" id="counter-credit-choice" name="CounterCreditChoice">
     <div id="counter-cash-field"><input id="counter-received" type="number"></div>
     <div id="sale-payment-details"><input name="Payments[0].PaymentTypeId" type="hidden" value="1"><input data-tender id="pay-0" name="Payments[0].Amount" type="hidden" value="0">
-    <input id="cash-received-0" name="Payments[0].CashReceived" type="hidden" value=""></div>
+    <input id="cash-received-0" name="Payments[0].CashReceived" type="hidden" value="">{split_tender}</div>
     <input id="sale-total" name="ConfirmedTotal" value="0.000" readonly><p id="sale-paid"></p><p id="sale-due"></p>
-    <button data-sale-submit type="submit" id="sale-save" disabled>Save</button><button data-sale-submit type="submit" id="sale-save-print" name="print" value="true" disabled>Save &amp; Print</button></form>
+    <button data-sale-submit type="submit" id="sale-save" disabled>Save</button><button data-sale-submit type="submit" id="sale-save-print" name="print" value="true" disabled>Save &amp; Print</button></form>{split_modal}
     <dialog id="pos-customer-popup" data-url="/Sales/PosCustomerPopup" data-loading="Loading customer records" data-error="Unable to load" data-receipt-url="/Sales/PosCustomerReceipt" data-return-url="/Sales/PartialReturn" data-account-title="Customer Account" data-return-title="Return" data-receipt-title="Receive payment" data-paid="Payment recorded" data-returned="Return recorded" data-unknown="Unknown payment result"><h2 id="pos-customer-popup-title"></h2><button type="button" id="pos-customer-popup-close">Close</button><p id="pos-customer-popup-status" hidden></p><div id="pos-customer-popup-body"></div><nav id="pos-customer-popup-tabs"><button data-pos-popup-tab="accounts">Outstanding</button><button data-pos-popup-tab="ledger">Ledger</button><button data-pos-popup-tab="history">Invoices</button></nav><button type="button" id="pos-customer-popup-retry" hidden>Retry</button></dialog>
     <dialog id="pos-invoice-dialog" data-search-url="/Sales/PreviousInvoices" data-detail-url="/Sales/PreviousInvoice">
     <button id="pos-invoice-close">Close</button><input id="pos-invoice-query"><input id="pos-invoice-name"><input id="pos-invoice-mobile">
@@ -74,8 +82,8 @@ with sync_playwright() as p:
         if path=='/Sales/Item':
             state['lookups']+=1
             if q.get('id')==['2']:
-                r.fulfill(json={'id':2,'rate':'12.000','available':'7','unit':'PCS','text':'Varta 55D23L'});return
-            r.fulfill(json={'id':1,'rate':'10.000','available':str(4-state['success']),'unit':'PCS','text':'Battery'});return
+                r.fulfill(json={'id':2,'rate':'12.000','available':'7','unit':'PCS','text':'55D23L (PCS)','brand':'Varta'});return
+            r.fulfill(json={'id':1,'rate':'10.000','available':str(4-state['success']),'unit':'PCS','text':'55D23L (PCS)','brand':'Bosch'});return
         if path=='/References/Search':
             rows=[{'id':19,'text':'Ahmed 12345678','customerName':'Ahmed','customerMobile':'12345678'}] if q.get('q')==['12345678'] else []
             r.fulfill(json=rows);return
@@ -114,7 +122,7 @@ with sync_playwright() as p:
         if path=='/Sales/Create':
             saved=int(q.get('savedId',['0'])[0]);bad=state['bad_refresh']
             if bad: state['bad_refresh']=False
-            r.fulfill(content_type='text/html',body=page_html(saved,branch='wrong' if bad else '2'));return
+            r.fulfill(content_type='text/html',body=page_html(saved,branch='wrong' if bad else '2',split=q.get('splitFixture')==['1']));return
         r.fulfill(status=404,body='Not found')
     c.route('https://pos.example/**',route)
     pg=c.new_page()
@@ -303,6 +311,36 @@ with sync_playwright() as p:
     expect(pg.locator('#CustomerId')).to_have_value('19')
     expect(pg.locator('#sale-total')).to_have_value('10.000')
     print('PASS unified customer popup, invoice bind, receipt, item return and original cart restored.')
+    # Same Part No., different brands and keyboard-only split payment confirmation.
+    pg.goto('https://pos.example/Sales/Create?splitFixture=1')
+    scan()
+    expect(pg.locator('#sale-lines [data-product-name]')).to_have_text('Bosch — 55D23L (PCS)')
+    pg.locator('#sale-catalog-search').focus()
+    pg.keyboard.press('F2')
+    expect(pg.locator('#pos-product-search-dialog')).to_be_visible()
+    query=pg.locator('#pos-product-query')
+    query.fill('Varta')
+    query.press('Enter')
+    expect(pg.locator('#sale-catalog-grid .pos-product-card')).to_have_count(1)
+    pg.locator('#sale-catalog-grid .pos-product-card').click()
+    expect(pg.locator('#sale-lines [data-product-name]')).to_have_text(['Bosch — 55D23L (PCS)','Varta — 55D23L (PCS)'])
+    expect(pg.locator('#sale-total')).to_have_value('22.000')
+    before_posts=len(state['posts'])
+    pg.locator('#sale-split-choice').click()
+    first=pg.locator('#sale-draft-0');second=pg.locator('#sale-draft-1')
+    expect(first).to_be_focused()
+    first.fill('30');first.press('Enter');expect(first).to_be_focused()
+    first.fill('7');first.press('Enter');expect(second).to_be_focused()
+    second.fill('15');second.press('Enter')
+    expect(pg.locator('#sale-payment-apply')).to_be_focused()
+    expect(pg.locator('#sale-payment-dialog')).to_be_visible()
+    pg.keyboard.press('Enter')
+    expect(pg.locator('#sale-payment-dialog')).not_to_be_visible()
+    expect(pg.locator('#pay-0')).to_have_value('7.000')
+    expect(pg.locator('#pay-1')).to_have_value('15.000')
+    expect(pg.locator('#sale-due')).to_have_text('0.000')
+    assert len(state['posts'])==before_posts, 'Enter must not post an invoice'
+    print('PASS same part different brands in cart and keyboard-only split payment without invoice posting.')
     assert not errors,errors
     print('PASS: rejected cart retained, two consecutive invoice saves with new form token/CSRF, barcode focus, fresh stock lookups, single history listener, direct print POST, invalid branch refresh GET fallback.')
     b.close()

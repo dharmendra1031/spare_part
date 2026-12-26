@@ -381,7 +381,7 @@ public class SalesController(AppDbContext db,AccessControl access,ILogger<SalesC
         var rows=await query.Take(batch?100:2).ToListAsync(ct);
         if(!batch && rows.Count!=1)return NotFound();
         var result=rows.Select(item=>new {
-            item.Id,item.Text,item.Unit,WholePiece=IsWholePiece(item.Unit,item.UnitName),item.Barcode,
+            item.Id,item.Text,item.Brand,item.Unit,WholePiece=IsWholePiece(item.Unit,item.UnitName),item.Barcode,
             Image=Url.Content(ProductImages.Resolve(env.WebRootPath,item.Id,item.ImageUrl)),
             Rate=item.Rate.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),
             Available=item.Available.HasValue?QtyText(item.Available.Value):null

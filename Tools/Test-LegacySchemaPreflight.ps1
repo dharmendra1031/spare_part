@@ -1137,8 +1137,12 @@ try {
     finally{Exec($"UPDATE dbo.DocumentSeries SET NextNumber={payNext} WHERE BranchId={b2.Id} AND Kind=10");}
     if(directBefore!=DirectState())throw new Exception("Direct rollback/duplicate/payment failure altered data");
     Console.WriteLine("DIRECT PURCHASE SQL PASS: Cash/Credit, branch cash debit, atomic rollback, duplicate and payment number rejection.");
-    var hsBrand=new LookupItem{Kind=LookupKind.Brand,Code="QA-HS",Name="Snapshot brand"}; db.Lookups.Add(hsBrand); await db.SaveChangesAsync();
+    var hsBrand=new LookupItem{Kind=LookupKind.Brand,Code="QA-HS",Name="Snapshot brand",ArabicName="علامة تجريبية"}; db.Lookups.Add(hsBrand); await db.SaveChangesAsync();
     var hsProduct=new Product{Code="QA-HS",Barcode="991234568",Name="Snapshot item",CategoryId=category.Id,UnitId=unit.Id,BrandId=hsBrand.Id,PurchasePrice=5,SellingPrice=8}; db.Products.Add(hsProduct); await db.SaveChangesAsync();
+    var brandLookup=await PosProductSearch.Lookup(db,hsProduct.Id,null,[],false,false,b1.Id,true).SingleAsync();
+    var arabicBrandLookup=await PosProductSearch.Lookup(db,hsProduct.Id,null,[],false,true,b1.Id,false).SingleAsync();
+    if(brandLookup.Brand!=hsBrand.Name || arabicBrandLookup.Brand!=hsBrand.ArabicName)
+        throw new Exception("POS lookup must retain the selected product brand in both languages and inventory modes.");
     string HsItem(decimal qty,decimal rate)=>Q(JsonSerializer.Serialize(new[]{new{ProductId=hsProduct.Id,Quantity=qty,Rate=rate,Discount=0,MasterRate=rate,CostAmount=qty*rate}}));
     var hsOutbound=Q(JsonSerializer.Serialize(new[]{new{ProductId=hsProduct.Id,Quantity=1}}));
     Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Historical snapshot opening',@Lines={HsItem(6,5)}");
