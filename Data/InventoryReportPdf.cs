@@ -21,7 +21,7 @@ public static class InventoryReportPdf
         var lowCount=rows.Count(r=>r.Quantity>0 && r.Quantity<=r.MinimumStock);
         var overCount=rows.Count(r=>r.Quantity>0 && r.Quantity>r.MinimumStock && r.MaximumStock.HasValue && r.Quantity>r.MaximumStock.Value);
         var normalCount=rows.Count-outCount-lowCount-overCount;
-        string statusText(StockBalanceRow r)=>r.Quantity<=0?UiText.Pick("Out of stock","نفد المخزون"):
+        string statusText(StockBalanceRow r)=>r.Quantity<0?UiText.Pick("Negative stock","مخزون سالب"):r.Quantity==0?UiText.Pick("Out of stock","نفد المخزون"):
             r.Quantity<=r.MinimumStock?UiText.Pick("Low stock","مخزون منخفض"):
             r.MaximumStock.HasValue && r.Quantity>r.MaximumStock.Value?UiText.Pick("Above maximum","فوق الحد الأقصى"):
             UiText.Pick("In stock","متوفر");

@@ -66,15 +66,19 @@
     const stockCheck=form.dataset.stockCheck==="true";
     const stockTracked=form.dataset.stockTracked==="true" || stockCheck;
     const barcodeMode=form.dataset.posMode==="barcode",customerMode=form.dataset.posMode==="customer";
-    const available=row=>row.dataset.available==null||row.dataset.available===""?null:milli(row.dataset.available);
+    // Amounts and sale quantities must stay nonnegative; stock balances are signed.
+    function stockBalance(value){
+        if(value==null||value==="")return null;
+        const raw=String(value);
+        try{return raw.startsWith("-")?-milli(raw.slice(1)):milli(raw);}
+        catch{return null;}
+    }
+    const available=row=>stockBalance(row.dataset.available);
     function stockError(){return Error("stock");}
     function checkStock(qty,balance){
         if(stockCheck&&(balance===null||qty>balance))throw stockError();
     }
-    function itemBalance(found){
-        if(found.available==null)return null;
-        try{return milli(found.available);}catch{return 0n;}
-    }
+    const itemBalance=found=>stockBalance(found.available);
     const stockMessage=e=>e?.message==="stock"?form.dataset.stockError:e?.message==="price"?form.dataset.priceError:undefined;
     const qtyText=(row,n)=>wholeQty(row)?String(n/1000n):format(n).replace(/0+$/,"").replace(/\.$/,"");
     function updateExpiry(panel){
@@ -937,11 +941,11 @@
                 };
                 const brand=cell("pos-compact-brand",[p.brand,p.oemNumber?catalog.dataset.oemLabel+": "+p.oemNumber:null].filter(Boolean).join(" · ")||"—");
                 const barcode=cell("pos-compact-barcode",(p.barcode||"").trim()||"—");barcode.dir="ltr";
-                const balance=itemBalance(p)??0n;
-                const quantity=stockTracked?(balance<=0n?form.dataset.outOfStock:catalogQuantity(p,balance)):"—";
+                const balance=itemBalance(p);
+                const quantity=stockTracked&&balance!==null?(balance===0n?form.dataset.outOfStock:catalogQuantity(p,balance)):"—";
                 const stock=cell("pos-compact-stock",quantity);stock.dir="auto";
-                if(stockTracked && balance<=0n)stock.classList.add("pos-compact-empty");
-                b.classList.toggle("is-out-of-stock",stockTracked&&stockCheck&&balance<=0n);
+                if(stockTracked && balance!==null && balance<=0n)stock.classList.add("pos-compact-empty");
+                b.classList.toggle("is-out-of-stock",stockTracked&&stockCheck&&(balance===null||balance<=0n));
                 const price=cell("pos-compact-price",milli(p.rate)<=0n?form.dataset.priceNotSet:catalog.dataset.currency+" "+p.rate);price.dir="auto";
                 b.append(picture,name,brand,barcode,stock,price);
                 return b;
@@ -962,9 +966,10 @@
             b.append(picture,name,meta,price);
             if(stockTracked){
                 const stock=document.createElement("span");stock.className="pos-product-stock";
-                const balance=itemBalance(p)??0n;
-                stock.textContent=balance<=0n?form.dataset.outOfStock:form.dataset.available+": "+catalogQuantity(p,balance);
-                b.classList.toggle("is-out-of-stock",stockCheck&&balance<=0n);
+                const balance=itemBalance(p);
+                stock.textContent=balance===null?"—":balance===0n?form.dataset.outOfStock:(balance<0n?(form.dataset.negativeStockLabel||form.dataset.available):form.dataset.available)+": "+catalogQuantity(p,balance);
+                stock.classList.toggle("pos-stock-negative",balance!==null&&balance<0n);
+                b.classList.toggle("is-out-of-stock",stockCheck&&(balance===null||balance<=0n));
                 b.append(stock);
             }
             if(searchDialog){
@@ -999,8 +1004,9 @@
                 const price=document.createElement("td");price.className="pos-compare-number";price.dir="ltr";
                 price.textContent=milli(p.rate)<=0n?form.dataset.priceNotSet:p.rate;
                 const qty=document.createElement("td");qty.className="pos-compare-number";qty.dir="ltr";
-                qty.textContent=p.available==null?"—":catalogQuantity(p,itemBalance(p)??0n);
-                if(stockTracked && (itemBalance(p)??0n)<=0n)qty.classList.add("pos-compare-zero");
+                const balance=itemBalance(p);
+                qty.textContent=balance===null?"—":catalogQuantity(p,balance);
+                if(stockTracked && balance!==null && balance<=0n)qty.classList.add("pos-compare-zero");
                 if(lowest!==null && milli(p.rate)===lowest)row.classList.add("pos-compare-low");
                 row.append(brand,part,price,qty);body.append(row);
             }

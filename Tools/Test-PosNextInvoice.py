@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parent.parent/'wwwroot'
-def page_html(saved=0, branch='2', split=False):
+def page_html(saved=0, branch='2', split=False, negative=False):
     previous=f'<a id="last-invoice" href="/Sales/Details/{saved}">Last invoice</a>' if saved else ''
     split_buttons='<button type="button" data-pay-method="1" data-cash-method="false">Card</button><button type="button" id="sale-split-choice">Split Payment</button>' if split else ''
     split_tender='<input name="Payments[1].PaymentTypeId" type="hidden" value="2"><input data-tender id="pay-1" name="Payments[1].Amount" type="hidden" value="0">' if split else ''
@@ -20,8 +20,8 @@ def page_html(saved=0, branch='2', split=False):
     </head><body><header><button id="pos-find-invoice">Previous invoices</button></header>
     <main id="main-content"><form action="/Sales/Create" id="sales-form" method="post"
     data-counter-pos="true" data-saved-invoice-id="{saved or ''}" data-counter-ready="true" data-default-cash="true"
-    data-credit="true" data-split="{str(split).lower()}" data-customer-required="Select a customer." data-pay-required="Choose payment." data-barcode-enabled="true" data-stock-check="true" data-stock-tracked="true" data-item-url="/Sales/Item"
-    data-save-error="Unconfirmed" data-error="Invalid" data-stock-error="Insufficient stock" data-price-error="Set price" data-price-not-set="Price not set" data-available="Available" data-out-of-stock="Out of stock">
+    data-credit="true" data-split="{str(split).lower()}" data-customer-required="Select a customer." data-pay-required="Choose payment." data-barcode-enabled="true" data-stock-check="{str(not negative).lower()}" data-stock-tracked="true" data-item-url="/Sales/Item"
+    data-save-error="Unconfirmed" data-error="Invalid" data-stock-error="Insufficient stock" data-price-error="Set price" data-price-not-set="Price not set" data-available="Available" data-out-of-stock="Out of stock" data-negative-stock-label="Negative stock">
     <input type="hidden" name="Token" value="token-{saved}"><input type="hidden" name="__RequestVerificationToken" value="csrf-{saved}">
     <input type="hidden" id="terminal" name="TerminalId" value="2">
     <div class="pos-counter-meta" data-pos-utc-ms="1797894000000"><div><strong id="pos-current-invoice-number">INV-{saved+1:06d}</strong></div>
@@ -64,7 +64,7 @@ def page_html(saved=0, branch='2', split=False):
 with sync_playwright() as p:
     b=p.chromium.launch(channel='msedge',headless=True)
     c=b.new_context()
-    state={'receipts':[], 'returns':[], 'posts':[], 'prints':[], 'lookups':0, 'history':0, 'success':0, 'fail':True, 'bad_refresh':False, 'catalog':[]}
+    state={'receipts':[], 'returns':[], 'posts':[], 'prints':[], 'lookups':0, 'history':0, 'success':0, 'fail':True, 'bad_refresh':False, 'catalog':[], 'negative':False}
     def route(r):
         u=urlsplit(r.request.url);q=parse_qs(u.query);path=u.path
         if path.startswith(('/js/','/lib/')):
@@ -74,6 +74,7 @@ with sync_playwright() as p:
             state['catalog'].append(term)
             items=[{'id':1,'brand':'Bosch','partNumber':'55D23L','name':'55D23L','rate':'10.000','unit':'PCS','available':'0.000','barcode':'123','costPrice':'88.888'},
                    {'id':2,'brand':'Varta','partNumber':'55D23L','name':'55D23L','rate':'12.000','unit':'PCS','available':'7.000','barcode':'456','costPrice':'99.999'}]
+            if state['negative']: items[0]['available']='-2.000'
             if term=='Varta': items=items[1:]
             if term=='Mixed': items[1]['partNumber']='80D26L'
             if term=='Liquid': items=[dict(items[1],unit='LTR',available='2.500')]
@@ -83,7 +84,7 @@ with sync_playwright() as p:
             state['lookups']+=1
             if q.get('id')==['2']:
                 r.fulfill(json={'id':2,'rate':'12.000','available':'7','unit':'PCS','text':'55D23L (PCS)','brand':'Varta'});return
-            r.fulfill(json={'id':1,'rate':'10.000','available':str(4-state['success']),'unit':'PCS','text':'55D23L (PCS)','brand':'Bosch'});return
+            r.fulfill(json={'id':1,'rate':'10.000','available':'-2.000' if state['negative'] else str(4-state['success']),'unit':'PCS','text':'55D23L (PCS)','brand':'Bosch'});return
         if path=='/References/Search':
             rows=[{'id':19,'text':'Ahmed 12345678','customerName':'Ahmed','customerMobile':'12345678'}] if q.get('q')==['12345678'] else []
             r.fulfill(json=rows);return
@@ -122,7 +123,8 @@ with sync_playwright() as p:
         if path=='/Sales/Create':
             saved=int(q.get('savedId',['0'])[0]);bad=state['bad_refresh']
             if bad: state['bad_refresh']=False
-            r.fulfill(content_type='text/html; charset=utf-8',body=page_html(saved,branch='wrong' if bad else '2',split=q.get('splitFixture')==['1']));return
+            state['negative']=q.get('negativeFixture')==['1']
+            r.fulfill(content_type='text/html; charset=utf-8',body=page_html(saved,branch='wrong' if bad else '2',split=q.get('splitFixture')==['1'],negative=state['negative']));return
         r.fulfill(status=404,body='Not found')
     c.route('https://pos.example/**',route)
     pg=c.new_page()
@@ -344,6 +346,23 @@ with sync_playwright() as p:
     expect(pg.locator('#sale-due')).to_have_text('0.000')
     assert len(state['posts'])==before_posts, 'Enter must not post an invoice'
     print('PASS same part different brands in cart and keyboard-only split payment without invoice posting.')
+    # Negative stock ON still permits repeated scans and manual quantity changes.
+    pg.goto('https://pos.example/Sales/Create?negativeFixture=1')
+    scan()
+    scanner=pg.locator('#sale-catalog-search')
+    scanner.fill('123');scanner.press('Enter')
+    expect(pg.locator('#sale-total')).to_have_value('20.000')
+    pg.locator('#sale-lines [data-qty-change="1"]').click()
+    expect(pg.locator('#sale-total')).to_have_value('30.000')
+    expect(pg.locator('#sale-save')).to_be_enabled()
+    scanner.focus();pg.keyboard.press('F2')
+    expect(pg.locator('#pos-product-search-dialog')).to_be_visible()
+    query=pg.locator('#pos-product-query')
+    query.fill('55D23L');query.press('Enter')
+    pg.locator('#pos-compare-mode').check()
+    expect(pg.locator('.pos-compare-table tbody tr').first.locator('td').last).to_have_text('-2 PCS')
+    assert len(state['posts'])==before_posts
+    print('PASS negative stock ON repeat scan and quantity increase, actual signed balance in comparison.')
     assert not errors,errors
     print('PASS: rejected cart retained, two consecutive invoice saves with new form token/CSRF, barcode focus, fresh stock lookups, single history listener, direct print POST, invalid branch refresh GET fallback.')
     b.close()

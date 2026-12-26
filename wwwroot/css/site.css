@@ -876,7 +876,7 @@ body.app-ready:has(#sales-form) .nav-backdrop:not([hidden]) {display:block;posit
 #sales-form .pos-product-meta{display:flex;flex-direction:column;gap:.12rem;align-items:center;width:100%;min-inline-size:0}
 #sales-form .pos-product-barcode{font-size:.7rem;color:#475569;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;white-space:normal;max-inline-size:100%}
 #sales-form .pos-product-stock{display:block;inline-size:100%;box-sizing:border-box;text-align:center;padding:.22rem .12rem;border-radius:.3rem;background:#ecfdf3;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
-#sales-form .is-out-of-stock .pos-product-stock{background:#fee2e2;color:#991b1b}
+#sales-form .is-out-of-stock .pos-product-stock,#sales-form .pos-product-stock.pos-stock-negative{background:#fee2e2;color:#991b1b}
 #sales-form .pos-catalog-grid.is-list .pos-product-card{grid-template-columns:3.4rem minmax(0,1fr) minmax(4rem,auto);grid-template-rows:auto auto auto;align-items:center}
 #sales-form .pos-catalog-grid.is-list .pos-product-picture{grid-column:1;grid-row:1/span 3}
 #sales-form .pos-catalog-grid.is-list .pos-product-name{grid-column:2;grid-row:1}

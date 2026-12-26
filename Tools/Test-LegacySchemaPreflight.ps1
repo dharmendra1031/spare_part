@@ -1187,6 +1187,73 @@ try {
     var obTotals=await db.Database.SqlQuery<OldBatteryReturnTotals>($"SELECT COUNT_BIG(*) Receipts,COALESCE(SUM(CONVERT(bigint,Quantity)),0) Quantity,COALESCE(SUM(CONVERT(decimal(38,3),Quantity*UnitPrice)),0) Amount FROM dbo.StandaloneOldBatteryReturns WHERE BranchId={b1.Id}").SingleAsync();
     if(obTotals.Receipts!=2||obTotals.Quantity!=5||obTotals.Amount!=8.5m)throw new Exception("Standalone old battery report aggregate failed.");
     Console.WriteLine("STANDALONE OLD BATTERY SQL PASS: branch/date boundaries, quantity, manual price, replay token, constraints and no inventory or sales changes.");
+    // Negative-stock acceptance against the final migrated SQL schema, not the historical fixture.
+    var negProduct=new Product{Code="QA-NEGATIVE",Barcode="88000000000004",Name="Negative stock fixture",CategoryId=category.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=8};
+    db.Products.Add(negProduct);await db.SaveChangesAsync();
+    string NegLines(decimal qty,decimal rate)=>Q(JsonSerializer.Serialize(new[]{new{ProductId=negProduct.Id,Quantity=qty,Rate=rate,Discount=0,MasterRate=rate}}));
+    string NegStock(decimal qty,decimal? cost=null)=>Q(JsonSerializer.Serialize(new[]{new{ProductId=negProduct.Id,Quantity=qty,CostAmount=cost}}));
+    string NegSale(decimal qty)=>$"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={NegLines(qty,8)},@Payments={Pay(qty*8)},@ConfirmedTotal={(qty*8).ToString(System.Globalization.CultureInfo.InvariantCulture)},@Counter=1";
+    void NegBalance(decimal qty,decimal? cost){
+        var actual=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={negProduct.Id}"));
+        var value=Scalar($"SELECT CostValue FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={negProduct.Id}");
+        if(actual!=qty || (cost.HasValue ? value is DBNull || Convert.ToDecimal(value)!=cost.Value : value is not DBNull))
+            throw new Exception($"Negative stock fixture expected qty {qty}, cost {cost}, found {actual}, {value}.");
+    }
+    var priorNegative=Id("SELECT CONVERT(int,NegativeStock) FROM dbo.ModuleSettings WHERE Id=1");
+    try{
+        Exec("UPDATE dbo.ModuleSettings SET NegativeStock=0 WHERE Id=1");
+        var negOpening=Id($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'QA negative opening',@Lines={NegStock(2,10)}");
+        NegBalance(2,10);
+        var negBefore=ObState();
+        var negSeries=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7");
+        RequireRejectWhole(NegSale(3),51010);
+        NegBalance(2,10);
+        if(ObState()!=negBefore||Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=7")!=negSeries)
+            throw new Exception("Rejected negative sale altered invoices, payments, stock or numbering.");
+        Exec("UPDATE dbo.ModuleSettings SET NegativeStock=1 WHERE Id=1");
+        var negInvoice=Id(NegSale(3));NegBalance(-1,null);
+        var negInvoice2=Id(NegSale(1));NegBalance(-2,null);
+        var negativeLookup=await PosProductSearch.Lookup(db,negProduct.Id,null,[],false,false,b1.Id,true).SingleAsync();
+        var otherBranchLookup=await PosProductSearch.Lookup(db,negProduct.Id,null,[],false,false,b2.Id,true).SingleAsync();
+        if(negativeLookup.Available!=-2m||otherBranchLookup.Available!=0m)throw new Exception("POS signed stock or branch isolation failed.");
+        if(Id($"SELECT COUNT(*) FROM dbo.SalesInvoices i JOIN dbo.StockMovements m ON m.VoucherId=i.StockVoucherId WHERE i.Id IN({negInvoice},{negInvoice2}) AND m.ProductId={negProduct.Id} AND m.CostAmount IS NULL")!=2)
+            throw new Exception("Negative sales received fabricated historical cost.");
+        Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={negInvoice2},@Token={Token()},@Note=N'QA negative return',@ConfirmedRefund=8,@Confirmed=1,@ConfirmedReturnAmount=8");
+        NegBalance(-1,null);
+        var physicalBefore=ObState();
+        RequireRejectWhole($"EXEC dbo.PostStockVoucher {Common},@DestinationId={b2.Id},@Kind=7,@Token={Token()},@Note=N'QA unavailable transfer',@Lines={NegStock(1)}",51010);
+        RequireRejectWhole($"EXEC dbo.PostStockVoucher {Common},@Kind=8,@OriginalId={negOpening},@Token={Token()},@Note=N'QA unavailable reversal',@Lines={NegStock(1)}",51010);
+        try{
+            await new StockPosting(db).PostAsync(b1.Id,user.Id,new StockInput{Kind=StockKind.Damage,Token=Guid.NewGuid(),Note="QA unavailable damage",Lines=[new(){ProductId=negProduct.Id,Quantity=1}]},null,default);
+            throw new Exception("Damage allowed with negative balance.");
+        }catch(SqlException ex)when(ex.Number==51010){}
+        if(ObState()!=physicalBefore)throw new Exception("Physical guard rejection changed stock or transactions.");
+        NegBalance(-1,null);
+        // Replenish exactly to zero first: valuation recovers from zero without assigning fictitious prior COGS.
+        var negOrder=Id($"EXEC dbo.SavePurchaseDocument @Operation=1,{Common},@Kind=2,@Token={Token()},@SupplierId={supplier.Id},@DocumentDate={Q(date)},@Lines={NegLines(3,5)}");
+        var negVersion=(byte[])Scalar($"SELECT RowVersion FROM dbo.PurchaseDocuments WHERE Id={negOrder}")!;
+        Exec($"EXEC dbo.SavePurchaseDocument @Operation=2,{Common},@Id={negOrder},@Version=0x{Convert.ToHexString(negVersion)}");
+        var negOrderLine=Id($"SELECT Id FROM dbo.PurchaseLines WHERE DocumentId={negOrder}");
+        string NegReceive(int qty)=>Q(JsonSerializer.Serialize(new[]{new{OrderLineId=negOrderLine,Quantity=qty}}));
+        var negReceipt1=Id($"EXEC dbo.PostPurchaseReceipt {Common},@OrderId={negOrder},@Token={Token()},@SupplierReference=N'QA-NEG-GRN1',@Lines={NegReceive(1)}");
+        NegBalance(0,0);
+        var negPurchaseInvoice=Id($"EXEC dbo.PostPurchaseInvoice {Common},@ReceiptId={negReceipt1},@Token={Token()},@SupplierReference=N'QA-NEG-INV1',@InvoiceDate={Q(date)},@ConfirmedTotal=5");
+        Id($"EXEC dbo.PostPurchaseReceipt {Common},@OrderId={negOrder},@Token={Token()},@SupplierReference=N'QA-NEG-GRN2',@Lines={NegReceive(2)}");
+        NegBalance(2,10);
+        Id(NegSale(3));NegBalance(-1,null);
+        var returnBefore=ObState();
+        RequireRejectWhole($"EXEC dbo.PostPurchaseReturn {Common},@InvoiceId={negPurchaseInvoice},@Token={Token()},@Note=N'QA unavailable supplier return',@Lines={NegReceive(1)},@ConfirmedTotal=5",51010);
+        if(ObState()!=returnBefore)throw new Exception("Rejected supplier return altered data.");
+        // A replenishment which crosses from -1 straight to +2 must not invent a carrying cost.
+        Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=2,@Token={Token()},@Note=N'QA reconcile balance',@Lines={NegStock(3,15)}");
+        NegBalance(2,null);
+        var negLastMovement=Convert.ToInt64(Scalar($"SELECT MAX(Id) FROM dbo.StockMovements WHERE BranchId={b1.Id} AND ProductId={negProduct.Id}"));
+        Exec($"EXEC dbo.SetStockCostBaseline {Common},@ProductId={negProduct.Id},@ExpectedQuantity=2,@LastMovementId={negLastMovement},@CostValue=10,@Note=N'QA verified remaining stock valuation'");
+        NegBalance(2,10);
+        if(Id($"SELECT COUNT(*) FROM dbo.SalesInvoices i JOIN dbo.StockMovements m ON m.VoucherId=i.StockVoucherId WHERE i.Id IN({negInvoice},{negInvoice2}) AND m.ProductId={negProduct.Id} AND m.CostAmount IS NULL")!=2)
+            throw new Exception("Replenishment rewrote historical unknown sale cost.");
+    }finally{Exec($"UPDATE dbo.ModuleSettings SET NegativeStock={priorNegative} WHERE Id=1");}
+    Console.WriteLine("NEGATIVE STOCK SQL PASS: OFF rejects atomically; ON oversell and repeat sale; signed branch lookup; return; transfer/damage/reversal/supplier guards; replenishment and unknown cost.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

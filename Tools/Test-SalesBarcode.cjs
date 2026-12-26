@@ -1,6 +1,6 @@
 // Asynchronous barcode lookup regression against production sales.js. No database.
 async function run(source) {
-    function setup(stockCheck=false,cashTracking=false,mode="",accountTracking=false,batteryTracking=false,counterSetup=false,inline=false,draftSize=0,defaultCash=false,otherPayment=false,canDiscount=true) {
+    function setup(stockCheck=false,cashTracking=false,mode="",accountTracking=false,batteryTracking=false,counterSetup=false,inline=false,draftSize=0,defaultCash=false,otherPayment=false,canDiscount=true,stockTracked=stockCheck) {
         const scan={value:"",focus(){},addEventListener(n,fn){this[n]=fn;}};
         const button={disabled:false,addEventListener(n,fn){this[n]=fn;}}; // Catalogue retry, not barcode submit.
         const error={hidden:true};
@@ -21,7 +21,7 @@ async function run(source) {
         const customer={value:"1"};
         const otherTender={value:"0"},tenders=otherPayment?[tender,otherTender]:[tender];
         const methods=tenders.map((_,i)=>({dataset:{payMethod:String(i),cashMethod:String(i===0)},pressed:false,setAttribute(k,v){if(k==="aria-pressed")this.pressed=v==="true";}}));
-        const form={dataset:{defaultCash:String(defaultCash),posMode:mode,barcodeNotFound:"Barcode not found.",priceError:"Selling price is not configured.",barcodeEnabled:"true",stockCheck:String(stockCheck),itemUrl:"/Sales/Item",error:"Invalid",scanBusy:"Wait for the current barcode lookup, then try again.",stockError:"Insufficient stock balance.",credit:"true",split:"true",invalid:"Invalid"},
+        const form={dataset:{defaultCash:String(defaultCash),posMode:mode,barcodeNotFound:"Barcode not found.",priceError:"Selling price is not configured.",barcodeEnabled:"true",stockCheck:String(stockCheck),stockTracked:String(stockTracked),itemUrl:"/Sales/Item",error:"Invalid",scanBusy:"Wait for the current barcode lookup, then try again.",stockError:"Insufficient stock balance.",credit:"true",split:"true",invalid:"Invalid"},
             querySelectorAll:key=>key==="[data-tender]"?tenders:[submit],querySelector:()=>customer,addEventListener(n,fn){handlers[n]=fn;}};
         const els={"sales-form":form,"sale-lines":lines,"sale-template":{},"sale-add":{addEventListener(){},click(){focus.push("add")}},"sale-error":error,
             "sale-total":{},"sale-paid":{},"sale-due":{},"sale-status":{},"sale-catalog-search":scan,"sale-catalog-retry":button,"sale-subtotal":{},"sale-discount-total":{},"sale-taxable":{},"sale-vat":{},"sale-save":submit,"sale-save-print":{focus(){focus.push("print")}}};
@@ -478,6 +478,25 @@ async function run(source) {
             eq(s.select.value,"1");s.adjust(1);eq(s.qty.value,"1");eq(s.error.textContent,"Insufficient stock balance.");
             s.scan.value="A";s.enter();s.complete(1,true,"1.000");await s.flush();eq(s.qty.value,"1");
             s.qty.value="2";s.sync();eq(s.submit.disabled,true);eq(s.els["sale-status"].textContent,"Insufficient stock balance.");
+        },
+        "negative stock ON permits repeat scans, quantity increase and payment":async()=>{
+            const s=setup(false,false,"",false,false,false,false,0,false,false,true,true);
+            s.scan.value="A";s.enter();s.complete(0,true,"-2.000");await s.flush();
+            eq(s.select.value,"1");eq(s.qty.value,"1");
+            s.scan.value="A";s.enter();s.complete(1,true,"-2.000");await s.flush();
+            eq(s.qty.value,"2");s.adjust(1);eq(s.qty.value,"3");
+            eq(s.els["sale-total"].value,"15.000");
+            s.tender.value="15.000";s.sync();eq(s.submit.disabled,false);
+        },
+        "negative stock OFF rejects a signed negative balance without adding a cart line":async()=>{
+            const f=setup(true);f.scan.value="A";f.enter();f.complete(0,true,"-2.000");await f.flush();
+            eq(f.select.value,"");eq(f.error.textContent,"Insufficient stock balance.");
+        },
+        "fractional negative stock remains signed but does not allow negative sale quantity":async()=>{
+            const s=setup(false,false,"",false,false,false,false,0,false,false,true,true);
+            s.scan.value="A";s.enter();s.complete(0,true,"-0.125","5.000","KG");await s.flush();
+            s.adjust(1);eq(s.qty.value,"2");
+            s.qty.value="-1";s.sync();eq(s.submit.disabled,true);
         },
         "inventory off allows zero balance":async()=>{
             const s=setup();s.scan.value="A";s.enter();s.complete(0,true,"0.000");await s.flush();eq(s.select.value,"1");

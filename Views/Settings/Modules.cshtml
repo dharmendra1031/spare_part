@@ -31,6 +31,7 @@
             </div>
         </section>
     </div>
+    <p id="negative-stock-warning" class="muted" hidden="@(!Model.NegativeStock)">@UiText.Pick("Negative stock allows sales and stock-out adjustments beyond available quantity. Transfers, damage and supplier returns still require stock. Negative sale costs may be unknown until reviewed.","يسمح المخزون السالب بالمبيعات وتسويات الصرف بما يتجاوز الكمية المتاحة. التحويل والتلف ومرتجعات المورد تتطلب مخزوناً. قد تبقى تكاليف المبيعات السالبة مجهولة حتى مراجعتها.")</p>
     <p id="purchase-accounting-warning" class="muted" hidden="@(Model.Accounting || !Model.Purchase)">@UiText.Pick("Purchase can post without Accounting; supplier payments require Accounting.","يمكن ترحيل الشراء دون المحاسبة، لكن دفعات المورد تتطلب المحاسبة.")</p>
     <div class="form-actions module-save"><div class="module-counts" aria-live="polite"><strong>@UiText.Pick("Enabled settings","الإعدادات المفعلة"): <output id="module-total"></output></strong></div><button class="button secondary" type="button" id="module-reset">@UiText.Pick("Reset","إلغاء التغييرات غير المحفوظة")</button><button class="button primary" type="submit">@UiText.Get("Save settings")</button></div>
 </form>
