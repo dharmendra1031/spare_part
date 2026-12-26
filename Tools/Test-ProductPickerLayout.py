@@ -7,7 +7,7 @@ css=(root/'wwwroot/css/site.css').read_text(encoding='utf-8')+(root/'wwwroot/css
 source=(root/'Views/Sales/Create.cshtml').read_text(encoding='utf-8')
 assert all(x in source for x in ('pos-search-controls','pos-dialog-brand','pos-dialog-category','data-dialog-filter="brandId"','data-dialog-filter="categoryId"','pos-compare-mode'))
 sales=(root/'wwwroot/js/sales.js').read_text(encoding='utf-8')
-renderer=sales[sales.index('        function card('):sales.index('        // Compare is a presentation-only')]
+renderer=sales[sales.index('        function catalogQuantity('):sales.index('        // Compare is a presentation-only')]
 pick_handler=sales[sales.index('        grid.addEventListener("click",async e=>{'):sales.index('        if(!searchDialog)load(1);')]
 fixture_script="""() => {
  const searchDialog=document.querySelector('dialog'), grid=document.querySelector('#sale-catalog-grid');
@@ -16,7 +16,7 @@ fixture_script="""() => {
  const form={dataset:{priceNotSet:'Price not set',outOfStock:'Out of stock',available:'Available'}};
  searchDialog.dataset.photoLabel='Photo';searchDialog.dataset.stockLabel='Stock';
  const stockTracked=true,stockCheck=true,milli=x=>BigInt(Math.round(Number(x)*1000)),itemBalance=p=>milli(p.available),format=x=>(Number(x)/1000).toFixed(3);
- const products=Array.from({length:30},(_,i)=>({id:i+1,partNumber:'Bosch S4 Battery 12V 60Ah '+i,brand:'Bosch',barcode:'5901234123457',rate:'18.000',available:i===2?'0':'10',unit:'PCS'}));
+ const products=Array.from({length:30},(_,i)=>({id:i+1,partNumber:'Bosch S4 Battery 12V 60Ah '+i,brand:'Bosch',barcode:'5901234123457',rate:'18.000',available:i===2?'0.000':'10.000',unit:'PCS'}));
  """+renderer+"""
  window.renderFixture=mode=>{
    const list=mode==='list';
@@ -56,6 +56,7 @@ with sync_playwright() as p:
     if mode=='grid':
      assert result['text']=='center',result
      assert page.locator('.pos-product-add').count()==30
+     assert page.locator('.pos-product-card').first.locator('.pos-product-stock').inner_text()=='Available: 10 PCS'
     else:
      assert page.locator('.pos-compact-row').count()==30
      assert page.locator('.pos-product-add').count()==0
