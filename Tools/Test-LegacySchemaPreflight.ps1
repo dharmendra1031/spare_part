@@ -1167,7 +1167,7 @@ try {
     if(PermissionCatalog.Lookup(LookupKind.Country)!="Products" || MasterCodes.Automatic(LookupKind.Country))throw new Exception("Country Master permission/code contract changed.");
     var qaCountry=new LookupItem{Kind=LookupKind.Country,Code="QA-COUNTRY",Name="Fixture country",ArabicName="بلد تجريبي",Active=true};
     db.Lookups.Add(qaCountry);await db.SaveChangesAsync();
-    var countryProduct=new Product{Code="QA-COUNTRY-PROD",Name="Country fixture battery",CategoryId=category.Id,UnitId=unit.Id,OriginCountry=qaCountry.Name,PurchasePrice=5,SellingPrice=8};
+    var countryProduct=new Product{Code="QA-COUNTRY-PROD",Barcode="88000000000003",Name="Country fixture battery",CategoryId=category.Id,UnitId=unit.Id,OriginCountry=qaCountry.Name,PurchasePrice=5,SellingPrice=8};
     db.Products.Add(countryProduct);await db.SaveChangesAsync();
     if(!await db.Products.AsNoTracking().AnyAsync(p=>p.Id==countryProduct.Id&&p.OriginCountry==qaCountry.Name))throw new Exception("Country master/product origin value not persisted.");
     Console.WriteLine("COUNTRY MASTER SQL PASS: existing lookup table and optional product origin.");
