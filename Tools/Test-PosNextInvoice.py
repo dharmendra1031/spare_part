@@ -13,7 +13,7 @@ def page_html(saved=0, branch='2', split=False):
       <div id="sale-split-panel"><input id="sale-draft-0" data-split-draft type="number"><input id="sale-draft-1" data-split-draft type="number"><span id="sale-modal-paid"></span><span id="sale-modal-due"></span></div>
       <p id="sale-payment-message" hidden></p><button type="button" id="sale-payment-apply">Confirm payment</button>
     </dialog>''' if split else ''
-    return f'''<!doctype html><html lang="en" dir="ltr"><head>
+    return f'''<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8">
     <script src="/lib/jquery/jquery.min.js" defer></script><script src="/lib/select2/select2.min.js" defer></script>
     <script src="/js/selects.js" defer></script><script src="/js/pos-clock.js" defer></script>
     <script src="/js/sales.js" defer></script><script src="/js/pos-invoice-history.js" defer></script><script src="/js/pos-save.js" defer></script>
@@ -68,7 +68,7 @@ with sync_playwright() as p:
     def route(r):
         u=urlsplit(r.request.url);q=parse_qs(u.query);path=u.path
         if path.startswith(('/js/','/lib/')):
-            r.fulfill(status=200,content_type='application/javascript',body=(root/path.lstrip('/')).read_bytes());return
+            r.fulfill(status=200,content_type='application/javascript; charset=utf-8',body=(root/path.lstrip('/')).read_bytes());return
         if path=='/Sales/Catalog':
             term=q.get('q',[''])[0]
             state['catalog'].append(term)
@@ -92,27 +92,27 @@ with sync_playwright() as p:
         if path=='/Sales/PosCustomerPopup':
             assert q.get('customerId')==['19']
             kind=q.get('kind',[''])[0];page=int(q.get('page',['1'])[0])
-            r.fulfill(content_type='text/html',body=f'<section data-pos-customer-popup-content>{kind} page {page}<button type="button" data-pos-popup-page="{page+1}">Next</button><a href="/Sales/Details/99" data-pos-bind-invoice="99">INV-000099</a></section>');return
+            r.fulfill(content_type='text/html; charset=utf-8',body=f'<section data-pos-customer-popup-content>{kind} page {page}<button type="button" data-pos-popup-page="{page+1}">Next</button><a href="/Sales/Details/99" data-pos-bind-invoice="99">INV-000099</a></section>');return
         if path=='/Sales/PosCustomerReceipt':
             if r.request.method=='POST':
                 state['receipts'].append(r.request.post_data)
                 r.fulfill(json={'saved':True,'invoiceId':99,'customerId':19,'paymentId':8});return
             assert q.get('id')==['99'] and q.get('customerId')==['19']
-            r.fulfill(content_type='text/html',body='<section data-pos-customer-popup-content><form action="/Sales/PosCustomerReceipt" method="post"><input name="InvoiceId" value="99"><input name="customerId" value="19"><input name="Amount" value="2.000"><button type="submit">Confirm payment</button></form></section>');return
+            r.fulfill(content_type='text/html; charset=utf-8',body='<section data-pos-customer-popup-content><form action="/Sales/PosCustomerReceipt" method="post"><input name="InvoiceId" value="99"><input name="customerId" value="19"><input name="Amount" value="2.000"><button type="submit">Confirm payment</button></form></section>');return
         if path=='/Sales/PartialReturn':
             assert q.get('id')==['99'] and q.get('lineId')==['42'] and q.get('posPopup')==['true']
-            r.fulfill(content_type='text/html',body='<section data-pos-customer-popup-content><form action="/Sales/PreviewReturn" data-return-preview method="post"><input name="id" value="99"><input name="lines[0].LineId" value="42"><button type="submit">Calculate return</button></form></section>');return
+            r.fulfill(content_type='text/html; charset=utf-8',body='<section data-pos-customer-popup-content><form action="/Sales/PreviewReturn" data-return-preview method="post"><input name="id" value="99"><input name="lines[0].LineId" value="42"><button type="submit">Calculate return</button></form></section>');return
         if path=='/Sales/PreviewReturn':
-            r.fulfill(content_type='text/html',body='<section data-pos-customer-popup-content><form action="/Sales/ReturnSelected" method="post"><input name="id" value="99"><button type="submit">Post return</button></form></section>');return
+            r.fulfill(content_type='text/html; charset=utf-8',body='<section data-pos-customer-popup-content><form action="/Sales/ReturnSelected" method="post"><input name="id" value="99"><button type="submit">Post return</button></form></section>');return
         if path=='/Sales/ReturnSelected':
             state['returns'].append(r.request.post_data);r.fulfill(json={'saved':True,'invoiceId':99});return
         if path=='/Sales/PreviousInvoice':
             assert q.get('id')==['99']
-            r.fulfill(content_type='text/html',body='<div data-pos-history-detail><template data-history-number>INV-000099</template><template data-history-count>1</template><template data-history-customer><button type="button" data-history-resume>New Bill</button></template><template data-history-lines><p>Old item</p><button type="button" data-pos-bound-return="99" data-return-line="42">Return</button></template><template data-history-summary><p>Old summary</p><button type="button" data-pos-bound-receipt="99" data-customer-id="19">Receive payment</button></template></div>');return
+            r.fulfill(content_type='text/html; charset=utf-8',body='<div data-pos-history-detail><template data-history-number>INV-000099</template><template data-history-count>1</template><template data-history-customer><button type="button" data-history-resume>New Bill</button></template><template data-history-lines><p>Old item</p><button type="button" data-pos-bound-return="99" data-return-line="42">Return</button></template><template data-history-summary><p>Old summary</p><button type="button" data-pos-bound-receipt="99" data-customer-id="19">Receive payment</button></template></div>');return
         if path=='/Sales/PreviousInvoices':
-            state['history']+=1;r.fulfill(content_type='text/html',body='<div data-pos-history-list>Results</div>');return
+            state['history']+=1;r.fulfill(content_type='text/html; charset=utf-8',body='<div data-pos-history-list>Results</div>');return
         if path=='/Sales/Print':
-            state['prints'].append(r.request.post_data);r.fulfill(content_type='text/html',body='Print fixture');return
+            state['prints'].append(r.request.post_data);r.fulfill(content_type='text/html; charset=utf-8',body='Print fixture');return
         if path=='/Sales/Create' and r.request.method=='POST':
             state['posts'].append(r.request.post_data)
             if state['fail']:
@@ -122,7 +122,7 @@ with sync_playwright() as p:
         if path=='/Sales/Create':
             saved=int(q.get('savedId',['0'])[0]);bad=state['bad_refresh']
             if bad: state['bad_refresh']=False
-            r.fulfill(content_type='text/html',body=page_html(saved,branch='wrong' if bad else '2',split=q.get('splitFixture')==['1']));return
+            r.fulfill(content_type='text/html; charset=utf-8',body=page_html(saved,branch='wrong' if bad else '2',split=q.get('splitFixture')==['1']));return
         r.fulfill(status=404,body='Not found')
     c.route('https://pos.example/**',route)
     pg=c.new_page()

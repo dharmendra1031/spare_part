@@ -1,52 +1,102 @@
 @model OldBatteryReturnPage
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ ViewData["Title"]=UiText.Pick("Old Battery Return","استلام بطاريات قديمة"); }
-<div class="page-heading">
-    <h1>@ViewData["Title"]</h1>
-    @if(await Access.CanAsync("Reports","View"))
-    { <a class="button secondary" asp-action="Report">@UiText.Pick("Old Battery Report","تقرير البطاريات القديمة")</a> }
+@{
+    ViewData["Title"]=UiText.Pick("Old Battery Return","استلام بطاريات قديمة");
+    ViewData["OldBatteryWorkspace"]=true;
+}
+<div class="ob-workspace">
+    <header class="page-heading ob-heading">
+        <div>
+            <h1>@ViewData["Title"]</h1>
+            <p class="muted">@UiText.Pick("Receive an old battery against a manually entered value.","استلم بطارية قديمة بقيمة تدخلها يدويًا.")</p>
+        </div>
+        <div class="ob-heading-actions">
+            <a class="ob-text-link" asp-controller="BatteryCores" asp-action="Retail">@UiText.Pick("Invoice-linked history","سجل البطاريات المرتبطة بالفواتير")</a>
+            @if(await Access.CanAsync("Reports","View"))
+            { <a class="button secondary" asp-action="Report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8v-6"/></svg>@UiText.Pick("View report","عرض التقرير")</a> }
+        </div>
+    </header>
+    <div class="ob-context">
+        <div><span>@UiText.Get("Branch")</span><strong>@Model.Branch</strong></div>
+        <div><span>@UiText.Get("Date")</span><strong dir="ltr">@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")</strong></div>
+        <div><span>@UiText.Pick("Received by","المستلم")</span><strong>@User.Identity?.Name</strong></div>
+    </div>
+    <div class="ob-entry-grid">
+        <section class="ob-card" aria-labelledby="ob-catalog-title">
+            <div class="ob-card-header">
+                <span class="ob-step">1</span>
+                <div><h2 id="ob-catalog-title">@UiText.Pick("Select battery","اختر البطارية")</h2><p>@UiText.Pick("Search by brand, part number, SKU or barcode.","ابحث بالعلامة التجارية أو رقم القطعة أو الرمز أو الباركود.")</p></div>
+            </div>
+            <form method="get" class="ob-search">
+                <div class="field">
+                    <label class="ob-sr-only" for="old-battery-search">@UiText.Get("Search")</label>
+                    <input id="old-battery-search" name="q" value="@Model.Search" maxlength="150" type="search" autocomplete="off" placeholder="@UiText.Pick("Search batteries…","ابحث عن البطاريات…")">
+                </div>
+                <button class="button primary" type="submit">@UiText.Get("Search")</button>
+                @if(!string.IsNullOrEmpty(Model.Search)){<a class="button secondary" asp-action="Create">@UiText.Get("All")</a>}
+            </form>
+            <div class="table-scroll ob-table-scroll" role="region" aria-label="@UiText.Pick("Battery catalog","قائمة البطاريات")" tabindex="0">
+                <table class="data-table ob-table ob-catalog-table">
+                    <thead><tr><th>@UiText.Pick("Battery","البطارية")</th><th>SKU / @UiText.Get("Barcode")</th><th>@UiText.Pick("Select","اختيار")</th></tr></thead>
+                    <tbody>
+                    @foreach(var item in Model.Products)
+                    {
+                        var active=item.Id==Model.Input.ProductId;
+                        <tr class="@(active?"ob-selected-row":null)">
+                            <td><strong>@item.PartNumber</strong><span class="ob-table-sub">@item.Brand</span></td>
+                            <td><strong dir="ltr">@item.Code</strong><span class="ob-table-sub" dir="ltr">@item.Barcode</span></td>
+                            <td><a class="button @(active?"primary":"secondary") ob-select-btn" asp-route-q="@Model.Search" asp-route-page="@Model.Page" asp-route-productId="@item.Id" asp-fragment="old-battery-entry" aria-current="@(active?"true":null)">@UiText.Pick(active?"Selected":"Select",active?"محدد":"اختيار")</a></td>
+                        </tr>
+                    }
+                    @if(Model.Products.Count==0){<tr><td colspan="3" class="ob-empty-cell">@UiText.Get("No records found.")</td></tr>}
+                    </tbody>
+                </table>
+            </div>
+            <div class="ob-table-footer">
+                <span>@UiText.Pick("Page","صفحة") @Model.Page · @Model.Products.Count @UiText.Pick("shown","معروضة")</span>
+                <div class="pager">
+                    @if(Model.Page>1){<a class="button secondary" asp-route-q="@Model.Search" asp-route-productId="@Model.Input.ProductId" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
+                    @if(Model.HasNext){<a class="button secondary" asp-route-q="@Model.Search" asp-route-productId="@Model.Input.ProductId" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
+                </div>
+            </div>
+        </section>
+        <section class="ob-card ob-receipt-panel" aria-labelledby="ob-receipt-title">
+            <div class="ob-card-header">
+                <span class="ob-step">2</span>
+                <div><h2 id="ob-receipt-title">@UiText.Pick("Receipt details","تفاصيل الإيصال")</h2><p>@UiText.Pick("Enter quantity and unit price.","أدخل الكمية وسعر الوحدة.")</p></div>
+            </div>
+            <form asp-action="Create" method="post" data-enter-next id="old-battery-entry" class="ob-receipt-form">
+                <div asp-validation-summary="All" class="validation" role="alert"></div>
+                <input type="hidden" name="Token" value="@Model.Input.Token">
+                <input type="hidden" name="ProductId" value="@Model.Input.ProductId">
+                @if(Model.Selected is { } selected)
+                {
+                    <div class="ob-battery-choice">
+                        <div class="ob-battery-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6V4h4v2m4 0V4h4v2M3 6h18v14H3zM6 13h4m6-2v4m-2-2h4"/></svg></div>
+                        <div><span>@UiText.Pick("Selected battery","البطارية المحددة")</span><strong>@selected.PartNumber</strong><small>@selected.Brand · @selected.Code</small></div>
+                    </div>
+                    <div class="ob-receipt-fields">
+                        <div class="field"><label for="old-battery-quantity">@UiText.Pick("Qty (PCS)","الكمية (قطعة)")</label>
+                            <input id="old-battery-quantity" name="Quantity" autofocus required type="number" min="1" max="999999" step="1" value="@Model.Input.Quantity" inputmode="numeric"></div>
+                        <div class="field"><label for="old-battery-price">@UiText.Pick("Unit price (KD)","سعر الوحدة (د.ك)")</label>
+                            <input id="old-battery-price" name="UnitPrice" required type="number" min="0" max="999999999999999.999" step="0.001" value="@(Model.Input.UnitPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" inputmode="decimal"></div>
+                    </div>
+                    <div class="ob-total"><span>@UiText.Pick("Receipt total","إجمالي الإيصال")</span><div><output id="ob-receipt-total" aria-live="polite" dir="ltr">—</output><small>KD</small></div></div>
+                    <div class="ob-save-actions"><button type="submit" class="button primary">@UiText.Pick("Save receipt","حفظ الإيصال")</button><a class="button secondary" asp-action="Create">@UiText.Pick("New","جديد")</a></div>
+                }
+                else
+                {
+                    <div class="ob-empty-receipt">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6V4h4v2m4 0V4h4v2M3 6h18v14H3zM6 13h4m6-2v4m-2-2h4"/></svg>
+                        <strong>@UiText.Pick("No battery selected","لم يتم اختيار بطارية")</strong>
+                        <p>@UiText.Pick("Select a battery from the list to start the receipt.","اختر بطارية من القائمة لبدء الإيصال.")</p>
+                    </div>
+                }
+            </form>
+            <p class="ob-note"><span aria-hidden="true">ⓘ</span>@UiText.Pick("Receipt only. No stock or payment is posted.","إيصال فقط. لا يتم ترحيل المخزون أو الدفع.")</p>
+        </section>
+    </div>
 </div>
-<section class="form-panel transaction-workspace">
-    <div class="form-grid">
-        <div class="field"><label>@UiText.Get("Branch")</label><input value="@Model.Branch" readonly></div>
-        <div class="field"><label>@UiText.Get("Date")</label><input value="@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")" readonly dir="ltr"></div>
-        <div class="field"><label>@UiText.Pick("Received by","المستلم")</label><input value="@User.Identity?.Name" readonly></div>
-    </div>
-    <p class="muted">@UiText.Pick("Standalone old battery receipt. Does not affect stock, POS invoices or payments.","إيصال مستقل للبطارية القديمة. لا يؤثر على المخزون أو فواتير المبيعات أو المدفوعات.")</p>
-    <form method="get" class="form-grid" data-enter-next>
-        <div class="field wide"><label for="old-battery-search">@UiText.Pick("Find battery by part number, brand, SKU or barcode","البحث برقم القطعة أو العلامة أو الرمز أو الباركود")</label><input id="old-battery-search" name="q" value="@Model.Search" maxlength="150" type="search" autocomplete="off"></div>
-        <div class="transaction-actions"><button class="button secondary" type="submit">@UiText.Get("Search")</button><a class="button secondary" asp-action="Create">@UiText.Get("All")</a></div>
-    </form>
-    <div class="table-scroll"><table class="data-table">
-        <thead><tr><th>SKU</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part Number","رقم القطعة")</th><th>@UiText.Get("Barcode")</th><th>@UiText.Pick("Select","اختيار")</th></tr></thead>
-        <tbody>
-        @foreach(var item in Model.Products)
-        {
-            <tr><td dir="ltr">@item.Code</td><td>@item.Brand</td><td>@item.PartNumber</td><td dir="ltr">@item.Barcode</td>
-                <td><a class="button secondary" asp-route-q="@Model.Search" asp-route-page="@Model.Page" asp-route-productId="@item.Id" asp-fragment="old-battery-entry">@UiText.Pick("Select","اختيار")</a></td></tr>
-        }
-        @if(Model.Products.Count==0){<tr><td colspan="5">@UiText.Get("No records found.")</td></tr>}
-        </tbody>
-    </table></div>
-    <div class="pager">
-        @if(Model.Page>1){<a class="button secondary" asp-route-q="@Model.Search" asp-route-productId="@Model.Input.ProductId" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
-        @if(Model.HasNext){<a class="button secondary" asp-route-q="@Model.Search" asp-route-productId="@Model.Input.ProductId" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
-    </div>
-    <form asp-action="Create" method="post" data-enter-next class="form-grid" id="old-battery-entry">
-        <div asp-validation-summary="All" class="validation wide"></div>
-        <input type="hidden" name="Token" value="@Model.Input.Token">
-        <input type="hidden" name="ProductId" value="@Model.Input.ProductId">
-        @if(Model.Selected is { } selected)
-        {
-            <div class="field wide"><label>@UiText.Pick("Selected battery","البطارية المحددة")</label>
-                <input value="@selected.Brand — @selected.PartNumber (@selected.Code)" readonly></div>
-            <div class="field"><label for="old-battery-quantity">@UiText.Pick("Quantity (PCS)","الكمية (قطعة)")</label>
-                <input id="old-battery-quantity" name="Quantity" autofocus required type="number" min="1" max="999999" step="1" value="@Model.Input.Quantity"></div>
-            <div class="field"><label for="old-battery-price">@UiText.Pick("Manual unit price (KD)","سعر الوحدة اليدوي (د.ك)")</label>
-                <input id="old-battery-price" name="UnitPrice" required type="number" min="0" max="999999999999999.999" step="0.001" value="@(Model.Input.UnitPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" inputmode="decimal"></div>
-            <div class="transaction-actions"><button type="submit" class="button primary">@UiText.Pick("Save receipt","حفظ الإيصال")</button><a class="button secondary" asp-action="Create">@UiText.Pick("New","جديد")</a></div>
-        }
-        else
-        { <p class="muted wide">@UiText.Pick("Select a battery from the grid to enter quantity and price.","اختر بطارية من الجدول لإدخال الكمية والسعر.")</p> }
-    </form>
-</section>
+@section Scripts {
+    <script src="~/js/old-battery-return.js" asp-append-version="true" defer></script>
+}

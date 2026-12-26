@@ -37,6 +37,12 @@ on:
       - 'Models/OldBatteryReturnModels.cs'
       - 'Models/Masters.cs'
       - 'Views/OldBatteryReturns/**'
+      - 'Views/BatteryCores/Retail.cshtml'
+      - 'Views/Shared/_Sidebar.cshtml'
+      - 'Views/Shared/_Layout.cshtml'
+      - 'wwwroot/css/old-battery-return.css'
+      - 'wwwroot/js/old-battery-return.js'
+      - 'Tools/Test-OldBatteryWorkspace.cjs'
       - 'Views/Products/Edit.cshtml'
       - 'Views/Masters/Index.cshtml'
       - 'Migrations/20261226123000_StandaloneOldBatteryReturns.cs'
@@ -67,6 +73,8 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Country Master source and optional product controls
         run: python3 Tools/Test-CountryMaster.py
+      - name: Old Battery workspace and price preview
+        run: node Tools/Test-OldBatteryWorkspace.cjs
       - name: Full-schema cleanup and real retail SQL lifecycle
         shell: pwsh
         run: ./Tools/Test-LegacySchemaPreflight.ps1
