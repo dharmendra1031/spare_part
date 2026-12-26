@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xs:schema id="OldBatteryReturnDataSet" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+  <xs:element name="OldBatteryReturnDataSet" msdata:IsDataSet="true">
+    <xs:complexType><xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="OldBatteryRows"><xs:complexType><xs:sequence>
+        <xs:element name="Reference" type="xs:string" />
+        <xs:element name="ReceivedDate" type="xs:dateTime" />
+        <xs:element name="Identity" type="xs:string" />
+        <xs:element name="Quantity" type="xs:int" />
+        <xs:element name="UnitPrice" type="xs:decimal" />
+        <xs:element name="TotalPrice" type="xs:decimal" />
+        <xs:element name="Status" type="xs:string" />
+      </xs:sequence></xs:complexType></xs:element>
+      <xs:element name="OldBatteryHeader"><xs:complexType><xs:sequence>
+        <xs:element name="Logo" type="xs:base64Binary" minOccurs="0" />
+      </xs:sequence></xs:complexType></xs:element>
+    </xs:choice></xs:complexType>
+  </xs:element>
+</xs:schema>

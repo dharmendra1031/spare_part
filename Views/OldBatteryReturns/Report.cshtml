@@ -1,54 +1,49 @@
 @model OldBatteryReturnReportPage
 @inject Garage_spare_parts.Data.AccessControl Access
 @{
-    ViewData["Title"]=UiText.Pick("Old Battery Return Report","تقرير استلام البطاريات القديمة");
+    ViewData["Title"]=Model.IsArchive?UiText.Pick("Archived Old Battery Receipts","إيصالات البطاريات القديمة المؤرشفة"):UiText.Pick("Old Battery Return Report","تقرير استلام البطاريات القديمة");
     ViewData["OldBatteryWorkspace"]=true;
     var rights=await Access.OldBatteryAsync();
     var fromText=Model.From.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
     var toText=Model.To.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+    var source=Model.IsArchive?"archive":"pos";
+    var summary=new OldBatterySummary(Model.Totals,Model.IsArchive,UiText.Pick("Selected period","الفترة المحددة"));
 }
 <div class="ob-workspace">
     <header class="page-heading ob-heading">
         <div><h1>@ViewData["Title"]</h1><p class="muted">@Model.Branch · <bdi>@Model.From.ToString("dd-MM-yyyy") → @Model.To.ToString("dd-MM-yyyy")</bdi></p></div>
         <partial name="_OldBatteryActions" />
     </header>
+    @if(Model.HasArchive)
+    {
+        <div class="ob-archive"><span>@UiText.Pick("Source","المصدر"):</span>
+            <a class="ob-period-tab @(!Model.IsArchive?"is-current":null)" asp-route-source="pos" asp-route-period="@Model.Period" asp-route-from="@fromText" asp-route-to="@toText">@UiText.Pick("POS exchanges","استبدالات نقطة البيع")</a>
+            <a class="ob-period-tab @(Model.IsArchive?"is-current":null)" asp-route-source="archive" asp-route-period="@Model.Period" asp-route-from="@fromText" asp-route-to="@toText">@UiText.Pick("Archived receipts","الإيصالات المؤرشفة")</a>
+        </div>
+    }
     <section class="ob-card ob-report-filter" aria-label="@UiText.Pick("Report filters","مرشحات التقرير")">
         <div class="ob-period" aria-label="@UiText.Pick("Period","الفترة")">
-            <a class="ob-period-tab @(Model.Period=="day"?"is-current":null)" aria-current="@(Model.Period=="day"?"page":null)" asp-route-period="day">@UiText.Pick("Today","اليوم")</a>
-            <a class="ob-period-tab @(Model.Period=="month"?"is-current":null)" aria-current="@(Model.Period=="month"?"page":null)" asp-route-period="month">@UiText.Pick("This month","هذا الشهر")</a>
-            <a class="ob-period-tab @(Model.Period=="year"?"is-current":null)" aria-current="@(Model.Period=="year"?"page":null)" asp-route-period="year">@UiText.Pick("This year","هذا العام")</a>
+            <a class="ob-period-tab @(Model.Period=="day"?"is-current":null)" aria-current="@(Model.Period=="day"?"page":null)" asp-route-period="day" asp-route-source="@source">@UiText.Pick("Today","اليوم")</a>
+            <a class="ob-period-tab @(Model.Period=="month"?"is-current":null)" aria-current="@(Model.Period=="month"?"page":null)" asp-route-period="month" asp-route-source="@source">@UiText.Pick("This month","هذا الشهر")</a>
+            <a class="ob-period-tab @(Model.Period=="year"?"is-current":null)" aria-current="@(Model.Period=="year"?"page":null)" asp-route-period="year" asp-route-source="@source">@UiText.Pick("This year","هذا العام")</a>
         </div>
         <form method="get" class="ob-date-form" data-enter-next>
             <input name="period" type="hidden" value="range">
+            <input name="source" type="hidden" value="@source">
             <div class="field"><label for="old-battery-from">@UiText.Pick("From date","من تاريخ")</label><input id="old-battery-from" name="from" type="date" value="@fromText" required></div>
             <div class="field"><label for="old-battery-to">@UiText.Pick("To date","إلى تاريخ")</label><input id="old-battery-to" name="to" type="date" value="@toText" required></div>
             <button type="submit" class="button primary">@UiText.Pick("Apply","تطبيق")</button>
-            @if(rights.CanExport)
-            {<button type="submit" name="csv" value="true" class="button secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>@UiText.Pick("Export CSV","تصدير CSV")</button>}
+            @if(rights.CanPrint){<button type="submit" name="pdf" value="true" formtarget="_blank" class="button secondary">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}
+            @if(rights.CanExport){<button type="submit" name="csv" value="true" class="button secondary">@UiText.Pick("Export CSV","تصدير CSV")</button>}
         </form>
     </section>
-    <div class="ob-kpis" aria-label="@UiText.Pick("Period totals","إجماليات الفترة")">
-        <div class="ob-kpi"><span>@UiText.Pick("Receipts","الإيصالات")</span><strong dir="ltr">@Model.Totals.Receipts.ToString("N0")</strong><small>@UiText.Pick("Recorded receipts","الإيصالات المسجلة")</small></div>
-        <div class="ob-kpi"><span>@UiText.Pick("Batteries received","البطاريات المستلمة")</span><strong dir="ltr">@Model.Totals.Quantity.ToString("N0") <small>PCS</small></strong><small>@UiText.Pick("Total quantity","إجمالي الكمية")</small></div>
-        <div class="ob-kpi ob-kpi-value"><span>@UiText.Pick("Total recorded value","إجمالي القيمة المسجلة")</span><strong dir="ltr">@Model.Totals.Amount.ToString("N3") <small>KD</small></strong><small>@UiText.Pick("Manual receipt prices","أسعار الإيصالات اليدوية")</small></div>
-    </div>
+    <partial name="_OldBatteryTotals" model="summary" />
     <section class="ob-card ob-report-records" aria-labelledby="ob-records-title">
-        <div class="ob-card-header"><div><h2 id="ob-records-title">@UiText.Pick("Receipt history","سجل الإيصالات")</h2><p>@UiText.Pick("Totals cover the full date range; only records are shown here.","تشمل الإجماليات نطاق التاريخ بالكامل؛ وتعرض هنا السجلات فقط.")</p></div><span class="ob-record-count">@Model.Rows.Count @UiText.Pick("shown","معروضة")</span></div>
-        <div class="table-scroll ob-table-scroll" role="region" aria-label="@UiText.Pick("Receipt history","سجل الإيصالات")" tabindex="0">
-            <table class="data-table ob-table ob-report-table"><thead><tr>
-                <th>@UiText.Pick("Receipt","الإيصال")</th><th>@UiText.Get("Date")</th><th>@UiText.Pick("Battery","البطارية")</th><th>SKU</th>
-                <th class="amount-cell">@UiText.Pick("Qty (PCS)","الكمية (قطعة)")</th><th class="amount-cell">@UiText.Pick("Unit price (KD)","سعر الوحدة (د.ك)")</th><th class="amount-cell">@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th>
-            </tr></thead><tbody>
-            @foreach(var row in Model.Rows)
-            {
-                <tr><td dir="ltr"><strong>#@row.Id</strong></td><td><bdi>@KuwaitTime.Format(row.PostedUtc)</bdi></td><td><strong>@row.PartNumber</strong><span class="ob-table-sub">@row.Brand</span></td><td dir="ltr">@row.ProductCode</td><td class="amount-cell" dir="ltr">@row.Quantity</td><td class="amount-cell" dir="ltr">@row.UnitPrice.ToString("0.000")</td><td class="amount-cell ob-amount" dir="ltr">@row.TotalPrice.ToString("0.000")</td></tr>
-            }
-            @if(Model.Rows.Count==0){<tr><td colspan="7" class="ob-empty-cell">@UiText.Pick("No old battery receipts in this period.","لا توجد إيصالات بطاريات قديمة في هذه الفترة.")</td></tr>}
-            </tbody></table>
-        </div>
+        <div class="ob-card-header"><div><h2 id="ob-records-title">@UiText.Pick("Receipt history","سجل الإيصالات")</h2><p>@UiText.Pick("Totals cover the full selected date range.","تشمل الإجماليات نطاق التاريخ المحدد بالكامل.")</p></div><span class="ob-record-count">@Model.Rows.Count @UiText.Pick("shown","معروضة")</span></div>
+        <partial name="_OldBatteryRows" model="Model.Rows" />
         <div class="ob-table-footer"><span>@UiText.Pick("Page","صفحة") @Model.Page</span><div class="pager">
-            @if(Model.Page>1){<a class="button secondary" asp-route-period="@Model.Period" asp-route-from="@fromText" asp-route-to="@toText" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
-            @if(Model.HasNext){<a class="button secondary" asp-route-period="@Model.Period" asp-route-from="@fromText" asp-route-to="@toText" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
+            @if(Model.Page>1){<a class="button secondary" asp-route-period="@Model.Period" asp-route-source="@source" asp-route-from="@fromText" asp-route-to="@toText" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
+            @if(Model.HasNext){<a class="button secondary" asp-route-period="@Model.Period" asp-route-source="@source" asp-route-from="@fromText" asp-route-to="@toText" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
         </div></div>
     </section>
 </div>

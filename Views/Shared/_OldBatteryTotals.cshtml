@@ -1,0 +1,15 @@
+@model OldBatterySummary
+<div class="ob-kpis" aria-label="@UiText.Pick("Old battery totals","إجماليات البطاريات القديمة")">
+    <div class="ob-kpi">
+        <div class="ob-kpi-title"><span>@UiText.Pick("Receipts","الإيصالات")</span><span class="ob-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8m-8 4h8"/></svg></span></div>
+        <strong dir="ltr">@Model.Totals.Receipts.ToString("N0")</strong><small>@Model.ScopeLabel</small>
+    </div>
+    <div class="ob-kpi">
+        <div class="ob-kpi-title"><span>@UiText.Pick("Old batteries received","البطاريات القديمة المستلمة")</span><span class="ob-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6V4h4v2m4 0V4h4v2M3 6h18v14H3zM6 13h4m6-2v4m-2-2h4"/></svg></span></div>
+        <strong dir="ltr">@Model.Totals.Quantity.ToString("N0") <small>PCS</small></strong><small>@UiText.Pick("Total received quantity","إجمالي الكمية المستلمة")</small>
+    </div>
+    <div class="ob-kpi ob-kpi-value">
+        <div class="ob-kpi-title"><span>@(Model.IsArchive?UiText.Pick("Total recorded value","إجمالي القيمة المسجلة"):UiText.Pick("Total exchange value","إجمالي قيمة الاستبدال"))</span><span class="ob-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v10H3zM6 10v4m12-4v4M12 9v6"/></svg></span></div>
+        <strong dir="ltr">@Model.Totals.Amount.ToString("N3") <small>KD</small></strong><small>@(Model.IsArchive?UiText.Pick("Archived receipt values","قيم الإيصالات المؤرشفة"):UiText.Pick("Original POS invoice values","قيم فواتير نقطة البيع الأصلية"))</small>
+    </div>
+</div>

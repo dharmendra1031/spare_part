@@ -1,0 +1,28 @@
+@model IReadOnlyList<OldBatteryHistoryRow>
+<div class="table-scroll ob-table-scroll" role="region" aria-label="@UiText.Pick("Old battery history","سجل البطاريات القديمة")" tabindex="0">
+    <table class="data-table ob-table ob-report-table">
+        <thead><tr>
+            <th>@UiText.Pick("Invoice / receipt","فاتورة / إيصال")</th><th>@UiText.Get("Date")</th>
+            <th>@UiText.Pick("Old battery brand / model","علامة / طراز البطارية القديمة")</th>
+            <th class="amount-cell">@UiText.Pick("Qty (PCS)","الكمية (قطعة)")</th>
+            <th class="amount-cell">@UiText.Pick("Unit value (KD)","قيمة الوحدة (د.ك)")</th>
+            <th class="amount-cell">@UiText.Pick("Total value (KD)","إجمالي القيمة (د.ك)")</th>
+            <th>@UiText.Get("Status")</th>
+        </tr></thead>
+        <tbody>
+        @foreach(var row in Model)
+        {
+            <tr>
+                <td dir="ltr">@if(row.InvoiceId is int invoiceId){<a class="ob-invoice-link" asp-controller="Sales" asp-action="Details" asp-route-id="@invoiceId">@row.Reference</a>}else{<strong>@row.Reference</strong>}</td>
+                <td><bdi>@KuwaitTime.Format(row.ReceivedUtc)</bdi></td>
+                <td><strong>@row.Identity</strong></td>
+                <td class="amount-cell" dir="ltr">@row.Quantity</td>
+                <td class="amount-cell" dir="ltr">@row.UnitPrice.ToString("0.000")</td>
+                <td class="amount-cell ob-amount" dir="ltr">@row.TotalPrice.ToString("0.000")</td>
+                <td><span class="ob-row-status">@row.StatusLabel</span></td>
+            </tr>
+        }
+        @if(Model.Count==0){<tr><td colspan="7" class="ob-empty-cell">@UiText.Pick("No recorded old batteries found. POS exchanges appear after invoice posting.","لا توجد بطاريات قديمة مسجلة. تظهر استبدالات نقطة البيع بعد ترحيل الفاتورة.")</td></tr>}
+        </tbody>
+    </table>
+</div>

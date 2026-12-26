@@ -28,24 +28,21 @@ foreach(var name in new[]{"JobCards","Vehicles","Technicians","GarageServices","
 if(typeof(SalesController).GetMethods().Any(m=>m.Name=="JobInvoice"))throw new Exception("Workshop sale route remains.");
 if(!typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="Retail") ||
    !typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="RetailRecord"))throw new Exception("Retail exchange route lost.");
-// One feature policy covers the menu, controllers and route filter without expanding permissions.
+// All users with Sales.View may see actual posted POS receipts; report remains a separate grant.
 var denied=default(OldBatteryPermissions);
 var viewOnly=new OldBatteryPermissions(true,false,false,false,false,false,false);
 var reportOnly=new OldBatteryPermissions(true,false,false,false,true,true,false);
 var cashier=new OldBatteryPermissions(true,true,false,true,false,false,false);
 var manager=new OldBatteryPermissions(true,true,true,true,true,true,true);
-if(denied.Allows("OldBatteryReturns","Create")||denied.Allows("BatteryCores","Retail")||denied.Allows("OldBatteryReturns","Report"))throw new Exception("Denied old battery route opened.");
-if(viewOnly.MenuController!="BatteryCores"||viewOnly.MenuAction!="Retail"||viewOnly.CanReceive||viewOnly.CanRecordInvoice||viewOnly.CanReport||!viewOnly.Allows("BatteryCores","Retail"))throw new Exception("View-only old battery fallback changed.");
-if(reportOnly.MenuController!="OldBatteryReturns"||reportOnly.MenuAction!="Report"||!reportOnly.Allows("OldBatteryReturns","Report")||reportOnly.Allows("OldBatteryReturns","Create"))throw new Exception("Report-only permissions changed.");
-if(cashier.MenuAction!="Create"||!cashier.Allows("OldBatteryReturns","Create")||cashier.Allows("OldBatteryReturns","Report")||cashier.CanReverseInvoice)throw new Exception("Cashier permissions changed.");
-if(manager.MenuAction!="Create"||!manager.Allows("OldBatteryReturns","Report")||!manager.Allows("BatteryCores","RetailRecord")||manager.Allows("OldBatteryReturns","Delete"))throw new Exception("Manager or default deny contract changed.");
-var receipt=new OldBatteryReturnInput{Token=Guid.NewGuid(),ProductId=1,Quantity=2,UnitPrice=1.255m};
-if(!receipt.HasValidReceipt())throw new Exception("Valid standalone receipt rejected.");
-receipt.UnitPrice=1.2345m;if(receipt.HasValidReceipt())throw new Exception("Fractional KD precision accepted.");
-receipt.UnitPrice=OldBatteryReturnInput.MaxAmount;if(receipt.HasValidReceipt())throw new Exception("Receipt total overflow accepted.");
-receipt.Quantity=1;if(!receipt.HasValidReceipt())throw new Exception("Maximum receipt amount rejected.");
-receipt.Quantity=0;if(receipt.HasValidReceipt())throw new Exception("Invalid quantity accepted.");
-Console.WriteLine("PASS unified old battery role matrix and receipt amount rules.");
+if(denied.Allows("OldBatteryReturns","Index")||denied.Allows("BatteryCores","Retail")||denied.Allows("OldBatteryReturns","Report"))throw new Exception("Denied old battery route opened.");
+foreach(var rights in new[]{viewOnly,reportOnly,cashier,manager}){
+    if(rights.MenuController!="OldBatteryReturns"||rights.MenuAction!="Index"||!rights.Allows("OldBatteryReturns","Index")||!rights.Allows("BatteryCores","Retail"))throw new Exception("Old battery history route changed.");
+}
+if(viewOnly.CanRecordInvoice||viewOnly.CanReport||viewOnly.Allows("OldBatteryReturns","Report")||cashier.Allows("OldBatteryReturns","Report")||cashier.CanReverseInvoice)throw new Exception("Old battery report or cashier permissions changed.");
+if(!reportOnly.Allows("OldBatteryReturns","Report")||!manager.Allows("OldBatteryReturns","Report")||manager.Allows("OldBatteryReturns","Delete"))throw new Exception("Report authorization changed.");
+if(typeof(OldBatteryReturnsController).GetMethods().Any(m=>m.Name=="Create" && m.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.HttpPostAttribute),false).Length!=0))
+    throw new Exception("Duplicate standalone old battery posting route remains.");
+Console.WriteLine("PASS unified old battery read-only role matrix.");
 if(!typeof(SalesController).GetMethods().Any(m=>m.Name=="Create") || !typeof(PurchaseController).GetMethods().Any(m=>m.Name=="Direct"))throw new Exception("Retail transaction route missing.");
 if(assembly.GetType("Garage_spare_parts.Data.NotificationWorker")!=null || assembly.GetType("Garage_spare_parts.Data.NotificationGateway")!=null)throw new Exception("Retired notification sender remains.");
 if(typeof(SalesController).GetMethods(System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Any(m=>m.Name=="CounterDrafts"))throw new Exception("Retired saved-draft lookup remains.");
@@ -63,7 +60,7 @@ try {
     # One menu and shared action partial keep old invoice history reachable without duplicate links.
     if($menu -notmatch 'Access\.OldBatteryAsync\(\)' -or $menu -notmatch 'asp-controller="@batteryPermissions.MenuController" asp-action="@batteryPermissions.MenuAction"'){throw 'Shared old battery menu routing missing.'}
     if($menu -match 'asp-controller="BatteryCores" asp-action="Retail"|asp-controller="OldBatteryReturns" asp-action="Report"'){throw 'Duplicate old battery sidebar links remain.'}
-    foreach($path in @('Views/OldBatteryReturns/Create.cshtml','Views/OldBatteryReturns/Report.cshtml','Views/BatteryCores/Retail.cshtml')){
+    foreach($path in @('Views/OldBatteryReturns/Index.cshtml','Views/OldBatteryReturns/Report.cshtml','Views/BatteryCores/Retail.cshtml')){
         $batteryView=Get-Content -Raw (Join-Path $root $path)
         if($batteryView -notmatch '<partial name="_OldBatteryActions"'){throw "Shared old battery actions missing from $path."}
     }

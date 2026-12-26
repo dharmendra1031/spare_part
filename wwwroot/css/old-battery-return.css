@@ -12,13 +12,11 @@
 .ob-context span,.ob-context strong { display:block; overflow-wrap:anywhere; }
 .ob-context span { color:var(--muted); font-size:12px; margin-block-end:2px; }
 .ob-context strong { font-size:14px; }
-.ob-entry-grid { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); align-items:start; gap:14px; }
 .ob-card { min-inline-size:0; border:1px solid var(--line); border-radius:10px; background:#fff; box-shadow:0 2px 5px #15273b07; padding:16px; }
 .ob-card-header { display:flex; gap:10px; align-items:center; margin-block-end:14px; min-inline-size:0; }
 .ob-card-header > div { min-inline-size:0; }
 .ob-card-header h2 { font-size:16px; line-height:1.35; margin:0 0 3px; letter-spacing:0; }
 .ob-card-header p { color:var(--muted); font-size:12px; margin:0; }
-.ob-step { display:grid; place-items:center; inline-size:31px; block-size:31px; flex:none; border:1px solid #f4d494; border-radius:8px; background:#fff5df; color:#854d0e; font-weight:750; }
 .ob-search { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-block-end:12px; }
 .ob-search .field { flex:1 1 12rem; margin:0; }
 .ob-search .button { flex:none; }
@@ -32,39 +30,10 @@
 .ob-workspace .ob-table tbody .ob-selected-row { background:#fff8e7; }
 .ob-table strong { font-weight:720; }
 .ob-table-sub { display:block; color:var(--muted); font-size:11px; line-height:1.4; margin-block-start:3px; overflow-wrap:anywhere; }
-.ob-catalog-table { min-inline-size:18rem; }
-.ob-catalog-table :is(th,td):last-child { text-align:end; }
-.ob-workspace .ob-select-btn { min-block-size:32px; padding:5px 10px; font-size:12px; white-space:nowrap; }
 .ob-table-footer { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-block-start:11px; color:var(--muted); font-size:12px; }
 .ob-table-footer .pager { margin:0; }
 .ob-table-footer .button { min-block-size:32px; padding:4px 9px; }
 .ob-empty-cell { text-align:center!important; padding:28px 12px!important; color:var(--muted); }
-.ob-receipt-form { display:grid; gap:14px; scroll-margin-block-start:12px; }
-.ob-receipt-form .validation:not(.validation-summary-valid) { border:1px solid #fecaca; background:#fff1f2; border-radius:6px; padding:8px 10px; }
-.ob-receipt-form .validation ul { margin:0; padding-inline-start:20px; }
-.ob-battery-choice { display:flex; align-items:center; gap:12px; border:1px solid #dbe2ea; border-radius:8px; background:#f8fafc; padding:12px; }
-.ob-battery-choice > div:not(.ob-battery-icon) { min-inline-size:0; }
-.ob-battery-choice span,.ob-battery-choice strong,.ob-battery-choice small { display:block; overflow-wrap:anywhere; }
-.ob-battery-choice span,.ob-battery-choice small { font-size:12px; color:var(--muted); }
-.ob-battery-choice strong { font-size:16px; margin-block:2px; }
-.ob-battery-icon { display:grid; place-items:center; flex:none; inline-size:42px; block-size:42px; background:#eaf0f6; border-radius:8px; color:#334155; }
-.ob-battery-icon svg,.ob-empty-receipt svg { inline-size:24px; block-size:24px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
-.ob-receipt-fields { display:grid; grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr); gap:10px; }
-.ob-receipt-fields .field { margin:0; }
-.ob-receipt-fields input { font-size:16px; font-weight:650; font-variant-numeric:tabular-nums; direction:ltr; }
-.ob-total { color:#fff; background:#243444; border-radius:8px; padding:13px 14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; }
-.ob-total > span { font-size:12px; color:#dce5ef; font-weight:620; }
-.ob-total > div { display:flex; align-items:baseline; gap:5px; min-inline-size:0; }
-.ob-total output { font-size:23px; font-variant-numeric:tabular-nums; line-height:1.25; font-weight:750; overflow-wrap:anywhere; }
-.ob-total small { font-size:12px; color:#ffda86; }
-.ob-save-actions { display:flex; gap:8px; }
-.ob-save-actions .primary { flex:1; min-block-size:43px; }
-.ob-empty-receipt { display:grid; justify-items:center; text-align:center; gap:8px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:32px 14px; color:var(--muted); }
-.ob-empty-receipt svg { inline-size:38px; block-size:38px; color:#94a3b8; }
-.ob-empty-receipt strong { color:var(--ink); font-size:14px; }
-.ob-empty-receipt p { margin:0; font-size:12px; max-inline-size:25ch; }
-.ob-note { display:flex; gap:6px; align-items:baseline; color:var(--muted); font-size:11px; margin:14px 0 0; }
-.ob-note span { color:#64748b; }
 .ob-report-filter { display:flex; align-items:end; justify-content:space-between; flex-wrap:wrap; gap:14px; }
 .ob-period { display:flex; border:1px solid var(--line); border-radius:7px; background:#f3f6f9; padding:3px; gap:3px; align-self:end; }
 .ob-period-tab { padding:7px 12px; font-size:12px; font-weight:650; border-radius:5px; text-align:center; }
@@ -93,7 +62,6 @@
 .ob-disposition .field { margin:0; }
 .ob-disposition .check-field { min-block-size:0; }
 @container (max-width:780px) {
-    .ob-entry-grid { grid-template-columns:minmax(0,1fr); }
     .ob-report-filter { align-items:stretch; }
     .ob-date-form { flex:1 1 100%; }
 }
@@ -109,5 +77,14 @@
     .ob-period-tab { padding-inline:6px; }
     .ob-date-form .field { flex:1 1 8rem; }
     .ob-date-form button { flex:1; }
-    .ob-receipt-fields { grid-template-columns:minmax(0,1fr); }
 }
+.ob-archive { display:flex; flex-wrap:wrap; align-items:center; gap:6px; color:var(--muted); font-size:12px; }
+.ob-invoice-link { color:#92400e; font-weight:700; text-decoration:underline; text-underline-offset:2px; }
+.ob-row-status { display:inline-block; border-radius:5px; background:#edf2f7; color:#334155; padding:3px 7px; font-size:12px; }
+.ob-kpi-title { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--muted); font-size:13px; font-weight:650; }
+.ob-kpi-icon { flex:none; display:grid; place-items:center; inline-size:32px; block-size:32px; border-radius:7px; background:#edf2f7; color:#334155; }
+.ob-kpi-icon svg { inline-size:19px; block-size:19px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+.ob-kpi-value .ob-kpi-icon { background:#fff0cc; color:#92400e; }
+.ob-workspace .ob-report-table tbody tr:nth-child(even) { background:#fafbfc; }
+.ob-workspace .ob-report-table tbody tr:hover { background:#f1f5f9; }
+.ob-workspace .ob-report-table td:nth-child(3) { min-inline-size:11rem; }

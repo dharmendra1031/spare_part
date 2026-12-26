@@ -1,0 +1,49 @@
+name: Old Battery report RDLC checks
+on:
+  push:
+    branches: [development]
+    paths:
+      - '.github/workflows/old-battery-report-checks.yml'
+      - 'Controllers/OldBatteryReturnsController.cs'
+      - 'Data/OldBatteryHistory.cs'
+      - 'Data/OldBatteryReportPdf.cs'
+      - 'Data/OldBatteryPermissions.cs'
+      - 'Models/OldBatteryReturnModels.cs'
+      - 'Views/OldBatteryReturns/**'
+      - 'Views/Shared/_OldBattery*.cshtml'
+      - 'Reports/OldBatteryReturnA4.rdlc'
+      - 'Reports/OldBatteryReturnDataSet.xsd'
+      - 'wwwroot/css/old-battery-return.css'
+      - 'Tools/Test-OldBatteryReport.ps1'
+      - 'Tools/Test-OldBatteryWorkspace.cjs'
+      - 'Garage_spare_parts.csproj'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Fixed dataset and POS receipt source
+        run: node Tools/Test-OldBatteryWorkspace.cjs
+      - name: Render actual bilingual portrait RDLC PDF
+        shell: pwsh
+        run: |
+          $env:TEMP = Join-Path $env:RUNNER_TEMP 'old-battery-rdlc'
+          $env:TMP = $env:TEMP
+          New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+          & ./Tools/Test-OldBatteryReport.ps1
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: synthetic-old-battery-reports
+          path: ${{ runner.temp }}/old-battery-rdlc/**/*.pdf
+          if-no-files-found: error
+          retention-days: 7

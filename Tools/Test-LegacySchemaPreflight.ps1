@@ -1194,11 +1194,34 @@ try {
     try{Exec(ObInsert(b1.Id,Guid.NewGuid(),0,1m,"2026-12-25T21:00:00"));throw new Exception("Old battery zero quantity accepted.");}catch(SqlException ex)when(ex.Number==547){}
     try{Exec(ObInsert(b1.Id,Guid.NewGuid(),1,-1m,"2026-12-25T21:00:00"));throw new Exception("Old battery negative price accepted.");}catch(SqlException ex)when(ex.Number==547){}
     var obStart=new DateTime(2026,12,25,21,0,0);var obEnd=obStart.AddDays(1);
-    var obRows=await db.Database.SqlQuery<OldBatteryReturnRow>($"SELECT Id,PostedUtc,Brand,PartNumber,ProductCode,Quantity,UnitPrice FROM dbo.StandaloneOldBatteryReturns WHERE BranchId={b1.Id} AND PostedUtc>={obStart} AND PostedUtc<{obEnd}").ToListAsync();
+    var obRows=await OldBatteryHistory.Archive(db,b1.Id).Where(x=>x.ReceivedUtc>=obStart&&x.ReceivedUtc<obEnd).ToListAsync();
     if(obRows.Count!=1||obRows[0].Quantity!=2||obRows[0].TotalPrice!=2.5m||ObState()!=obPrior)throw new Exception("Standalone old battery date, branch or stock isolation failed.");
-    var obTotals=await db.Database.SqlQuery<OldBatteryReturnTotals>($"SELECT COUNT_BIG(*) Receipts,COALESCE(SUM(CONVERT(bigint,Quantity)),0) Quantity,COALESCE(SUM(CONVERT(decimal(38,3),Quantity*UnitPrice)),0) Amount FROM dbo.StandaloneOldBatteryReturns WHERE BranchId={b1.Id}").SingleAsync();
+    var obTotals=await OldBatteryHistory.TotalsAsync(OldBatteryHistory.Archive(db,b1.Id));
     if(obTotals.Receipts!=2||obTotals.Quantity!=5||obTotals.Amount!=8.5m)throw new Exception("Standalone old battery report aggregate failed.");
-    Console.WriteLine("STANDALONE OLD BATTERY SQL PASS: branch/date boundaries, quantity, manual price, replay token, constraints and no inventory or sales changes.");
+    Console.WriteLine("ARCHIVED OLD BATTERY SQL PASS: previous records preserved separately; no inventory or sales changes.");
+
+    // Real POS invoice exchange with only price filled, no old brand or model.
+    var posObProduct=new Product{Code="QA-POS-OB",Barcode="88000000000005",Name="POS old battery fixture",CategoryId=category.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=8};
+    db.Products.Add(posObProduct);await db.SaveChangesAsync();
+    var posObOpening=Q(JsonSerializer.Serialize(new[]{new{ProductId=posObProduct.Id,Quantity=2,CostAmount=10}}));
+    Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'QA POS old battery opening',@Lines={posObOpening}");
+    var posObLine=Q(JsonSerializer.Serialize(new[]{new{ProductId=posObProduct.Id,Quantity=1,Rate=8,Discount=0,MasterRate=8}}));
+    var posObInvoice=Id($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={posObLine},@Payments={Pay(6)},@ConfirmedTotal=6,@Counter=1,@ExchangeProductId={posObProduct.Id},@ExchangeCredit=2");
+    var posRows=OldBatteryHistory.PosExchanges(db,b1.Id).Where(x=>x.InvoiceId==posObInvoice||x.InvoiceId==priceExchange);
+    var received=await posRows.OrderBy(x=>x.Id).ToListAsync();
+    var blank=received.Single(x=>x.InvoiceId==posObInvoice);
+    if(received.Count!=2||blank.Identity!="Old battery"||blank.Quantity!=1||blank.UnitPrice!=2||blank.TotalPrice!=2||
+       received.Single(x=>x.InvoiceId==priceExchange).TotalPrice!=1)
+        throw new Exception("POS exchange data, blank optional brand/model or recorded exchange amount incorrect.");
+    var posObTotals=await OldBatteryHistory.TotalsAsync(posRows);
+    if(posObTotals.Receipts!=2||posObTotals.Quantity!=2||posObTotals.Amount!=3||
+       await OldBatteryHistory.PosExchanges(db,b2.Id).AnyAsync(x=>x.InvoiceId==posObInvoice))
+        throw new Exception("POS old battery totals or branch isolation failed.");
+    if(Id($"SELECT COUNT(*) FROM dbo.StockMovements m JOIN dbo.SalesInvoices i ON i.StockVoucherId=m.VoucherId WHERE i.Id={posObInvoice} AND m.Quantity=-1")!=1||
+       await OldBatteryHistory.Archive(db,b1.Id).AnyAsync(x=>x.InvoiceId==posObInvoice))
+        throw new Exception("Old battery was duplicated into stock or archived receipts.");
+    Console.WriteLine("POS OLD BATTERY SQL PASS: actual invoice exchange source, blank optional fields, exact value, one per invoice, branch isolation and no duplicate receipt.");
+
     // Negative-stock acceptance against the final migrated SQL schema, not the historical fixture.
     var negProduct=new Product{Code="QA-NEGATIVE",Barcode="88000000000004",Name="Negative stock fixture",CategoryId=category.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=8};
     db.Products.Add(negProduct);await db.SaveChangesAsync();

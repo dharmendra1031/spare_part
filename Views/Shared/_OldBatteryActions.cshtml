@@ -3,21 +3,17 @@
     var rights=await Access.OldBatteryAsync();
     var controller=ViewContext.RouteData.Values["controller"]?.ToString();
     var action=ViewContext.RouteData.Values["action"]?.ToString();
-    var isEntry=controller=="OldBatteryReturns" && action=="Create";
+    var isMain=controller=="OldBatteryReturns" && action=="Index";
     var isReport=controller=="OldBatteryReturns" && action=="Report";
-    var isHistory=controller=="BatteryCores";
-    var showReceive=rights.CanReceive && !isEntry;
-    var showReport=rights.CanReport && (isEntry || (isHistory && !showReceive));
-    // The usual entry page has one report action. Keep history reachable for view-only users.
-    var showHistory=rights.CanViewHistory && (isReport || (isEntry && !rights.CanReport));
+    var isCustody=controller=="BatteryCores";
 }
 <div class="ob-heading-actions">
-    @if(showHistory)
-    {<a class="ob-text-link" asp-controller="BatteryCores" asp-action="Retail">@UiText.Pick("Invoice-linked history","سجل البطاريات المرتبطة بالفواتير")</a>}
-    @if(showReceive)
-    {<a class="button primary" asp-controller="OldBatteryReturns" asp-action="Create">+ @UiText.Pick("New receipt","إيصال جديد")</a>}
-    @if(showReport)
-    {<a class="button secondary" asp-controller="OldBatteryReturns" asp-action="Report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8v-6"/></svg>@UiText.Pick("View report","عرض التقرير")</a>}
-    @if(isHistory && rights.CanViewHistory)
+    @if(!isMain)
+    {<a class="button secondary" asp-controller="OldBatteryReturns" asp-action="Index">@UiText.Pick("Old Battery Return","استلام بطاريات قديمة")</a>}
+    @if(rights.CanReport && !isReport)
+    {<a class="button primary" asp-controller="OldBatteryReturns" asp-action="Report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8v-6"/></svg>@UiText.Pick("View report","عرض التقرير")</a>}
+    @if(!isCustody && (isReport || !rights.CanReport))
+    {<a class="ob-text-link" asp-controller="BatteryCores" asp-action="Retail">@UiText.Pick("Invoice-linked custody history","سجل حيازة البطاريات المرتبطة بالفواتير")</a>}
+    @if(isCustody)
     {<a class="button secondary" asp-controller="Sales" asp-action="Index">@UiText.Pick("Sales invoices","فواتير المبيعات")</a>}
 </div>

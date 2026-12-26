@@ -30,6 +30,12 @@ on:
       - 'Tools/Test-LegacySchemaPreflight.ps1'
       - 'Tools/Test-CountryMaster.py'
       - 'Controllers/OldBatteryReturnsController.cs'
+      - 'Data/OldBatteryHistory.cs'
+      - 'Data/OldBatteryReportPdf.cs'
+      - 'Views/Shared/_OldBatteryRows.cshtml'
+      - 'Views/Shared/_OldBatteryTotals.cshtml'
+      - 'Reports/OldBatteryReturnA4.rdlc'
+      - 'Reports/OldBatteryReturnDataSet.xsd'
       - 'Controllers/BatteryCoresController.cs'
       - 'Data/AccessControl.cs'
       - 'Data/OldBatteryPermissions.cs'
@@ -47,7 +53,6 @@ on:
       - 'Views/Shared/_Sidebar.cshtml'
       - 'Views/Shared/_Layout.cshtml'
       - 'wwwroot/css/old-battery-return.css'
-      - 'wwwroot/js/old-battery-return.js'
       - 'Tools/Test-OldBatteryWorkspace.cjs'
       - 'Views/Products/Edit.cshtml'
       - 'Views/Masters/Index.cshtml'
@@ -79,7 +84,7 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Country Master source and optional product controls
         run: python3 Tools/Test-CountryMaster.py
-      - name: Old Battery workspace and price preview
+      - name: Old Battery POS receipt source and fixed dataset
         run: node Tools/Test-OldBatteryWorkspace.cjs
       - name: Full-schema cleanup and real retail SQL lifecycle
         shell: pwsh

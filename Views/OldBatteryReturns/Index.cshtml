@@ -1,0 +1,43 @@
+@model OldBatteryHistoryPage
+@{
+    ViewData["Title"]=UiText.Pick("Old Battery Return","استلام بطاريات قديمة");
+    ViewData["OldBatteryWorkspace"]=true;
+}
+<div class="ob-workspace">
+    <header class="page-heading ob-heading">
+        <div><h1>@ViewData["Title"]</h1><p class="muted">@UiText.Pick("Old batteries received through posted POS exchanges.","البطاريات القديمة المستلمة من فواتير نقطة البيع المرحلة.")</p></div>
+        <partial name="_OldBatteryActions" />
+    </header>
+    <div class="ob-context">
+        <div><span>@UiText.Get("Branch")</span><strong>@Model.Branch</strong></div>
+        <div><span>@UiText.Get("Date")</span><strong dir="ltr">@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")</strong></div>
+        <div><span>@UiText.Pick("Source","المصدر")</span><strong>@UiText.Pick("Counter POS exchanges","استبدال نقطة البيع")</strong></div>
+    </div>
+    @if(Model.Totals is { } totals)
+    {
+        var summary=new OldBatterySummary(totals,false,UiText.Pick("Matching POS receipts","إيصالات نقطة البيع المطابقة"));
+        <partial name="_OldBatteryTotals" model="summary" />
+    }
+    <section class="ob-card ob-report-records" aria-labelledby="ob-list-title">
+        <div class="ob-card-header">
+            <div><h2 id="ob-list-title">@UiText.Pick("Received batteries","البطاريات المستلمة")</h2><p>@UiText.Pick("Recorded automatically when a POS invoice with old battery exchange is posted.","تسجل تلقائياً عند ترحيل فاتورة استبدال بطارية قديمة.")</p></div>
+            <span class="ob-record-count">@Model.Rows.Count @UiText.Pick("shown","معروضة")</span>
+        </div>
+        <form method="get" class="ob-search">
+            <div class="field">
+                <label class="ob-sr-only" for="old-battery-search">@UiText.Get("Search")</label>
+                <input id="old-battery-search" name="q" value="@Model.Search" maxlength="150" type="search" autocomplete="off" placeholder="@UiText.Pick("Invoice number or old battery brand/model","رقم الفاتورة أو علامة / طراز البطارية القديمة")">
+            </div>
+            <button class="button primary" type="submit">@UiText.Get("Search")</button>
+            @if(!string.IsNullOrEmpty(Model.Search)){<a class="button secondary" asp-action="Index">@UiText.Get("All")</a>}
+        </form>
+        <partial name="_OldBatteryRows" model="Model.Rows" />
+        <div class="ob-table-footer">
+            <span>@UiText.Pick("Page","صفحة") @Model.Page</span>
+            <div class="pager">
+                @if(Model.Page>1){<a class="button secondary" asp-route-q="@Model.Search" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
+                @if(Model.HasNext){<a class="button secondary" asp-route-q="@Model.Search" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
+            </div>
+        </div>
+    </section>
+</div>
