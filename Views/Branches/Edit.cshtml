@@ -1,5 +1,6 @@
 @model Branch
 @inject Garage_spare_parts.Data.AccessControl Access
+@inject Garage_spare_parts.Data.TransferAlertSender AlertSender
 @{ ViewData["Title"] = Model.Id == 0 ? UiText.Get("New branch") : UiText.Get("Edit branch"); }
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="Index">@UiText.Get("Back to list")</a></div>
 <form asp-action="Edit" method="post" enctype="multipart/form-data" class="form-panel compact-contact-form branch-contact-form" data-enter-next data-master-keyboard>
@@ -27,6 +28,34 @@
             <p class="muted" title="@UiText.Pick("Delete / restore permission required to change status.","صلاحية التعطيل والاستعادة مطلوبة لتغيير الحالة.")">@UiText.Get("Status"): @(Model.Active?UiText.Pick("Active","نشط"):UiText.Pick("Inactive","غير نشط"))</p>
         }
     </div>
+    @if(Model.Id>0 && await Access.IsAdminAsync() && ViewData["TransferAlertContacts"] is IReadOnlyList<TransferAlertRecipientOption> contacts)
+    {
+        <fieldset class="form-panel" style="margin-block:0 12px;padding:10px">
+            <legend>@UiText.Pick("Incoming transfer recipients","مستلمو تنبيهات التحويلات الواردة")</legend>
+            <input type="hidden" name="saveTransferContacts" value="true">
+            <p class="muted">ERP: @UiText.Pick("Ready","جاهز") · Email: @(AlertSender.EmailConfigured?UiText.Pick("Configured","مهيأ"):UiText.Pick("Not configured","غير مهيأ")) · WhatsApp: @(AlertSender.WhatsAppConfigured?UiText.Pick("Configured","مهيأ"):UiText.Pick("Not configured","غير مهيأ"))</p>
+            <p class="muted">@UiText.Pick("Choose channels for authorized users of this branch. WhatsApp uses the existing user mobile (+965); enter an email only for users who agree to receive alerts.","اختر القنوات لمستخدمي الفرع المصرح لهم. يستخدم واتساب رقم المستخدم الحالي (+965)؛ أدخل البريد فقط للمستخدمين الموافقين على التنبيهات.")</p>
+            <div class="table-scroll"><table class="data-table"><thead><tr><th>@UiText.Get("User name")</th><th>@UiText.Get("Mobile")</th><th>@UiText.Pick("ERP notification","تنبيه النظام")</th><th>WhatsApp</th><th>@UiText.Pick("Email (optional)","البريد (اختياري)")</th></tr></thead>
+            <tbody>
+            @for(var i=0;i<contacts.Count;i++){
+                var contact=contacts[i];
+                var validMobile=contact.Mobile is {Length:8} && contact.Mobile.All(char.IsAsciiDigit);
+                <tr><td><input type="hidden" name="transferRecipients[@i].UserId" value="@contact.UserId">@contact.DisplayName</td><td><bdi>@(contact.Mobile??"—")</bdi></td>
+                <td><input name="transferRecipients[@i].InApp" type="checkbox" value="true" checked="@contact.InApp" aria-label="@UiText.Pick("ERP notification","تنبيه النظام") @contact.DisplayName"></td>
+                <td><input name="transferRecipients[@i].WhatsAppEnabled" type="checkbox" value="true" checked="@(contact.WhatsAppEnabled&&validMobile)" disabled="@(!validMobile)" aria-label="WhatsApp @contact.DisplayName"></td>
+                <td><input name="transferRecipients[@i].Email" type="email" maxlength="150" value="@contact.Email" aria-label="Email @contact.DisplayName" autocomplete="off"></td></tr>
+            }
+            @if(contacts.Count==0){<tr><td colspan="5" class="empty">@UiText.Pick("Assign active inventory users to this branch first.","عيّن مستخدمي المخزون النشطين لهذا الفرع أولاً.")</td></tr>}
+            </tbody></table></div>
+            @if(ViewData["TransferAlertHistory"] is IReadOnlyList<TransferAlertHistoryRow> history && history.Count>0)
+            {
+                <details><summary>@UiText.Pick("Recent external alert delivery","آخر عمليات إرسال التنبيهات الخارجية")</summary>
+                <div class="table-scroll"><table class="data-table"><thead><tr><th>@UiText.Pick("Transfer no.","رقم التحويل")</th><th>@UiText.Get("User name")</th><th>@UiText.Pick("Channel","القناة")</th><th>@UiText.Get("Status")</th><th>@UiText.Get("Date")</th></tr></thead><tbody>
+                @foreach(var row in history){<tr><td><bdi>@row.Number</bdi></td><td>@row.DisplayName</td><td>@(row.Channel==1?"Email":"WhatsApp")</td><td>@(row.State switch {0=>UiText.Pick("Queued","في الانتظار"),1=>UiText.Pick("Sending","جارٍ الإرسال"),2=>UiText.Pick("Provider accepted","قبله المزود"),3=>UiText.Pick("Failed","فشل"),4=>UiText.Pick("Unknown delivery","إرسال غير مؤكد"),_=>UiText.Pick("Skipped / expired","تم التخطي / انتهت الصلاحية")})</td><td><bdi>@KuwaitTime.Format(row.CreatedUtc)</bdi></td></tr>}
+                </tbody></table></div></details>
+            }
+        </fieldset>
+    }
     <div class="form-actions"><button type="submit" class="button primary">@UiText.Get("Save")</button><a class="button secondary" asp-action="Index">@UiText.Get("Cancel")</a></div>
 </form>
 @section Scripts {

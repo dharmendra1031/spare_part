@@ -141,7 +141,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
         else if (controller == "Inventory")
             allowed = action switch
             {
-                "Index" or "History" or "Details" or "Ledger" => await access.CanAsync("Inventory", "View"),
+                "Index" or "History" or "Details" or "Ledger" or "TransferAlerts" or "ReadTransferAlerts" => await access.CanAsync("Inventory", "View"),
                 "OpeningStockBulk" => await access.CanAsync("Inventory","View") && (HttpMethods.IsGet(context.HttpContext.Request.Method) || (await access.CanAsync("Inventory","Add") && await access.CanAsync("Inventory","Post"))),
                 "OpeningStockValue" => await access.CanViewCostAsync() && await access.CanAsync("Inventory","View") && await access.CanAsync("Reports","View"),
                 "Print" => await access.CanAsync("Inventory", "View") && await access.CanAsync("Inventory", "Print"),

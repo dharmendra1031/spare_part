@@ -28,6 +28,11 @@ builder.Services.AddSession(options =>
 });
 builder.Services.AddScoped<AccessControl>();
 builder.Services.AddScoped<StockPosting>();
+builder.Services.AddScoped<TransferAlertQueue>();
+builder.Services.AddHttpClient("TransferAlerts",client=>client.Timeout=TimeSpan.FromSeconds(30))
+    .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false});
+builder.Services.AddSingleton<TransferAlertSender>();
+builder.Services.AddHostedService<TransferAlertWorker>();
 builder.Services.AddScoped<PurchasePosting>();
 builder.Services.AddScoped<Branding>();
 builder.Services.AddScoped<PermissionFilter>();

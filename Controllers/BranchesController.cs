@@ -32,11 +32,16 @@ public class BranchesController(AppDbContext db, AccessControl access) : Control
         var item = id == 0 ? new Branch() : await db.Branches.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         if(item==null) return NotFound();
         if(id==0) ViewData["BranchCodePreview"]=await MasterCodes.PreviewBranchAsync(db,ct);
+        if(await access.IsAdminAsync())
+        {
+            ViewData["TransferAlertContacts"]=id==0?new List<TransferAlertRecipientOption>():await TransferAlertContacts.LoadAsync(db,id,ct);
+            if(id!=0)ViewData["TransferAlertHistory"]=await TransferAlertContacts.HistoryAsync(db,id,ct);
+        }
         return View(item);
     }
 
     [HttpPost, RequestSizeLimit(524288)]
-    public async Task<IActionResult> Edit(Branch input, IFormFile? logo, bool removeLogo, CancellationToken ct)
+    public async Task<IActionResult> Edit(Branch input, IFormFile? logo, bool removeLogo, CancellationToken ct, bool saveTransferContacts=false, List<TransferAlertRecipientInput>? transferRecipients=null)
     {
         ModelState.Remove(nameof(input.Code)); // Never accept a client-supplied branch code.
         if(input.Id==0)
@@ -47,6 +52,24 @@ public class BranchesController(AppDbContext db, AccessControl access) : Control
             if(saved==null) return NotFound();
             input.Code=saved.Code;
             input.LogoPath=saved.LogoPath;
+        }
+        if(saveTransferContacts)
+        {
+            if(!await access.IsAdminAsync() || input.Id<=0)return Forbid();
+            transferRecipients??=[];
+            var options=await TransferAlertContacts.LoadAsync(db,input.Id,ct);
+            if(transferRecipients.Count>500 || transferRecipients.Select(x=>x.UserId).Distinct().Count()!=transferRecipients.Count
+                || transferRecipients.Any(x=>!options.Any(u=>u.UserId==x.UserId)))return BadRequest();
+            foreach(var option in options)
+            {
+                var request=transferRecipients.SingleOrDefault(x=>x.UserId==option.UserId);
+                option.InApp=request?.InApp??false;
+                option.Email=request?.Email;
+                option.WhatsAppEnabled=request?.WhatsAppEnabled??false;
+                if(option.WhatsAppEnabled && (option.Mobile is not {Length:8} || !option.Mobile.All(char.IsAsciiDigit)))
+                    ModelState.AddModelError("",UiText.Pick("WhatsApp needs a valid existing user mobile: ","يتطلب واتساب رقم هاتف مستخدم صحيح: ")+option.DisplayName);
+            }
+            ViewData["TransferAlertContacts"]=options;
         }
         var bytes = await CompanyLogoFiles.UploadAsync(logo, removeLogo, ModelState, ct);
         if (!ModelState.IsValid) return View(input);
@@ -90,6 +113,7 @@ public class BranchesController(AppDbContext db, AccessControl access) : Control
             db.Entry(item).Property(x => x.RowVersion).OriginalValue = input.RowVersion;
             input.Code = item.Code; // Existing codes are immutable.
             item.Name = input.Name;
+            if(saveTransferContacts)db.Entry(item).Property(x=>x.Name).IsModified=true; // enforce shared branch rowversion even for recipient-only saves
             item.ArabicName = input.ArabicName;
             item.Phone = input.Phone;
             item.Address = input.Address;
@@ -131,6 +155,13 @@ public class BranchesController(AppDbContext db, AccessControl access) : Control
             if(creating)
             {
                 MasterCodes.AddBranchDefaults(db,input);
+                await db.SaveChangesAsync(ct);
+            }
+            if(saveTransferContacts)
+            {
+                await TransferAlertContacts.SaveAsync(db,target.Id,transferRecipients!,ct);
+                db.AccessAudits.Add(new AccessAudit{ActorId=access.UserId,TargetId=target.Id,TargetType="Branch",Action="Transfer alert recipients updated",
+                    Details=System.Text.Json.JsonSerializer.Serialize(transferRecipients!.Where(x=>x.Enabled).Select(x=>new{x.UserId,x.InApp,x.WhatsAppEnabled,EmailEnabled=!string.IsNullOrWhiteSpace(x.Email)})),ChangedUtc=DateTime.UtcNow});
                 await db.SaveChangesAsync(ct);
             }
             committing = true;

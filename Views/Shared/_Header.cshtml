@@ -22,6 +22,8 @@
         <partial name="_LanguageChooser" />
         @if (User.Identity?.IsAuthenticated == true)
         {
+            @if(Context.Session.GetInt32("BranchId") is int selectedBranch && selectedBranch>0 && await Access.CanAsync("Inventory","View"))
+            {<partial name="_TransferAlerts" model="selectedBranch" />}
             <span>@User.Identity.Name</span>
             @if (await Access.CurrentBranchAsync() is string branch)
             {

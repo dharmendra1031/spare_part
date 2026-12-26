@@ -18,6 +18,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using System.Net;
 var config = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("LEGACY_TEST_SQL") ?? throw new Exception("Missing disposable SQL connection."));
 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" || config.DataSource != "localhost,1433" || config.InitialCatalog != "master")
     throw new Exception("Only a disposable GitHub Actions SQL service is allowed.");
@@ -1163,7 +1165,7 @@ try {
 
     // Standalone receipts are a separate record, with branch isolation and no stock side effects.
     await db.GetService<IMigrator>().MigrateAsync("20261226123000_StandaloneOldBatteryReturns");
-    if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Standalone old battery migration history incomplete.");
+    if(!known.TakeWhile(x=>x!="20261226170000_TransferDestinationAlerts").SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Standalone old battery migration history incomplete.");
     if(PermissionCatalog.Lookup(LookupKind.Country)!="Products" || MasterCodes.Automatic(LookupKind.Country))throw new Exception("Country Master permission/code contract changed.");
     var qaCountry=new LookupItem{Kind=LookupKind.Country,Code="QA-COUNTRY",Name="Fixture country",ArabicName="بلد تجريبي",Active=true};
     db.Lookups.Add(qaCountry);await db.SaveChangesAsync();
@@ -1289,6 +1291,69 @@ try {
             throw new Exception("Replenishment rewrote historical unknown sale cost.");
     }finally{Exec($"UPDATE dbo.ModuleSettings SET NegativeStock={priorNegative} WHERE Id=1");}
     Console.WriteLine("NEGATIVE STOCK SQL PASS: OFF rejects atomically; ON oversell and repeat sale; signed branch lookup; return; transfer/damage/reversal/supplier guards; replenishment and unknown cost.");
+    // Apply the real transfer alert migration only after pre-existing transfer history.
+    await db.GetService<IMigrator>().MigrateAsync("20261226170000_TransferDestinationAlerts");
+    if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Transfer alert migration history incomplete.");
+    if(Id("SELECT COUNT(*) FROM dbo.TransferAlerts")!=0)throw new Exception("Historical transfers were backfilled.");
+    var alertRecipient=new AppUser{UserName="alert-recipient",NormalizedUserName="ALERT-RECIPIENT",Name="Alert recipient",Mobile="50000001",RoleId=role.Id,LockoutEnabled=true};
+    var alertUnselected=new AppUser{UserName="alert-unselected",NormalizedUserName="ALERT-UNSELECTED",Name="Unselected",Mobile="50000002",RoleId=role.Id,LockoutEnabled=true};
+    var alertOther=new AppUser{UserName="alert-other",NormalizedUserName="ALERT-OTHER",Name="Other branch",Mobile="50000003",RoleId=role.Id,LockoutEnabled=true};
+    var alertInAppOnly=new AppUser{UserName="alert-inapp",NormalizedUserName="ALERT-INAPP",Name="ERP only",Mobile="50000005",RoleId=role.Id,LockoutEnabled=true};
+    db.Users.AddRange(alertRecipient,alertUnselected,alertOther,alertInAppOnly);await db.SaveChangesAsync();
+    db.UserBranches.AddRange(new UserBranch{UserId=alertRecipient.Id,BranchId=b2.Id},new UserBranch{UserId=alertUnselected.Id,BranchId=b2.Id},new UserBranch{UserId=alertOther.Id,BranchId=b1.Id},new UserBranch{UserId=alertInAppOnly.Id,BranchId=b2.Id});await db.SaveChangesAsync();
+    await using(var tx=await db.Database.BeginTransactionAsync()){
+        await TransferAlertContacts.SaveAsync(db,b2.Id,new[]{new TransferAlertRecipientInput{UserId=alertRecipient.Id,InApp=true,Email="fixture@example.invalid",WhatsAppEnabled=true},
+            new TransferAlertRecipientInput{UserId=alertOther.Id,InApp=true,Email="wrong@example.invalid",WhatsAppEnabled=true},new TransferAlertRecipientInput{UserId=alertInAppOnly.Id,InApp=true}},default);
+        await tx.CommitAsync();
+    }
+    if(Id("SELECT COUNT(*) FROM dbo.TransferAlertRecipients")!=2)throw new Exception("Cross-branch user was accepted as recipient.");
+    var alertToken=Token();
+    var transferLine=NegStock(1);
+    var alertVoucher=Id($"EXEC dbo.PostStockVoucher {Common},@DestinationId={b2.Id},@Kind=7,@Token={alertToken},@Note=N'QA alert transfer',@Lines={transferLine}");
+    if(Id($"SELECT COUNT(*) FROM dbo.TransferAlerts WHERE VoucherId={alertVoucher} AND DestinationId={b2.Id}")!=1 ||
+       Id($"SELECT COUNT(*) FROM dbo.TransferAlertInbox WHERE VoucherId={alertVoucher} AND UserId={alertRecipient.Id} AND InApp=1 AND ReadUtc IS NULL")!=1 ||
+       Id($"SELECT COUNT(*) FROM dbo.TransferAlertDeliveries WHERE VoucherId={alertVoucher} AND UserId={alertRecipient.Id}")!=2 ||
+       Id($"SELECT COUNT(*) FROM dbo.TransferAlertDeliveries WHERE VoucherId={alertVoucher} AND Channel=2 AND Recipient=N'+96550000001'")!=1 ||
+       Id($"SELECT COUNT(*) FROM dbo.TransferAlertInbox WHERE VoucherId={alertVoucher}")!=2 ||
+       Id($"SELECT COUNT(*) FROM dbo.TransferAlertInbox WHERE VoucherId={alertVoucher} AND UserId={alertInAppOnly.Id} AND InApp=1")!=1)throw new Exception("Wrong branch, user, channels or mobile.");
+    RequireRejectWhole($"EXEC dbo.PostStockVoucher {Common},@DestinationId={b2.Id},@Kind=7,@Token={alertToken},@Note=N'QA duplicate alert',@Lines={transferLine}",51005);
+    if(Id("SELECT COUNT(*) FROM dbo.TransferAlertDeliveries")!=2)throw new Exception("Duplicate alert queued.");
+    RequireRejectWhole($"EXEC dbo.PostStockVoucher {Common},@DestinationId={b2.Id},@Kind=7,@Token={Token()},@Note=N'QA rejected alert',@Lines={NegStock(9999)}",51010);
+    if(Id("SELECT COUNT(*) FROM dbo.TransferAlerts")!=1)throw new Exception("Rejected stock transfer notified a user.");
+    var queue=new TransferAlertQueue(db);
+    var claim=Guid.NewGuid();
+    var delivery=await queue.ClaimAsync(claim,true,false,default)??throw new Exception("Email not claimable.");
+    if(delivery.Channel!=1||delivery.UserId!=alertRecipient.Id||await queue.ClaimAsync(Guid.NewGuid(),true,false,default)!=null)
+        throw new Exception("Concurrent claim or recipient contract failed.");
+    var alertMessage=await queue.MessageAsync(delivery,default)??throw new Exception("Delivery message missing.");
+    var payload=JsonSerializer.Serialize(TransferAlertSender.WhatsAppPayload("+96550000001",alertMessage,"stock_transfer","en_US"));
+    if(!payload.Contains("96550000001")||!payload.Contains(alertMessage.Number)||!payload.Contains("stock_transfer"))throw new Exception("WhatsApp template payload invalid.");
+    await queue.FinishAsync(delivery.Id,claim,2,"fixture accepted",default);
+    if(Id($"SELECT CONVERT(int,State) FROM dbo.TransferAlertDeliveries WHERE Id={delivery.Id}")!=2)throw new Exception("Delivery state not recorded.");
+    // A changed phone prevents the old queued WhatsApp recipient from being contacted.
+    // Sender uses only a controlled fake HTTP handler; no external calls or real credentials.
+    var fakeConfig=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{
+        ["TransferAlerts:WhatsApp:Enabled"]="true",["TransferAlerts:WhatsApp:GraphVersion"]="v99.0",
+        ["TransferAlerts:WhatsApp:PhoneNumberId"]="1234",["TransferAlerts:WhatsApp:Template"]="stock_transfer",
+        ["TransferAlerts:WhatsApp:Language"]="en_US",["TransferAlerts:WhatsApp:AccessToken"]="fixture-only"}).Build();
+    using var fakeHttp=new FakeTransferHttp();
+    var sender=new TransferAlertSender(fakeConfig,fakeHttp);
+    var fakeRow=new TransferAlertDeliveryRow{Channel=2,Recipient="+96550000001",AttemptCount=1};
+    if(!sender.WhatsAppConfigured||sender.EmailConfigured)throw new Exception("Provider opt-in configuration unexpected.");
+    if((await sender.SendAsync(fakeRow,alertMessage,default)).State!=2||fakeHttp.Count!=1)throw new Exception("Provider acceptance contract.");
+    fakeHttp.Status=HttpStatusCode.TooManyRequests;
+    if((await sender.SendAsync(fakeRow,alertMessage,default)).State!=0)throw new Exception("Rate-limit retry contract.");
+    fakeRow.AttemptCount=3;
+    if((await sender.SendAsync(fakeRow,alertMessage,default)).State!=3)throw new Exception("Unbounded retry.");
+    fakeHttp.Status=HttpStatusCode.InternalServerError;
+    if((await sender.SendAsync(fakeRow,alertMessage,default)).State!=4)throw new Exception("Ambiguous response was retried.");
+    fakeConfig["TransferAlerts:WhatsApp:Enabled"]="false";
+    var calls=fakeHttp.Count;
+    if((await sender.SendAsync(fakeRow,alertMessage,default)).State!=5||fakeHttp.Count!=calls)throw new Exception("Disabled gateway contacted.");
+    Exec($"UPDATE dbo.Users SET Mobile=N'50000004' WHERE UserId={alertRecipient.Id}");
+    var wa=await queue.ClaimAsync(Guid.NewGuid(),false,true,default)??throw new Exception("WhatsApp not claimable.");
+    if(await queue.MessageAsync(wa,default)!=null)throw new Exception("Stale recipient contact was accepted.");
+    Console.WriteLine("TRANSFER ALERTS SQL PASS: post-commit outbox, eligible destination recipients, all three channels, duplicate/rejected transfer protection, claim isolation and changed-contact guard. No external sends.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 
@@ -1307,6 +1372,23 @@ try {
 } finally {
     using var drop=new SqlCommand($"ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}];",master);
     await drop.ExecuteNonQueryAsync();
+}
+
+sealed class FakeTransferHttp : HttpMessageHandler,IHttpClientFactory
+{
+    public HttpStatusCode Status {get;set;}=HttpStatusCode.OK;
+    public int Count {get;private set;}
+    public HttpClient CreateClient(string name)=>new(this,disposeHandler:false);
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
+    {
+        Count++;
+        if(request.RequestUri?.AbsoluteUri!="https://graph.facebook.com/v99.0/1234/messages" ||
+           request.Headers.Authorization?.Scheme!="Bearer" || request.Headers.Authorization.Parameter!="fixture-only")
+            throw new Exception("Unexpected target or missing authentication.");
+        var body=await request.Content!.ReadAsStringAsync(ct);
+        if(!body.Contains("96550000001")||!body.Contains("stock_transfer"))throw new Exception("Invalid mock message body.");
+        return new HttpResponseMessage(Status){Content=new StringContent("{\"messages\":[{\"id\":\"fixture-id\"}]}")};
+    }
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs')
 $migrationSourceBackup=@{}

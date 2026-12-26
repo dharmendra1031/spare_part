@@ -58,6 +58,14 @@ on:
       - 'Views/Products/Edit.cshtml'
       - 'Views/Masters/Index.cshtml'
       - 'Migrations/20261226123000_StandaloneOldBatteryReturns.cs'
+      - 'Migrations/20261226170000_TransferDestinationAlerts.cs'
+      - 'Data/TransferAlert*.cs'
+      - 'Controllers/InventoryController.TransferAlerts.cs'
+      - 'Controllers/BranchesController.cs'
+      - 'Views/Branches/Edit.cshtml'
+      - 'Models/TransferAlertModels.cs'
+      - 'wwwroot/js/transfer-alerts.js'
+      - 'Tools/Test-TransferAlerts.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -87,6 +95,8 @@ jobs:
         run: python3 Tools/Test-CountryMaster.py
       - name: Old Battery POS receipt source and fixed dataset
         run: node Tools/Test-OldBatteryWorkspace.cjs
+      - name: Transfer alert source contracts
+        run: node Tools/Test-TransferAlerts.cjs
       - name: Full-schema cleanup and real retail SQL lifecycle
         shell: pwsh
         run: ./Tools/Test-LegacySchemaPreflight.ps1

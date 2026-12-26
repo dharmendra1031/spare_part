@@ -1,0 +1,21 @@
+@model int
+<details class="transfer-alerts" id="transfer-alerts" data-branch="@Model"
+         data-feed="@Url.Action("TransferAlerts","Inventory")" data-read="@Url.Action("ReadTransferAlerts","Inventory")"
+         data-empty="@UiText.Pick("No incoming transfers yet.","لا توجد تحويلات واردة بعد.")"
+         data-error="@UiText.Pick("Unable to load alerts. Retrying…","تعذر تحميل التنبيهات. إعادة المحاولة…")"
+         data-from="@UiText.Pick("From","من")" data-new="@UiText.Pick("New incoming transfers","تحويلات واردة جديدة")">
+    <summary class="button secondary transfer-alert-button" aria-label="@UiText.Pick("Incoming transfer notifications","تنبيهات التحويلات الواردة")">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+        <span id="transfer-alert-badge" class="transfer-alert-badge" hidden></span>
+    </summary>
+    <section class="transfer-alert-menu">
+        <header><strong>@UiText.Pick("Incoming transfers","التحويلات الواردة")</strong>
+        <button type="button" id="transfer-alert-read" class="button secondary">@UiText.Pick("Mark all read","تحديد كمقروء")</button></header>
+        <p id="transfer-alert-message" class="muted" role="status"></p>
+        <ul id="transfer-alert-list"></ul>
+        <a class="button secondary" asp-controller="Inventory" asp-action="History" asp-route-kind="@StockKind.Transfer" asp-route-direction="incoming">@UiText.Pick("View transfer history","عرض سجل التحويلات")</a>
+        <form id="transfer-alert-token" method="post" asp-controller="Inventory" asp-action="ReadTransferAlerts" hidden></form>
+    </section>
+</details>
+
+<div id="transfer-alert-toast" class="transfer-alert-toast" role="status" aria-live="polite" hidden></div>

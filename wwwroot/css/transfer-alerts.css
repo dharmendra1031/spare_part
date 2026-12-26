@@ -1,0 +1,13 @@
+.transfer-alerts{position:relative}
+.transfer-alert-button{position:relative;list-style:none;min-inline-size:38px;display:flex;align-items:center;justify-content:center}
+.transfer-alert-button::-webkit-details-marker{display:none}
+.transfer-alert-badge:not([hidden]){position:absolute;inset-block-start:-5px;inset-inline-end:-5px;min-inline-size:18px;padding:1px 4px;border-radius:12px;background:#b91c1c;color:#fff;font-size:10px;font-weight:700;text-align:center;line-height:16px}
+.transfer-alert-menu{position:absolute;inset-inline-end:0;inset-block-start:calc(100% + 8px);inline-size:min(340px,85vw);max-block-size:70vh;overflow:auto;z-index:1000;background:#fff;color:#16324a;padding:10px;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 10px 30px #20394f26}
+.transfer-alert-menu header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-block-end:6px}
+.transfer-alert-menu ul{list-style:none;padding:0;margin:0 0 8px;display:grid;gap:4px}
+.transfer-alert-menu li a{display:flex;flex-direction:column;gap:3px;padding:8px;border-radius:5px;border:1px solid #dce4eb;text-decoration:none;color:inherit}
+.transfer-alert-menu li.is-unread a{background:#eaf6f0;border-inline-start:3px solid #0b7852}
+.transfer-alert-menu small{color:#536579}
+.transfer-alert-toast:not([hidden]){position:fixed;inset-block-start:66px;inset-inline-end:18px;max-inline-size:calc(100vw - 36px);background:#0b624c;color:#fff;padding:10px 16px;border-radius:6px;box-shadow:0 6px 20px #20394f30;z-index:1100;font-weight:650}
+
+@media(max-width:56rem){.transfer-alert-menu{position:fixed;inset-inline:12px;inset-block-start:70px;inline-size:auto;max-block-size:calc(100dvh - 88px)}}
