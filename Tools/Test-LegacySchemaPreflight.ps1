@@ -502,7 +502,7 @@ try {
         await db.GetService<IMigrator>().MigrateAsync("20261225110000_QuotationCostFloor");
         await db.GetService<IMigrator>().MigrateAsync("20261225120000_DirectPurchaseCashSettlement");
         await db.GetService<IMigrator>().MigrateAsync("20261225130000_HistoricalVoucherSnapshots");
-        if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final migration history incomplete.");
+        if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261225130000_HistoricalVoucherSnapshots")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Historical migration history incomplete.");
         if(Id("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.StockVouchers') AND name IN(N'DamageReferenceNumber',N'DamageReferenceDate',N'DamageInvoiceType')")!=3 ||
             Id("SELECT COUNT(*) FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.StockVouchers') AND name=N'CK_StockVouchers_DamageReferences' AND is_disabled=0 AND is_not_trusted=0")!=1)
             throw new Exception("Damage voucher reference schema missing.");
@@ -1160,6 +1160,33 @@ try {
     if(Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoiceLines WHERE InvoiceId={hsInvoice} AND PrintBrand=N'Snapshot brand' AND PrintBarcode=N'991234568' AND PrintSellingPrice=8 AND NetAmount=5")!=1)throw new Exception("Purchase snapshot drifted.");
     if(Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoiceLines WHERE InvoiceId={invoice} AND PrintBarcode IS NOT NULL")!=0 || Id($"SELECT COUNT(*) FROM dbo.StockMovements WHERE ProductId={product.Id} AND VoucherId=(SELECT MIN(Id) FROM dbo.StockVouchers WHERE Note=N'Opening fixture') AND PrintPartNumber IS NOT NULL")!=0)throw new Exception("Legacy snapshots were invented.");
     Console.WriteLine("HISTORICAL STOCK AND PURCHASE PRINT SNAPSHOTS PASS: original prices/names preserved, old rows not fabricated.");
+
+    // Standalone receipts are a separate record, with branch isolation and no stock side effects.
+    await db.GetService<IMigrator>().MigrateAsync("20261226123000_StandaloneOldBatteryReturns");
+    if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Standalone old battery migration history incomplete.");
+    if(PermissionCatalog.Lookup(LookupKind.Country)!="Products" || MasterCodes.Automatic(LookupKind.Country))throw new Exception("Country Master permission/code contract changed.");
+    var qaCountry=new LookupItem{Kind=LookupKind.Country,Code="QA-COUNTRY",Name="Fixture country",ArabicName="بلد تجريبي",Active=true};
+    db.Lookups.Add(qaCountry);await db.SaveChangesAsync();
+    var countryProduct=new Product{Code="QA-COUNTRY-PROD",Name="Country fixture battery",CategoryId=category.Id,UnitId=unit.Id,OriginCountry=qaCountry.Name,PurchasePrice=5,SellingPrice=8};
+    db.Products.Add(countryProduct);await db.SaveChangesAsync();
+    if(!await db.Products.AsNoTracking().AnyAsync(p=>p.Id==countryProduct.Id&&p.OriginCountry==qaCountry.Name))throw new Exception("Country master/product origin value not persisted.");
+    Console.WriteLine("COUNTRY MASTER SQL PASS: existing lookup table and optional product origin.");
+    string ObState()=>Convert.ToString(Scalar("SELECT CONCAT((SELECT COUNT_BIG(*) FROM dbo.StockMovements),'|',(SELECT COALESCE(SUM(Quantity),0) FROM dbo.StockBalances),'|',(SELECT COUNT_BIG(*) FROM dbo.StockVouchers),'|',(SELECT COUNT_BIG(*) FROM dbo.SalesInvoices),'|',(SELECT COUNT_BIG(*) FROM dbo.SalesPayments),'|',(SELECT COUNT_BIG(*) FROM dbo.SalesReturns))"))!;
+    var obPrior=ObState();
+    var obToken=Guid.NewGuid();
+    string ObInsert(int branch,Guid token,int qty,decimal price,string posted)=>$"INSERT dbo.StandaloneOldBatteryReturns(BranchId,ProductId,UserId,RequestToken,ProductCode,Brand,PartNumber,Quantity,UnitPrice,PostedUtc) VALUES({branch},{product.Id},{user.Id},{Q(token.ToString())},N'QA-OB',N'QA Brand',N'QA Battery',{qty},{price.ToString(System.Globalization.CultureInfo.InvariantCulture)},{Q(posted)})";
+    Exec(ObInsert(b1.Id,obToken,2,1.250m,"2026-12-25T21:00:00"));
+    Exec(ObInsert(b2.Id,Guid.NewGuid(),4,3m,"2026-12-25T21:00:00"));
+    Exec(ObInsert(b1.Id,Guid.NewGuid(),3,2m,"2026-12-26T21:00:00"));
+    try{Exec(ObInsert(b1.Id,obToken,2,1.250m,"2026-12-25T21:00:00"));throw new Exception("Old battery duplicate accepted.");}catch(SqlException ex)when(ex.Number is 2601 or 2627){}
+    try{Exec(ObInsert(b1.Id,Guid.NewGuid(),0,1m,"2026-12-25T21:00:00"));throw new Exception("Old battery zero quantity accepted.");}catch(SqlException ex)when(ex.Number==547){}
+    try{Exec(ObInsert(b1.Id,Guid.NewGuid(),1,-1m,"2026-12-25T21:00:00"));throw new Exception("Old battery negative price accepted.");}catch(SqlException ex)when(ex.Number==547){}
+    var obStart=new DateTime(2026,12,25,21,0,0);var obEnd=obStart.AddDays(1);
+    var obRows=await db.Database.SqlQuery<OldBatteryReturnRow>($"SELECT Id,PostedUtc,Brand,PartNumber,ProductCode,Quantity,UnitPrice FROM dbo.StandaloneOldBatteryReturns WHERE BranchId={b1.Id} AND PostedUtc>={obStart} AND PostedUtc<{obEnd}").ToListAsync();
+    if(obRows.Count!=1||obRows[0].Quantity!=2||obRows[0].TotalPrice!=2.5m||ObState()!=obPrior)throw new Exception("Standalone old battery date, branch or stock isolation failed.");
+    var obTotals=await db.Database.SqlQuery<OldBatteryReturnTotals>($"SELECT COUNT_BIG(*) Receipts,COALESCE(SUM(CONVERT(bigint,Quantity)),0) Quantity,COALESCE(SUM(CONVERT(decimal(38,3),Quantity*UnitPrice)),0) Amount FROM dbo.StandaloneOldBatteryReturns WHERE BranchId={b1.Id}").SingleAsync();
+    if(obTotals.Receipts!=2||obTotals.Quantity!=5||obTotals.Amount!=8.5m)throw new Exception("Standalone old battery report aggregate failed.");
+    Console.WriteLine("STANDALONE OLD BATTERY SQL PASS: branch/date boundaries, quantity, manual price, replay token, constraints and no inventory or sales changes.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

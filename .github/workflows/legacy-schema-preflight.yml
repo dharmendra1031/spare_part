@@ -28,6 +28,18 @@ on:
       - 'Controllers/SalesController.cs'
       - 'Data/DatabaseInitialization.cs'
       - 'Tools/Test-LegacySchemaPreflight.ps1'
+      - 'Tools/Test-CountryMaster.py'
+      - 'Controllers/OldBatteryReturnsController.cs'
+      - 'Controllers/LookupsController.cs'
+      - 'Controllers/ProductsController.cs'
+      - 'Controllers/ProductToolsController.cs'
+      - 'Controllers/MasterDeleteController.cs'
+      - 'Models/OldBatteryReturnModels.cs'
+      - 'Models/Masters.cs'
+      - 'Views/OldBatteryReturns/**'
+      - 'Views/Products/Edit.cshtml'
+      - 'Views/Masters/Index.cshtml'
+      - 'Migrations/20261226123000_StandaloneOldBatteryReturns.cs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -53,6 +65,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Country Master source and optional product controls
+        run: python3 Tools/Test-CountryMaster.py
       - name: Full-schema cleanup and real retail SQL lifecycle
         shell: pwsh
         run: ./Tools/Test-LegacySchemaPreflight.ps1

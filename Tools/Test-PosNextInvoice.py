@@ -314,7 +314,7 @@ with sync_playwright() as p:
     # Same Part No., different brands and keyboard-only split payment confirmation.
     pg.goto('https://pos.example/Sales/Create?splitFixture=1')
     scan()
-    expect(pg.locator('#sale-lines [data-product-name]')).to_have_text('Bosch — 55D23L (PCS)')
+    expect(pg.locator('#sale-lines [data-product-name]')).to_have_text('Bosch \u2014 55D23L (PCS)')
     pg.locator('#sale-catalog-search').focus()
     pg.keyboard.press('F2')
     expect(pg.locator('#pos-product-search-dialog')).to_be_visible()
@@ -323,7 +323,7 @@ with sync_playwright() as p:
     query.press('Enter')
     expect(pg.locator('#sale-catalog-grid .pos-product-card')).to_have_count(1)
     pg.locator('#sale-catalog-grid .pos-product-card').click()
-    expect(pg.locator('#sale-lines [data-product-name]')).to_have_text(['Bosch — 55D23L (PCS)','Varta — 55D23L (PCS)'])
+    expect(pg.locator('#sale-lines [data-product-name]')).to_have_text(['Bosch \u2014 55D23L (PCS)','Varta \u2014 55D23L (PCS)'])
     expect(pg.locator('#sale-total')).to_have_value('22.000')
     before_posts=len(state['posts'])
     pg.locator('#sale-split-choice').click()

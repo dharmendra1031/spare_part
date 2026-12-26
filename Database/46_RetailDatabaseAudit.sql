@@ -8,7 +8,9 @@ SELECT @@SERVERNAME ServerName,DB_NAME() DatabaseName,(SELECT COUNT(*) FROM sys.
  (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory) AppliedMigrations,(SELECT MAX(MigrationId) FROM dbo.__EFMigrationsHistory) LatestMigration;
 SELECT Inventory,Sales,Purchase,Customer,Accounting,CreditSales,NegativeStock,BarcodeScanning,Vat FROM dbo.ModuleSettings WHERE Id=1;
 DECLARE @issues TABLE(CheckName nvarchar(100),IssueCount bigint);
-INSERT @issues SELECT N'Business table count',CASE WHEN COUNT(*)=43 THEN 0 ELSE 1 END FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory';
+DECLARE @standaloneBatteryApplied bit=CASE WHEN EXISTS(SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId=N'20261226123000_StandaloneOldBatteryReturns') THEN 1 ELSE 0 END;
+INSERT @issues SELECT N'Business table count',CASE WHEN COUNT(*)=43+CONVERT(int,@standaloneBatteryApplied) THEN 0 ELSE 1 END FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory';
+INSERT @issues SELECT N'Standalone old battery migration/table mismatch',CASE WHEN @standaloneBatteryApplied=CASE WHEN OBJECT_ID(N'dbo.StandaloneOldBatteryReturns',N'U') IS NULL THEN 0 ELSE 1 END THEN 0 ELSE 1 END;
 INSERT @issues SELECT N'Untrusted/disabled foreign keys',COUNT_BIG(*) FROM sys.foreign_keys WHERE is_disabled=1 OR is_not_trusted=1;
 INSERT @issues SELECT N'Untrusted/disabled check constraints',COUNT_BIG(*) FROM sys.check_constraints WHERE is_disabled=1 OR is_not_trusted=1;
 INSERT @issues SELECT N'ModuleSettings singleton',CASE WHEN COUNT(*)=1 AND MIN(Id)=1 THEN 0 ELSE 1 END FROM dbo.ModuleSettings;
