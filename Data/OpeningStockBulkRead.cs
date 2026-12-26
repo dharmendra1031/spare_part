@@ -11,6 +11,7 @@ public static class OpeningStockBulkRead
                 CONVERT(bit,CASE WHEN p.Active=1 AND dbo.CanReopenStock({branchId},p.Id)=1 THEN 1 ELSE 0 END) Eligible,
                 CONVERT(decimal(28,3),COALESCE(op.Qty,0)) OpeningQuantity,
                 CONVERT(decimal(28,3),CASE WHEN {canViewCost}=1 AND op.Lines>0 AND op.Lines=op.Valued THEN op.Cost ELSE NULL END) OpeningValue,
+                CONVERT(decimal(28,3),CASE WHEN {canViewCost}=1 AND p.PurchasePrice>0 THEN p.PurchasePrice ELSE NULL END) MasterPurchasePrice,
                 p.SellingPrice
             FROM dbo.Products p
             JOIN dbo.Lookups u ON u.Id=p.UnitId

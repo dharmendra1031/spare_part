@@ -13,6 +13,7 @@ public sealed class OpeningStockBulkRow
     public bool Eligible {get;set;}
     public decimal OpeningQuantity {get;set;}
     public decimal? OpeningValue {get;set;}
+    public decimal? MasterPurchasePrice {get;set;}
     public decimal SellingPrice {get;set;}
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public decimal? PostedUnitCost => OpeningQuantity>0 && OpeningValue.HasValue
