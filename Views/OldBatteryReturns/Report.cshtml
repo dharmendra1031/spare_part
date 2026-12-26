@@ -11,7 +11,7 @@
 }
 <div class="ob-workspace">
     <header class="page-heading ob-heading">
-        <div><h1>@ViewData["Title"]</h1><p class="muted">@Model.Branch · <bdi>@Model.From.ToString("dd-MM-yyyy") → @Model.To.ToString("dd-MM-yyyy")</bdi></p></div>
+        <div class="ob-title-block"><div class="ob-title-line"><h1>@ViewData["Title"]</h1></div><div class="ob-heading-meta"><span><strong>@UiText.Get("Branch"):</strong> @Model.Branch</span><span class="ob-meta-divider" aria-hidden="true"></span><bdi>@Model.From.ToString("dd-MM-yyyy") – @Model.To.ToString("dd-MM-yyyy")</bdi></div></div>
         <partial name="_OldBatteryActions" />
     </header>
     @if(Model.HasArchive)
@@ -39,11 +39,14 @@
     </section>
     <partial name="_OldBatteryTotals" model="summary" />
     <section class="ob-card ob-report-records" aria-labelledby="ob-records-title">
-        <div class="ob-card-header"><div><h2 id="ob-records-title">@UiText.Pick("Receipt history","سجل الإيصالات")</h2><p>@UiText.Pick("Totals cover the full selected date range.","تشمل الإجماليات نطاق التاريخ المحدد بالكامل.")</p></div><span class="ob-record-count">@Model.Rows.Count @UiText.Pick("shown","معروضة")</span></div>
+        <div class="ob-list-toolbar"><div class="ob-list-title"><h2 id="ob-records-title">@UiText.Pick("Receipt history","سجل الإيصالات")</h2><span class="ob-record-count">@Model.Rows.Count @UiText.Pick("shown","معروضة")</span></div><span class="ob-report-scope">@UiText.Pick("Totals for full period","إجماليات الفترة بالكامل")</span></div>
         <partial name="_OldBatteryRows" model="Model.Rows" />
+        @if(Model.Page>1 || Model.HasNext)
+        {
         <div class="ob-table-footer"><span>@UiText.Pick("Page","صفحة") @Model.Page</span><div class="pager">
             @if(Model.Page>1){<a class="button secondary" asp-route-period="@Model.Period" asp-route-source="@source" asp-route-from="@fromText" asp-route-to="@toText" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
             @if(Model.HasNext){<a class="button secondary" asp-route-period="@Model.Period" asp-route-source="@source" asp-route-from="@fromText" asp-route-to="@toText" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
         </div></div>
+        }
     </section>
 </div>

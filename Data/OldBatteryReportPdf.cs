@@ -22,21 +22,25 @@ public static class OldBatteryReportPdf
         var details=data.Tables["OldBatteryRows"]!;
         foreach(var row in rows)
             details.Rows.Add(row.Reference,row.ReceivedUtc.AddHours(3),row.Identity,row.Quantity,row.UnitPrice,row.TotalPrice,row.StatusLabel);
-        data.Tables["OldBatteryHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value);
-
         string T(string en,string ar)=>UiText.Pick(en,ar);
-        var companyName=(UiText.Arabic?company?.ArabicName:company?.Name)??company?.Name??branch.Name;
+        var companyNames=new[]{company?.ArabicName,company?.Name}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
+        var companyText=companyNames.Length>0?string.Join("\n",companyNames):branch.Name;
         var branchName=(UiText.Arabic?branch.ArabicName:branch.Name)??branch.Name;
         var contact=string.Join(" · ",new[]{company?.Address,company?.Phone,company?.Email}.Where(x=>!string.IsNullOrWhiteSpace(x)));
+        data.Tables["OldBatteryHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value,
+            companyText,contact,branch.Code+" — "+branchName,from.ToDateTime(TimeOnly.MinValue),to.ToDateTime(TimeOnly.MinValue),
+            rows.Count,rows.Sum(x=>(long)x.Quantity),rows.Sum(x=>x.TotalPrice));
         using var report=new LocalReport();
         report.LoadReportDefinition(layout);
         report.DataSources.Add(new ReportDataSource("OldBatteryRows",details));
         report.DataSources.Add(new ReportDataSource("OldBatteryHeader",data.Tables["OldBatteryHeader"]!));
         report.SetParameters([
-            new ReportParameter("Title",archive?T("Archived Old Battery Receipts","إيصالات البطاريات القديمة المؤرشفة"):T("Old Battery Return Report","تقرير استلام البطاريات القديمة")),
-            new("Company",companyName+"\n"+T("Branch","الفرع")+": "+branchName+(contact.Length>0?"\n"+contact:"")),
-            new("Period",T("Period","الفترة")+": "+from.ToString("dd-MM-yyyy")+" — "+to.ToString("dd-MM-yyyy")),
-            new("Total",T("Receipts","الإيصالات")+": "+rows.Count+"   |   "+T("Total batteries","إجمالي البطاريات")+": "+rows.Sum(x=>(long)x.Quantity)+" PCS   |   "+T("Total value","إجمالي القيمة")+": "+rows.Sum(x=>x.TotalPrice).ToString("N3")+" KD"),
+            new ReportParameter("Title",archive?"ARCHIVED OLD BATTERY RECEIPTS / إيصالات البطاريات القديمة المؤرشفة":"OLD BATTERY RETURN REPORT / تقرير استلام البطاريات القديمة"),
+            new("BranchLabel",T("Branch","الفرع")),
+            new("PeriodLabel",T("Period","الفترة")),
+            new("ReceiptCountLabel",T("Receipts","الإيصالات")),
+            new("BatteryCountLabel",T("Batteries received","البطاريات المستلمة")),
+            new("ExchangeTotalLabel",archive?T("Recorded value","القيمة المسجلة"):T("Exchange value","قيمة الاستبدال")),
             new("Scope",archive?T("Archived standalone records only","الإيصالات المستقلة المؤرشفة فقط"):T("Posted POS old battery exchanges only · original invoice values","استبدالات نقطة البيع المرحلة فقط · قيم الفاتورة الأصلية")),
             new("NoRows",UiText.Get("No records found.")),
             new("Direction",UiText.Arabic?"RTL":"LTR"),

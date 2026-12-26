@@ -13,6 +13,14 @@
       </xs:sequence></xs:complexType></xs:element>
       <xs:element name="OldBatteryHeader"><xs:complexType><xs:sequence>
         <xs:element name="Logo" type="xs:base64Binary" minOccurs="0" />
+        <xs:element name="CompanyText" type="xs:string" />
+        <xs:element name="Contact" type="xs:string" />
+        <xs:element name="BranchText" type="xs:string" />
+        <xs:element name="PeriodFrom" type="xs:dateTime" />
+        <xs:element name="PeriodTo" type="xs:dateTime" />
+        <xs:element name="ReceiptCount" type="xs:int" />
+        <xs:element name="BatteryCount" type="xs:long" />
+        <xs:element name="ExchangeTotal" type="xs:decimal" />
       </xs:sequence></xs:complexType></xs:element>
     </xs:choice></xs:complexType>
   </xs:element>

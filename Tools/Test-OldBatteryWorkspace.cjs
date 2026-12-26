@@ -32,4 +32,10 @@ for(const [name,type] of [["Reference","string"],["ReceivedDate","dateTime"],["I
 }
 assert.ok(rdlc.includes('<DataSet Name="OldBatteryRows">')&&rdlc.includes('<DataSetName>OldBatteryRows</DataSetName>'));
 assert.ok(renderer.includes("ReadXmlSchema(schema)")&&renderer.includes("LoadReportDefinition(layout)")&&!renderer.includes("Columns.Add("));
-console.log("PASS: source is posted POS exchanges; no double entry; fixed, named RDLC and XSD report fields.");
+for(const name of ["CompanyText","BranchText","PeriodFrom","PeriodTo","ReceiptCount","BatteryCount","ExchangeTotal"]){
+    assert.ok(rdlc.includes('<Field Name="'+name+'">'));
+    assert.ok(schema.includes('<xs:element name="'+name+'"'));
+}
+assert.ok(index.includes("ob-list-toolbar")&&!index.includes('class="ob-context"'));
+assert.ok(rdlc.includes('Textbox Name="ReceiptMetric"')&&rdlc.includes('Textbox Name="ValueMetric"'));
+console.log("PASS: posted POS exchange source, compact toolbar, fixed typed RDLC rows and header metrics.");

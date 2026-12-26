@@ -19,7 +19,7 @@
                 <td class="amount-cell" dir="ltr">@row.Quantity</td>
                 <td class="amount-cell" dir="ltr">@row.UnitPrice.ToString("0.000")</td>
                 <td class="amount-cell ob-amount" dir="ltr">@row.TotalPrice.ToString("0.000")</td>
-                <td><span class="ob-row-status">@row.StatusLabel</span></td>
+                <td><span class="ob-row-status @(row.Status==1?"is-held":row.Status==4?"is-released":row.Status==0?"is-archive":"is-closed")">@row.StatusLabel</span></td>
             </tr>
         }
         @if(Model.Count==0){<tr><td colspan="7" class="ob-empty-cell">@UiText.Pick("No recorded old batteries found. POS exchanges appear after invoice posting.","لا توجد بطاريات قديمة مسجلة. تظهر استبدالات نقطة البيع بعد ترحيل الفاتورة.")</td></tr>}
