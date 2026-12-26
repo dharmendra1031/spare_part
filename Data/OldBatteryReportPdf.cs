@@ -21,7 +21,7 @@ public static class OldBatteryReportPdf
         data.ReadXmlSchema(schema);
         var details=data.Tables["OldBatteryRows"]!;
         foreach(var row in rows)
-            details.Rows.Add(row.Reference,row.ReceivedUtc.AddHours(3),row.Identity,row.Quantity,row.UnitPrice,row.TotalPrice,row.StatusLabel);
+            details.Rows.Add(row.Reference,row.ReceivedUtc.AddHours(3),row.Identity,row.Quantity,row.UnitPrice,row.TotalPrice);
         string T(string en,string ar)=>UiText.Pick(en,ar);
         var companyNames=new[]{company?.ArabicName,company?.Name}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
         var companyText=companyNames.Length>0?string.Join("\n",companyNames):branch.Name;
@@ -47,8 +47,7 @@ public static class OldBatteryReportPdf
             new("BatteryHeader",T("Old battery brand / model","علامة / طراز البطارية القديمة")),
             new("QuantityHeader",T("Qty","الكمية")),
             new("UnitValueHeader",T("Unit (KD)","الوحدة (د.ك)")),
-            new("TotalValueHeader",T("Total (KD)","الإجمالي (د.ك)")),
-            new("StatusHeader",T("Status","الحالة"))
+            new("TotalValueHeader",T("Total (KD)","الإجمالي (د.ك)"))
         ]);
         return report.Render("PDF");
     }

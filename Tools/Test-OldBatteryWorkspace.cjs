@@ -26,7 +26,7 @@ assert.ok(rows.includes("@row.Identity")&&rows.includes("@row.TotalPrice"));
 assert.ok(index.includes('name="q"')&&report.includes('name="pdf"')&&report.includes('name="csv"'));
 assert.ok(actions.includes('asp-controller="OldBatteryReturns" asp-action="Index"'));
 assert.ok(sidebar.includes('asp-controller="@batteryPermissions.MenuController" asp-action="@batteryPermissions.MenuAction"'));
-for(const [name,type] of [["Reference","string"],["ReceivedDate","dateTime"],["Identity","string"],["Quantity","int"],["UnitPrice","decimal"],["TotalPrice","decimal"],["Status","string"]]){
+for(const [name,type] of [["Reference","string"],["ReceivedDate","dateTime"],["Identity","string"],["Quantity","int"],["UnitPrice","decimal"],["TotalPrice","decimal"]]){
     assert.ok(rdlc.includes('<Field Name="'+name+'">'));
     assert.ok(schema.includes('<xs:element name="'+name+'" type="xs:'+type+'"'));
 }
@@ -40,7 +40,13 @@ assert.ok(index.includes("ob-list-toolbar")&&!index.includes('class="ob-context"
 assert.ok(rdlc.includes('Textbox Name="ReceiptMetric"')&&rdlc.includes('Textbox Name="ValueMetric"'));
 const custody=read("Controllers/BatteryCoresController.cs");
 const sales=read("Views/Sales/Create.cshtml");
-assert.ok(custody.includes("input.Action is <2 or >4")&&!custody.includes("input.Action==1"));
+assert.ok(custody.includes('RedirectToAction("Index","OldBatteryReturns"')&&!custody.includes("[HttpPost")&&!custody.includes("RecordRetailBatteryCore"));
+assert.ok(!fs.existsSync(path.join(root,"Views/BatteryCores/Retail.cshtml")));
+assert.ok(!actions.includes('asp-controller="BatteryCores"')&&!rows.includes("StatusLabel"));
+assert.ok(controller.includes("WHERE Id={invoiceId} AND BranchId={BranchId}")&&controller.includes("x.InvoiceId==invoiceId"));
+assert.ok(read("Views/Sales/Details.cshtml").includes('asp-controller="OldBatteryReturns" asp-action="Index" asp-route-invoiceId='));
+assert.ok(!rdlc.includes('Name="StatusHeader"')&&!schema.includes('name="Status"')&&!renderer.includes("StatusLabel"));
+assert.ok(!read("Data/OldBatteryPermissions.cs").includes("RetailRecord"));
 assert.ok(!sales.includes("saved-battery-dialog")&&!sales.includes("_RetailBatteryReceipt"));
 assert.ok(sales.includes('name="OldBatteryBrandName"'));
 console.log("PASS: posted POS exchange source, compact toolbar, fixed typed RDLC rows and header metrics.");

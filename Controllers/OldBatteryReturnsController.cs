@@ -17,12 +17,14 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         await access.CanUseBranchAsync(BranchId);
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? q,int page=1,CancellationToken ct=default)
+    public async Task<IActionResult> Index(string? q,int page=1,CancellationToken ct=default,int? invoiceId=null)
     {
         if(!await Allowed(nameof(Index))) return Forbid();
         q=q?.Trim()??"";
-        if(!ModelState.IsValid||q.Length>150) return BadRequest();
+        if(!ModelState.IsValid||q.Length>150||invoiceId is <=0) return BadRequest();
+        if(invoiceId.HasValue && !await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.SalesInvoices WHERE Id={invoiceId} AND BranchId={BranchId}").AnyAsync(ct))return NotFound();
         var rows=OldBatteryHistory.PosExchanges(db,BranchId);
+        if(invoiceId.HasValue)rows=rows.Where(x=>x.InvoiceId==invoiceId);
         if(q.Length>0)rows=rows.Where(x=>x.Reference.Contains(q)||x.Identity.Contains(q));
         // Aggregate report data stays behind Reports.View even on the operational list.
         var totals=(await access.OldBatteryAsync()).CanReport ? await OldBatteryHistory.TotalsAsync(rows,ct) : null;
@@ -30,7 +32,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         var result=await rows.OrderByDescending(x=>x.ReceivedUtc).ThenByDescending(x=>x.Id)
             .Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize+1).ToListAsync(ct);
         return View(new OldBatteryHistoryPage((await access.CurrentBranchAsync())!,q,page,result.Count>ListPaging.PageSize,
-            result.Take(ListPaging.PageSize).ToList(),totals));
+            result.Take(ListPaging.PageSize).ToList(),totals,invoiceId));
     }
 
     // Keep existing bookmarks valid. There is no second create/post path for a POS exchange.
@@ -82,10 +84,10 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
             b.AppendLine(string.Join(",",new[]{UiText.Get("Branch"),UiText.Get("Date"),
                 archive?UiText.Pick("Receipt","الإيصال"):UiText.Pick("Invoice","الفاتورة"),
                 UiText.Pick("Old battery","البطارية القديمة"),UiText.Get("Quantity"),
-                UiText.Pick("Unit value (KD)","قيمة الوحدة (د.ك)"),UiText.Pick("Total value (KD)","إجمالي القيمة (د.ك)"),UiText.Get("Status")}.Select(ReportCsv.Cell)));
+                UiText.Pick("Unit value (KD)","قيمة الوحدة (د.ك)"),UiText.Pick("Total value (KD)","إجمالي القيمة (د.ك)")}.Select(ReportCsv.Cell)));
             foreach(var row in export)b.AppendLine(string.Join(",",ReportCsv.Cell(branchName),ReportCsv.Cell(KuwaitTime.Format(row.ReceivedUtc)),
                 ReportCsv.Cell(row.Reference),ReportCsv.Cell(row.Identity),row.Quantity.ToString(CultureInfo.InvariantCulture),
-                row.UnitPrice.ToString("0.000",CultureInfo.InvariantCulture),row.TotalPrice.ToString("0.000",CultureInfo.InvariantCulture),ReportCsv.Cell(row.StatusLabel)));
+                row.UnitPrice.ToString("0.000",CultureInfo.InvariantCulture),row.TotalPrice.ToString("0.000",CultureInfo.InvariantCulture)));
             return File(new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(b.ToString())).ToArray(),"text/csv","old-battery-returns.csv");
         }
         var totals=await OldBatteryHistory.TotalsAsync(rows,ct);

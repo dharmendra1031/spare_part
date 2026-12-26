@@ -112,7 +112,6 @@ public class AccessControl(AppDbContext db, IHttpContextAccessor http, IOptions<
         var canReport = await CanAsync("Reports","View");
         return new OldBatteryPermissions(
             true,
-            await CanAsync("Sales","Reverse"),
             canReport,
             canReport && await CanAsync("Reports","Export"),
             canReport && await CanAsync("Reports","Print"));

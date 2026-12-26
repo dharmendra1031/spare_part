@@ -11,7 +11,7 @@ public static class OldBatteryHistory
         db.Database.SqlQuery<OldBatteryHistoryRow>($"""
             SELECT c.Id,i.Id InvoiceId,i.Number Reference,c.ReceivedUtc,c.[Identity],c.Quantity,
                 CONVERT(decimal(18,3),l.ExchangeCredit/NULLIF(CONVERT(decimal(18,3),c.Quantity),0)) UnitPrice,
-                CONVERT(decimal(18,3),l.ExchangeCredit) TotalPrice,c.Status
+                CONVERT(decimal(18,3),l.ExchangeCredit) TotalPrice
             FROM dbo.BatteryCores c
             JOIN dbo.SalesLines l ON l.Id=c.RetailLineId
             JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId AND i.BranchId=c.BranchId
@@ -23,7 +23,7 @@ public static class OldBatteryHistory
         db.Database.SqlQuery<OldBatteryHistoryRow>($"""
             SELECT Id,CONVERT(int,NULL) InvoiceId,CONCAT(N'#',Id) Reference,PostedUtc ReceivedUtc,
                 CONCAT_WS(N' / ',NULLIF(Brand,N''),PartNumber) [Identity],Quantity,UnitPrice,
-                CONVERT(decimal(18,3),Quantity*UnitPrice) TotalPrice,CONVERT(int,0) Status
+                CONVERT(decimal(18,3),Quantity*UnitPrice) TotalPrice
             FROM dbo.StandaloneOldBatteryReturns WHERE BranchId={branchId}
             """);
 

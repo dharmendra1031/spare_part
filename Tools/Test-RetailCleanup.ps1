@@ -27,18 +27,18 @@ foreach(var name in new[]{"JobCards","Vehicles","Technicians","GarageServices","
     if(assembly.GetType("Garage_spare_parts.Controllers."+name+"Controller")!=null)throw new Exception("Retired workshop controller: "+name);
 if(typeof(SalesController).GetMethods().Any(m=>m.Name=="JobInvoice"))throw new Exception("Workshop sale route remains.");
 if(!typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="Retail") ||
-   !typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="RetailRecord"))throw new Exception("Retail exchange route lost.");
+   typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="RetailRecord"))throw new Exception("Legacy redirect missing or retired disposition route remains.");
 // All users with Sales.View may see actual posted POS receipts; report remains a separate grant.
 var denied=default(OldBatteryPermissions);
-var viewOnly=new OldBatteryPermissions(true,false,false,false,false);
-var reportOnly=new OldBatteryPermissions(true,false,true,true,false);
-var cashier=new OldBatteryPermissions(true,false,false,false,false);
-var manager=new OldBatteryPermissions(true,true,true,true,true);
+var viewOnly=new OldBatteryPermissions(true,false,false,false);
+var reportOnly=new OldBatteryPermissions(true,true,true,false);
+var cashier=new OldBatteryPermissions(true,false,false,false);
+var manager=new OldBatteryPermissions(true,true,true,true);
 if(denied.Allows("OldBatteryReturns","Index")||denied.Allows("BatteryCores","Retail")||denied.Allows("OldBatteryReturns","Report"))throw new Exception("Denied old battery route opened.");
 foreach(var rights in new[]{viewOnly,reportOnly,cashier,manager}){
     if(rights.MenuController!="OldBatteryReturns"||rights.MenuAction!="Index"||!rights.Allows("OldBatteryReturns","Index")||!rights.Allows("BatteryCores","Retail"))throw new Exception("Old battery history route changed.");
 }
-if(viewOnly.CanReport||viewOnly.Allows("OldBatteryReturns","Report")||cashier.Allows("OldBatteryReturns","Report")||cashier.CanReverseInvoice||cashier.Allows("BatteryCores","RetailRecord")||!manager.Allows("BatteryCores","RetailRecord"))throw new Exception("Old battery report or cashier permissions changed.");
+if(viewOnly.CanReport||viewOnly.Allows("OldBatteryReturns","Report")||cashier.Allows("OldBatteryReturns","Report")||cashier.Allows("BatteryCores","RetailRecord")||manager.Allows("BatteryCores","RetailRecord"))throw new Exception("Old battery report or cashier permissions changed.");
 if(!reportOnly.Allows("OldBatteryReturns","Report")||!manager.Allows("OldBatteryReturns","Report")||manager.Allows("OldBatteryReturns","Delete"))throw new Exception("Report authorization changed.");
 if(typeof(OldBatteryReturnsController).GetMethods().Any(m=>m.Name=="Create" && m.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.HttpPostAttribute),false).Length!=0))
     throw new Exception("Duplicate standalone old battery posting route remains.");
@@ -64,12 +64,12 @@ try {
     # One menu and shared action partial keep old invoice history reachable without duplicate links.
     if($menu -notmatch 'Access\.OldBatteryAsync\(\)' -or $menu -notmatch 'asp-controller="@batteryPermissions.MenuController" asp-action="@batteryPermissions.MenuAction"'){throw 'Shared old battery menu routing missing.'}
     if($menu -match 'asp-controller="BatteryCores" asp-action="Retail"|asp-controller="OldBatteryReturns" asp-action="Report"'){throw 'Duplicate old battery sidebar links remain.'}
-    foreach($path in @('Views/OldBatteryReturns/Index.cshtml','Views/OldBatteryReturns/Report.cshtml','Views/BatteryCores/Retail.cshtml')){
+    foreach($path in @('Views/OldBatteryReturns/Index.cshtml','Views/OldBatteryReturns/Report.cshtml')){
         $batteryView=Get-Content -Raw (Join-Path $root $path)
         if($batteryView -notmatch '<partial name="_OldBatteryActions"'){throw "Shared old battery actions missing from $path."}
     }
     $batteryActions=Get-Content -Raw (Join-Path $root 'Views/Shared/_OldBatteryActions.cshtml')
-    if($batteryActions -notmatch 'asp-controller="BatteryCores" asp-action="Retail"' -or $batteryActions -notmatch 'asp-controller="OldBatteryReturns" asp-action="Report"'){throw 'History or standalone report inaccessible.'}
+    if($batteryActions -match 'asp-controller="BatteryCores"' -or $batteryActions -notmatch 'asp-controller="OldBatteryReturns" asp-action="Report"'){throw 'Duplicate custody link or missing report.'}
     $numbering=Get-Content -Raw (Join-Path $root 'Views/Operations/Index.cshtml')
     if($numbering -notmatch 'k=>k!=DocumentKind.JobCard'){throw 'Retired job-card numbering appears in settings.'}
     $login=Get-Content -Raw (Join-Path $root 'Views/Shared/_LoginLayout.cshtml')

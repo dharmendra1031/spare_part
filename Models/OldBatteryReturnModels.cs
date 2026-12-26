@@ -10,8 +10,6 @@ public sealed class OldBatteryHistoryRow
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal TotalPrice { get; set; }
-    public int Status { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string StatusLabel => Status == 0 ? UiText.Pick("Archived receipt","إيصال مؤرشف") : BatteryCoreStatus.Label(Status);
 }
 
 public sealed class OldBatteryReturnTotals
@@ -22,7 +20,7 @@ public sealed class OldBatteryReturnTotals
 }
 
 public sealed record OldBatteryHistoryPage(string Branch,string Search,int Page,bool HasNext,
-    IReadOnlyList<OldBatteryHistoryRow> Rows,OldBatteryReturnTotals? Totals);
+    IReadOnlyList<OldBatteryHistoryRow> Rows,OldBatteryReturnTotals? Totals,int? InvoiceId=null);
 
 public sealed record OldBatteryReturnReportPage(string Branch,string Period,DateOnly From,DateOnly To,
     OldBatteryReturnTotals Totals,IReadOnlyList<OldBatteryHistoryRow> Rows,int Page,bool HasNext,

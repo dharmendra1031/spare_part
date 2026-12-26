@@ -16,7 +16,7 @@ var branch=new Branch{Code="2",Name="Sample branch",ArabicName="فرع الاخ�
 var company=new CompanyProfile{Name="Sample automotive company",ArabicName="شركة اختبار السيارات",Phone="12345678"};
 var from=new DateOnly(2026,12,1);var to=new DateOnly(2026,12,26);
 OldBatteryHistoryRow Row(int i)=>new(){Id=i,InvoiceId=i,Reference=$"INV-2-{i:000000}",ReceivedUtc=new DateTime(2026,12,25,21,30,0,DateTimeKind.Utc),
-    Identity=i==1?"Old battery":i%2==0?"Bosch / S4 95 Ah":"بطارية قديمة",Quantity=1,UnitPrice=2.5m,TotalPrice=2.5m,Status=1};
+    Identity=i==1?"Old battery":i%2==0?"Bosch / S4 95 Ah":"بطارية قديمة",Quantity=1,UnitPrice=2.5m,TotalPrice=2.5m};
 void Render(string name,IReadOnlyList<OldBatteryHistoryRow> rows,bool archive=false,bool multiple=false)
 {
     var pdf=OldBatteryReportPdf.Render(rows,from,to,archive,company,branch,"Sample operator");
@@ -34,7 +34,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     Render(lang+"-empty",Array.Empty<OldBatteryHistoryRow>());
     Render(lang+"-receipt",new[]{Row(1),Row(2)});
     Render(lang+"-multipage",Enumerable.Range(1,75).Select(Row).ToArray(),multiple:true);
-    var archived=Row(3);archived.InvoiceId=null;archived.Reference="#3";archived.Status=0;
+    var archived=Row(3);archived.InvoiceId=null;archived.Reference="#3";
     Render(lang+"-archive",new[]{archived},archive:true);
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs') -Encoding UTF8
