@@ -42,6 +42,7 @@
             }
         @if (await Access.CanAsync("Sales","View") || await Access.CanAsync("SalesQuotations","View"))
         {
+            var batteryPermissions=await Access.OldBatteryAsync();
             <p class="nav-label" data-nav-group="sales">@UiText.Pick("SALES","المبيعات")</p>
             @if((await Access.SettingsAsync())!.SpareParts && await Access.CanAsync("Sales","Add") && await Access.CanAsync("Sales","Post"))
             {
@@ -54,14 +55,10 @@
                 <a class="nav-link" asp-controller="Sales" asp-action="Index" asp-route-workflow="refund">@UiText.Pick("Refund","رد مبلغ")</a>
             }
             @if(await Access.CanAsync("SalesQuotations","View")){<a class="nav-link" asp-controller="SalesQuotations" asp-action="Index">@UiText.Pick("Sales Quotations","عروض أسعار المبيعات")</a>}
-            @if((await Access.SettingsAsync()) is {SpareParts:true,Sales:true} && await Access.CanAsync("Sales","View"))
+            @if(!allReportScope && batteryPermissions.CanViewHistory)
             {
-                var canReceiveBattery=await Access.CanAsync("Sales","Add") && await Access.CanAsync("Sales","Post");
-                var canReportBattery=await Access.CanAsync("Reports","View");
-                var batteryController=canReceiveBattery || canReportBattery ? "OldBatteryReturns" : "BatteryCores";
-                var batteryAction=canReceiveBattery ? "Create" : canReportBattery ? "Report" : "Retail";
                 var currentBatteryPage=ViewContext.RouteData.Values["controller"]?.ToString() is "OldBatteryReturns" or "BatteryCores";
-                <a class="nav-link @(currentBatteryPage?"active":null)" data-search-keywords="Old Battery Return Report / Retail Old Battery Returns / Invoice-linked history" asp-controller="@batteryController" asp-action="@batteryAction">@UiText.Pick("Old Battery Return","استلام بطاريات قديمة")</a>
+                <a class="nav-link @(currentBatteryPage?"active":null)" data-search-keywords="Old Battery Return Report / Retail Old Battery Returns / Invoice-linked history" asp-controller="@batteryPermissions.MenuController" asp-action="@batteryPermissions.MenuAction">@UiText.Pick("Old Battery Return","استلام بطاريات قديمة")</a>
             }
         }
         @if(await Access.CanAsync("CustomerAccounts","View") || await Access.CanAsync("Customers","View"))

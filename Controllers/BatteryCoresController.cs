@@ -9,11 +9,11 @@ namespace Garage_spare_parts.Controllers;
 public sealed class BatteryCoresController(AppDbContext db,AccessControl access):Controller
 {
     private int BranchId=>HttpContext.Session.GetInt32("BranchId")!.Value;
-    private async Task<bool> RetailAllowed()=> (await access.SettingsAsync()) is {SpareParts:true,Sales:true} && await access.CanAsync("Sales","View");
     [HttpGet]
     public async Task<IActionResult> Retail(int? invoiceId=null,string? q=null,int state=0,int page=1,bool pdf=false,CancellationToken ct=default)
     {
-        if(!await RetailAllowed())return Forbid();
+        var rights=await access.OldBatteryAsync();
+        if(!rights.CanViewHistory)return Forbid();
         q=q?.Trim()??"";
         if(!ModelState.IsValid||invoiceId is <=0||q.Length>150||state<0||state>4)return BadRequest();
         List<RetailCoreSource> sources=[];
@@ -34,7 +34,7 @@ public sealed class BatteryCoresController(AppDbContext db,AccessControl access)
         if(q.Length>0)query=query.Where(x=>x.Identity.StartsWith(q)||x.Invoice.StartsWith(q)||x.Product.StartsWith(q));
         if(pdf)
         {
-            if(!await access.CanAsync("Reports","View")||!await access.CanAsync("Reports","Print"))return Forbid();
+            if(!rights.CanPrint)return Forbid();
             var export=await query.OrderByDescending(x=>x.Id).Take(1001).ToListAsync(ct);
             if(export.Count>1000)return BadRequest(UiText.Pick("Narrow the filters to 1,000 rows before printing.","ضيق المرشحات إلى ١٠٠٠ صف قبل الطباعة."));
             var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
@@ -53,7 +53,8 @@ public sealed class BatteryCoresController(AppDbContext db,AccessControl access)
     [HttpPost,ValidateAntiForgeryToken]
     public async Task<IActionResult> RetailRecord(RetailCoreInput input,CancellationToken ct,bool returnToPos=false)
     {
-        if(!await RetailAllowed()||!await access.CanAsync("Sales",input.Action==1?"Add":"Reverse"))return Forbid();
+        var rights=await access.OldBatteryAsync();
+        if(!rights.CanViewHistory || !(input.Action==1?rights.CanRecordInvoice:rights.CanReverseInvoice))return Forbid();
         if(!ModelState.IsValid||!input.Confirmed||string.IsNullOrWhiteSpace(input.Note)||
             input.Action==1&&(input.InvoiceId is null or <=0||input.LineId is null or <=0||input.Token==Guid.Empty||input.Quantity!=1||string.IsNullOrWhiteSpace(input.Identity)||string.IsNullOrWhiteSpace(input.Location))||
             input.Action!=1&&(input.Id is null or <=0||input.Version is not {Length:8}))return BadRequest();
@@ -68,7 +69,7 @@ public sealed class BatteryCoresController(AppDbContext db,AccessControl access)
         }
         catch(SqlException e) when(e.Number is >=52200 and <=52204 or 2601 or 2627 or 1205 or 1222)
         {TempData["CoreError"]=UiText.Pick("Check invoice, identity and custody status. Only one old battery per invoice.","تحقق من الفاتورة والهوية والحيازة. يسمح ببطارية قديمة واحدة لكل فاتورة.");}
-        if(returnToPos && input.Action==1 && await access.CanAsync("Sales","Post"))
+        if(returnToPos && input.Action==1 && rights.CanPostSale)
             return RedirectToAction("Create","Sales",new{savedId=input.InvoiceId});
         return RedirectToAction(nameof(Retail),new{invoiceId=input.InvoiceId});
     }

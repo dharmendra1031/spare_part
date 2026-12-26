@@ -111,16 +111,8 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
             allowed = false;
         else if (controller == "PartWarranty")
             allowed = false;
-        else if (controller == "OldBatteryReturns")
-            allowed = (await access.SettingsAsync()) is {SpareParts:true,Sales:true}
-                && await access.CanAsync("Sales","View") && (action switch
-                {
-                    "Create" => await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post"),
-                    "Report" => await access.CanAsync("Reports","View"),
-                    _ => false
-                });
-        else if (controller == "BatteryCores")
-            allowed = action is ("Retail" or "RetailRecord") && (await access.SettingsAsync()) is {SpareParts:true,Sales:true} && await access.CanAsync("Sales","View");
+        else if (controller is "OldBatteryReturns" or "BatteryCores")
+            allowed = (await access.OldBatteryAsync()).Allows(controller,action);
         else if (controller == "BusinessProfit")
             allowed = action=="Index" && await access.CanViewCostAsync() && await access.CanAsync("Sales","View") && await access.CanAsync("Expenses","View") && await access.CanAsync("Reports","View");
         else if (controller == "SalesQuotations")

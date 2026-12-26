@@ -5,11 +5,20 @@ namespace Garage_spare_parts.Models;
 
 public sealed class OldBatteryReturnInput
 {
+    public const int MaxQuantity=999999;
+    public const string MaxAmountText="999999999999999.999";
+    public static readonly decimal MaxAmount=decimal.Parse(MaxAmountText,System.Globalization.CultureInfo.InvariantCulture);
+
     public Guid Token {get;set;}
     [Range(1,int.MaxValue)] public int ProductId {get;set;}
-    [Range(1,999999)] public int Quantity {get;set;}=1;
-    [Required,Range(typeof(decimal),"0","999999999999999.999"),MasterDecimal]
+    [Range(1,MaxQuantity)] public int Quantity {get;set;}=1;
+    [Required,Range(typeof(decimal),"0",MaxAmountText),MasterDecimal]
     public decimal? UnitPrice {get;set;}
+
+    public bool HasValidReceipt() =>
+        Token!=Guid.Empty && ProductId>0 && Quantity is >=1 and <=MaxQuantity &&
+        UnitPrice is decimal price && price>=0 && price<=MaxAmount &&
+        decimal.Round(price,3)==price && Quantity*price<=MaxAmount;
 }
 
 public sealed class OldBatteryProduct

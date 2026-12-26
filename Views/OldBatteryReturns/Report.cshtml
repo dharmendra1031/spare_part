@@ -3,17 +3,14 @@
 @{
     ViewData["Title"]=UiText.Pick("Old Battery Return Report","تقرير استلام البطاريات القديمة");
     ViewData["OldBatteryWorkspace"]=true;
+    var rights=await Access.OldBatteryAsync();
     var fromText=Model.From.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
     var toText=Model.To.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
 }
 <div class="ob-workspace">
     <header class="page-heading ob-heading">
         <div><h1>@ViewData["Title"]</h1><p class="muted">@Model.Branch · <bdi>@Model.From.ToString("dd-MM-yyyy") → @Model.To.ToString("dd-MM-yyyy")</bdi></p></div>
-        <div class="ob-heading-actions">
-            <a class="ob-text-link" asp-controller="BatteryCores" asp-action="Retail">@UiText.Pick("Invoice-linked history","سجل البطاريات المرتبطة بالفواتير")</a>
-            @if(await Access.CanAsync("Sales","Add")&&await Access.CanAsync("Sales","Post"))
-            {<a class="button primary" asp-action="Create">+ @UiText.Pick("New receipt","إيصال جديد")</a>}
-        </div>
+        <partial name="_OldBatteryActions" />
     </header>
     <section class="ob-card ob-report-filter" aria-label="@UiText.Pick("Report filters","مرشحات التقرير")">
         <div class="ob-period" aria-label="@UiText.Pick("Period","الفترة")">
@@ -26,7 +23,7 @@
             <div class="field"><label for="old-battery-from">@UiText.Pick("From date","من تاريخ")</label><input id="old-battery-from" name="from" type="date" value="@fromText" required></div>
             <div class="field"><label for="old-battery-to">@UiText.Pick("To date","إلى تاريخ")</label><input id="old-battery-to" name="to" type="date" value="@toText" required></div>
             <button type="submit" class="button primary">@UiText.Pick("Apply","تطبيق")</button>
-            @if(await Access.CanAsync("Reports","Export"))
+            @if(rights.CanExport)
             {<button type="submit" name="csv" value="true" class="button secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>@UiText.Pick("Export CSV","تصدير CSV")</button>}
         </form>
     </section>

@@ -1,5 +1,4 @@
 @model OldBatteryReturnPage
-@inject Garage_spare_parts.Data.AccessControl Access
 @{
     ViewData["Title"]=UiText.Pick("Old Battery Return","استلام بطاريات قديمة");
     ViewData["OldBatteryWorkspace"]=true;
@@ -10,11 +9,7 @@
             <h1>@ViewData["Title"]</h1>
             <p class="muted">@UiText.Pick("Receive an old battery against a manually entered value.","استلم بطارية قديمة بقيمة تدخلها يدويًا.")</p>
         </div>
-        <div class="ob-heading-actions">
-            <a class="ob-text-link" asp-controller="BatteryCores" asp-action="Retail">@UiText.Pick("Invoice-linked history","سجل البطاريات المرتبطة بالفواتير")</a>
-            @if(await Access.CanAsync("Reports","View"))
-            { <a class="button secondary" asp-action="Report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8v-6"/></svg>@UiText.Pick("View report","عرض التقرير")</a> }
-        </div>
+        <partial name="_OldBatteryActions" />
     </header>
     <div class="ob-context">
         <div><span>@UiText.Get("Branch")</span><strong>@Model.Branch</strong></div>
@@ -77,9 +72,9 @@
                     </div>
                     <div class="ob-receipt-fields">
                         <div class="field"><label for="old-battery-quantity">@UiText.Pick("Qty (PCS)","الكمية (قطعة)")</label>
-                            <input id="old-battery-quantity" name="Quantity" autofocus required type="number" min="1" max="999999" step="1" value="@Model.Input.Quantity" inputmode="numeric"></div>
+                            <input id="old-battery-quantity" name="Quantity" autofocus required type="number" min="1" max="@OldBatteryReturnInput.MaxQuantity" step="1" value="@Model.Input.Quantity" inputmode="numeric"></div>
                         <div class="field"><label for="old-battery-price">@UiText.Pick("Unit price (KD)","سعر الوحدة (د.ك)")</label>
-                            <input id="old-battery-price" name="UnitPrice" required type="number" min="0" max="999999999999999.999" step="0.001" value="@(Model.Input.UnitPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" inputmode="decimal"></div>
+                            <input id="old-battery-price" name="UnitPrice" required type="number" min="0" max="@OldBatteryReturnInput.MaxAmountText" step="0.001" value="@(Model.Input.UnitPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" inputmode="decimal"></div>
                     </div>
                     <div class="ob-total"><span>@UiText.Pick("Receipt total","إجمالي الإيصال")</span><div><output id="ob-receipt-total" aria-live="polite" dir="ltr">—</output><small>KD</small></div></div>
                     <div class="ob-save-actions"><button type="submit" class="button primary">@UiText.Pick("Save receipt","حفظ الإيصال")</button><a class="button secondary" asp-action="Create">@UiText.Pick("New","جديد")</a></div>

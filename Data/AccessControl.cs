@@ -12,6 +12,7 @@ public class AccessControl(AppDbContext db, IHttpContextAccessor http, IOptions<
     private Task<(bool Admin, bool Active, HashSet<string> Grants)>? _access;
     private Task<BusinessSettings?>? _settings;
     private Task<string?>? _branch;
+    private Task<OldBatteryPermissions>? _oldBattery;
     private bool _technicianRole;
     private bool _managerRole;
     public bool GroupDigits { get; private set; } = true;
@@ -99,6 +100,24 @@ public class AccessControl(AppDbContext db, IHttpContextAccessor http, IOptions<
         if (_technicianRole && (module!="JobCards" || action is not ("View" or "Edit"))) return false;
         return access.Grants.Contains(module + "." + action)
             && (action is not ("Add" or "Edit" or "Delete" or "Post" or "Reverse" or "Approve" or "Print" or "Receive" or "Export" or "Consolidated") || access.Grants.Contains(module + ".View"));
+    }
+
+    // The same feature grants drive the route filter, controllers and navigation.
+    public Task<OldBatteryPermissions> OldBatteryAsync() => _oldBattery ??= LoadOldBatteryAsync();
+
+    private async Task<OldBatteryPermissions> LoadOldBatteryAsync()
+    {
+        if ((await SettingsAsync()) is not { SpareParts: true, Sales: true } || !await CanAsync("Sales","View"))
+            return default;
+        var canReport = await CanAsync("Reports","View");
+        return new OldBatteryPermissions(
+            true,
+            await CanAsync("Sales","Add"),
+            await CanAsync("Sales","Reverse"),
+            await CanAsync("Sales","Post"),
+            canReport,
+            canReport && await CanAsync("Reports","Export"),
+            canReport && await CanAsync("Reports","Print"));
     }
 
     public async Task<bool> CanSeeMastersAsync()

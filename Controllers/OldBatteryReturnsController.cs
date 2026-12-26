@@ -14,11 +14,9 @@ namespace Garage_spare_parts.Controllers;
 public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl access):Controller
 {
     private int BranchId=>HttpContext.Session.GetInt32("BranchId")??0;
-    private async Task<bool> Allowed(bool posting=false,bool report=false)=>
-        BranchId>0 && await access.CanUseBranchAsync(BranchId) &&
-        (await access.SettingsAsync()) is {SpareParts:true,Sales:true} && await access.CanAsync("Sales","View") &&
-        (!posting || (await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post"))) &&
-        (!report || await access.CanAsync("Reports","View"));
+    private async Task<bool> Allowed(string action) =>
+        BranchId>0 && (await access.OldBatteryAsync()).Allows("OldBatteryReturns",action) &&
+        await access.CanUseBranchAsync(BranchId);
 
     // Only active battery products with whole-piece UOM are eligible. No stock join or price lookup.
     private IQueryable<OldBatteryProduct> Products()=>db.Database.SqlQuery<OldBatteryProduct>($"""
@@ -46,7 +44,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
     [HttpGet]
     public async Task<IActionResult> Create(string? q,int page=1,int productId=0,CancellationToken ct=default)
     {
-        if(!await Allowed(posting:true))return Forbid();
+        if(!await Allowed(nameof(Create)))return Forbid();
         q=q?.Trim()??"";
         if(!ModelState.IsValid||q.Length>150||productId<0)return BadRequest();
         return View(await Editor(new(){Token=Guid.NewGuid(),ProductId=productId},q,page,ct));
@@ -55,13 +53,12 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
     [HttpPost,ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(OldBatteryReturnInput input,CancellationToken ct)
     {
-        if(!await Allowed(posting:true))return Forbid();
-        if(input.Token==Guid.Empty||input.ProductId<=0||input.Quantity is <1 or >999999||
-            input.UnitPrice is null or <0 or >999999999999999.999m||
-            decimal.Round(input.UnitPrice.Value,3)!=input.UnitPrice.Value||
-            input.Quantity*input.UnitPrice.Value>999999999999999.999m)
+        if(!await Allowed(nameof(Create)))return Forbid();
+        if(!input.HasValidReceipt())
             ModelState.AddModelError("",UiText.Pick("Select a battery, whole positive quantity and a valid manual unit price (up to three decimals).","اختر بطارية وكمية صحيحة موجبة وسعر وحدة يدوي صالح (حتى ثلاث منازل عشرية)."));
         if(!ModelState.IsValid)return View(await Editor(input,"",1,ct));
+        // The guard above rejects a missing or invalid price; retain one validated value for SQL.
+        var unitPrice=input.UnitPrice.GetValueOrDefault();
         try
         {
             await using var transaction=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct);
@@ -75,7 +72,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
                 var same=await db.Database.SqlQuery<int>($"""
                     SELECT Id AS [Value] FROM dbo.StandaloneOldBatteryReturns WHERE Id={existing} AND BranchId={BranchId}
                     AND ProductId={input.ProductId} AND UserId={access.UserId!.Value}
-                    AND Quantity={input.Quantity} AND UnitPrice={input.UnitPrice.Value}
+                    AND Quantity={input.Quantity} AND UnitPrice={unitPrice}
                     """).AnyAsync(ct);
                 if(!same)return Conflict();
                 await transaction.CommitAsync(ct);
@@ -85,7 +82,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
 
             var affected=await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT dbo.StandaloneOldBatteryReturns(BranchId,ProductId,UserId,RequestToken,ProductCode,Brand,PartNumber,Quantity,UnitPrice,PostedUtc)
-                SELECT {BranchId},p.Id,{access.UserId!.Value},{input.Token},p.Code,COALESCE(b.Name,N''),p.Name,{input.Quantity},{input.UnitPrice.Value},SYSUTCDATETIME()
+                SELECT {BranchId},p.Id,{access.UserId!.Value},{input.Token},p.Code,COALESCE(b.Name,N''),p.Name,{input.Quantity},{unitPrice},SYSUTCDATETIME()
                 FROM dbo.Products p
                 JOIN dbo.Lookups c ON c.Id=p.CategoryId AND c.Kind=6 AND c.Active=1 AND c.Code=N'BATTERY'
                 JOIN dbo.Lookups u ON u.Id=p.UnitId AND u.Kind=5 AND u.Active=1
@@ -119,7 +116,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
     [HttpGet]
     public async Task<IActionResult> Report(string period="day",DateOnly? from=null,DateOnly? to=null,int page=1,bool csv=false,CancellationToken ct=default)
     {
-        if(!await Allowed(report:true))return Forbid();
+        if(!await Allowed(nameof(Report)))return Forbid();
         if(period is not ("day" or "month" or "year" or "range")||!ModelState.IsValid)return BadRequest();
         var day=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         if(period!="range")
@@ -142,7 +139,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         var branch=(await access.CurrentBranchAsync())!;
         if(csv)
         {
-            if(!await access.CanAsync("Reports","Export"))return Forbid();
+            if(!(await access.OldBatteryAsync()).CanExport)return Forbid();
             var export=await rows.OrderByDescending(x=>x.PostedUtc).ThenByDescending(x=>x.Id).Take(5001).ToListAsync(ct);
             if(export.Count>5000)return BadRequest(UiText.Pick("Narrow the date range to 5,000 receipts before export.","ضيّق نطاق التاريخ إلى 5000 إيصال قبل التصدير."));
             var b=new StringBuilder();
