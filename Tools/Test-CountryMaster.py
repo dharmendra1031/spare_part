@@ -40,3 +40,14 @@ assert 'module=="Lookup."+kind' in read("Models/MasterDeleteModels.cs")
 for path in ("Resources/UiStrings.resx", "Resources/UiStrings.ar.resx"):
     assert ET.parse(root / path).find('./data[@name="Country Master"]/value').text
 print("PASS: persisted lookup kind, Country Master navigation, permissions, linked-delete guard, and bilingual titles.")
+
+# Write and delete take the same master locks; a rename updates linked text atomically.
+lookups = read("Controllers/LookupsController.cs")
+rules = read("Data/CountryOriginRules.cs")
+assert "CountryOriginRules.LockAsync(db,ct)" in lookups
+assert rules.index('LockAsync(db,"Products",ct)') < rules.index('LockAsync(db,"Lookups",ct)')
+assert "db.Database.CurrentTransaction is null" in rules
+assert "x.OriginCountry==previous" in rules and "ExecuteUpdateAsync" in rules
+assert "CountryOriginRules.RenameLinkedProductsAsync" in lookups
+assert lookups.index("CountryOriginRules.RenameLinkedProductsAsync") < lookups.index("tx.CommitAsync(ct)")
+print("PASS: country rename preserves linked product origin values and serializes with product writes.")

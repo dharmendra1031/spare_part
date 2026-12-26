@@ -1170,7 +1170,19 @@ try {
     var countryProduct=new Product{Code="QA-COUNTRY-PROD",Barcode="88000000000003",Name="Country fixture battery",CategoryId=category.Id,UnitId=unit.Id,OriginCountry=qaCountry.Name,PurchasePrice=5,SellingPrice=8};
     db.Products.Add(countryProduct);await db.SaveChangesAsync();
     if(!await db.Products.AsNoTracking().AnyAsync(p=>p.Id==countryProduct.Id&&p.OriginCountry==qaCountry.Name))throw new Exception("Country master/product origin value not persisted.");
-    Console.WriteLine("COUNTRY MASTER SQL PASS: existing lookup table and optional product origin.");
+    var originalCountryName=qaCountry.Name;
+    await using(var countryTx=await db.Database.BeginTransactionAsync()){
+        if(!await CountryOriginRules.LockAsync(db,default))throw new Exception("Country master lock failed.");
+        qaCountry.Name="Renamed fixture country";
+        await db.SaveChangesAsync();
+        if(await CountryOriginRules.RenameLinkedProductsAsync(db,originalCountryName,qaCountry.Name,default)!=1)
+            throw new Exception("Country rename did not update only its linked product.");
+        await countryTx.CommitAsync();
+    }
+    if(!await db.Products.AsNoTracking().AnyAsync(p=>p.Id==countryProduct.Id&&p.OriginCountry==qaCountry.Name) ||
+       await db.Products.AsNoTracking().AnyAsync(p=>p.Id==product.Id&&p.OriginCountry==qaCountry.Name))
+        throw new Exception("Country rename lost the product link or affected unrelated products.");
+    Console.WriteLine("COUNTRY MASTER SQL PASS: existing lookup table, optional origin and atomic linked rename.");
     string ObState()=>Convert.ToString(Scalar("SELECT CONCAT((SELECT COUNT_BIG(*) FROM dbo.StockMovements),'|',(SELECT COALESCE(SUM(Quantity),0) FROM dbo.StockBalances),'|',(SELECT COUNT_BIG(*) FROM dbo.StockVouchers),'|',(SELECT COUNT_BIG(*) FROM dbo.SalesInvoices),'|',(SELECT COUNT_BIG(*) FROM dbo.SalesPayments),'|',(SELECT COUNT_BIG(*) FROM dbo.SalesReturns))"))!;
     var obPrior=ObState();
     var obToken=Guid.NewGuid();

@@ -92,7 +92,8 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
         input.Name = input.Name.Trim();
         input.ArabicName=MasterCodes.Arabic(input.Name,input.ArabicName);
         await using var tx=await db.Database.BeginTransactionAsync(ct);
-        if(!await MasterDuplicateRules.LockAsync(db,"Lookups",ct))
+        // Country changes must serialize with product origin validation and linked deletion.
+        if(!(input.Kind==LookupKind.Country ? await CountryOriginRules.LockAsync(db,ct) : await MasterDuplicateRules.LockAsync(db,"Lookups",ct)))
         {
             ModelState.AddModelError("",UiText.Pick("Records are busy. Please retry.","السجلات مشغولة. حاول مرة أخرى."));
             return View(input);
@@ -103,6 +104,7 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
             return View(input);
         }
         var creating = input.Id == 0;
+        string? previousCountryName=null;
         var autoSubcategory = creating && input.Kind == LookupKind.ProductCategory &&
             await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts && x.AutoCreateProductSubcategory, ct);
         if(autoSubcategory && !await access.CanAsync(PermissionCatalog.Lookup(LookupKind.ProductSubcategory),"Add"))
@@ -134,6 +136,8 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
             db.Entry(item).Property(x => x.RowVersion).OriginalValue = input.RowVersion;
             if(item.Kind==LookupKind.PaymentType && item.Active && item.Code!="CREDIT" && (!input.Active || input.Code=="CREDIT") && !await db.Lookups.AnyAsync(x=>x.Kind==LookupKind.PaymentType&&x.Id!=item.Id&&x.Active&&x.Code!="CREDIT",ct)){ModelState.AddModelError(nameof(input.Active),UiText.Pick("At least one active non-credit payment type is required.","يلزم وجود طريقة دفع نشطة غير آجلة واحدة على الأقل."));return View(input);}
             if(!automatic)item.Code = input.Code; else input.Code=item.Code;
+            if(item.Kind==LookupKind.Country && !string.Equals(item.Name,input.Name,StringComparison.Ordinal))
+                previousCountryName=item.Name;
             item.Name = input.Name;
             item.ArabicName = input.ArabicName;
             var statusModule = PermissionCatalog.Lookup(item.Kind);
@@ -151,6 +155,13 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
         try
         {
             await db.SaveChangesAsync(ct);
+            if(previousCountryName is not null)
+            {
+                var affected=await CountryOriginRules.RenameLinkedProductsAsync(db,previousCountryName,input.Name,ct);
+                db.AccessAudits.Add(new AccessAudit { ActorId=access.UserId, TargetId=input.Id, TargetType="Lookup",
+                    Action="Country renamed", Details=System.Text.Json.JsonSerializer.Serialize(new { Previous=previousCountryName, Current=input.Name, ProductsUpdated=affected }), ChangedUtc=DateTime.UtcNow });
+                await db.SaveChangesAsync(ct);
+            }
             if(autoSubcategory)
             {
                 var child = new LookupItem

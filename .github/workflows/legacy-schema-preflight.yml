@@ -36,6 +36,7 @@ on:
       - 'Data/PermissionFilter.cs'
       - 'Views/Shared/_OldBatteryActions.cshtml'
       - 'Controllers/LookupsController.cs'
+      - 'Data/CountryOriginRules.cs'
       - 'Controllers/ProductsController.cs'
       - 'Controllers/ProductToolsController.cs'
       - 'Controllers/MasterDeleteController.cs'

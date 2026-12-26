@@ -50,7 +50,7 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
             .OrderBy(x => x.Name).Select(x => new { x.Name, x.ArabicName }).ToListAsync(ct);
         var options = countries.Select(x => new SelectListItem(
             UiText.Arabic && !string.IsNullOrWhiteSpace(x.ArabicName) ? x.ArabicName : x.Name, x.Name)).ToList();
-        // Origin remains a text snapshot: keep legacy/inactive/renamed values usable on the existing product.
+        // Origin remains a text snapshot: keep legacy or inactive values usable on the existing product.
         if (!string.IsNullOrEmpty(savedOrigin) && !options.Any(x => x.Value == savedOrigin))
             options.Insert(0, new SelectListItem(UiText.Pick($"{savedOrigin} (existing)", $"{savedOrigin} (حالي)"), savedOrigin));
         ViewData["CountryOptions"] = options;
