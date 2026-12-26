@@ -42,7 +42,16 @@ try {
     if($view -notmatch 'asp-for="EstimateQuotation"' -or $view -notmatch 'asp-for="BarcodeScanning"'){throw 'Retail settings missing.'}
     $menu=Get-Content -Raw (Join-Path $root 'Views/Shared/_Sidebar.cshtml')
     if($menu -match 'asp-controller="(JobCards|GarageServices|Vehicles|Technicians|Warranty|Commission|Delivery|Notifications|PartWarranty)"'){throw 'Retired menu links remain.'}
-    if($menu -notmatch 'asp-controller="BatteryCores" asp-action="Retail"'){throw 'Retail old battery menu missing.'}
+    # One Old Battery menu replaces the overlapping receipt, report and invoice-linked history links.
+    # Verify all three existing routes remain reachable, including the view-only fallback.
+    if($menu -notmatch 'asp-controller="@batteryController" asp-action="@batteryAction"' -or
+       $menu -notmatch 'canReceiveBattery \|\| canReportBattery \? "OldBatteryReturns" : "BatteryCores"' -or
+       $menu -notmatch 'canReceiveBattery \? "Create" : canReportBattery \? "Report" : "Retail"'){throw 'Unified old battery menu routing missing.'}
+    if($menu -match 'asp-controller="BatteryCores" asp-action="Retail"|asp-controller="OldBatteryReturns" asp-action="Report"'){throw 'Duplicate old battery sidebar links remain.'}
+    foreach($path in @('Views/OldBatteryReturns/Create.cshtml','Views/OldBatteryReturns/Report.cshtml')){
+        $batteryView=Get-Content -Raw (Join-Path $root $path)
+        if($batteryView -notmatch 'asp-controller="BatteryCores" asp-action="Retail"'){throw "Invoice-linked battery history inaccessible from $path."}
+    }
     $numbering=Get-Content -Raw (Join-Path $root 'Views/Operations/Index.cshtml')
     if($numbering -notmatch 'k=>k!=DocumentKind.JobCard'){throw 'Retired job-card numbering appears in settings.'}
     $login=Get-Content -Raw (Join-Path $root 'Views/Shared/_LoginLayout.cshtml')
