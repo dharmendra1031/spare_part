@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Garage_spare_parts.Data;
 public static class MasterCodes
 {
-    public static bool Automatic(LookupKind kind) => kind is not (LookupKind.PaymentType or LookupKind.Unit or LookupKind.VehicleMake or LookupKind.VehicleModel);
+    public static bool Automatic(LookupKind kind) => kind is not (LookupKind.PaymentType or LookupKind.Unit or LookupKind.VehicleMake or LookupKind.VehicleModel or LookupKind.Country);
     public static string Arabic(string name,string? arabic) => string.IsNullOrWhiteSpace(arabic) ? name.Trim() : arabic.Trim();
     public static async Task<string> NextCustomerAsync(AppDbContext db, CancellationToken ct)
     {

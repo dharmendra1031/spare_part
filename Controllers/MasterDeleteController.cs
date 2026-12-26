@@ -13,7 +13,8 @@ public sealed class MasterDeleteController(AppDbContext db,AccessControl access)
 {
     private async Task<bool> Allowed(MasterDeleteTarget target) =>
         target.Operational ? await access.IsAdminAsync() && await access.CanAsync("Settings","Settings") :
-        await access.CanAsync(target.Module,"View") && await access.CanAsync(target.Module,"Delete");
+        (target.Kind!=LookupKind.Country || await db.BusinessSettings.AnyAsync(x=>x.Id==1&&x.SpareParts))
+        && await access.CanAsync(target.PermissionModule,"View") && await access.CanAsync(target.PermissionModule,"Delete");
 
     private int BranchId => HttpContext.Session.GetInt32("BranchId")!.Value;
 
@@ -49,7 +50,8 @@ public sealed class MasterDeleteController(AppDbContext db,AccessControl access)
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct);
         try
         {
-            var scope=target.Operational?"PosTerminals":target.Module=="Branches"?"Branches":target.Kind==LookupKind.PaymentType?"Lookups":null;
+            if(target.Kind==LookupKind.Country&&!await MasterDuplicateRules.LockAsync(db,"Products",ct))return Conflict();
+            var scope=target.Operational?"PosTerminals":target.Module=="Branches"?"Branches":(target.Kind is LookupKind.PaymentType or LookupKind.Country)?"Lookups":null;
             if(scope!=null&&!await MasterDuplicateRules.LockAsync(db,scope,ct))return Conflict();
             var row=await Find(target,id,ct);
             if(row==null) return NotFound();
@@ -64,6 +66,11 @@ public sealed class MasterDeleteController(AppDbContext db,AccessControl access)
                 return Back(target);
             }
             if((target.Module=="Branches" && await db.Branches.AnyAsync(x=>x.Id==id&&x.Active,ct) && !await db.Branches.AnyAsync(x=>x.Id!=id&&x.Active,ct)) || (target.Kind==LookupKind.PaymentType && await db.Lookups.AnyAsync(x=>x.Id==id&&x.Kind==LookupKind.PaymentType&&x.Active&&x.Code!="CREDIT",ct) && !await db.Lookups.AnyAsync(x=>x.Id!=id&&x.Kind==LookupKind.PaymentType&&x.Active&&x.Code!="CREDIT",ct))){TempData["MasterDeleteError"]=UiText.Pick("Keep at least one active branch or non-credit payment type.","احتفظ بفرع نشط أو طريقة دفع غير آجلة نشطة واحدة على الأقل.");return Back(target);}
+            if(target.Kind==LookupKind.Country && await db.Products.AnyAsync(x=>x.OriginCountry==row.Name,ct))
+            {
+                TempData["MasterDeleteError"]=UiText.Pick("Country is used by products. Deactivate it instead.","هذا البلد مستخدم في الأصناف. عطله بدلاً من الحذف.");
+                return Back(target);
+            }
             if(target.Operational)
             {
                 // Preserve at least one active billing counter.

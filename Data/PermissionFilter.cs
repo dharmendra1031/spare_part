@@ -96,7 +96,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
             var target = args.TryGetValue("module", out var m) ? MasterDeleteTarget.Find(m as string) : null;
             allowed = target != null && action is ("Confirm" or "Delete") &&
                 (target.Operational ? await access.IsAdminAsync() && await access.CanAsync("Settings","Settings") :
-                await access.CanAsync(target.Module,"View") && await access.CanAsync(target.Module,"Delete"));
+                await access.CanAsync(target.PermissionModule,"View") && await access.CanAsync(target.PermissionModule,"Delete"));
         }
         else if (controller == "ProductTools")
             allowed = action=="PriceChecker" ? await access.CanAsync("Products","View") :

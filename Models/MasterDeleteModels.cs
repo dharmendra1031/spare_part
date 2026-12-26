@@ -3,6 +3,7 @@ namespace Garage_spare_parts.Models;
 public sealed record MasterDeleteTarget(string Module,string Controller,string Table,LookupKind? Kind=null)
 {
     public bool Operational => Module is "PosTerminals";
+    public string PermissionModule => Kind.HasValue ? PermissionCatalog.Lookup(Kind.Value) : Module;
     public static MasterDeleteTarget? Find(string? module)
     {
         if (module is "PosTerminals") return new(module,"Operations",module);
@@ -10,7 +11,7 @@ public sealed record MasterDeleteTarget(string Module,string Controller,string T
             return new(module,module,module);
         if (module?.StartsWith("Lookup.",StringComparison.Ordinal)==true &&
             Enum.TryParse<LookupKind>(module[7..],out var kind) && Enum.IsDefined(kind) && kind is not (LookupKind.VehicleMake or LookupKind.VehicleModel) &&
-            module==PermissionCatalog.Lookup(kind))
+            module=="Lookup."+kind)
             return new(module,"Lookups","Lookups",kind);
         return null;
     }

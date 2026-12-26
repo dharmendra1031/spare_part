@@ -13,7 +13,7 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
     private async Task<bool> Allowed(LookupKind kind, CancellationToken ct)
     {
         if (!Enum.IsDefined(kind)) return false;
-        if (kind is LookupKind.Unit or LookupKind.ProductCategory or LookupKind.ProductSubcategory or LookupKind.Brand)
+        if (kind is LookupKind.Unit or LookupKind.ProductCategory or LookupKind.ProductSubcategory or LookupKind.Brand or LookupKind.Country)
             return await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts, ct);
         if (kind is LookupKind.VehicleMake or LookupKind.VehicleModel) return false;
         return true;
@@ -29,6 +29,7 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
         LookupKind.ProductCategory => "Product categories",
         LookupKind.Brand => "Brands",
         LookupKind.ProductSubcategory => "Product subcategories",
+        LookupKind.Country => "Country Master",
         _ => "Lookup"
     };
 
@@ -84,6 +85,8 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
             ModelState.AddModelError(nameof(input.ParentId), "Select an active parent.");
         var automatic=MasterCodes.Automatic(input.Kind);
         if(automatic)ModelState.Remove(nameof(input.Code));
+        if(input.Kind==LookupKind.Country && input.Name?.Trim().Length>80)
+            ModelState.AddModelError(nameof(input.Name),UiText.Pick("Country name must be at most 80 characters.","يجب ألا يتجاوز اسم البلد ٨٠ حرفاً."));
         if (!ModelState.IsValid) return View(input);
         if(!automatic)input.Code = input.Code.Trim().ToUpperInvariant();
         input.Name = input.Name.Trim();

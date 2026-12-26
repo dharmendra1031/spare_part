@@ -59,7 +59,8 @@ public static class PermissionCatalog
     public static bool Valid(string permission) =>
         Rows.Any(row => row.Actions.Any(action => permission == row.Module + "." + action));
 
-    public static string Lookup(LookupKind kind) => "Lookup." + kind;
+    // Country is part of Product Master; it deliberately uses the existing product permission matrix.
+    public static string Lookup(LookupKind kind) => kind == LookupKind.Country ? "Products" : "Lookup." + kind;
 
     public static bool Enabled(string module, BusinessSettings s) => module switch
     {

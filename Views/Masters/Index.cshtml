@@ -65,6 +65,10 @@
     }
     @if (await Access.CanAsync("Products", "View"))
     {
+        @if(Model.SpareParts)
+        {
+            <a class="master-tile" asp-controller="Lookups" asp-action="Index" asp-route-kind="Country"><strong>@UiText.Pick("Country Master", "بيانات البلدان")</strong><span>@UiText.Pick("Product countries of origin", "بلدان منشأ المنتجات")</span></a>
+        }
         <a class="master-tile" asp-controller="Products" asp-action="Index"><strong>@UiText.Pick("Product Master", "بيانات الأصناف")</strong><span>@UiText.Pick("SKU, barcode, OEM and pricing", "رمز الصنف والباركود ورقم القطعة الأصلي والأسعار")</span></a>
     }
     @if(await Access.CanAsync("Products","View")) {

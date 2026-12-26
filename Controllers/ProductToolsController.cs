@@ -47,6 +47,10 @@ public sealed class ProductToolsController(AppDbContext db,AccessControl access)
   var partRows=new Dictionary<(int? BrandId,string Part),int>();
   var keys=rows.SelectMany(r=>new[]{r.Category,r.Unit,r.Subcategory,r.Brand}).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
   var lookups=await db.Lookups.AsNoTracking().Where(x=>x.Active&&keys.Contains(x.Code)).ToListAsync(ct);
+  var originNames=rows.Select(r=>r.Item.OriginCountry).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+  var countries=await db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Country&&x.Active&&originNames.Contains(x.Name))
+    .Select(x=>x.Name).ToListAsync(ct);
+  var countryNames=countries.ToLookup(x=>x,StringComparer.OrdinalIgnoreCase);
   var suppliers=rows.Select(x=>x.Supplier).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
   var parties=await db.Suppliers.AsNoTracking().Where(x=>x.Active&&suppliers.Contains(x.Code)).Select(x=>new{x.Id,x.Code}).ToListAsync(ct);
   var codes=rows.Select(r=>r.Item.Code).ToArray();var barcodes=rows.Select(r=>r.Item.Barcode!).ToArray();
@@ -63,6 +67,12 @@ public sealed class ProductToolsController(AppDbContext db,AccessControl access)
    var p=r.Item;
    if(string.IsNullOrWhiteSpace(p.Code))p.Code=autoCodes[autoIndex++];
    p.ArabicName=MasterCodes.Arabic(p.Name,p.ArabicName);
+   if(p.OriginCountry!=null)
+   {
+    var country=countryNames[p.OriginCountry].FirstOrDefault();
+    if(country==null)errors.Add(UiText.Pick($"Row {r.Row}: enter an active country name from Country Master or leave OriginCountry blank.",$"الصف {r.Row}: أدخل اسم بلد نشط من بيانات البلدان أو اترك بلد المنشأ فارغاً."));
+    else p.OriginCountry=country;
+   }
    int? L(string? code,LookupKind kind,int? parent=null){if(code==null)return null;return lookups.SingleOrDefault(x=>x.Kind==kind&&string.Equals(x.Code,code,StringComparison.OrdinalIgnoreCase)&&(parent==null||x.ParentId==parent))?.Id;}
    p.CategoryId=L(r.Category,LookupKind.ProductCategory)??0;p.UnitId=L(r.Unit,LookupKind.Unit)??0;
    p.SubcategoryId=L(r.Subcategory,LookupKind.ProductSubcategory,p.CategoryId);p.BrandId=L(r.Brand,LookupKind.Brand);

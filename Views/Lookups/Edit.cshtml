@@ -7,7 +7,7 @@
     <input type="hidden" name="RowVersion" value="@(Model.RowVersion == null ? "" : Convert.ToBase64String(Model.RowVersion))">
     <div class="form-grid">
         <div class="field"><label asp-for="Code">@UiText.Get("Code")</label>@if(Garage_spare_parts.Data.MasterCodes.Automatic(Model.Kind)){@await Component.InvokeAsync("MasterCodePreview", new { scope = "Lookups", creating = Model.Id == 0, code = Model.Code, kind = (LookupKind?)Model.Kind })}else{<input asp-for="Code" type="text" maxlength="30" required>}<span asp-validation-for="Code"></span></div>
-        <div class="field"><label asp-for="Name">@UiText.Get("Name")</label><input asp-for="Name" type="text" maxlength="150" required><span asp-validation-for="Name"></span></div>
+        <div class="field"><label asp-for="Name">@UiText.Get("Name")</label><input asp-for="Name" type="text" maxlength="@(Model.Kind==LookupKind.Country?80:150)" required><span asp-validation-for="Name"></span></div>
         <div class="field"><label asp-for="ArabicName">@UiText.Get("Arabic name")</label><input asp-for="ArabicName" type="text" maxlength="150"><span asp-validation-for="ArabicName"></span></div>
         @if (Model.Kind == LookupKind.ProductSubcategory)
         {

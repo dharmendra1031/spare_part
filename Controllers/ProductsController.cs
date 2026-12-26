@@ -2,6 +2,7 @@ using Garage_spare_parts.Data;
 using Garage_spare_parts.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,6 +43,19 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         return state;
     }
 
+    private async Task LoadCountryOptions(string? savedOrigin, CancellationToken ct)
+    {
+        var countries = await db.Lookups.AsNoTracking()
+            .Where(x => x.Kind == LookupKind.Country && x.Active)
+            .OrderBy(x => x.Name).Select(x => new { x.Name, x.ArabicName }).ToListAsync(ct);
+        var options = countries.Select(x => new SelectListItem(
+            UiText.Arabic && !string.IsNullOrWhiteSpace(x.ArabicName) ? x.ArabicName : x.Name, x.Name)).ToList();
+        // Origin remains a text snapshot: keep legacy/inactive/renamed values usable on the existing product.
+        if (!string.IsNullOrEmpty(savedOrigin) && !options.Any(x => x.Value == savedOrigin))
+            options.Insert(0, new SelectListItem(UiText.Pick($"{savedOrigin} (existing)", $"{savedOrigin} (حالي)"), savedOrigin));
+        ViewData["CountryOptions"] = options;
+    }
+
     [HttpGet]
     public async Task<IActionResult> Edit(int id = 0, CancellationToken ct = default,
         string? returnQ=null,string? returnStatus=null,int returnPage=1)
@@ -53,6 +67,7 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         if (!await access.CanViewCostAsync()) item.PurchasePrice=0m;
         if (id == 0) item.BarcodeFormat = await BranchBarcodeFormatAsync(ct);
         ViewData["ProductImage"]=ProductImages.Resolve(env.WebRootPath,item.Id,item.ImageUrl);
+        await LoadCountryOptions(item.OriginCountry,ct);
         return View(item);
     }
 
@@ -66,21 +81,24 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         var canCost=await access.CanViewCostAsync();
         if(!canCost && (input.PurchasePrice!=0m || (ModelState.TryGetValue(nameof(input.PurchasePrice),out var suppliedCost) && suppliedCost.Errors.Count>0))) return Forbid();
         input.SupplierId = null;
-        string? savedBarcode = null;
+        string? savedBarcode = null, savedOrigin = null;
         if(input.Id>0)
         {
             var saved = await db.Products.Where(x => x.Id == input.Id)
-                .Select(x => new { x.ImageUrl, x.BarcodeFormat, x.Barcode }).SingleOrDefaultAsync(ct);
+                .Select(x => new { x.ImageUrl, x.BarcodeFormat, x.Barcode, x.OriginCountry }).SingleOrDefaultAsync(ct);
             if (saved == null) return NotFound();
             input.BarcodeFormat = saved.BarcodeFormat;
             savedBarcode = saved.Barcode;
+            savedOrigin = saved.OriginCountry;
             ViewData["ProductImage"]=ProductImages.Resolve(env.WebRootPath,input.Id,saved.ImageUrl);
         }
         else input.BarcodeFormat = await BranchBarcodeFormatAsync(ct);
+        await LoadCountryOptions(savedOrigin,ct);
         ModelState.Remove(nameof(input.Code)); // The server allocates codes.
         if (!ModelState.IsValid) return View(input);
         input.Name = input.Name.Trim();
-        input.OriginCountry = string.IsNullOrWhiteSpace(input.OriginCountry) ? null : input.OriginCountry.Trim();
+        if (!string.Equals(input.OriginCountry,savedOrigin,StringComparison.Ordinal))
+            input.OriginCountry = string.IsNullOrWhiteSpace(input.OriginCountry) ? null : input.OriginCountry.Trim();
         input.Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
         input.ArabicName = MasterCodes.Arabic(input.Name,input.ArabicName);
         var lookupIds = new[] { input.CategoryId, input.UnitId, input.BrandId ?? 0, input.SubcategoryId ?? 0 };
@@ -152,6 +170,18 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         {
             ModelState.AddModelError("",UiText.Pick("Product master is busy. Retry saving.","دليل الأصناف مشغول. أعد محاولة الحفظ."));
             return View(input);
+        }
+        // Validate new or changed country against the active master inside the save transaction.
+        if (input.OriginCountry != null && !string.Equals(input.OriginCountry,savedOrigin,StringComparison.Ordinal))
+        {
+            var canonicalOrigin = await db.Lookups.AsNoTracking().Where(x => x.Kind == LookupKind.Country &&
+                x.Active && x.Name == input.OriginCountry).Select(x => x.Name).SingleOrDefaultAsync(ct);
+            if (canonicalOrigin == null)
+            {
+                ModelState.AddModelError(nameof(input.OriginCountry),UiText.Pick("Select an active country or leave it blank.","اختر بلداً نشطاً أو اترك الحقل فارغاً."));
+                return View(input);
+            }
+            input.OriginCountry = canonicalOrigin;
         }
         Product target;
         if (input.Id == 0)

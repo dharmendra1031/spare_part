@@ -81,7 +81,7 @@ public class Supplier
     [Timestamp] public byte[]? RowVersion { get; set; }
 }
 
-public enum LookupKind { PaymentType = 1, Tax, Discount, ExpenseCategory, Unit, ProductCategory, Brand, ProductSubcategory, VehicleMake, VehicleModel }
+public enum LookupKind { PaymentType = 1, Tax, Discount, ExpenseCategory, Unit, ProductCategory, Brand, ProductSubcategory, VehicleMake, VehicleModel, Country = 11 }
 
 [Index(nameof(Kind), nameof(Code), IsUnique = true)]
 [Index(nameof(Kind), nameof(Name))]

@@ -81,6 +81,7 @@
   <data name="Phone" xml:space="preserve"><value>الهاتف</value></data>
   <data name="Product categories" xml:space="preserve"><value>فئات المنتجات</value></data>
   <data name="Product name" xml:space="preserve"><value>رقم القطعة</value></data>
+  <data name="Country Master" xml:space="preserve"><value>بيانات البلدان</value></data>
   <data name="Product subcategories" xml:space="preserve"><value>الفئات الفرعية للمنتجات</value></data>
   <data name="Products" xml:space="preserve"><value>المنتجات</value></data>
   <data name="Purchase price (KD)" xml:space="preserve"><value>سعر الشراء (د.ك)</value></data>

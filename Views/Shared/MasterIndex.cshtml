@@ -4,9 +4,10 @@
     ViewData["InlineListPager"]=true;
     var module = Model.Kind == null ? ViewContext.RouteData.Values["controller"]?.ToString() ?? "" : "Lookup." + Model.Kind;
     var productList=module=="Products"?ViewData["ProductListState"] as Garage_spare_parts.Data.ProductListState:null;
-    var canAdd = await Access.CanAsync(module, "Add");
-    var canEdit = await Access.CanAsync(module, "Edit");
-    var canDelete = MasterDeleteTarget.Find(module)!=null && await Access.CanAsync(module,"Delete");
+    var permissionModule = Model.Kind=="Country" ? PermissionCatalog.Lookup(LookupKind.Country) : module;
+    var canAdd = await Access.CanAsync(permissionModule, "Add");
+    var canEdit = await Access.CanAsync(permissionModule, "Edit");
+    var canDelete = MasterDeleteTarget.Find(module)!=null && await Access.CanAsync(permissionModule,"Delete");
     var canQuoteHistory = module=="Customers" && await Access.CanAsync("SalesQuotations","View");
     var canPrintBarcode = module=="Products" && await Access.CanAsync("Products","Print");
     var showRate = Model.Kind is "Tax" or "Discount";
