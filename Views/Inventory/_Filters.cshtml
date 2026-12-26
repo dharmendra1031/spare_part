@@ -4,6 +4,7 @@
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var filter = Model.Filter ?? new StockFilter();
     var stockOut = action=="History" && filter.Kind==StockKind.Out;
+    var transfer = action=="History" && filter.Kind==StockKind.Transfer;
 }
 <form asp-action="@action" method="get" class="form-grid report-filter-form">
     <div class="field"><label for="stock-search">@UiText.Get("Search")</label><input id="stock-search" type="search" name="q" value="@Model.Search" maxlength="150"></div>
@@ -27,6 +28,21 @@
                 </select>
             </div>
         }
+        else if(transfer)
+        {
+            <input type="hidden" name="kind" value="@((int)StockKind.Transfer)">
+            <div class="field"><label for="transfer-direction">@UiText.Pick("Direction","الاتجاه")</label><select id="transfer-direction" name="direction" data-native-select>
+                <option value="">@UiText.Get("All")</option>
+                <option value="outgoing" selected="@(filter.Direction=="outgoing")">@UiText.Pick("Outgoing","صادر")</option>
+                <option value="incoming" selected="@(filter.Direction=="incoming")">@UiText.Pick("Incoming","وارد")</option>
+            </select></div>
+            <div class="field"><label for="transfer-status">@UiText.Get("Status")</label><select id="transfer-status" name="status" data-native-select>
+                <option value="">@UiText.Get("All")</option>
+                <option value="posted" selected="@(filter.Status=="posted")">@UiText.Pick("Posted","مرحل")</option>
+                <option value="partial" selected="@(filter.Status=="partial")">@UiText.Pick("Partially reversed","معكوس جزئياً")</option>
+                <option value="reversed" selected="@(filter.Status=="reversed")">@UiText.Pick("Fully reversed","معكوس بالكامل")</option>
+            </select></div>
+        }
         else
         {
         <div class="field"><label for="stock-kind">@UiText.Pick("Voucher type","نوع السند")</label><select id="stock-kind" name="kind">
@@ -46,5 +62,5 @@
             <option value="over" selected="@(filter.Status=="over")">@UiText.Pick("Above maximum","فوق الحد الأقصى")</option>
         </select></div>
     }
-    <div class="form-actions"><button type="submit" class="button primary">@UiText.Get("Search")</button>@if((action is "Index" or "Ledger") && await Access.CanAsync("Inventory","Print") && await Access.CanAsync("Reports","View") && await Access.CanAsync("Reports","Print")){<button formtarget="_blank" type="submit" name="pdf" value="true" class="button secondary">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}<a asp-action="@action" asp-route-kind="@(stockOut?(StockKind?)StockKind.Out:null)" class="button secondary">@UiText.Pick("Reset filters","إعادة ضبط المرشحات")</a></div>
+    <div class="form-actions"><button type="submit" class="button primary">@UiText.Get("Search")</button>@if((action is "Index" or "Ledger") && await Access.CanAsync("Inventory","Print") && await Access.CanAsync("Reports","View") && await Access.CanAsync("Reports","Print")){<button formtarget="_blank" type="submit" name="pdf" value="true" class="button secondary">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}<a asp-action="@action" asp-route-kind="@(stockOut||transfer?filter.Kind:null)" asp-route-branch="@(transfer?filter.Branch:null)" class="button secondary">@UiText.Pick("Reset filters","إعادة ضبط المرشحات")</a></div>
 </form>

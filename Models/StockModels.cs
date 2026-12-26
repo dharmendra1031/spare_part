@@ -138,7 +138,7 @@ public class StockMovementRow
     public decimal Quantity { get; set; }
     public decimal? RunningQuantity { get; set; }
 }
-public record StockFilter(int? Branch = null, int? Product = null, DateOnly? From = null, DateOnly? To = null, string? Status = null, StockKind? Kind = null, StockKind? OutgoingKind = null);
+public record StockFilter(int? Branch = null, int? Product = null, DateOnly? From = null, DateOnly? To = null, string? Status = null, StockKind? Kind = null, StockKind? OutgoingKind = null, string? Direction = null);
 public record StockPager(int Page, bool HasNext, string Search, StockFilter? Filter = null);
 public record StockPage<T>(IReadOnlyList<T> Rows, string Search, int Page, bool HasNext, StockFilter? Filter = null)
 {

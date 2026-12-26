@@ -9,6 +9,10 @@ on:
       - 'Controllers/InventoryController*.cs'
       - 'Models/StockTransferModels.cs'
       - 'Views/Inventory/Transfer.cshtml'
+      - 'Views/Inventory/History.cshtml'
+      - 'Views/Inventory/_TransferHistory.cshtml'
+      - 'Views/Inventory/_Filters.cshtml'
+      - 'Views/Inventory/Details.cshtml'
       - 'Views/Inventory/Create.cshtml'
       - 'Data/StockTransferPdf.cs'
       - 'Data/StockVoucherPrintPdf.cs'
@@ -56,7 +60,9 @@ jobs:
         with:
           node-version: '22'
       - name: Check preview cost arithmetic
-        run: node Tools/Test-StockTransferTotals.cjs
+        run: |
+          node Tools/Test-StockTransferTotals.cjs
+          node Tools/Test-StockTransferHistory.cjs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

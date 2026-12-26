@@ -1,0 +1,48 @@
+@model StockPage<StockVoucherRow>
+@{
+    var reportBranch = (int)ViewData["TransferReportBranch"]!;
+    var canPrint = ViewData["TransferCanPrint"] is true;
+}
+<section class="form-panel report-flow transfer-history-panel">
+    <partial name="_Filters" model="Model.Pager" />
+    <p class="muted">@UiText.Pick("Transfers are posted immediately between stores. Direction is relative to the selected branch.","تُرحّل التحويلات فوراً بين المخازن. الاتجاه بالنسبة للفرع المحدد.")</p>
+    <div class="table-scroll"><table class="data-table">
+        <thead><tr>
+            <th>@UiText.Pick("Transfer no.","رقم التحويل")</th>
+            <th>@UiText.Pick("Date & time","التاريخ والوقت")</th>
+            <th>@UiText.Pick("From store","من مخزن")</th>
+            <th>@UiText.Pick("To store","إلى مخزن")</th>
+            <th>@UiText.Pick("Direction","الاتجاه")</th>
+            <th>@UiText.Get("Status")</th>
+            <th>@UiText.Get("Notes")</th>
+            @if(canPrint){<th>@UiText.Pick("Print","طباعة")</th>}
+        </tr></thead>
+        <tbody>
+        @foreach(var row in Model.Rows)
+        {
+            var outgoing = row.BranchId == reportBranch;
+            <tr>
+                <td><a class="table-link" asp-action="Details" asp-route-id="@row.Id" asp-route-branch="@Model.Filter?.Branch"><bdi>@row.Number</bdi></a></td>
+                <td><bdi>@row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</bdi></td>
+                <td>@row.BranchName</td>
+                <td>@row.DestinationName</td>
+                <td><span class="transfer-direction @(outgoing?"outgoing":"incoming")">@(outgoing?UiText.Pick("Outgoing","صادر"):UiText.Pick("Incoming","وارد"))</span></td>
+                <td>@row.StatusLabel</td>
+                <td>@row.Note</td>
+                @if(canPrint){<td><form asp-action="Print" method="post" data-document-preview target="_blank" rel="noopener">
+                    <input type="hidden" name="id" value="@row.Id"><input type="hidden" name="branch" value="@Model.Filter?.Branch">
+                    <button type="submit" class="button secondary">@UiText.Pick("Print","طباعة")</button></form></td>}
+            </tr>
+        }
+        @if(Model.Rows.Count==0){<tr><td colspan="@(canPrint?8:7)" class="empty">@UiText.Pick("No transfers found for this branch and filters.","لا توجد تحويلات لهذا الفرع والمرشحات.")</td></tr>}
+        </tbody>
+    </table></div>
+    <partial name="_ListPager" />
+</section>
+<style>
+.transfer-history-panel .transfer-direction{display:inline-block;border-radius:999px;padding:.15rem .55rem;font-weight:600;white-space:nowrap}
+.transfer-history-panel .transfer-direction.incoming{color:#075e50;background:#daf3e8}
+.transfer-history-panel .transfer-direction.outgoing{color:#234b82;background:#e1ebfa}
+.transfer-history-panel td form{margin:0}
+.transfer-history-panel .data-table{min-width:750px}
+</style>

@@ -191,14 +191,17 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
     }
 
     [HttpGet]
-    public async Task<IActionResult> History(string? q,int? branch,DateOnly? from,DateOnly? to,int page=1,StockKind? kind=null,CancellationToken ct=default,StockKind? outgoingKind=null)
+    public async Task<IActionResult> History(string? q,int? branch,DateOnly? from,DateOnly? to,int page=1,StockKind? kind=null,CancellationToken ct=default,StockKind? outgoingKind=null,string? direction=null,string? status=null)
     {
         q=q?.Trim()??"";
         if(!ModelState.IsValid || q.Length>150 || !DatesValid(from,to) || (kind.HasValue && !Enum.IsDefined(kind.Value))) return BadRequest();
         if(outgoingKind.HasValue && (kind!=StockKind.Out || !StockText.OutgoingKinds.Contains(outgoingKind.Value))) return BadRequest();
+        if((direction is not null || status is not null) && kind!=StockKind.Transfer) return BadRequest();
+        if(direction is not (null or "incoming" or "outgoing") || status is not (null or "posted" or "partial" or "reversed")) return BadRequest();
         if(!await ReportBranchAllowed(branch)) return Forbid();
         page=Math.Clamp(page,1,100000);
-        var query=Vouchers(branch ?? BranchId);
+        var reportBranch=branch ?? BranchId;
+        var query=Vouchers(reportBranch);
         // Stock Out is the outgoing report for the selected branch, not just voucher kind 3.
         // Preserve actual voucher types (including reversals and transfers).
         if(kind==StockKind.Out)
@@ -211,12 +214,31 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             query=query.Where(x=>x.Number.StartsWith(q)||(x.ReferenceNumber!=null&&x.ReferenceNumber.StartsWith(q)));
             if(kind.HasValue) query=query.Where(x=>x.Kind==kind.Value);
         }
+        if(kind==StockKind.Transfer)
+        {
+            // Transfer direction is relative to the selected report branch, not the session branch.
+            query=direction switch
+            {
+                "outgoing"=>query.Where(x=>x.BranchId==reportBranch),
+                "incoming"=>query.Where(x=>x.BranchId!=reportBranch),
+                _=>query
+            };
+            query=status switch
+            {
+                "posted"=>query.Where(x=>!x.HasReversals),
+                "partial"=>query.Where(x=>x.HasReversals&&!x.Reversed),
+                "reversed"=>query.Where(x=>x.Reversed),
+                _=>query
+            };
+            ViewData["TransferReportBranch"]=reportBranch;
+            ViewData["TransferCanPrint"]=await access.CanAsync("Inventory","Print");
+        }
         if(from is DateOnly start) {var utc=KuwaitMidnight(start);query=query.Where(x=>x.PostedUtc>=utc);}
         if(to is DateOnly end) {var utc=KuwaitMidnight(end.AddDays(1));query=query.Where(x=>x.PostedUtc<utc);}
         var listQuery=query.OrderByDescending(x=>x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        return View(new StockPage<StockVoucherRow>(rows.Take(10).ToList(),q,page,rows.Count>10,new(branch,From:from,To:to,Kind:kind,OutgoingKind:outgoingKind)));
+        return View(new StockPage<StockVoucherRow>(rows.Take(10).ToList(),q,page,rows.Count>10,new(branch,From:from,To:to,Status:status,Kind:kind,OutgoingKind:outgoingKind,Direction:direction)));
     }
 
     [HttpGet]

@@ -1,6 +1,6 @@
 @model StockDetail
 @{ViewData["Title"]=Model.Voucher.Number; var stockError=TempData["StockError"] as string;}
-<div class="page-heading"><h1>@ViewData["Title"]</h1><partial name="_Navigation" /></div>
+<div class="page-heading"><h1>@ViewData["Title"]</h1>@if(Model.Voucher.Kind==StockKind.Transfer){<a class="button secondary" asp-action="History" asp-route-kind="@StockKind.Transfer" asp-route-branch="@Model.Branch">@UiText.Pick("Transfer history","سجل التحويلات")</a>}else{<partial name="_Navigation" />}</div>
 @if(Model.CanPrint)
 {
     <form data-document-preview target="_blank" rel="noopener" asp-action="Print" method="post" class="form-actions">
