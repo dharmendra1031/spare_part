@@ -16,14 +16,7 @@ public sealed class BatteryCoresController(AppDbContext db,AccessControl access)
         if(!rights.CanViewHistory)return Forbid();
         q=q?.Trim()??"";
         if(!ModelState.IsValid||invoiceId is <=0||q.Length>150||state<0||state>4)return BadRequest();
-        List<RetailCoreSource> sources=[];
-        if(invoiceId.HasValue)
-        {
-            if(!await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.SalesInvoices WHERE Id={invoiceId} AND BranchId={BranchId}").AnyAsync(ct))return NotFound();
-            sources=await RetailBatterySources.ForInvoice(db,BranchId,invoiceId.Value)
-                .OrderBy(x=>x.LineId).Take(1001).ToListAsync(ct);
-            if(sources.Count>1000)return BadRequest();
-        }
+        if(invoiceId.HasValue && !await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.SalesInvoices WHERE Id={invoiceId} AND BranchId={BranchId}").AnyAsync(ct))return NotFound();
         var query=db.Database.SqlQuery<RetailCoreRow>($"""
             SELECT c.Id,i.Id InvoiceId,i.Number Invoice,l.ProductCode+N' — '+l.ProductName Product,c.[Identity],c.Quantity,c.Location,c.Status,c.ReceivedUtc,c.DisposedUtc,c.DispositionNote,c.RowVersion
             FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId
@@ -40,37 +33,33 @@ public sealed class BatteryCoresController(AppDbContext db,AccessControl access)
             var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
             var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
             Response.Headers.CacheControl="no-store";
-            return File(SeparatedReportPdf.Render(ReportLayout.BatteryCoreCustodyA4,UiText.Pick("Retail battery core custody","حيازة بطاريات البيع القديمة"),q+" | "+(state==0?UiText.Get("All"):BatteryCoreRow.Label(state)),UiText.Get("Quantity")+": "+export.Sum(x=>(long)x.Quantity),UiText.Pick("Physical custody only","حيازة فعلية فقط"),
+            return File(SeparatedReportPdf.Render(ReportLayout.BatteryCoreCustodyA4,UiText.Pick("Retail battery core custody","حيازة بطاريات البيع القديمة"),q+" | "+(state==0?UiText.Get("All"):BatteryCoreStatus.Label(state)),UiText.Get("Quantity")+": "+export.Sum(x=>(long)x.Quantity),UiText.Pick("Physical custody only","حيازة فعلية فقط"),
                 [UiText.Pick("Invoice / product / identity","الفاتورة والصنف والهوية"),UiText.Pick("Quantity / location / receipt","الكمية والموقع والاستلام"),UiText.Pick("Status / disposition","الحالة والتصرف")],
-                export.Select(x=>new object[]{x.Invoice+" | "+x.Product+" | "+x.Identity,x.Quantity+" | "+x.Location+" | "+KuwaitTime.Format(x.ReceivedUtc),BatteryCoreRow.Label(x.Status)+" | "+KuwaitTime.Format(x.DisposedUtc)+" | "+x.DispositionNote}),company,branch,User.Identity?.Name??""),"application/pdf");
+                export.Select(x=>new object[]{x.Invoice+" | "+x.Product+" | "+x.Identity,x.Quantity+" | "+x.Location+" | "+KuwaitTime.Format(x.ReceivedUtc),BatteryCoreStatus.Label(x.Status)+" | "+KuwaitTime.Format(x.DisposedUtc)+" | "+x.DispositionNote}),company,branch,User.Identity?.Name??""),"application/pdf");
         }
         page=Math.Clamp(page,1,100000);
         var listQuery=query.OrderByDescending(x=>x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        return View(new RetailCorePage(invoiceId,q,state,page,rows.Count>10,sources,rows.Take(10).ToList()));
+        return View(new RetailCorePage(invoiceId,q,state,page,rows.Count>10,rows.Take(10).ToList()));
     }
     [HttpPost,ValidateAntiForgeryToken]
-    public async Task<IActionResult> RetailRecord(RetailCoreInput input,CancellationToken ct,bool returnToPos=false)
+    public async Task<IActionResult> RetailRecord(RetailCoreInput input,CancellationToken ct)
     {
         var rights=await access.OldBatteryAsync();
-        if(!rights.CanViewHistory || !(input.Action==1?rights.CanRecordInvoice:rights.CanReverseInvoice))return Forbid();
-        if(!ModelState.IsValid||!input.Confirmed||string.IsNullOrWhiteSpace(input.Note)||
-            input.Action==1&&(input.InvoiceId is null or <=0||input.LineId is null or <=0||input.Token==Guid.Empty||input.Quantity!=1||string.IsNullOrWhiteSpace(input.Identity)||string.IsNullOrWhiteSpace(input.Location))||
-            input.Action!=1&&(input.Id is null or <=0||input.Version is not {Length:8}))return BadRequest();
-        if(input.Action==1 && !await db.Database.SqlQuery<int>($"SELECT l.Id AS [Value] FROM dbo.SalesLines l JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId WHERE l.Id={input.LineId} AND i.Id={input.InvoiceId} AND i.BranchId={BranchId}").AnyAsync(ct))return NotFound();
+        if(!rights.CanViewHistory || !rights.CanReverseInvoice)return Forbid();
+        // A receipt is posted only with its POS sale; this route records dispositions of existing custody.
+        if(!ModelState.IsValid || input.Action is <2 or >4 || !input.Confirmed ||
+           input.Id is null or <=0 || input.Version is not {Length:8} || string.IsNullOrWhiteSpace(input.Note))return BadRequest();
         try
         {
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 EXEC dbo.RecordRetailBatteryCore @BranchId={BranchId},@UserId={access.UserId!.Value},@Action={input.Action},@Note={input.Note},
-                 @Id={input.Id},@Version={input.Version},@LineId={input.LineId},@Identity={input.Identity},@Quantity={input.Quantity},@Location={input.Location},@Token={input.Token}
+                 @Id={input.Id},@Version={input.Version}
                 """,ct);
-            if(returnToPos && input.Action==1) TempData["PosCoreSaved"]=true;
         }
         catch(SqlException e) when(e.Number is >=52200 and <=52204 or 2601 or 2627 or 1205 or 1222)
-        {TempData["CoreError"]=UiText.Pick("Check invoice, identity and custody status. Only one old battery per invoice.","تحقق من الفاتورة والهوية والحيازة. يسمح ببطارية قديمة واحدة لكل فاتورة.");}
-        if(returnToPos && input.Action==1 && rights.CanPostSale)
-            return RedirectToAction("Create","Sales",new{savedId=input.InvoiceId});
+        {TempData["CoreError"]=UiText.Pick("Check the existing battery custody status.","تحقق من حالة حيازة البطارية الموجودة.");}
         return RedirectToAction(nameof(Retail),new{invoiceId=input.InvoiceId});
     }
 }

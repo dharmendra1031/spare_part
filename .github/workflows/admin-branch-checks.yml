@@ -3,6 +3,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Data/FixedRdlc.cs'
       - '.github/workflows/admin-branch-checks.yml'
       - 'Controllers/AccountController.cs'
       - 'Controllers/HomeController.cs'

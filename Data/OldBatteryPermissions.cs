@@ -2,7 +2,7 @@ namespace Garage_spare_parts.Data;
 
 /// <summary>Request-scoped rights for old battery exchange history and invoice-linked custody.</summary>
 public readonly record struct OldBatteryPermissions(
-    bool CanViewHistory, bool CanRecordInvoice, bool CanReverseInvoice, bool CanPostSale,
+    bool CanViewHistory, bool CanReverseInvoice,
     bool CanReport, bool CanExport, bool CanPrint)
 {
     public string MenuController => "OldBatteryReturns";
@@ -16,7 +16,7 @@ public readonly record struct OldBatteryPermissions(
             "Report" => CanReport,
             _ => false
         },
-        "BatteryCores" => action is "Retail" or "RetailRecord",
+        "BatteryCores" => action=="Retail" || (action=="RetailRecord" && CanReverseInvoice),
         _ => false
     });
 }

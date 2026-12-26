@@ -89,9 +89,7 @@ public static class DirectPurchaseInvoicePdf
         header["WordsEn"]=DinarWords.Format(invoice.Total,false);
         header["WordsAr"]=DinarWords.Format(invoice.Total,true);
         header.Table.Rows.Add(header);
-        using var report=new LocalReport();
-        report.LoadReportDefinition(layout);
-        foreach(DataTable table in data.Tables)report.DataSources.Add(new ReportDataSource(table.TableName,table));
+        using var report=FixedRdlc.Bind(layout,data);
         return report.Render("PDF");
     }
 }

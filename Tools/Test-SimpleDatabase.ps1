@@ -104,8 +104,8 @@ foreach(var entityType in new[]{typeof(Customer),typeof(Supplier)})
     var prop=db.Model.FindEntityType(entityType)?.FindProperty("ArabicName");
     if(prop==null || prop.GetMaxLength()!=150 || !prop.IsNullable)throw new Exception("Bilingual master mapping missing: "+entityType.Name);
 }
-foreach(var retired in new[]{typeof(Vehicle),typeof(Technician),typeof(GarageService),typeof(PrintProfile)})
-    if(db.Model.FindEntityType(retired)!=null)throw new Exception("Retired table still mapped: "+retired.Name);
+foreach(var retired in new[]{"Vehicle","Technician","GarageService","PrintProfile"})
+    if(db.Model.FindEntityType("Garage_spare_parts.Models."+retired)!=null || typeof(Product).Assembly.GetType("Garage_spare_parts.Models."+retired)!=null)throw new Exception("Retired runtime model remains: "+retired);
 if(MasterCodes.Arabic("Test",null)!="Test" || MasterCodes.Arabic("Test","عربي")!="عربي")throw new Exception("Arabic name defaults failed.");
 var autoSubcategorySql=db.GetService<IMigrator>().GenerateScript("20261213073000_CustomerArabicName","20261213074000_AutoProductSubcategory",MigrationsSqlGenerationOptions.Idempotent);
 if(!autoSubcategorySql.Contains("AutoCreateProductSubcategory") || new BusinessSettings().AutoCreateProductSubcategory ||
@@ -141,8 +141,7 @@ foreach(var mode in new[]{(false,false),(true,false),(false,true),(true,true)})
 var masterContacts=new[]{new Customer{Id=1,Mobile="12345678"},new Customer{Id=2,Mobile="87654321",Active=false},new Customer{Id=3}}.AsQueryable();
 if(!MasterDuplicateRules.Customers(masterContacts,0,"12345678").Any()||MasterDuplicateRules.Customers(masterContacts,1,"12345678").Any()||
    !MasterDuplicateRules.Customers(masterContacts,1,"87654321").Any()||MasterDuplicateRules.Customers(masterContacts,0,null).Any()||
-   !MasterDuplicateRules.Suppliers(new[]{new Supplier{Id=1,Mobile="12345678"}}.AsQueryable(),0,"12345678").Any()||
-   !MasterDuplicateRules.Technicians(new[]{new Technician{Id=1,Mobile="12345678"}}.AsQueryable(),0,"12345678").Any())
+   !MasterDuplicateRules.Suppliers(new[]{new Supplier{Id=1,Mobile="12345678"}}.AsQueryable(),0,"12345678").Any())
  throw new Exception("Master contact duplicate contract.");
 var lookupRows=new[]{new LookupItem{Id=1,Kind=LookupKind.ProductSubcategory,ParentId=1,Name="Filter"},new LookupItem{Id=2,Kind=LookupKind.ProductSubcategory,ParentId=2,Name="Filter"}}.AsQueryable();
 if(!MasterDuplicateRules.Lookups(lookupRows,0,LookupKind.ProductSubcategory,1,"Filter").Any()||MasterDuplicateRules.Lookups(lookupRows,1,LookupKind.ProductSubcategory,1,"Filter").Any()||
@@ -284,7 +283,7 @@ foreach(var settingsBatch in new[]{fixSql,db.GetService<IMigrator>().GenerateScr
 }
 if(db.Model.FindEntityType(typeof(GeneralPreferences))?.FindProperty("QuotationValidityDays")==null || new GeneralPreferences().QuotationValidityDays!=7) throw new Exception("Quotation validity mapping missing.");
 // Validate the same model attributes MVC uses, without touching real data.
-foreach(var item in new (object Model,string Field)[]{(new CompanyProfile(),"Phone"),(new Branch(),"Phone"),(new Customer(),"Mobile"),(new Customer(),"WhatsApp"),(new Supplier(),"Mobile"),(new Supplier(),"WhatsApp"),(new Technician(),"Mobile")})
+foreach(var item in new (object Model,string Field)[]{(new CompanyProfile(),"Phone"),(new Branch(),"Phone"),(new Customer(),"Mobile"),(new Customer(),"WhatsApp"),(new Supplier(),"Mobile"),(new Supplier(),"WhatsApp")})
 {
     foreach(var value in new string?[]{null,"","01234567","12345678","1234567","123456789","+96512345678","1234ABCD","1234 678","١٢٣٤٥٦٧٨"})
     {
@@ -401,13 +400,10 @@ foreach(var master in new[]{"Branches","Customers","Suppliers","Products","Looku
     if(!PermissionCatalog.Valid(master+".Delete")) throw new Exception("Missing master deactivation permission: "+master);
 foreach(var posted in new[]{"Sales","Purchase","Inventory","CustomerAccounts","SupplierAccounts","Expenses","CashBook","Reports","JobCards"})
     if(PermissionCatalog.Valid(posted+".Delete")) throw new Exception("Posted history must not have physical delete grants: "+posted);
-foreach(var master in new[]{"Branches","Customers","Suppliers","Products","Lookup.PaymentType","Lookup.Tax","Lookup.Discount","Lookup.ExpenseCategory","Lookup.Unit","Lookup.ProductCategory","Lookup.ProductSubcategory","Lookup.Brand"})
-    if(MasterDeleteTarget.Find(master)==null || !PermissionCatalog.Valid(master+".Delete")) throw new Exception("Master delete route/permission missing: "+master);
-foreach(var invalid in new[]{"Sales","Users","Roles","Company","Lookup.1","Lookup.999","Products;DROP TABLE"})
-    if(MasterDeleteTarget.Find(invalid)!=null) throw new Exception("Unsafe delete target: "+invalid);
-if(MasterDeleteTarget.Find("Lookup.PaymentType")?.ProtectedCode("CASH")!=true || MasterDeleteTarget.Find("Lookup.Brand")?.ProtectedCode("CASH")!=false)
-    throw new Exception("Protected payment code contract failed.");
-Console.WriteLine("PASS: physical master delete allowlist and permission catalogue; transaction records use reversal.");
+foreach(var retired in new[]{"MasterDeleteController","AdminDeleteController"})
+ if(typeof(Product).Assembly.GetType("Garage_spare_parts.Controllers."+retired)!=null)
+  throw new Exception("Hidden hard-delete route remains: "+retired);
+Console.WriteLine("PASS: deactivation permissions preserved; hidden physical delete endpoints retired.");
 var allocationSql=db.GetService<IMigrator>().GenerateScript("20261209163000_PartyAccountEntries","20261209173000_AdvanceAllocations",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"CREATE TABLE dbo.AdvanceAllocations","CREATE VIEW dbo.AdvanceInvoiceBalances","CREATE PROCEDURE dbo.PostAdvanceAllocation","GarageERP:PurchaseDocuments","GarageERP:SalesDocuments","Allocation exceeds available advance or invoice due","Reverse advance allocations before returning","ALTER PROCEDURE dbo.PostSupplierPayment","ALTER PROCEDURE dbo.PostCustomerReceipt","ALTER PROCEDURE dbo.PostPartyAccountEntry","ALTER FUNCTION dbo.SupplierCreditExposure"})
     if(!allocationSql.Contains(marker)) throw new Exception("Advance allocation migration contract missing: "+marker);

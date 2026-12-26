@@ -16,7 +16,7 @@ def page_html(saved=0, branch='2', split=False, negative=False):
     return f'''<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8">
     <script src="/lib/jquery/jquery.min.js" defer></script><script src="/lib/select2/select2.min.js" defer></script>
     <script src="/js/selects.js" defer></script><script src="/js/pos-clock.js" defer></script>
-    <script src="/js/sales.js" defer></script><script src="/js/pos-invoice-history.js" defer></script><script src="/js/pos-save.js" defer></script>
+    <script src="/js/fils.js" defer></script><script src="/js/sales.js" defer></script><script src="/js/pos-invoice-history.js" defer></script><script src="/js/pos-save.js" defer></script>
     </head><body><header><button id="pos-find-invoice">Previous invoices</button></header>
     <main id="main-content"><form action="/Sales/Create" id="sales-form" method="post"
     data-counter-pos="true" data-saved-invoice-id="{saved or ''}" data-counter-ready="true" data-default-cash="true"

@@ -126,18 +126,12 @@ input[type=checkbox] { accent-color: #b45309; width: 16px; height: 16px; }
 .grid-actions { display:flex; align-items:center; justify-content:center; gap:.4rem; min-inline-size:8rem; text-align:center; }
 .grid-actions .table-link { display:inline-flex; align-items:center; justify-content:center; min-block-size:2.15rem; padding:.25rem .65rem; border:1px solid #cbd5e1; border-radius:.4rem; background:#fff; color:#17324f; text-decoration:none; white-space:nowrap; }
 .grid-actions .action-edit { border-color:#d97706; color:#9a3412; }
-.grid-actions .action-delete { border-color:#dc2626; color:#b91c1c; }
 .grid-actions .table-link:hover { background:#fff7ed; }
-.grid-actions .action-delete:hover { background:#fef2f2; }
 td:has(> .table-link) { text-align:center; }
 td:has(> .table-link) > .table-link { display:inline-flex; align-items:center; justify-content:center; min-block-size:2.15rem; padding:.25rem .65rem; border:1px solid #cbd5e1; border-radius:.4rem; background:#fff; color:#17324f; text-decoration:none; white-space:nowrap; margin:.1rem .15rem; }
 td:has(> .table-link) > .table-link:hover { background:#fff7ed; }
 td:has(> .table-link) > .action-edit { border-color:#d97706; color:#9a3412; }
-td:has(> .table-link) > .action-delete { border-color:#dc2626; color:#b91c1c; }
 td:has(> .table-link) > .table-link[href*="Edit"] { border-color:#d97706; color:#9a3412; }
-td:has(> .table-link) > .table-link[href*="Delete"] { border-color:#dc2626; color:#b91c1c; }
-/* Master delete actions are intentionally hidden while the delete workflow remains available in code. */
-a[href*="MasterDelete"], a[href*="AdminDelete"], [data-ops-delete] { display:none !important; }
 .empty { text-align: center !important; color: var(--muted); padding: 24px !important; }
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-block-start: 14px; }
 .master-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 14px; }

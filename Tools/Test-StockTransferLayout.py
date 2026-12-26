@@ -9,7 +9,7 @@ assert re.search(r'<tbody id="transfer-lines"></tbody>\s*<tbody class="voucher-e
 assert 'class="transfer-action-row" id="transfer-entry"' not in view
 common=(root/'wwwroot/css/voucher-item-grid.css').read_text(encoding='utf-8')
 css=(root/'wwwroot/css/site.css').read_text(encoding='utf-8')+style+common
-js=(root/'wwwroot/js/stock-transfer.js').read_text(encoding='utf-8')
+js=(root/'wwwroot/js/fils.js').read_text(encoding='utf-8')+'\n'+(root/'wwwroot/js/stock-transfer.js').read_text(encoding='utf-8')
 out=Path(os.environ.get('RUNNER_TEMP','.'))/'transfer-layout'
 out.mkdir(exist_ok=True)
 def fixture(cost,damage=False):

@@ -15,6 +15,7 @@ with sync_playwright() as p:
     page.route('https://fixture.invalid/**',lambda route:route.fulfill(status=200,content_type='text/html',body=html))
     page.goto('https://fixture.invalid/')
     page.evaluate(mock)
+    page.add_script_tag(path=str(root/'wwwroot/js/fils.js'))
     page.add_script_tag(path=str(root/'wwwroot/js/stock.js'))
     page.click('#stock-search-open')
     page.wait_for_selector('#stock-search-results tr')

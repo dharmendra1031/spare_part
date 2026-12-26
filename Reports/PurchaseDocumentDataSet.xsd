@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xs:schema id="PurchaseDocumentDataSet" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+  <xs:element name="PurchaseDocumentDataSet" msdata:IsDataSet="true" msdata:UseCurrentLocale="true">
+    <xs:complexType><xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="StatementRows"><xs:complexType><xs:sequence>
+        <xs:element name="Serial" type="xs:string" minOccurs="0" />
+        <xs:element name="Sku" type="xs:string" minOccurs="0" />
+        <xs:element name="Barcode" type="xs:string" minOccurs="0" />
+        <xs:element name="Product" type="xs:string" minOccurs="0" />
+        <xs:element name="Unit" type="xs:string" minOccurs="0" />
+        <xs:element name="Quantity" type="xs:string" minOccurs="0" />
+        <xs:element name="Rate" type="xs:string" minOccurs="0" />
+        <xs:element name="Discount" type="xs:string" minOccurs="0" />
+        <xs:element name="NetAmount" type="xs:string" minOccurs="0" />
+        <xs:element name="Vat" type="xs:string" minOccurs="0" />
+        <xs:element name="LineTotal" type="xs:string" minOccurs="0" />
+      </xs:sequence></xs:complexType></xs:element>
+      <xs:element name="StatementHeader"><xs:complexType><xs:sequence>
+        <xs:element name="Logo" type="xs:base64Binary" minOccurs="0" />
+      </xs:sequence></xs:complexType></xs:element>
+    </xs:choice></xs:complexType>
+  </xs:element>
+</xs:schema>

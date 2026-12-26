@@ -3,23 +3,14 @@
     function initializeSalesReturn(form=document.querySelector("[data-return-preview]")){
     if(!form||form.dataset.returnReady==="true")return;
     form.dataset.returnReady="true";
-    function milli(value){
-        const match=/^(\d+)(?:\.(\d*))?$/.exec(String(value));
-        if(!match)return null;
-        const fraction=(match[2]||"").replace(/0+$/,"");
-        if(fraction.length>3)return null;
-        return BigInt(match[1])*1000n+BigInt(fraction.padEnd(3,"0"));
-    }
+    const fils=globalThis.ErpFils || require("./fils.js");
+    const milli=fils.returned;
     function allocate(amount,quantity,cumulative){
         const numerator=amount*cumulative;
         const whole=numerator/quantity,remainder=numerator%quantity;
         return whole+(remainder*2n>=quantity?1n:0n);
     }
-    function format(value){
-        const sign=value<0n?"-":"";
-        if(value<0n)value=-value;
-        return sign+(value/1000n).toString()+"."+(value%1000n).toString().padStart(3,"0");
-    }
+    const format=fils.format;
     const rows=[...form.querySelectorAll("[data-return-line]")], total=form.querySelector("[data-return-total]");
     function refresh(){
         let sum=0n, valid=true;

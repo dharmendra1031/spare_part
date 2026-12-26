@@ -6,12 +6,6 @@ public sealed class RetailMarginRow
  public decimal Returned {get;set;}
  public decimal? PartsCost {get;set;}
 }
-public sealed class RetailExpenseRow
-{
- public decimal OtherExpense {get;set;}
- public decimal Unclassified {get;set;}
- public long UnclassifiedCount {get;set;}
-}
 public sealed record ProfitMetric(string Label,decimal? Value);
 public sealed record RetailProfitPage(DateOnly From,DateOnly To,int BranchId,IReadOnlyList<Branch> Branches,IReadOnlyList<ProfitMetric> Metrics,long UnknownCosts,long UnclassifiedExpenses)
 {

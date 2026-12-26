@@ -1,8 +1,8 @@
 // Integer fils, matching the SQL purchase line rounding. Sale values are estimates only.
 function calculateDirectPurchase(items,allowZero=false){
     const limit=999999999999999999n;
-    const mills=value=>{const m=/^(\d+)(?:\.(\d{1,3}))?$/.exec(String(value));return m?BigInt(m[1])*1000n+BigInt((m[2]||"").padEnd(3,"0")):null;};
-    const format=value=>String(value/1000n)+"."+String(value%1000n).padStart(3,"0");
+    const fils=globalThis.ErpFils || require("./fils.js");
+    const mills=fils.strict,format=fils.format;
     let cost=0n,tax=0n,sale=0n;const rows=[];
     let costValid=items.length>0&&items.length<=100,saleValid=costValid;
     for(const item of items){

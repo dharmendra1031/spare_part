@@ -50,6 +50,7 @@
     <EmbeddedResource Include="Reports/ItemPrinting.rdlc" />
     <EmbeddedResource Include="Reports/ItemPrintingDataSet.xsd" />
     <EmbeddedResource Include="Reports/PurchaseDocument.rdlc" />
+    <EmbeddedResource Include="Reports/PurchaseDocumentDataSet.xsd" />
     <EmbeddedResource Include="Reports/StockBalance.rdlc" />
     <EmbeddedResource Include="Reports/SupplierStatementDataSet.xsd" />
     <EmbeddedResource Include="Reports/FinancialSummaryDataSet.xsd" />

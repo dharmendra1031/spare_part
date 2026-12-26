@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Garage_spare_parts.Models;
 
 public enum DocumentKind { Stock, PurchaseQuote, PurchaseOrder, Receipt, PurchaseInvoice, PurchaseReturn, SalesQuote, Invoice, SalesReturn, JobCard, Payment, Expense, StockTransfer, StockOpening, StockReceiving, StockAdjustmentIn, StockAdjustmentOut, StockDamage, StockReversal }
-public enum PrintKind { A4, Thermal58, Thermal80, Barcode }
 
 public class GeneralPreferences
 {
@@ -47,20 +46,6 @@ public class PosTerminal
     [Required(ErrorMessage = "{0} is required."), StringLength(80, ErrorMessage = "{0} must be at most {1} characters.")] public string Name { get; set; } = "";
     public bool Active { get; set; } = true;
     // Legacy persisted columns: no operational printer selection or update.
-    [Timestamp] public byte[]? RowVersion { get; set; }
-}
-
-[Index(nameof(BranchId), nameof(Code), IsUnique = true)]
-public class PrintProfile
-{
-    public int Id { get; set; }
-    public int BranchId { get; set; }
-    [Required(ErrorMessage = "{0} is required."), StringLength(24, ErrorMessage = "{0} must be at most {1} characters."), RegularExpression("[A-Z0-9-]+")] public string Code { get; set; } = "";
-    [Required(ErrorMessage = "{0} is required."), StringLength(80, ErrorMessage = "{0} must be at most {1} characters.")] public string Name { get; set; } = "";
-    public PrintKind Kind { get; set; }
-    [StringLength(100)] public string? DeviceName { get; set; }
-    [Range(1, 10, ErrorMessage = "{0} must be between {1} and {2}.")] public int Copies { get; set; } = 1;
-    public bool Active { get; set; } = true;
     [Timestamp] public byte[]? RowVersion { get; set; }
 }
 

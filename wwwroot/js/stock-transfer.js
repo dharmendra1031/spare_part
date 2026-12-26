@@ -1,7 +1,7 @@
 (() => {
   const max=999999999999999999n;
-  const milli=s=>{const m=String(s).match(/^(\d{1,15})(?:\.(\d{1,3}))?$/);return m?BigInt(m[1])*1000n+BigInt((m[2]||"").padEnd(3,"0")):null;};
-  const fmt=n=>String(n/1000n)+"."+String(n%1000n).padStart(3,"0");
+  const fils=globalThis.ErpFils || require("./fils.js");
+  const milli=fils.bounded,fmt=fils.format;
   function estimate(quantity,available,costValue){
     const q=milli(quantity),balance=milli(available),value=milli(costValue);
     let cost=null;

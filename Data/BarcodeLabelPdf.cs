@@ -109,9 +109,7 @@ public static class BarcodeLabelPdf
             input.ShowPrice?currency+" "+product.SellingPrice.ToString("N3",CultureInfo.InvariantCulture):"",
             input.ShowCompany?company:""}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         table.Rows.Add(itemName,barcode,RenderBars(Modules(barcode,product.BarcodeFormat)),priceText);
-        using var report=new LocalReport();
-        report.LoadReportDefinition(template);
-        report.DataSources.Add(new ReportDataSource(table.TableName,table));
+        using var report=FixedRdlc.Bind(template,data);
         using var rendered=new MemoryStream(report.Render("PDF"),false);
 
         // Media dimensions, margins and copies belong to the selected label roll.

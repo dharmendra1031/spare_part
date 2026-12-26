@@ -3,8 +3,9 @@ on:
   push:
     branches: [development]
     paths:
+      - 'wwwroot/js/fils.js'
       - '.github/workflows/counter-pos-checks.yml'
-      - 'Controllers/SalesController.cs'
+      - 'Controllers/SalesController*.cs'
       - 'Controllers/OperationsController.cs'
       - 'Data/MasterCodes.cs'
       - 'Data/MasterDuplicateRules.cs'
@@ -24,6 +25,11 @@ on:
       - 'Migrations/20261221130000_RetailExchangeIdentityIndex.cs'
       - 'Tools/Test-SalesBarcode.cjs'
       - 'Tools/Test-SalesPayments.cjs'
+      - 'Tools/Test-ClientRegression.cjs'
+      - 'Tools/Test-Fils.js'
+      - 'Tools/Test-RetailSourceCleanup.cjs'
+      - 'wwwroot/js/module-settings.js'
+      - 'wwwroot/js/sales-return.js'
       - 'Tools/Test-OptionalExchangeBrand.ps1'
       - 'Tools/Test-CounterLayout.py'
       - 'Tools/Test-ProductPickerLayout.py'
@@ -54,6 +60,11 @@ jobs:
         run: node Tools/Test-SalesBarcode.cjs
       - name: Payment regression
         run: node Tools/Test-SalesPayments.cjs
+      - name: Shared client regression
+        run: |
+          node Tools/Test-ClientRegression.cjs
+          node Tools/Test-Fils.js
+          node Tools/Test-RetailSourceCleanup.cjs
       - name: Save and print direct PDF regression
         run: node Tools/Test-PosSavePrint.cjs
       - name: Optional old brand migration contract

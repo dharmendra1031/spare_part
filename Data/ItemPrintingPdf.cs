@@ -21,10 +21,7 @@ internal static class ItemPrintingPdf
             var r = rows[i];
             body.Rows.Add(i + 1, r.BrandName, r.PartNumber, r.SellingPrice, r.CostPrice);
         }
-        using var report = new LocalReport();
-        report.LoadReportDefinition(template);
-        foreach (DataTable table in data.Tables)
-            report.DataSources.Add(new ReportDataSource(table.TableName, table));
+        using var report=FixedRdlc.Bind(template,data);
 
         // Use the same branch fields as the existing A4 Sales Invoice.
         var branchName = string.Join("\n", new[] { branch.Name, branch.ArabicName }

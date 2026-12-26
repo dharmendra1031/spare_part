@@ -30,10 +30,7 @@ public static class OldBatteryReportPdf
         data.Tables["OldBatteryHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value,
             companyText,contact,branch.Code+" — "+branchName,from.ToDateTime(TimeOnly.MinValue),to.ToDateTime(TimeOnly.MinValue),
             rows.Count,rows.Sum(x=>(long)x.Quantity),rows.Sum(x=>x.TotalPrice));
-        using var report=new LocalReport();
-        report.LoadReportDefinition(layout);
-        report.DataSources.Add(new ReportDataSource("OldBatteryRows",details));
-        report.DataSources.Add(new ReportDataSource("OldBatteryHeader",data.Tables["OldBatteryHeader"]!));
+        using var report=FixedRdlc.Bind(layout,data);
         report.SetParameters([
             new ReportParameter("Title",archive?"ARCHIVED OLD BATTERY RECEIPTS / إيصالات البطاريات القديمة المؤرشفة":"OLD BATTERY RETURN REPORT / تقرير استلام البطاريات القديمة"),
             new("BranchLabel",T("Branch","الفرع")),

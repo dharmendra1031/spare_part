@@ -31,11 +31,16 @@ for(const [name,type] of [["Reference","string"],["ReceivedDate","dateTime"],["I
     assert.ok(schema.includes('<xs:element name="'+name+'" type="xs:'+type+'"'));
 }
 assert.ok(rdlc.includes('<DataSet Name="OldBatteryRows">')&&rdlc.includes('<DataSetName>OldBatteryRows</DataSetName>'));
-assert.ok(renderer.includes("ReadXmlSchema(schema)")&&renderer.includes("LoadReportDefinition(layout)")&&!renderer.includes("Columns.Add("));
+assert.ok(renderer.includes("ReadXmlSchema(schema)")&&renderer.includes("FixedRdlc.Bind(layout,data)")&&read("Data/FixedRdlc.cs").includes("LoadReportDefinition(definition)")&&!renderer.includes("Columns.Add("));
 for(const name of ["CompanyText","BranchText","PeriodFrom","PeriodTo","ReceiptCount","BatteryCount","ExchangeTotal"]){
     assert.ok(rdlc.includes('<Field Name="'+name+'">'));
     assert.ok(schema.includes('<xs:element name="'+name+'"'));
 }
 assert.ok(index.includes("ob-list-toolbar")&&!index.includes('class="ob-context"'));
 assert.ok(rdlc.includes('Textbox Name="ReceiptMetric"')&&rdlc.includes('Textbox Name="ValueMetric"'));
+const custody=read("Controllers/BatteryCoresController.cs");
+const sales=read("Views/Sales/Create.cshtml");
+assert.ok(custody.includes("input.Action is <2 or >4")&&!custody.includes("input.Action==1"));
+assert.ok(!sales.includes("saved-battery-dialog")&&!sales.includes("_RetailBatteryReceipt"));
+assert.ok(sales.includes('name="OldBatteryBrandName"'));
 console.log("PASS: posted POS exchange source, compact toolbar, fixed typed RDLC rows and header metrics.");

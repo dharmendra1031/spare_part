@@ -20,7 +20,6 @@ public static class BranchContext
         "Users" or "Roles" or "Branches" => action is "Index" or "Edit",
         "Company" => action=="Edit",
         "Settings" => action=="Modules",
-        "AdminDelete" => action is "Confirm" or "Delete",
         _=>false
     };
     // The only exception to the general All-branches route list is an explicitly

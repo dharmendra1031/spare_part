@@ -3,6 +3,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Data/FixedRdlc.cs'
       - '.github/workflows/old-battery-report-checks.yml'
       - 'Controllers/OldBatteryReturnsController.cs'
       - 'Data/OldBatteryHistory.cs'

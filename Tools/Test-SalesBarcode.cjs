@@ -1,3 +1,4 @@
+globalThis.ErpFils=require("../wwwroot/js/fils.js");
 // Asynchronous barcode lookup regression against production sales.js. No database.
 async function run(source) {
     function setup(stockCheck=false,cashTracking=false,mode="",accountTracking=false,batteryTracking=false,counterSetup=false,inline=false,draftSize=0,defaultCash=false,otherPayment=false,canDiscount=true,stockTracked=stockCheck) {
@@ -44,7 +45,6 @@ async function run(source) {
                 "pos-filter-brand":{value:"",dataset:{filter:"brandId"}},"pos-filter-category":{value:"",dataset:{filter:"categoryId"}},"pos-exchange-rate":{value:"0"},"pos-exchange-brand":{value:"Brand not in Product Master"},"sale-exchange-total":{},"pos-exchange-summary":{}});
         }
         if(cashTracking)Object.assign(els,{"cash-received-0":{value:""},"sale-received-summary":{},"sale-change-summary":{},"sale-received-value":{},"sale-change-value":{}});
-        if(batteryTracking)els["pos-old-battery-form"]={dataset:{activeCart:"Finish the current cart"},addEventListener(n,fn){this[n]=fn;}};
         const requests=[],accountRequests=[],catalogQueries=[];let catalogRequests=0;
         const accountLink={dataset:{customerAccountLink:"ledger"},removeAttribute(){delete this.href;}};
         if(accountTracking)Object.assign(els,{"CustomerId":customer,"pos-customer-account":{dataset:{url:"/Sales/PosCustomerAccount",ledger:"/Sales/Ledger",loading:"Loading",error:"Account error"},querySelectorAll:()=>[accountLink]},"pos-customer-outstanding":{},"pos-customer-account-retry":{addEventListener(n,fn){this[n]=fn;}}});
@@ -364,15 +364,6 @@ async function run(source) {
         },
         "barcode-only mode rejects empty barcode without lookup":async()=>{
             const s=setup(false,false,"barcode");s.enter();await s.flush();eq(s.requests.length,0);eq(s.error.textContent,"Barcode not found.");
-        },
-        "Old battery form cannot wipe a new active cart":async()=>{
-            const s=setup(false,false,"",false,true),battery=s.els["pos-old-battery-form"];
-            let prevented=false;
-            battery.submit({preventDefault(){prevented=true;}});eq(prevented,false);
-            s.scan.value="A";s.enter();s.complete(0);await s.flush();
-            battery.submit({preventDefault(){prevented=true;}});eq(prevented,true);
-            eq(s.error.textContent,"Finish the current cart");
-            eq(s.els["sale-total"].value,"5.000");
         },
         "Counter POS shows customer balance without adding it to this sale":async()=>{
             const s=setup(false,false,"",true);

@@ -12,7 +12,7 @@ public partial class InventoryController
     public async Task<IActionResult> OpeningStockValue(DateOnly? from,DateOnly? to,bool excel=false,int page=1,CancellationToken ct=default)
     {
         if(!ModelState.IsValid || !DatesValid(from,to))return BadRequest();
-        if(excel && !await CanExport())return Forbid();
+        if(excel && !await access.CanAsync("Reports","Export"))return Forbid();
         var start=from is DateOnly a?KuwaitMidnight(a):(DateTime?)null;
         var end=to is DateOnly b?KuwaitMidnight(b.AddDays(1)):(DateTime?)null;
         var query=Db.Database.SqlQuery<OpeningStockValueRow>($"""
@@ -42,7 +42,7 @@ public partial class InventoryController
             var totals=(await OpeningStockValueUnitTotal.Group(query).ToListAsync(ct)).OrderBy(x=>x.Unit).ToList();
             page=ListPaging.Prepare(this,totals.Sum(x=>x.Count),page);
             var pageRows=await ordered.Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize).ToListAsync(ct);
-            ViewData["CanExport"]=await CanExport();
+            ViewData["CanExport"]=await access.CanAsync("Reports","Export");
             return View(new OpeningStockValuePage(from,to,page,pageRows,totals));
         }
         // Export the complete date filter (never only the selected screen page).

@@ -99,9 +99,7 @@ public static class StockVoucherPrintPdf
         header["NetCost"]=(object?)totalCost??DBNull.Value;
         header["NetSale"]=(object?)saleTotal??DBNull.Value;
         header.Table.Rows.Add(header);
-        using var report=new LocalReport();
-        report.LoadReportDefinition(layout);
-        foreach(DataTable table in data.Tables)report.DataSources.Add(new ReportDataSource(table.TableName,table));
+        using var report=FixedRdlc.Bind(layout,data);
         report.SetParameters([new ReportParameter("VoucherNo",voucher.Number)]);
         return report.Render("PDF");
     }

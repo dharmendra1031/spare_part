@@ -29,12 +29,9 @@
     }
     const rowState=new WeakMap();
     const max=999999999999999999n;
-    const milli=value=>{
-        const match=String(value).match(/^(\d{1,15})(?:\.(\d{1,3}))?$/);
-        if(!match)throw Error("invalid decimal");
-        return BigInt(match[1])*1000n+BigInt((match[2]||"").padEnd(3,"0"));
-    };
-    const format=n=>String(n/1000n)+"."+String(n%1000n).padStart(3,"0");
+    const fils=globalThis.ErpFils || require("./fils.js");
+    const milli=value=>{const n=fils.bounded(value);if(n===null)throw Error("invalid decimal");return n;};
+    const format=fils.format;
     const fields=row=>({product:row.querySelector("[data-stock-product]"),qty:row.querySelector("[data-stock-qty]"),cost:row.querySelector("[data-unit-cost]"),total:row.querySelector("[data-line-total]"),message:row.querySelector("[data-cost-message]")});
     function state(row){if(!rowState.has(row))rowState.set(row,{seq:0,pending:false});return rowState.get(row);}
     function updateAdjustment(row){
@@ -45,7 +42,7 @@
         try{
             const raw=row.dataset.beforeQty;
             const b=raw.startsWith("-")?-milli(raw.slice(1)):milli(raw);
-            const signed=n=>n<0n?"-"+format(-n):format(n);
+            const signed=format;
             before.textContent=signed(b);
             const q=milli(qty.value),next=b+(kind.value==="4"?q:-q);
             if(q<=0n||q>max)return;

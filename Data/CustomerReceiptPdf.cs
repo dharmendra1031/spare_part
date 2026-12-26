@@ -20,10 +20,7 @@ public static class CustomerReceiptPdf
         using var data=new DataSet();
         data.ReadXmlSchema(schema);
         data.Tables["ReceiptHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value,receipt.IsReversal?-receipt.Amount:receipt.Amount);
-        using var report=new LocalReport();
-        report.LoadReportDefinition(template);
-        var table=data.Tables["ReceiptHeader"]!;
-        report.DataSources.Add(new ReportDataSource(table.TableName,table));
+        using var report=FixedRdlc.Bind(template,data);
         string Label(string en,string ar,string? value)=>UiText.Pick(en,ar)+": "+(value??"—");
         var status=receipt.IsReversal?Label("Reverses","عكس المستند",receipt.OriginalNumber):
             receipt.ReversalNumber!=null?Label("Reversed by","عكس بواسطة",receipt.ReversalNumber):UiText.Pick("Posted receipt","سند قبض مرحل");

@@ -48,9 +48,7 @@ public static class QuotationPdf
             quote.QuotationDiscount,quote.Taxable,quote.TaxAmount,quote.GrandTotal);
         foreach(var line in quote.Lines)
             data.Tables["QuotationLines"]!.Rows.Add(line.Code,line.Barcode,line.Description,line.Unit,line.Quantity,line.Rate,line.Discount,line.Tax,line.Total);
-        using var report=new LocalReport();
-        report.LoadReportDefinition(definition);
-        foreach(DataTable table in data.Tables) report.DataSources.Add(new ReportDataSource(table.TableName,table));
+        using var report=FixedRdlc.Bind(definition,data);
         var status=quote.Status switch
         {
             QuotationStatus.Draft=>UiText.Pick("Draft","مسودة"),

@@ -54,12 +54,9 @@
     }
     let index=lines.children.length,pending=0,total=0n,paid=0n;
     // Integer thousandths: midpoint rounding matches SQL ROUND for nonnegative amounts.
-    const milli=value=>{
-        const match=/^(\d+)(?:\.(\d{0,3}))?$/.exec(String(value).replace(/^\./,"0."));
-        if(!match) throw Error("amount");
-        return BigInt(match[1])*1000n+BigInt((match[2]||"").padEnd(3,"0"));
-    };
-    const format=value=>{const negative=value<0n;const n=negative?-value:value;return (negative?"-":"")+(n/1000n)+"."+String(n%1000n).padStart(3,"0");};
+    const fils=globalThis.ErpFils || require("./fils.js");
+    const milli=value=>{const n=fils.pos(value);if(n===null)throw Error("amount");return n;};
+    const format=fils.format;
     const round=(a,b)=>(a+b/2n)/b;
     const product=row=>row.querySelector('[name$=".ProductId"]');
     const wholeQty=row=>row.dataset.wholeQty==="true";
@@ -1203,18 +1200,6 @@
     }
     loadCart();
     sync();
-    const savedBatteryDialog=document.getElementById("saved-battery-dialog");
-    document.getElementById("saved-battery-open")?.addEventListener("click",()=>savedBatteryDialog?.showModal());
-    document.getElementById("saved-battery-close")?.addEventListener("click",()=>savedBatteryDialog?.close());
-    const batteryReceipt=document.getElementById("pos-old-battery-form");
-    batteryReceipt?.addEventListener("submit",event=>{
-        if([...lines.children].some(row=>{const id=product(row).value;return id && id!=="0";})){
-            event.preventDefault();
-            savedBatteryDialog?.close();
-            showError(batteryReceipt.dataset.activeCart);
-            error.scrollIntoView?.({block:"nearest"});
-        }
-    });
     const customer=document.getElementById("CustomerId");
     const account=document.getElementById("pos-customer-account");
     if(!barcodeMode){

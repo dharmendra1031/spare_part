@@ -3,6 +3,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Data/FixedRdlc.cs'
       - '.github/workflows/legacy-schema-preflight.yml'
       - 'Database/34_LegacyCleanupPreflight.sql'
       - 'Database/35_RetireLegacyWorkshop.sql'
@@ -25,7 +26,7 @@ on:
       - 'Data/PosProductSearch.cs'
       - 'Data/DashboardRead.cs'
       - 'Controllers/HomeController.cs'
-      - 'Controllers/SalesController.cs'
+      - 'Controllers/SalesController*.cs'
       - 'Data/DatabaseInitialization.cs'
       - 'Tools/Test-LegacySchemaPreflight.ps1'
       - 'Tools/Test-CountryMaster.py'

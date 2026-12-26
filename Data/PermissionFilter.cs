@@ -87,17 +87,8 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
             allowed = await access.IsAdminAsync();
         else if (controller == "Operations" && action is ("Index" or "General" or "Series" or "Terminal"))
             allowed = await access.CanAsync("Settings", "Settings");
-        else if (controller == "AdminDelete")
-            allowed = action is ("Confirm" or "Delete") && await access.IsAdminAsync();
         else if (controller is "Users" or "Roles")
             allowed = action is ("Index" or "Edit") && await access.IsAdminAsync();
-        else if (controller == "MasterDelete")
-        {
-            var target = args.TryGetValue("module", out var m) ? MasterDeleteTarget.Find(m as string) : null;
-            allowed = target != null && action is ("Confirm" or "Delete") &&
-                (target.Operational ? await access.IsAdminAsync() && await access.CanAsync("Settings","Settings") :
-                await access.CanAsync(target.PermissionModule,"View") && await access.CanAsync(target.PermissionModule,"Delete"));
-        }
         else if (controller == "ProductTools")
             allowed = action=="PriceChecker" ? await access.CanAsync("Products","View") :
                 action is ("Bulk" or "Template" or "Import") && await access.CanAsync("Products","Add");

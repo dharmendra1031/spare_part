@@ -1,3 +1,4 @@
+globalThis.ErpFils=require("../wwwroot/js/fils.js");
 // Run: node Tools/Test-ClientRegression.cjs
 // Source-level tests with minimal DOM doubles. No browser, npm packages or database required.
 function run(sources){
@@ -5,65 +6,19 @@ function run(sources){
     const test=(group,name,fn)=>{try{fn();results.push({group,name,pass:true})}catch(e){results.push({group,name,pass:false,error:e.message})}};
     const eq=(actual,expected)=>{if(actual!==expected)throw Error(`Expected ${expected}; got ${actual}`)};
     for(const [name,src] of Object.entries(sources))test("syntax",name,()=>{new Function(src)});
-    // Exercise actual SVG generation rather than reimplementing the production encoder.
-    function barcode(value,format){
-        const error={hidden:true},print={disabled:true};
-        const svg={dataset:{barcode:value,format:String(format)},setAttribute:(k,v)=>{svg[k]=v},querySelector:()=>({setAttribute:(k,v)=>{svg[k]=v}})};
-        new Function("document",sources["barcode-label"])({querySelectorAll:()=>[svg],querySelector:()=>print,getElementById:()=>error});
-        let bits="";
-        if(svg.viewBox){
-            const arr=Array(Number(svg.viewBox.split(" ")[2])).fill("0");
-            for(const m of svg.d.matchAll(/M(\d+) 0h(\d+)v100h-\d+Z/g))arr.fill("1",+m[1],+m[1]+ +m[2]);
-            bits=arr.join("");
-        }
-        return {error,print,bits};
-    }
-    const widths=w=>[...w].map((c,i)=>(i%2?"0":"1").repeat(+c)).join("");
-    test("barcode","EAN13 known sample",()=>{
-        const r=barcode("4006381333931",2);
-        eq(r.print.disabled,false);eq(r.error.hidden,true);eq(r.bits.length,117);
-        eq(r.bits,"0".repeat(11)+"101"+"0001101"+"0100111"+"0101111"+"0111101"+"0001001"+"0110011"+"01010"+"1000010"+"1000010"+"1000010"+"1110100"+"1000010"+"1100110"+"101"+"0".repeat(11));
-    });
-    test("barcode","Code128 B A checksum/stop",()=>{
-        const r=barcode("A",1);eq(r.print.disabled,false);
-        // (104 + 33) mod 103 = 34.
-        eq(r.bits,"0".repeat(10)+["211214","111323","131123","2331112"].map(widths).join("")+"0".repeat(10));
-    });
-    test("barcode","Code128 C 12 checksum/stop",()=>{
-        const r=barcode("12",1);eq(r.print.disabled,false);
-        // (105 + 12) mod 103 = 14; symbol 14 uses 122231.
-        eq(r.bits,"0".repeat(10)+["211232","112232","122231","2331112"].map(widths).join("")+"0".repeat(10));
-    });
-    for(const [value,format,name] of [["4006381333932",2,"bad EAN checksum"],["123",2,"bad EAN length"],["",1,"empty Code128"],["عربي",1,"unsupported Code128"],["a".repeat(65),1,"overlong Code128"],["123",9,"invalid format"]]){
-        test("barcode",name,()=>{const r=barcode(value,format);eq(r.print.disabled,true);eq(r.error.hidden,false)});
-    }
     function modules(){
-        const handlers={},garage={checked:true},parts={checked:true},services=[{checked:true,disabled:false},{checked:false,disabled:false}];
-        const autoSubcategory={checked:false,disabled:false};
-        const fields={Garage:garage,SpareParts:parts,AutoCreateProductSubcategory:autoSubcategory};
-        const modeButtons=["both","parts","garage","none"].map(mode=>({dataset:{businessMode:mode},addEventListener(k,v){this[k]=v;},setAttribute(k,v){this[k]=v;}}));
-        fields["module-config"]={querySelectorAll:()=>modeButtons,querySelector:()=>({querySelectorAll:()=>[]}),addEventListener:(k,v)=>handlers[k]=v,reset(){garage.checked=true;parts.checked=true;}};
+        const handlers={}, names=["Inventory","NegativeStock","Sales","Customer","Accounting","CreditSales","SplitPayment","Purchase","AutoCreateProductSubcategory"];
+        const fields=Object.fromEntries(names.map(n=>[n,{checked:true,disabled:false}]));
+        fields["negative-stock-warning"]={hidden:true};fields["purchase-accounting-warning"]={hidden:true};fields["module-total"]={textContent:""};
+        fields["module-config"]={querySelectorAll:()=>names.map(n=>fields[n]).filter(x=>x.checked),addEventListener:(k,v)=>handlers[k]=v,reset(){names.forEach(n=>fields[n].checked=true);}};
         fields["module-reset"]={addEventListener:(k,v)=>handlers.reset=v};
-        new Function("document",sources["module-settings"])({getElementById:k=>fields[k],querySelectorAll:()=>services});
-        return {garage,parts,services,modeButtons,autoSubcategory,change:()=>handlers.change(),reset:()=>handlers.reset()};
+        new Function("document",sources["module-settings"])({getElementById:k=>fields[k]});
+        return {fields,change:()=>handlers.change(),reset:()=>handlers.reset()};
     }
-    test("settings","garage OFF clears and disables child services",()=>{
-        const s=modules();s.garage.checked=false;s.change();eq(s.services.every(x=>!x.checked&&x.disabled),true);
-    });
-    test("settings","garage ON re-enables without selecting services",()=>{
-        const s=modules();s.garage.checked=false;s.change();s.garage.checked=true;s.change();eq(s.services.every(x=>!x.checked&&!x.disabled),true);
-    });
-    test("settings","mode buttons and reset update actual switches",()=>{
-        const s=modules();s.modeButtons[1].click();eq(s.garage.checked,false);eq(s.parts.checked,true);
-        s.modeButtons[2].click();eq(s.garage.checked,true);eq(s.parts.checked,false);
-        s.modeButtons[3].click();eq(s.garage.checked,false);eq(s.parts.checked,false);
-        s.reset();eq(s.garage.checked,true);eq(s.parts.checked,true);eq(s.modeButtons[0]["aria-pressed"],"true");
-    });
-    test("settings","auto subcategory depends only on Spare Parts",()=>{
-        const s=modules();s.autoSubcategory.checked=true;s.change();eq(s.autoSubcategory.checked,true);eq(s.autoSubcategory.disabled,false);
-        s.parts.checked=false;s.change();eq(s.autoSubcategory.checked,false);eq(s.autoSubcategory.disabled,true);
-        s.parts.checked=true;s.change();eq(s.autoSubcategory.checked,false);eq(s.autoSubcategory.disabled,false);
-    });
+    test("settings","inventory off disables negative stock",()=>{const s=modules();s.fields.Inventory.checked=false;s.change();eq(s.fields.NegativeStock.checked,false);eq(s.fields.NegativeStock.disabled,true);eq(s.fields["negative-stock-warning"].hidden,true);});
+    test("settings","credit requires accounting customer sales",()=>{const s=modules();for(const key of ["Accounting","Customer","Sales"]){s.reset();s.fields[key].checked=false;s.change();eq(s.fields.CreditSales.checked,false);eq(s.fields.CreditSales.disabled,true);}});
+    test("settings","split payment requires sales and reset restores state",()=>{const s=modules();s.fields.Sales.checked=false;s.change();eq(s.fields.SplitPayment.disabled,true);eq(s.fields.SplitPayment.checked,false);s.reset();eq(s.fields.SplitPayment.disabled,false);eq(s.fields.SplitPayment.checked,true);});
+    test("settings","purchase warning depends on accounting and purchase",()=>{const s=modules();s.fields.Accounting.checked=false;s.change();eq(s.fields["purchase-accounting-warning"].hidden,false);s.fields.Purchase.checked=false;s.change();eq(s.fields["purchase-accounting-warning"].hidden,true);});
     function bilingualNames(english, initial) {
         const field=value=>({value,maxLength:150,dataset:{},handlers:{},matches:()=>false,addEventListener(k,fn){this.handlers[k]=fn;}});
         const name=field(english), arabic=field(initial);
@@ -121,8 +76,8 @@ function run(sources){
     function returnPreviewFixture(data,quantity){
         const qty={value:quantity,validity:{valid:true}},amount={},total={},handlers={};
         const row={dataset:data,querySelector:s=>s==="[data-return-qty]"?qty:amount};
-        const form={querySelectorAll:()=>[row],querySelector:()=>total,addEventListener:(k,v)=>handlers[k]=v};
-        new Function("document",sources["sales-return"])({querySelector:()=>form});
+        const form={dataset:{},querySelectorAll:()=>[row],querySelector:()=>total,addEventListener:(k,v)=>handlers[k]=v};
+        new Function("document","window",sources["sales-return"])({querySelector:()=>form},{});
         return {qty,amount,total,refresh:()=>handlers.input()};
     }
     test("sales return","live refund uses original net and tax with cumulative rounding",()=>{
@@ -366,7 +321,7 @@ function run(sources){
 }
 const fs = require("node:fs");
 const path = require("node:path");
-const names = ["sales","barcode-label","module-settings","purchase","stock","site","selects","references","role-permissions","master-keyboard","company-setup","invoice-print","sales-return"];
+const names = ["sales","module-settings","purchase","stock","site","selects","references","role-permissions","master-keyboard","company-setup","invoice-print","sales-return"];
 const sources = Object.fromEntries(names.map(name=>[name,fs.readFileSync(path.join(__dirname,"..","wwwroot","js",name+".js"),"utf8")]));
 const results = run(sources);
 for(const result of results) console.log((result.pass?"PASS ":"FAIL ")+result.group+": "+result.name+(result.error?": "+result.error:""));

@@ -1,9 +1,6 @@
 // Preview in integer fils; SQL remains authoritative for persisted amounts.
 function quotationTotals(items, headerDiscount) {
-    const mills = value => {
-        const m = /^(\d+)(?:\.(\d{1,3}))?$/.exec(String(value));
-        return m ? BigInt(m[1])*1000n+BigInt((m[2]||'').padEnd(3,'0')) : null;
-    };
+    const mills=(globalThis.ErpFils || require("./fils.js")).strict;
     const discount = mills(headerDiscount);
     if(discount===null || discount>999999999999000n || items.length<1 || items.length>100) return null;
     const rows=[];const ids=new Set();let gross=0n, lineDiscount=0n, base=0n;
@@ -36,7 +33,7 @@ if(typeof module!=='undefined' && module.exports) module.exports=quotationTotals
 if(typeof document!=='undefined') (() => {
     const lines=document.getElementById('purchase-lines'),form=document.getElementById('quotation-form');
     if(!lines||!form||!window.jQuery)return;
-    const pending=new WeakMap(), format=x=>(x/1000n)+'.'+String(x%1000n).padStart(3,'0');
+    const pending=new WeakMap(), format=(globalThis.ErpFils || require("./fils.js")).format;
     function preview(){
         const rows=[...lines.querySelectorAll('[data-purchase-line]')];
         const items=rows.map(row=>{

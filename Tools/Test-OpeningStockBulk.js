@@ -24,7 +24,7 @@ const search={...element,id:"opening-bulk-search",closest(){return null;}};
 const note={...element,id:"opening-note",closest(){return null;}};
 const form={querySelectorAll(){return [];},addEventListener(event,handler){listeners[event]=handler;}};
 const document={getElementById(id){return id==="opening-bulk"?form:id===search.id?search:id===note.id?note:element;}};
-vm.runInNewContext(fs.readFileSync(require.resolve("../wwwroot/js/opening-stock-bulk.js"),"utf8"),{document});
+vm.runInNewContext(fs.readFileSync(require.resolve("../wwwroot/js/opening-stock-bulk.js"),"utf8"),{document,ErpFils:require("../wwwroot/js/fils.js")});
 for(const target of [search,note]){
     let blocked=false;listeners.keydown({target,key:"Enter",preventDefault(){blocked=true;}});
     assert.equal(blocked,true);

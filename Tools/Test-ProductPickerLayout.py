@@ -6,7 +6,7 @@ root=Path(__file__).resolve().parent.parent
 css=(root/'wwwroot/css/site.css').read_text(encoding='utf-8')+(root/'wwwroot/css/battery-counter.css').read_text(encoding='utf-8')
 source=(root/'Views/Sales/Create.cshtml').read_text(encoding='utf-8')
 assert all(x in source for x in ('pos-search-controls','pos-dialog-brand','pos-dialog-category','data-dialog-filter="brandId"','data-dialog-filter="categoryId"','pos-compare-mode'))
-sales=(root/'wwwroot/js/sales.js').read_text(encoding='utf-8')
+sales=(root/'wwwroot/js/fils.js').read_text(encoding='utf-8')+'\n'+(root/'wwwroot/js/sales.js').read_text(encoding='utf-8')
 renderer=sales[sales.index('        function catalogQuantity('):sales.index('        // Compare is a presentation-only')]
 pick_handler=sales[sales.index('        grid.addEventListener("click",async e=>{'):sales.index('        if(!searchDialog)load(1);')]
 fixture_script="""() => {

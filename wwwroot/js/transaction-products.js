@@ -68,12 +68,13 @@
    }
  }
  // Purchase preview is net before VAT; persisted tax/discount calculations stay in SQL.
- const milli=v=>{const m=/^(\d+)(?:\.(\d{1,3}))?$/.exec(String(v));return m?BigInt(m[1])*1000n+BigInt((m[2]||"").padEnd(3,"0")):null;};
+ const fils=globalThis.ErpFils || require("./fils.js");
+ const milli=fils.strict;
  function net(row){
    const cell=row.querySelector("[data-purchase-net]");if(!cell)return;
    const f=fields(row), q=milli(f.qty.value), r=milli(f.rate.value), d=milli(row.querySelector('input[name$=".Discount"]').value);
    const value=q!==null&&r!==null&&d!==null?(q*r+500n)/1000n-d:null;
-   cell.textContent=f.id.value&&q>0n&&value!==null&&value>=0n?String(value/1000n)+"."+String(value%1000n).padStart(3,"0"):"—";
+   cell.textContent=f.id.value&&q>0n&&value!==null&&value>=0n?fils.format(value):"—";
  }
  function sync(){rows().forEach((row,i)=>{row.querySelector("[data-item-seq]").textContent=String(i+1);init(row);net(row);});}
  async function load(p){

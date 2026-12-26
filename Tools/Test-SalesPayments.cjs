@@ -1,3 +1,4 @@
+globalThis.ErpFils=require("../wwwroot/js/fils.js");
 // Optional source regression test: node Tools/Test-SalesPayments.cjs
 // Executes the production JS with a minimal DOM double; no SQL, browser or npm dependencies.
 function run(source) {

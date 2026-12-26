@@ -3,6 +3,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Data/FixedRdlc.cs'
       - '.github/workflows/purchase-order-pdf.yml'
       - 'Reports/PurchaseOrderA4.rdlc'
       - 'Reports/PurchaseOrderDataSet.xsd'

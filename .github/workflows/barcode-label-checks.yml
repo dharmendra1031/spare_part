@@ -4,6 +4,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Data/FixedRdlc.cs'
       - '.github/workflows/barcode-label-checks.yml'
       - 'Data/BarcodeLabelPdf.cs'
       - 'Reports/BarcodeLabel.rdlc'
@@ -14,7 +15,7 @@ on:
       - 'Reports/InvoiceDataSet.xsd'
       - 'Tools/Test-InvoiceReports.ps1'
       - 'Tools/Test-InvoiceTerminalText.py'
-      - 'Controllers/SalesController.cs'
+      - 'Controllers/SalesController*.cs'
       - 'Controllers/ProductsController.cs'
       - 'Views/Sales/Details.cshtml'
   workflow_dispatch:

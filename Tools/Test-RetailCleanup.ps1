@@ -30,19 +30,23 @@ if(!typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="Retail") ||
    !typeof(BatteryCoresController).GetMethods().Any(m=>m.Name=="RetailRecord"))throw new Exception("Retail exchange route lost.");
 // All users with Sales.View may see actual posted POS receipts; report remains a separate grant.
 var denied=default(OldBatteryPermissions);
-var viewOnly=new OldBatteryPermissions(true,false,false,false,false,false,false);
-var reportOnly=new OldBatteryPermissions(true,false,false,false,true,true,false);
-var cashier=new OldBatteryPermissions(true,true,false,true,false,false,false);
-var manager=new OldBatteryPermissions(true,true,true,true,true,true,true);
+var viewOnly=new OldBatteryPermissions(true,false,false,false,false);
+var reportOnly=new OldBatteryPermissions(true,false,true,true,false);
+var cashier=new OldBatteryPermissions(true,false,false,false,false);
+var manager=new OldBatteryPermissions(true,true,true,true,true);
 if(denied.Allows("OldBatteryReturns","Index")||denied.Allows("BatteryCores","Retail")||denied.Allows("OldBatteryReturns","Report"))throw new Exception("Denied old battery route opened.");
 foreach(var rights in new[]{viewOnly,reportOnly,cashier,manager}){
     if(rights.MenuController!="OldBatteryReturns"||rights.MenuAction!="Index"||!rights.Allows("OldBatteryReturns","Index")||!rights.Allows("BatteryCores","Retail"))throw new Exception("Old battery history route changed.");
 }
-if(viewOnly.CanRecordInvoice||viewOnly.CanReport||viewOnly.Allows("OldBatteryReturns","Report")||cashier.Allows("OldBatteryReturns","Report")||cashier.CanReverseInvoice)throw new Exception("Old battery report or cashier permissions changed.");
+if(viewOnly.CanReport||viewOnly.Allows("OldBatteryReturns","Report")||cashier.Allows("OldBatteryReturns","Report")||cashier.CanReverseInvoice||cashier.Allows("BatteryCores","RetailRecord")||!manager.Allows("BatteryCores","RetailRecord"))throw new Exception("Old battery report or cashier permissions changed.");
 if(!reportOnly.Allows("OldBatteryReturns","Report")||!manager.Allows("OldBatteryReturns","Report")||manager.Allows("OldBatteryReturns","Delete"))throw new Exception("Report authorization changed.");
 if(typeof(OldBatteryReturnsController).GetMethods().Any(m=>m.Name=="Create" && m.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.HttpPostAttribute),false).Length!=0))
     throw new Exception("Duplicate standalone old battery posting route remains.");
 Console.WriteLine("PASS unified old battery read-only role matrix.");
+var qtyText=typeof(SalesController).GetMethod("QtyText",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
+if(qtyText==null || (string?)qtyText.Invoke(null,new object[]{-2.500m})!="-2.500" || (string?)qtyText.Invoke(null,new object[]{0m})!="0.000")
+ throw new Exception("POS API must preserve signed branch stock balances.");
+
 if(!typeof(SalesController).GetMethods().Any(m=>m.Name=="Create") || !typeof(PurchaseController).GetMethods().Any(m=>m.Name=="Direct"))throw new Exception("Retail transaction route missing.");
 if(assembly.GetType("Garage_spare_parts.Data.NotificationWorker")!=null || assembly.GetType("Garage_spare_parts.Data.NotificationGateway")!=null)throw new Exception("Retired notification sender remains.");
 if(typeof(SalesController).GetMethods(System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Any(m=>m.Name=="CounterDrafts"))throw new Exception("Retired saved-draft lookup remains.");

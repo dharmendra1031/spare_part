@@ -15,9 +15,11 @@ internal static class PurchaseDocumentPdf
     {
         using var template=typeof(PurchaseDocumentPdf).Assembly.GetManifestResourceStream("Garage_spare_parts.Reports.PurchaseDocument.rdlc")
             ?? throw new InvalidOperationException("Purchase document RDLC missing.");
-        using var rows=new DataTable("StatementRows");
-        foreach(var name in new[]{"Serial","Sku","Barcode","Product","Unit","Quantity","Rate","Discount","NetAmount","Vat","LineTotal"})
-            rows.Columns.Add(name,typeof(string));
+        using var schema=typeof(PurchaseDocumentPdf).Assembly.GetManifestResourceStream("Garage_spare_parts.Reports.PurchaseDocumentDataSet.xsd")
+            ?? throw new InvalidOperationException("Purchase document dataset missing.");
+        using var data=new DataSet();
+        data.ReadXmlSchema(schema);
+        var rows=data.Tables["StatementRows"]!;
         for(var i=0;i<lines.Count;i++)
         {
             var line=lines[i];
@@ -25,13 +27,9 @@ internal static class PurchaseDocumentPdf
                 line.ProductName,line.UnitCode,line.Quantity.ToString("N3"),Money(line.Rate),Money(line.Discount),
                 Money(line.NetAmount),Money(line.TaxAmount),Money(line.Total));
         }
-        using var header=new DataTable("StatementHeader");
-        header.Columns.Add("Logo",typeof(byte[]));
+        var header=data.Tables["StatementHeader"]!;
         header.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value);
-        using var report=new LocalReport();
-        report.LoadReportDefinition(template);
-        report.DataSources.Add(new ReportDataSource(rows.TableName,rows));
-        report.DataSources.Add(new ReportDataSource(header.TableName,header));
+        using var report=FixedRdlc.Bind(template,data);
 
         var companyName=(UiText.Arabic?company?.ArabicName:company?.Name)??company?.Name??"Automotive ERP";
         var branchName=(UiText.Arabic?branch.ArabicName:branch.Name)??branch.Name;

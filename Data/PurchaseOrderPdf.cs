@@ -73,9 +73,7 @@ public static class PurchaseOrderPdf
         header["WordsEn"]=DinarWords.Format(order.Total,false);
         header["WordsAr"]=DinarWords.Format(order.Total,true);
         header.Table.Rows.Add(header);
-        using var report=new LocalReport();
-        report.LoadReportDefinition(layout);
-        foreach(DataTable table in data.Tables)report.DataSources.Add(new ReportDataSource(table.TableName,table));
+        using var report=FixedRdlc.Bind(layout,data);
         return report.Render("PDF");
     }
 }

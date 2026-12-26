@@ -3,6 +3,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Data/FixedRdlc.cs'
       - '.github/workflows/item-printing-checks.yml'
       - 'Controllers/ItemPrintingController.cs'
       - 'Data/ItemPrintingPdf.cs'

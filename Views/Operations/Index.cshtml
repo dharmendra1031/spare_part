@@ -39,7 +39,6 @@
     .operations-page .ops-table th,.operations-page .ops-table td {padding:.65rem .6rem;border-block-end:1px solid var(--line);text-align:start;vertical-align:middle;}
     .operations-page .ops-table th {background:#eef2f7;color:#334155;position:sticky;inset-block-start:0;z-index:1;white-space:nowrap;}
     .operations-page .ops-row-actions {display:flex;gap:.35rem;flex-wrap:wrap;}
-    .operations-page .ops-delete {color:#b91c1c;}
     .operations-page .ops-state {display:inline-block;padding:.2rem .5rem;border-radius:.35rem;background:#f1f5f9;color:#475569;white-space:nowrap;}
     .operations-page .ops-state.active {background:#dcfce7;color:#166534;}
     .operations-page [data-ops-editor] .ops-record {border:0;padding:0;}
@@ -51,7 +50,6 @@
     <a class="button secondary" href="#ops-numbering">@UiText.Pick("Bill Numbering","ترقيم الفواتير")</a>
     <a class="button secondary" href="#ops-counters">@UiText.Pick("Billing Counters","أجهزة نقاط البيع")</a>
 </nav>
-@if(TempData["MasterDeleteError"] is string deleteError){<p class="validation" role="alert">@deleteError</p>}
 <section class="form-panel" id="ops-general">
     <h2>@UiText.Pick("General Settings","الإعدادات العامة")</h2>
     <form method="post" asp-action="General" data-enter-next data-master-keyboard>
@@ -147,7 +145,7 @@
                 {
                     <tr><td>@item.Code</td><td>@item.Name</td><td><span class="ops-state @(item.Active?"active":"")">@(item.Active?UiText.Pick("Active","نشط"):UiText.Pick("Inactive","غير نشط"))</span></td>
                         <td><div class="ops-row-actions"><button type="button" class="button secondary" data-ops-open="counter-@item.Id">@UiText.Pick("Edit","تعديل")</button>
-                        @if(await Access.IsAdminAsync()){<a class="button secondary ops-delete" data-ops-delete asp-controller="MasterDelete" asp-action="Confirm" asp-route-module="PosTerminals" asp-route-id="@item.Id">@UiText.Pick("Delete","حذف")</a>}</div></td>
+                        </div></td>
                     </tr>
                 }
                 @if(!Model.Terminals.Any()){<tr><td colspan="4">@UiText.Pick("No records.","لا توجد سجلات.")</td></tr>}
@@ -209,11 +207,6 @@
     root.addEventListener('click',event=>{
         const open=event.target.closest('[data-ops-open]');
         const cancel=event.target.closest('[data-ops-cancel]');
-        const remove=event.target.closest('[data-ops-delete]');
-        if(remove){
-            const panel=remove.closest('section.form-panel[id]');
-            if(panel)try{sessionStorage.setItem(storageKey,panel.id);}catch(_){}
-        }
         if(!open&&!cancel)return;
         const panel=(open||cancel).closest('section.form-panel[id]');
         if(!panel)return;

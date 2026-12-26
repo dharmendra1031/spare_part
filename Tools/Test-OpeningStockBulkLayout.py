@@ -4,7 +4,7 @@ import os
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 CSS=(ROOT/"wwwroot/css/site.css").read_text(encoding="utf-8")
-JS=(ROOT/"wwwroot/js/opening-stock-bulk.js").read_text(encoding="utf-8")
+JS=(ROOT/"wwwroot/js/fils.js").read_text(encoding="utf-8")+"\n"+(ROOT/"wwwroot/js/opening-stock-bulk.js").read_text(encoding="utf-8")
 VIEW=(ROOT/"Views/Inventory/OpeningStockBulk.cshtml").read_text(encoding="utf-8")
 assert 'data-opening-serial' in VIEW and 'opening-stock-bulk.css' not in VIEW
 # The real Razor markup keeps the master reference separate from the entered value.

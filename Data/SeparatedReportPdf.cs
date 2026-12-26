@@ -48,9 +48,7 @@ internal static class SeparatedReportPdf
             statementRows.Rows.Add(row.Select(value=>(object)(value switch {null=>"—",DBNull _=>"—",decimal amount=>amount.ToString("N3"),_=>Convert.ToString(value,CultureInfo.CurrentCulture)??""})).ToArray());
         }
         data.Tables["StatementHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value);
-        using var report=new LocalReport();
-        report.LoadReportDefinition(template);
-        foreach(DataTable table in data.Tables)report.DataSources.Add(new ReportDataSource(table.TableName,table));
+        using var report=FixedRdlc.Bind(template,data);
         string T(string en,string ar)=>UiText.Pick(en,ar);
         var companyName=companyLabel??(UiText.Arabic?company?.ArabicName:company?.Name)??company?.Name??"Automotive ERP";
         var branchName=branchLabel??(UiText.Arabic?branch?.ArabicName:branch?.Name)??branch?.Name??"—";

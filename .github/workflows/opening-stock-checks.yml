@@ -3,6 +3,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'wwwroot/js/fils.js'
       - '.github/workflows/opening-stock-checks.yml'
       - 'Controllers/InventoryController*.cs'
       - 'Views/Inventory/**'

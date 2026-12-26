@@ -3,6 +3,8 @@ on:
   push:
     branches: [development]
     paths:
+      - 'wwwroot/js/fils.js'
+      - 'Data/FixedRdlc.cs'
       - '.github/workflows/stock-transfer-checks.yml'
       - 'Controllers/InventoryController*.cs'
       - 'Models/StockTransferModels.cs'

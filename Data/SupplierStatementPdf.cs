@@ -64,9 +64,7 @@ public static class SupplierStatementPdf
         var statementRows=data.Tables["StatementRows"]!;
         foreach(var row in rows) statementRows.Rows.Add(row);
         data.Tables["StatementHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value);
-        using var report=new LocalReport();
-        report.LoadReportDefinition(template);
-        foreach(DataTable table in data.Tables) report.DataSources.Add(new ReportDataSource(table.TableName,table));
+        using var report=FixedRdlc.Bind(template,data);
         var contact=string.Join(" · ",new[]{company?.Address,company?.Phone,company?.Email,company?.TaxNumber,branch.Phone,branch.Address}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         var companyName=(UiText.Arabic?company?.ArabicName:company?.Name)??company?.Name??"Automotive ERP";
         var branchName=(UiText.Arabic?branch.ArabicName:branch.Name)??branch.Name;

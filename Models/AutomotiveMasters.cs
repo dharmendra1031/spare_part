@@ -5,20 +5,6 @@ namespace Garage_spare_parts.Models;
 
 public enum BarcodeFormat { Code128 = 1, Ean13 = 2 }
 
-public enum GarageServiceModule
-{
-    [Display(Name = "General Car Service")] GeneralService = 1,
-    [Display(Name = "Mechanical")] Mechanical = 2,
-    [Display(Name = "Electrical")] Electrical = 3,
-    [Display(Name = "Computer Diagnosis")] ComputerDiagnosis = 4,
-    [Display(Name = "AC / Air Conditioning")] AirConditioning = 5,
-    [Display(Name = "Tyre / Wheel")] TyreWheel = 6,
-    [Display(Name = "Battery")] Battery = 7,
-    [Display(Name = "Body & Paint")] BodyPaint = 8,
-    [Display(Name = "Car Wash & Detailing")] WashDetailing = 9,
-    [Display(Name = "Emergency / Mobile Garage")] MobileGarage = 10,
-}
-
 [Index(nameof(Code), IsUnique = true)]
 [Index(nameof(Barcode), IsUnique = true)]
 [Index(nameof(Name))]
@@ -51,66 +37,6 @@ public class Product
     [MasterDecimal] public decimal MinimumStock { get; set; }
     [Precision(18, 3), Range(typeof(decimal), "0", "999999999999999.999")]
     [MasterDecimal] public decimal? MaximumStock { get; set; }
-    public bool Active { get; set; } = true;
-    [Timestamp] public byte[]? RowVersion { get; set; }
-}
-
-[Index(nameof(Number), IsUnique = true)]
-[Index(nameof(Vin), IsUnique = true)]
-[Index(nameof(CustomerId))]
-public class Vehicle
-{
-    public int Id { get; set; }
-    [Required(ErrorMessage = "{0} is required."), StringLength(30, ErrorMessage = "{0} must be at most {1} characters.")] public string Number { get; set; } = "";
-    public int? CustomerId { get; set; }
-    [Range(1, int.MaxValue, ErrorMessage = "{0} must be between {1} and {2}.")] public int MakeId { get; set; }
-    [Range(1, int.MaxValue, ErrorMessage = "{0} must be between {1} and {2}.")] public int ModelId { get; set; }
-    [Range(1900, 2100, ErrorMessage = "{0} must be between {1} and {2}.")] public int? Year { get; set; }
-    [StringLength(100, ErrorMessage = "{0} must be at most {1} characters.")] public string? Variant { get; set; }
-    [StringLength(50, ErrorMessage = "{0} must be at most {1} characters.")] public string? Vin { get; set; }
-    [StringLength(50, ErrorMessage = "{0} must be at most {1} characters.")] public string? EngineNumber { get; set; }
-    [StringLength(50, ErrorMessage = "{0} must be at most {1} characters.")] public string? Colour { get; set; }
-    [Range(0, int.MaxValue, ErrorMessage = "{0} must be between {1} and {2}.")] public int CurrentKm { get; set; }
-    [DataType(DataType.Date)] public DateTime? RegistrationExpiry { get; set; }
-    [DataType(DataType.Date)] public DateTime? InsuranceExpiry { get; set; }
-    public bool Active { get; set; } = true;
-    [Timestamp] public byte[]? RowVersion { get; set; }
-}
-
-[Index(nameof(Code), IsUnique = true)]
-[Index(nameof(Name))]
-[Index(nameof(Mobile))]
-public class Technician
-{
-    public int Id { get; set; }
-    [Required(ErrorMessage = "{0} is required."), StringLength(30, ErrorMessage = "{0} must be at most {1} characters.")] public string Code { get; set; } = "";
-    [Required(ErrorMessage = "{0} is required."), StringLength(150, ErrorMessage = "{0} must be at most {1} characters.")] public string Name { get; set; } = "";
-    [StringLength(150, ErrorMessage = "{0} must be at most {1} characters.")] public string? ArabicName { get; set; }
-    [StringLength(30, ErrorMessage = "{0} must be at most {1} characters.")]
-    [RegularExpression("[0-9]{8}", ErrorMessage = "Enter exactly 8 digits.")] public string? Mobile { get; set; }
-    [StringLength(150, ErrorMessage = "{0} must be at most {1} characters.")] public string? Specialization { get; set; }
-    [Precision(7, 3), Range(typeof(decimal), "0", "100")]
-    [MasterDecimal] public decimal? CommissionRate { get; set; }
-    public bool Active { get; set; } = true;
-    [Timestamp] public byte[]? RowVersion { get; set; }
-}
-
-[Index(nameof(Code), IsUnique = true)]
-[Index(nameof(Module), nameof(Name))]
-public class GarageService
-{
-    public int Id { get; set; }
-    [Required(ErrorMessage = "{0} is required."), StringLength(30, ErrorMessage = "{0} must be at most {1} characters.")] public string Code { get; set; } = "";
-    [Required(ErrorMessage = "{0} is required."), StringLength(150, ErrorMessage = "{0} must be at most {1} characters.")] public string Name { get; set; } = "";
-    [StringLength(150, ErrorMessage = "{0} must be at most {1} characters.")] public string? ArabicName { get; set; }
-    public GarageServiceModule Module { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped,Range(0,3)] public int MobileChargeType {get;set;}
-    [Precision(18, 3), Range(typeof(decimal), "0", "999999999999999.999")]
-    [MasterDecimal] public decimal LabourCharge { get; set; }
-    [Precision(18, 3), Range(typeof(decimal), "0", "999999999999999.999")]
-    [MasterDecimal] public decimal ServicePrice { get; set; }
-    [Range(0, 100000, ErrorMessage = "{0} must be between {1} and {2}.")] public int EstimatedMinutes { get; set; }
-    [Range(0, 36500, ErrorMessage = "{0} must be between {1} and {2}.")] public int WarrantyDays { get; set; }
     public bool Active { get; set; } = true;
     [Timestamp] public byte[]? RowVersion { get; set; }
 }

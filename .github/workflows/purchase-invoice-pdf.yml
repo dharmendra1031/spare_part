@@ -3,6 +3,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Data/FixedRdlc.cs'
       - '.github/workflows/purchase-invoice-pdf.yml'
       - 'Reports/DirectPurchaseInvoiceA4.rdlc'
       - 'Reports/DirectPurchaseInvoiceDataSet.xsd'

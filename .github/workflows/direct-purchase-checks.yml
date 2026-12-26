@@ -3,6 +3,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'wwwroot/js/fils.js'
       - '.github/workflows/direct-purchase-checks.yml'
       - 'Controllers/PurchaseController.cs'
       - 'Controllers/PurchaseBillingController.cs'

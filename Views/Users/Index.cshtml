@@ -1,7 +1,6 @@
 @model UserList
 @{ ViewData["Title"] = UiText.Pick("User Master","بيانات المستخدمين"); }
 <div class="page-heading"><div><p class="eyebrow">@UiText.Get("ADMINISTRATION")</p><h1>@ViewData["Title"]</h1></div><a class="button primary" asp-action="Edit">@UiText.Get("+ New user")</a></div>
-@if(TempData["AdminDeleteError"] is string deleteError){<p class="validation" role="alert">@deleteError</p>}
 <div class="form-panel">
     <form asp-action="Index" method="get" class="search-bar">
         <input name="q" type="search" value="@Model.Search" maxlength="150" placeholder="@UiText.Pick("Search username, name or mobile","ابحث باسم الدخول أو الاسم أو الهاتف")" aria-label="@UiText.Pick("Search username, name or mobile","ابحث باسم الدخول أو الاسم أو الهاتف")">

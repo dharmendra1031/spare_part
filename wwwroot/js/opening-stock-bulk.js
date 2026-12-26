@@ -1,14 +1,8 @@
 (() => {
     "use strict";
     const MAX=999999999999999999n, MAX_PRICE=999999999000n;
-    function thousandths(value) {
-        if(typeof value!=="string" || !/^(?:\d+(?:\.\d{0,3})?|\.\d{1,3})$/.test(value))return null;
-        const [whole,part=""]=value.split(".");
-        return BigInt(whole||"0")*1000n+BigInt(part.padEnd(3,"0"));
-    }
-    function format(value) {
-        return (value/1000n).toString()+"."+(value%1000n).toString().padStart(3,"0");
-    }
+    const fils=globalThis.ErpFils || require("./fils.js");
+    const thousandths=fils.bulk,format=fils.format;
     function parseRow({qty,cost,price,piece}) {
         if(qty==="")return cost==="" && price===""?{empty:true}:{error:"qty-required",field:cost!==""?"cost":"price"};
         const q=thousandths(qty);

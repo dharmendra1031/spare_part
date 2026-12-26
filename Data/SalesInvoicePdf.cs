@@ -69,9 +69,7 @@ public static class SalesInvoicePdf
         header["QuantityFormat"] = preferences.GroupDigits?"#,##0.###":"0.###";
         header["ShowVatDetails"] = preferences.ShowVatDetails;
         header.Table.Rows.Add(header);
-        using var report=new LocalReport();
-        report.LoadReportDefinition(template);
-        foreach(DataTable source in data.Tables) report.DataSources.Add(new ReportDataSource(source.TableName,source));
+        using var report=FixedRdlc.Bind(template,data);
         return report.Render("PDF");
     }
 }

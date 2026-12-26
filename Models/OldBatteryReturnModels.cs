@@ -11,7 +11,7 @@ public sealed class OldBatteryHistoryRow
     public decimal UnitPrice { get; set; }
     public decimal TotalPrice { get; set; }
     public int Status { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string StatusLabel => Status == 0 ? UiText.Pick("Archived receipt","إيصال مؤرشف") : BatteryCoreRow.Label(Status);
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string StatusLabel => Status == 0 ? UiText.Pick("Archived receipt","إيصال مؤرشف") : BatteryCoreStatus.Label(Status);
 }
 
 public sealed class OldBatteryReturnTotals
