@@ -648,8 +648,15 @@ try {
     if(noCost.OpeningValue!=null||noCost.PostedUnitCost!=null)throw new Exception("Unauthorized historical cost exposure.");
     Console.WriteLine("BULK OPENING SQL PASS: eligible, posted, transferred, unknown cost and cost permission.");
 
+    // Only the display catalog changes to the UOM name; barcode and validation retain the code.
+    var catalogItem=await PosProductSearch.Items(db,"",[],false).SingleAsync(x=>x.Id==product.Id);
+    if(catalogItem.Unit!=unit.Name)throw new Exception("Catalog must expose the unit name, not its code.");
+    if(PieceQuantityRules.DisplayQuantity(17m,"PCS")!=17m.ToString("N0") ||
+       PieceQuantityRules.DisplayQuantity(2.5m,"LTR")!=2.5m.ToString("N3") ||
+       PieceQuantityRules.DisplayQuantity(1.5m,"PCS")!=1.5m.ToString("N3"))
+        throw new Exception("Unit quantity display rounded a fractional quantity or showed decimal whole pieces.");
     var lookupActual=await PosProductSearch.Lookup(db,null,product.Barcode,[],false,false,b1.Id,true).SingleAsync();
-    if(lookupActual.Id!=product.Id || lookupActual.Available!=priorStock || lookupActual.Rate!=8)throw new Exception("Barcode lookup stock/rate mismatch.");
+    if(lookupActual.Id!=product.Id || lookupActual.Available!=priorStock || lookupActual.Rate!=8 || lookupActual.Unit!=unit.Code || lookupActual.UnitName!=unit.Name)throw new Exception("Barcode lookup stock/rate mismatch.");
     var other=await PosProductSearch.Lookup(db,product.Id,null,[],false,false,b2.Id,true).SingleAsync();
     if(other.Available!=2m)throw new Exception("Branch stock leaked or changed.");
     var batch=await PosProductSearch.Lookup(db,null,null,[product.Id,empty.Id],true,false,b1.Id,true).ToListAsync();

@@ -16,10 +16,10 @@
     {
         <section class="stock-ledger-summary" aria-label="@UiText.Pick("Stock balance summary","ملخص رصيد المخزون")">
             <strong class="stock-ledger-product">@summary.Product (@summary.Unit)</strong>
-            <div><span>@UiText.Pick("Opening balance","الرصيد الافتتاحي")</span><strong>@summary.Opening.ToString("N3")</strong></div>
-            <div><span>@UiText.Pick("Total quantity in","إجمالي الوارد")</span><strong>@summary.QuantityIn.ToString("N3")</strong></div>
-            <div><span>@UiText.Pick("Total quantity out","إجمالي الصادر")</span><strong>@summary.QuantityOut.ToString("N3")</strong></div>
-            <div><span>@UiText.Pick("Closing balance","الرصيد الختامي")</span><strong>@summary.Closing.ToString("N3")</strong></div>
+            <div><span>@UiText.Pick("Opening balance","الرصيد الافتتاحي")</span><strong>@Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(summary.Opening,summary.Unit)</strong></div>
+            <div><span>@UiText.Pick("Total quantity in","إجمالي الوارد")</span><strong>@Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(summary.QuantityIn,summary.Unit)</strong></div>
+            <div><span>@UiText.Pick("Total quantity out","إجمالي الصادر")</span><strong>@Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(summary.QuantityOut,summary.Unit)</strong></div>
+            <div><span>@UiText.Pick("Closing balance","الرصيد الختامي")</span><strong>@Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(summary.Closing,summary.Unit)</strong></div>
         </section>
     }
     <partial name="_Movements" model="Model.Rows" />

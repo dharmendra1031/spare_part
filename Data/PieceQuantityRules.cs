@@ -4,6 +4,9 @@ namespace Garage_spare_parts.Data;
 public static class PieceQuantityRules
 {
  public static bool IsPiece(string code,string name)=>new[]{code.Trim().ToUpperInvariant(),name.Trim().ToUpperInvariant()}.Any(s=>s is "PCS" or "PIECE" or "PIECES");
+ // Display only: keep legacy fractional quantities visible, never round them to whole pieces.
+ public static string DisplayQuantity(decimal? value,string unit)=>value.HasValue
+  ? value.Value.ToString(IsPiece(unit,unit) && value.Value==decimal.Truncate(value.Value)?"N0":"N3") : "—";
  public static async Task<bool> HasFractionalPieceAsync(AppDbContext db,IEnumerable<(int ProductId,decimal Quantity)> lines,CancellationToken ct)
  {
   var ids=lines.Where(x=>x.Quantity!=decimal.Truncate(x.Quantity)).Select(x=>x.ProductId).Distinct().ToArray();

@@ -24,7 +24,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         var query=db.Database.SqlQuery<StockBalanceRow>($"""
             SELECT p.Id ProductId,p.Code,COALESCE(p.Barcode,N'') Barcode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,
               COALESCE(CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(brand.ArabicName,N''),brand.Name) ELSE brand.Name END,N'') Brand,
-              u.Code Unit,COALESCE(b.Quantity,CONVERT(decimal(18,3),0)) Quantity,p.MinimumStock,p.MaximumStock
+              u.Name Unit,COALESCE(b.Quantity,CONVERT(decimal(18,3),0)) Quantity,p.MinimumStock,p.MaximumStock
             FROM dbo.Products p JOIN dbo.Lookups u ON u.Id=p.UnitId
             LEFT JOIN dbo.Lookups brand ON brand.Id=p.BrandId AND brand.Kind=7
             LEFT JOIN dbo.StockBalances b ON b.ProductId=p.Id AND b.BranchId={branch ?? BranchId}
@@ -73,7 +73,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         ViewData["StockProducts"]=await db.Database.SqlQuery<StockProductOption>($"""
             SELECT p.Id,p.Code,COALESCE(p.Barcode,N'') Barcode,
                 CASE WHEN {arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,
-                u.Code Unit,p.PurchasePrice,p.SellingPrice,COALESCE(b.Quantity,CONVERT(decimal(18,3),0)) CurrentQuantity
+                u.Name Unit,p.PurchasePrice,p.SellingPrice,COALESCE(b.Quantity,CONVERT(decimal(18,3),0)) CurrentQuantity
             FROM dbo.Products p JOIN dbo.Lookups u ON p.UnitId=u.Id
             LEFT JOIN dbo.StockBalances b ON b.ProductId=p.Id AND b.BranchId={BranchId}
             """).Where(p=>ids.Contains(p.Id)).ToDictionaryAsync(x=>x.Id,ct);
@@ -100,7 +100,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             orderby p.Code,p.Id
             select new {Id=p.Id,Code=p.Code,Barcode=p.Barcode??"",Brand=brand==null?"":arabic&&brand.ArabicName!=null&&brand.ArabicName!=""?brand.ArabicName:brand.Name,
                 Name=arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name,
-                Unit=u.Code,PurchasePrice=canViewCost?p.PurchasePrice:0m,SellingPrice=p.SellingPrice})
+                Unit=u.Name,PurchasePrice=canViewCost?p.PurchasePrice:0m,SellingPrice=p.SellingPrice})
             .Skip((page-1)*size).Take(size+1).ToListAsync(ct);
         var ids=rows.Take(size).Select(x=>x.Id).ToArray();
         var balances=ids.Length==0?new Dictionary<int,decimal>():await db.Database.SqlQuery<StockPickerBalance>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={BranchId}")
@@ -125,7 +125,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         var items=await (from p in db.Products.AsNoTracking()
             join u in db.Lookups.AsNoTracking() on p.UnitId equals u.Id
             where p.Active && (id.HasValue?p.Id==id.Value:p.Barcode==barcode)
-            select new {p.Id,p.Code,Barcode=p.Barcode??"",Name=arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name,Unit=u.Code,PurchasePrice=canViewCost?p.PurchasePrice:0m,p.SellingPrice})
+            select new {p.Id,p.Code,Barcode=p.Barcode??"",Name=arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name,Unit=u.Name,PurchasePrice=canViewCost?p.PurchasePrice:0m,p.SellingPrice})
             .Take(2).ToListAsync(ct);
         if(items.Count!=1)return NotFound();
         var item=items[0];
@@ -231,7 +231,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         List<StockReverseLine>? reverseLines=null;
         if(canReverse)
             reverseLines=await db.Database.SqlQuery<StockReverseLine>($"""
-                SELECT m.ProductId,p.Code,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,u.Code Unit,
+                SELECT m.ProductId,p.Code,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,u.Name Unit,
                        ABS(m.Quantity) OriginalQuantity,CONVERT(decimal(18,3),COALESCE(r.Qty,0)) ReversedQuantity,
                        CONVERT(decimal(18,3),ABS(m.Quantity)-COALESCE(r.Qty,0)) RemainingQuantity
                 FROM dbo.StockMovements m JOIN dbo.Products p ON p.Id=m.ProductId JOIN dbo.Lookups u ON u.Id=m.UnitId
@@ -299,7 +299,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             var item=await (from p in db.Products.AsNoTracking()
                             join u in db.Lookups.AsNoTracking() on p.UnitId equals u.Id
                             where p.Id==productId
-                            select new {Name=p.Code+" — "+(UiText.Arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name),Unit=u.Code}).SingleOrDefaultAsync(ct);
+                            select new {Name=p.Code+" — "+(UiText.Arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name),Unit=u.Name}).SingleOrDefaultAsync(ct);
             if(item is null)return NotFound();
             DateTime? startUtc=from.HasValue?KuwaitMidnight(from.Value):null;
             DateTime? endUtc=to.HasValue?KuwaitMidnight(to.Value.AddDays(1)):null;
@@ -376,7 +376,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
 
     private IQueryable<StockMovementRow> Movements(int branch,int? product=null,bool includeRunning=false) => db.Database.SqlQuery<StockMovementRow>($"""
         SELECT m.Id,m.VoucherId,v.Number,v.Kind,v.PostedUtc,p.Code,
-        CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,u.Code Unit,m.Quantity,
+        CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,u.Name Unit,m.Quantity,
         CASE WHEN {product} IS NOT NULL OR {includeRunning}=1 THEN SUM(m.Quantity) OVER (PARTITION BY m.BranchId,m.ProductId ORDER BY m.Id ROWS UNBOUNDED PRECEDING) END RunningQuantity
         FROM dbo.StockMovements m JOIN dbo.StockVouchers v ON v.Id=m.VoucherId JOIN dbo.Products p ON p.Id=m.ProductId
         JOIN dbo.Lookups u ON u.Id=m.UnitId WHERE m.BranchId={branch} AND ({product} IS NULL OR m.ProductId={product})

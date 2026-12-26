@@ -4,9 +4,9 @@
 @if(adjustment){<th>@UiText.Pick("Adjustment qty","كمية التسوية")</th>}else{<th>@UiText.Pick("Quantity in","كمية الوارد")</th><th>@UiText.Pick("Quantity out","كمية الصادر")</th>}
 @if(voucherBalances){<th>@UiText.Pick("After qty","الكمية بعد")</th>}else if(running){<th>@UiText.Pick("Running balance","الرصيد الجاري")</th>}</tr></thead><tbody>
 @foreach(var row in Model){
-    <tr><td><a class="table-link" asp-action="Details" asp-route-id="@row.VoucherId" asp-route-branch="@branch">@row.Number</a></td><td>@row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</td><td>@StockText.Name(row.Kind)</td><td>@row.Code</td><td>@row.Name</td><td>@row.Unit</td>@if(voucherBalances){<td>@((row.RunningQuantity-row.Quantity)?.ToString("N3")??"—")</td>}
-@if(adjustment){<td>@row.Quantity.ToString("+0.000;-0.000;0.000")</td>}else{<td>@(row.Quantity>0?row.Quantity.ToString("N3"):"—")</td><td>@(row.Quantity<0?(-row.Quantity).ToString("N3"):"—")</td>}
-@if(voucherBalances){<td>@(row.RunningQuantity?.ToString("N3")??"—")</td>}else if(running){<td>@row.RunningQuantity?.ToString("N3")</td>}</tr>
+    <tr><td><a class="table-link" asp-action="Details" asp-route-id="@row.VoucherId" asp-route-branch="@branch">@row.Number</a></td><td>@row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</td><td>@StockText.Name(row.Kind)</td><td>@row.Code</td><td>@row.Name</td><td>@row.Unit</td>@if(voucherBalances){<td>@Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(row.RunningQuantity-row.Quantity,row.Unit)</td>}
+@if(adjustment){<td>@((row.Quantity>0?"+":"")+Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(row.Quantity,row.Unit))</td>}else{<td>@(row.Quantity>0?Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(row.Quantity,row.Unit):"—")</td><td>@(row.Quantity<0?Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(-row.Quantity,row.Unit):"—")</td>}
+@if(voucherBalances){<td>@Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(row.RunningQuantity,row.Unit)</td>}else if(running){<td>@Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(row.RunningQuantity,row.Unit)</td>}</tr>
 }
 @if(Model.Count==0){<tr><td colspan="@(6+(adjustment?1:2)+(voucherBalances?2:running?1:0))" class="empty">@UiText.Get("No records found.")</td></tr>}
 </tbody></table></div>

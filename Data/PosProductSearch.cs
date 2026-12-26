@@ -31,7 +31,7 @@ internal static class PosProductSearch
                       BrandName=brand==null?null:brand.Name,BrandArabic=brand==null?null:brand.ArabicName,
                       Name=arabic && product.ArabicName!=null && product.ArabicName!=""?product.ArabicName:product.Name,
                       Brand=brand==null?null:arabic && brand.ArabicName!=null && brand.ArabicName!=""?brand.ArabicName:brand.Name,
-                      Unit=unit.Code,Rate=product.SellingPrice
+                      Unit=unit.Name,Rate=product.SellingPrice
                   };
 
         foreach(var input in terms)

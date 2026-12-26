@@ -17,10 +17,6 @@ public static class InventoryReportPdf
         };
         string[] headers=[UiText.Pick("SKU","رمز الصنف"),UiText.Pick("Part Number","رقم القطعة"),UiText.Get("Unit"),
             UiText.Pick("Available qty","الكمية المتاحة"),UiText.Pick("Minimum","الحد الأدنى"),UiText.Pick("Maximum","الحد الأقصى")];
-        // Existing fractional piece records remain visible rather than silently rounded.
-        static string Qty(decimal? value,string unit)=>value.HasValue
-            ? value.Value.ToString(unit.Equals("PCS",StringComparison.OrdinalIgnoreCase) && value.Value==decimal.Truncate(value.Value)?"N0":"N3")
-            : "—";
         var outCount=rows.Count(r=>r.Quantity<=0);
         var lowCount=rows.Count(r=>r.Quantity>0 && r.Quantity<=r.MinimumStock);
         var overCount=rows.Count(r=>r.Quantity>0 && r.Quantity>r.MinimumStock && r.MaximumStock.HasValue && r.Quantity>r.MaximumStock.Value);
@@ -37,7 +33,7 @@ public static class InventoryReportPdf
             UiText.Pick("Search","بحث")+": "+(search.Length==0?UiText.Get("All"):search),
             summary,UiText.Pick("— = No maximum","— = بلا حد أقصى"),
             headers,rows.Select(row=>new object[]{row.Code,row.Name,row.Unit,row.Quantity,row.MinimumStock,
-                (object?)row.MaximumStock??DBNull.Value,row.Barcode,statusText(row),Qty(row.Quantity,row.Unit),Qty(row.MinimumStock,row.Unit),Qty(row.MaximumStock,row.Unit),row.Brand}),company,branch,printedBy,stockBalances:true);
+                (object?)row.MaximumStock??DBNull.Value,row.Barcode,statusText(row),PieceQuantityRules.DisplayQuantity(row.Quantity,row.Unit),PieceQuantityRules.DisplayQuantity(row.MinimumStock,row.Unit),PieceQuantityRules.DisplayQuantity(row.MaximumStock,row.Unit),row.Brand}),company,branch,printedBy,stockBalances:true);
     }
 
     public static byte[] Ledger(IReadOnlyList<StockMovementRow> rows,string search,string? product,DateOnly? from,DateOnly? to,StockKind? kind,CompanyProfile? company,Branch branch,string printedBy,StockLedgerSummary? summary=null)

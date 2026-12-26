@@ -64,10 +64,11 @@ with sync_playwright() as p:
         if path=='/Sales/Catalog':
             term=q.get('q',[''])[0]
             state['catalog'].append(term)
-            items=[{'id':1,'brand':'Bosch','partNumber':'55D23L','name':'55D23L','rate':'10.000','unit':'PCS','available':'0','barcode':'123','costPrice':'88.888'},
-                   {'id':2,'brand':'Varta','partNumber':'55D23L','name':'55D23L','rate':'12.000','unit':'PCS','available':'7','barcode':'456','costPrice':'99.999'}]
+            items=[{'id':1,'brand':'Bosch','partNumber':'55D23L','name':'55D23L','rate':'10.000','unit':'PCS','available':'0.000','barcode':'123','costPrice':'88.888'},
+                   {'id':2,'brand':'Varta','partNumber':'55D23L','name':'55D23L','rate':'12.000','unit':'PCS','available':'7.000','barcode':'456','costPrice':'99.999'}]
             if term=='Varta': items=items[1:]
             if term=='Mixed': items[1]['partNumber']='80D26L'
+            if term=='Liquid': items=[dict(items[1],unit='LTR',available='2.500')]
             if term=='NoPrice': items=[dict(items[0],rate='0.000')]
             r.fulfill(json={'page':1,'lastPage':1,'hasMore':False,'items':items});return
         if path=='/Sales/Item':
@@ -217,6 +218,10 @@ with sync_playwright() as p:
     expect(pg.locator('.pos-compare-bar-label').first).to_contain_text('55D23L')
     expect(pg.locator('.pos-compare-bar-label').last).to_contain_text('Varta')
     expect(pg.locator('.pos-compare-bar-label').last).to_contain_text('80D26L')
+    query.fill('Liquid')
+    query.press('Enter')
+    expect(pg.locator('.pos-compare-table tbody tr')).to_have_count(1)
+    expect(pg.locator('.pos-compare-table tbody tr td').last).to_have_text('2.500 LTR')
     query.fill('NoPrice')
     query.press('Enter')
     expect(pg.locator('.pos-compare-chart-empty')).to_have_text('No selling prices')
