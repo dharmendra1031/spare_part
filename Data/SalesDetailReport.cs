@@ -15,8 +15,8 @@ public static class SalesDetailReport
             SELECT d.DocumentId,d.LineId,d.InvoiceId,d.IsReturn,d.Reference,d.PostedUtc,
                 COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(b.ArabicName,N'') END,b.Name,N'') Brand,
                 d.PartNumber,CASE WHEN UPPER(TRIM(u.Name)) IN(N'PCS',N'PIECE',N'PIECES') OR UPPER(TRIM(d.UnitCode)) IN(N'PCS',N'PIECE',N'PIECES') THEN N'PCS' ELSE COALESCE(u.Name,d.UnitCode) END UnitCode,d.Quantity,
-                CONVERT(decimal(28,3),CASE WHEN d.LineNo=1 THEN COALESCE(t.Cash,0) END) Cash,
-                CONVERT(decimal(28,3),CASE WHEN d.LineNo=1 THEN COALESCE(t.Knet,0) END) Knet,
+                CONVERT(decimal(28,3),CASE WHEN d.LineOrdinal=1 THEN COALESCE(t.Cash,0) END) Cash,
+                CONVERT(decimal(28,3),CASE WHEN d.LineOrdinal=1 THEN COALESCE(t.Knet,0) END) Knet,
                 d.Total,d.OldBattery
             FROM (
                 SELECT i.Id DocumentId,l.Id LineId,i.Id InvoiceId,CONVERT(bit,0) IsReturn,i.Number Reference,i.PostedUtc,
@@ -24,7 +24,7 @@ public static class SalesDetailReport
                     CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount) Total,
                     CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c
                         WHERE c.RetailLineId=l.Id AND c.BranchId=i.BranchId AND c.RequestToken=i.RequestToken) THEN 1 ELSE 0 END) OldBattery,
-                    ROW_NUMBER() OVER(PARTITION BY i.Id ORDER BY l.Id) LineNo
+                    ROW_NUMBER() OVER(PARTITION BY i.Id ORDER BY l.Id) LineOrdinal
                 FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
                 WHERE i.BranchId={branchId} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
                 UNION ALL
@@ -44,7 +44,7 @@ public static class SalesDetailReport
                 SELECT SUM(CASE WHEN sp.PaymentCode=N'CASH' THEN CONVERT(decimal(28,3),sp.Amount) ELSE 0 END)*CASE WHEN d.IsReturn=1 THEN -1 ELSE 1 END Cash,
                        SUM(CASE WHEN sp.PaymentCode=N'KNET' THEN CONVERT(decimal(28,3),sp.Amount) ELSE 0 END)*CASE WHEN d.IsReturn=1 THEN -1 ELSE 1 END Knet
                 FROM dbo.SalesPayments sp
-                WHERE d.LineNo=1 AND sp.InvoiceId=d.InvoiceId AND
+                WHERE d.LineOrdinal=1 AND sp.InvoiceId=d.InvoiceId AND
                   ((d.IsReturn=0 AND sp.ReturnId IS NULL AND sp.OriginalId IS NULL AND sp.ReceiptNumber IS NULL) OR
                    (d.IsReturn=1 AND sp.ReturnId=d.DocumentId))
             ) t
