@@ -96,7 +96,7 @@
             <span>@UiText.Pick("Total Qty","إجمالي الكمية"): <strong id="stock-total-qty" data-mixed="@UiText.Pick("Mixed units","وحدات مختلفة")">0.000</strong></span>
             <span id="stock-footer-cost" hidden="@(!canViewCost || Model.Kind is not (StockKind.Opening or StockKind.In or StockKind.AdjustmentIn))">@UiText.Pick("Total Cost (KD)","إجمالي التكلفة (د.ك)"): <strong id="stock-footer-cost-value">0.000</strong></span>
         </div>
-        <div class="form-actions"><button id="stock-post" class="button primary" type="submit" data-busy-text="@UiText.Pick("Posting…","جارٍ الترحيل…")">@UiText.Pick("Post stock voucher","ترحيل سند المخزون")</button><a class="button secondary" asp-action="History" asp-route-kind="@Model.Kind" id="stock-cancel-link">@UiText.Get("Cancel")</a></div></div>
+        <div class="form-actions"><button id="stock-post" class="button primary" type="submit" data-busy-text="@UiText.Pick("Posting…","جارٍ الترحيل…")">@UiText.Pick("Save / Post","حفظ / ترحيل")</button><a class="button secondary" asp-action="History" asp-route-kind="@Model.Kind" id="stock-cancel-link">@UiText.Get("Cancel")</a></div></div>
     <dialog id="stock-adjustment-password-dialog" class="pos-payment-dialog" aria-labelledby="stock-adjustment-password-title">
         <div class="pos-dialog-heading"><h2 id="stock-adjustment-password-title">@UiText.Pick("Confirm stock adjustment","تأكيد تسوية المخزون")</h2></div>
         <div class="field">

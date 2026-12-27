@@ -858,13 +858,13 @@ body.app-ready:has(#sales-form) .nav-backdrop:not([hidden]) {display:block;posit
 .item-line-total{text-align:end;font-variant-numeric:tabular-nums}
 
 /* Adjustment vouchers: compact notes and branch-stock preview. Other stock forms unchanged. */
-#stock-form>.stock-voucher-header{grid-template-columns:repeat(6,minmax(0,1fr));align-items:start;margin-block-end:0}
-#stock-form .stock-store-name{grid-column:span 2}
-#stock-form .stock-note{grid-column:1/-1;inline-size:100%}
-#stock-form .voucher-footer-totals strong{font-size:1rem;white-space:nowrap;margin-inline-start:.2rem}
-@media(max-width:1200px){#stock-form>.stock-voucher-header{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:900px){#stock-form>.stock-voucher-header{grid-template-columns:repeat(2,minmax(0,1fr))}#stock-form .stock-store-name{grid-column:span 1}}
-@media(max-width:520px){#stock-form>.stock-voucher-header{grid-template-columns:minmax(0,1fr)}}
+.voucher-item-workspace>.stock-voucher-header{grid-template-columns:repeat(6,minmax(0,1fr));align-items:start;margin-block-end:0}
+.voucher-item-workspace .stock-store-name{grid-column:span 2}
+.voucher-item-workspace .stock-note{grid-column:1/-1;inline-size:100%}
+.voucher-item-workspace .voucher-footer-totals strong{font-size:1rem;white-space:nowrap;margin-inline-start:.2rem}
+@media(max-width:1200px){.voucher-item-workspace>.stock-voucher-header{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:900px){.voucher-item-workspace>.stock-voucher-header{grid-template-columns:repeat(2,minmax(0,1fr))}.voucher-item-workspace .stock-store-name{grid-column:span 1}}
+@media(max-width:520px){.voucher-item-workspace>.stock-voucher-header{grid-template-columns:minmax(0,1fr)}}
 #stock-form .stock-adjustment-hint{margin-block:.25rem .75rem;font-size:.85rem;color:var(--muted)}
 #stock-form .stock-adjustment-hint[hidden]{display:none!important}
 #stock-form .stock-detail-grid.stock-adjustment-grid .stock-entry-line{min-inline-size:76rem;grid-template-columns:2rem minmax(9rem,1.2fr) minmax(3.5rem,.6fr) minmax(8rem,1.6fr) minmax(3rem,.5fr) minmax(5.5rem,.8fr) minmax(5.5rem,.8fr) minmax(5.5rem,.8fr) minmax(6rem,1fr) minmax(6rem,1fr) auto}

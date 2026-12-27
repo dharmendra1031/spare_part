@@ -55,6 +55,12 @@
     }
     if(showCost)form.querySelectorAll("[data-transfer-total]").forEach(el=>{const v=known?fmt(sum):form.dataset.unknown;if(el.tagName==="INPUT")el.value=v;else el.textContent=v;});
     form.querySelectorAll("[data-transfer-sale-total]").forEach(el=>{const v=saleKnown?fmt(saleSum):form.dataset.unknown;if(el.tagName==="INPUT")el.value=v;else el.textContent=v;});
+    const itemCount=get("transfer-item-count"),totalQty=get("transfer-total-qty");
+    if(itemCount)itemCount.textContent=String(rows.size);
+    if(totalQty){
+      const items=[...rows.values()],units=new Set(items.map(x=>x.item.unit)),qtys=items.map(x=>milli(x.qty.value));
+      totalQty.textContent=units.size>1?totalQty.dataset.mixed:qtys.some(q=>q===null)?"—":fmt(qtys.reduce((a,b)=>a+b,0n));
+    }
     stockWarning.hidden=!insufficient;stockWarning.textContent=insufficient?form.dataset.insufficient:"";
     const ready=rows.size>0&&!scanning&&!insufficient&&valid&&(damage||!!get("transfer-destination")?.value);
     get("transfer-save").disabled=!ready;

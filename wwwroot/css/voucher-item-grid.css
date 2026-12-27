@@ -16,12 +16,12 @@
 .voucher-item-workspace :is(.transaction-item-head,.stock-entry-head,.transfer-grid thead){position:sticky;top:0;z-index:3}
 .voucher-item-workspace :is(#purchase-entry,#stock-input-row,.voucher-entry-body){position:sticky;bottom:0;z-index:2;background:white}
 .voucher-item-workspace :is(#purchase-entry,#stock-input-row){border-block:1px solid var(--ve-line)}
-.voucher-item-workspace .transfer-grid{table-layout:fixed;min-width:990px;width:100%;margin:0}
-.voucher-item-workspace[data-show-cost=false] .transfer-grid{min-width:790px}
+.voucher-item-workspace .transfer-grid{table-layout:fixed;min-width:1140px;width:100%;margin:0}
+.voucher-item-workspace[data-show-cost=false] .transfer-grid{min-width:900px}
 .voucher-item-workspace .transfer-grid th:first-child{width:2.4rem}
 .voucher-item-workspace .transfer-grid th:nth-child(2){width:13rem}
-.voucher-item-workspace .transfer-grid th:nth-child(3){width:6rem}
-.voucher-item-workspace .transfer-grid th:nth-child(4){width:9rem}
+.voucher-item-workspace .transfer-grid th:nth-child(3){width:9rem}
+.voucher-item-workspace .transfer-grid th:nth-child(4){width:13rem}
 .voucher-item-workspace .transfer-grid th:nth-child(5){width:3.3rem}
 .voucher-item-workspace .transfer-grid th:last-child{width:2.2rem}
 .voucher-item-workspace .transfer-grid td,.voucher-item-workspace .transfer-grid th{padding:.3rem .4rem;border-bottom:1px solid var(--ve-line)}
@@ -58,3 +58,22 @@ body:has(.voucher-item-workspace) .footer{display:none}
 #quotation-form.voucher-item-workspace>.form-grid .quotation-wide-field{grid-column:1/-1}
 @media(min-width:901px){#quotation-form.voucher-item-workspace>.form-grid{grid-template-columns:repeat(4,minmax(0,1fr))}#quotation-form.voucher-item-workspace>.form-grid .quotation-wide-field{grid-column:span 2}}
 @media(max-width:520px){#quotation-form.voucher-item-workspace>.form-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Inventory document entry: one compact header and action style. */
+.content:has(>#stock-form,>#transfer-voucher)>.page-heading{margin-block-end:.6rem;gap:.5rem}
+.content:has(>#stock-form,>#transfer-voucher)>.page-heading h1{font-size:clamp(1.25rem,2vw,1.85rem);color:#0f2742;margin:0}
+.voucher-item-workspace .transfer-note-field{grid-column:span 4}
+.voucher-item-workspace .direct-lookup-field{display:flex;align-items:stretch;gap:.25rem;min-width:0}
+.voucher-item-workspace .direct-lookup-field input{flex:1;min-width:0;width:100%}
+.voucher-item-workspace .direct-lookup-field .button{padding:.25rem .55rem;min-height:2.05rem;height:2.05rem;align-self:stretch}
+.voucher-item-workspace .transfer-grid input{width:100%;min-width:0;max-width:100%}
+.voucher-item-workspace .transfer-grid td[data-number]{text-align:end;white-space:nowrap;direction:ltr}
+.voucher-item-workspace .transfer-insufficient td{background:#fee2e2;color:#991b1b}
+.voucher-item-workspace .transfer-insufficient input{border-color:#b91c1c;color:#991b1b}
+.voucher-item-workspace .transfer-stock-message{display:block;font-weight:700;color:#991b1b;font-size:.75rem}
+#transfer-stock-warning:not([hidden]){background:#fee2e2;color:#991b1b;border:1px solid #ef9a9a;border-radius:.35rem;padding:.35rem .55rem;margin:0;font-weight:700}
+#transfer-store-dialog .stock-dialog-results table{min-inline-size:0}
+#transfer-store-dialog .stock-dialog-search input{width:100%}
+@media(max-width:1200px){.voucher-item-workspace .transfer-note-field{grid-column:span 2}}
+@media(max-width:900px){.voucher-item-workspace .transfer-note-field{grid-column:1/-1}}
+@media(min-width:901px) and (max-height:650px){.voucher-item-workspace .direct-lookup-field .button{min-height:1.7rem;height:1.7rem;padding:.15rem .45rem}}
