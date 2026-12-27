@@ -39,9 +39,9 @@ for language in ("en-KW", "ar-KW"):
         assert ("OLD-MODEL-77" in actual)==visible, (path.name, actual)
         assert bool(re.search(r"Old\s+Battery\s+Exchange",actual,re.I))==visible, (path.name,actual)
         assert "35.000" in actual and total in actual, (path.name,actual)
-        assert re.search(r"KD\s*"+re.escape(discount)+r"\b",actual), (path.name,actual)
+        assert re.search(r"KD\s*"+re.escape(discount)+r"(?![0-9.])",actual), (path.name,actual)
         if visible:
-            assert re.search(r"KD\s*5\.000\b",actual), (path.name,actual)
+            assert re.search(r"KD\s*5\.000(?![0-9.])",actual), (path.name,actual)
         else:
-            assert not re.search(r"KD\s*5\.000\b",actual), (path.name,actual)
+            assert not re.search(r"KD\s*5\.000(?![0-9.])",actual), (path.name,actual)
         print("PASS old-battery customer PDF visibility and reconciliation",path.name)

@@ -241,12 +241,12 @@
                 </div>
                 <div id="pos-old-battery-payout" class="pos-old-battery-payout" hidden
                      data-url="@Url.Action("BuyOldBattery")" data-branch="@(Context.Session.GetInt32("BranchId"))"
-                     data-accounting="@Model.Settings.Accounting.ToString().ToLowerInvariant()"
+                     data-accounting="@Model.Settings.Accounting.ToString().ToLowerInvariant()" data-print="@canPrint.ToString().ToLowerInvariant()"
                      data-error="@UiText.Pick("Payout not confirmed. Check history; do not pay twice. Retry the same details.","لم يتم تأكيد الدفع. تحقق من السجل ولا تدفع مرتين. أعد المحاولة بنفس البيانات.")"
                      data-saved="@UiText.Pick("Cash purchase saved:","تم حفظ الشراء النقدي:")">
                     <strong>@UiText.Pick("Cash payout (KD)","المبلغ النقدي (د.ك)") <bdi id="pos-old-battery-total">0.000</bdi></strong>
-                    <label class="check-field"><input type="checkbox" id="pos-old-battery-confirm">@UiText.Pick("Confirm actual cash paid","تأكيد دفع النقد فعلياً")</label>
-                    <button type="button" id="pos-old-battery-save" class="button primary" disabled>@UiText.Pick("Save cash purchase","حفظ الشراء النقدي")</button>
+                    <button type="button" id="pos-old-battery-save" class="button primary" disabled>@(canPrint?UiText.Pick("Save & print","حفظ وطباعة"):UiText.Pick("Save cash purchase","حفظ الشراء النقدي"))</button>
+                    <small>@UiText.Pick("Record cash already paid.","سجل النقد المدفوع فعلياً.")</small>
                     @if(!Model.Settings.Accounting){<small>@UiText.Pick("Enable Accounting to record cash purchases.","فعّل المحاسبة لتسجيل الشراء النقدي.")</small>}
                 </div>
             </fieldset>

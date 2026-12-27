@@ -43,8 +43,8 @@ async function run(source) {
             Object.assign(els,{"pos-product-search-dialog":dialog,"pos-dialog-brand":dialogBrand,"pos-dialog-category":dialogCategory,"pos-product-query":input,"pos-open-product-search":trigger,
                 "pos-exchange-panel":{},"pos-exchange-choice":{},"pos-exchange-enabled":{checked:false},"pos-exchange-fields":{},"pos-exchange-product":exchangeProduct,
                 "pos-filter-brand":{value:"",dataset:{filter:"brandId"}},"pos-filter-category":{value:"",dataset:{filter:"categoryId"}},"pos-exchange-rate":{value:"0"},"pos-exchange-brand":{value:"Brand not in Product Master"},"sale-exchange-total":{},"pos-exchange-summary":{},
-                "pos-old-battery-payout":{dataset:{url:"/Sales/BuyOldBattery",branch:"2",accounting:"true",saved:"Saved",error:"Check history"}},
-                "pos-old-battery-qty-field":{},"pos-old-battery-qty":{value:"1"},"pos-old-battery-confirm":{checked:false},
+                "pos-old-battery-payout":{dataset:{url:"/Sales/BuyOldBattery",branch:"2",accounting:"true",print:"true",saved:"Saved",error:"Check history"}},
+                "pos-old-battery-qty-field":{},"pos-old-battery-qty":{value:"1"},
                 "pos-old-battery-total":{},"pos-old-battery-token":{value:"same-token"},"pos-old-battery-message":{},
                 "pos-old-battery-receipt":{hidden:true},"pos-exchange-model":{value:""},
                 "pos-old-battery-save":{addEventListener(name,fn){this[name]=fn;}},"terminal":{value:"2"}});
@@ -76,12 +76,12 @@ async function run(source) {
         }
         const doc={getElementById:id=>els[id]??null,activeElement:scan,createElement:tag=>tag==="button"?input():{}};
         scan.focus=()=>focus.push("barcode");
-        const window={jQuery:node=>({on(name,...args){if(node===customer)customer[name]=args.at(-1);else if(node.dataset?.filter||node.dataset?.dialogFilter)node[name]=args.at(-1);},trigger(name){if(node===customer)customer[name]?.();}}),focusNext:(field,open,direction)=>moves.push(direction)};
+        const printTabs=[]; const window={open(){const tab={closed:false,location:{replace(url){tab.url=url;}},close(){this.closed=true;}};printTabs.push(tab);return tab;},jQuery:node=>({on(name,...args){if(node===customer)customer[name]=args.at(-1);else if(node.dataset?.filter||node.dataset?.dialogFilter)node[name]=args.at(-1);},trigger(name){if(node===customer)customer[name]?.();}}),focusNext:(field,open,direction)=>moves.push(direction)};
         const Option=function(text,value){this.value=value;};
-        const RequestUrl=function(path){this.path=path;this.searchParams=new Map();Object.defineProperty(this,"href",{get:()=>path+"?"+[...this.searchParams].map(([k,v])=>k+"="+v).join("&")});};
+        const RequestUrl=function(path){this.path=path;this.origin="http://localhost";this.searchParams=new Map();Object.defineProperty(this,"href",{get:()=>path+"?"+[...this.searchParams].map(([k,v])=>k+"="+v).join("&")});};
         new Function("document","window","fetch","location","URL","Option","AbortController","clearTimeout","setTimeout",source)(doc,window,fetch,{origin:"http://localhost"},RequestUrl,Option,class{constructor(){this.signal={}}abort(){}},()=>{},inline?fn=>fn():()=>{});
         const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
-        return {payoutRequests,label,methods,otherTender,warrantyMonths,installationDate,method:i=>handlers.click({target:{closest:k=>k==="[data-pay-method]"?methods[i]:null}}),cash:()=>handlers.click({target:{closest:k=>k==="[data-pay-method]"?methods[0]:null}}),scan,button,error,select,qty,battery,rate,discount,tax,els,focus,moves,form,customer,tender,requests,submit,flush,get catalogRequests(){return catalogRequests;},accountRequests,catalogQueries,accountLink, adjust:n=>lineHandlers.click({target:{closest:k=>k==="[data-qty-change]"?{dataset:{qtyChange:String(n)},closest:()=>row}:null}}), sync:()=>handlers.input(),rateInput:()=>handlers.input({target:{matches:k=>k==="[data-rate]",closest:k=>k==="[data-sale-line]"?row:null}}),rateCommit:()=>handlers.change({target:{matches:k=>k==="[data-rate]",closest:k=>k==="[data-sale-line]"?row:null}}),discountInput:()=>handlers.input({target:{matches:k=>k==="[data-discount]",closest:k=>k==="[data-sale-line]"?row:null}}),credit:()=>handlers.click({target:{closest:key=>key==="[data-credit-choice]"?{}:null}}),
+        return {payoutRequests,printTabs,label,methods,otherTender,warrantyMonths,installationDate,method:i=>handlers.click({target:{closest:k=>k==="[data-pay-method]"?methods[i]:null}}),cash:()=>handlers.click({target:{closest:k=>k==="[data-pay-method]"?methods[0]:null}}),scan,button,error,select,qty,battery,rate,discount,tax,els,focus,moves,form,customer,tender,requests,submit,flush,get catalogRequests(){return catalogRequests;},accountRequests,catalogQueries,accountLink, adjust:n=>lineHandlers.click({target:{closest:k=>k==="[data-qty-change]"?{dataset:{qtyChange:String(n)},closest:()=>row}:null}}), sync:()=>handlers.input(),rateInput:()=>handlers.input({target:{matches:k=>k==="[data-rate]",closest:k=>k==="[data-sale-line]"?row:null}}),rateCommit:()=>handlers.change({target:{matches:k=>k==="[data-rate]",closest:k=>k==="[data-sale-line]"?row:null}}),discountInput:()=>handlers.input({target:{matches:k=>k==="[data-discount]",closest:k=>k==="[data-sale-line]"?row:null}}),credit:()=>handlers.click({target:{closest:key=>key==="[data-credit-choice]"?{}:null}}),
             key:(key,props={})=>{const e={key,prevented:false,preventDefault(){this.prevented=true;},stopPropagation(){},...props};handlers.keydown(e);return e.prevented;},
             enter:()=>scan.keydown({key:"Enter",preventDefault(){},repeat:false}),
             complete:(i,ok=true,available="99.000",rate="5.000",unit="PCS",wholePiece=false,brand,exchangeEligible=unit==="PCS"||wholePiece)=>requests[i].resolve({ok,status:ok?200:mode==="barcode"?404:500,json:async()=>({id:1,text:"Part",brand,unit,wholePiece,exchangeEligible,rate,available})})};
@@ -133,21 +133,31 @@ async function run(source) {
             s.els["pos-exchange-rate"].value="1.000";s.sync();
             eq(s.tender.value,"4.000");eq(s.submit.disabled,false);
         },
-        "Empty cart old battery payout requires positive price and confirmation; duplicate clicks post once":async()=>{
+        "Cashier edits new battery price and ticks old battery without exchange amount":async()=>{
+            const s=setup(false,true,"",false,false,true,true,0,true);
+            s.scan.value="111";s.enter();s.complete(0,true,"9.000","35.000","PCS",true,"Battery");await s.flush();
+            s.rate.value="32.000";s.rateInput();s.rateCommit();
+            s.els["pos-exchange-enabled"].checked=true;s.els["pos-exchange-rate"].value="";s.sync();
+            eq(s.els["sale-total"].value,"32.000");eq(s.tender.value,"32.000");eq(s.submit.disabled,false);
+            eq(s.els["sale-exchange-total"].textContent,"0.000");eq(s.els["pos-old-battery-payout"].hidden,true);
+            s.rate.value="37.000";s.rateInput();s.rateCommit();s.sync();
+            eq(s.els["sale-total"].value,"37.000");eq(s.submit.disabled,false);
+        },
+        "Empty cart old battery Save & Print requires positive price; duplicate clicks post once":async()=>{
             const s=setup(false,true,"",false,false,true,true,0,true);
             const e=s.els,button=e["pos-old-battery-save"];
             eq(e["pos-exchange-panel"].hidden,false);
             e["pos-exchange-enabled"].checked=true;e["pos-exchange-rate"].value="";s.sync();
             eq(e["pos-old-battery-payout"].hidden,false);eq(button.disabled,true);eq(s.submit.disabled,true);
             e["pos-exchange-rate"].value="3.000";e["pos-old-battery-qty"].value="2";s.sync();
-            eq(e["pos-old-battery-total"].textContent,"6.000");eq(button.disabled,true);
-            e["pos-old-battery-confirm"].checked=true;s.sync();eq(button.disabled,false);
+            eq(e["pos-old-battery-total"].textContent,"6.000");eq(button.disabled,false);
             const posting=button.click();button.click();eq(s.payoutRequests.length,1);
             eq(s.payoutRequests[0].data.get("Token"),"same-token");eq(s.payoutRequests[0].data.get("Quantity"),"2");
             eq(s.payoutRequests[0].data.get("UnitPrice"),"3.000");eq(s.submit.disabled,true);
             s.payoutRequests[0].resolve({ok:true,json:async()=>({id:1,number:"OB-2-000001",nextToken:"next-token",receiptUrl:"/Sales/OldBatteryPurchaseReceipt/1"})});
             await posting;
             eq(e["pos-old-battery-token"].value,"next-token");eq(e["pos-old-battery-receipt"].hidden,false);
+            eq(s.printTabs.length,1);eq(s.printTabs[0].url,"/Sales/OldBatteryPurchaseReceipt/1?");
             eq(e["pos-exchange-enabled"].checked,false);eq(s.submit.disabled,true);eq(s.select.value,"");
         },
         "Nonbattery PCS cannot accept exchange":async()=>{

@@ -384,7 +384,13 @@ try {
     if(Id("SELECT COUNT(*) FROM dbo.DocumentSeries WHERE Kind=9")!=0 || Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=43 || Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=priorInvoices)throw new Exception("Unexpected cleanup result.");
     Balance(b1.Id,priorStock);
     var newBranch=new Branch{Code="93",Name="Fixture 3"};db.Branches.Add(newBranch);await db.SaveChangesAsync();
-    MasterCodes.AddBranchDefaults(db,newBranch);await db.SaveChangesAsync();
+    MasterCodes.AddBranchDefaults(db,newBranch);
+    // This historical schema predates ShowOldBatteryDetails. Keep the real helper's
+    // series/terminal writes, but insert its preferences row with the historical columns.
+    var historicalPreference=db.GeneralPreferences.Local.Single(x=>x.BranchId==newBranch.Id);
+    db.Entry(historicalPreference).State=EntityState.Detached;
+    Exec($"INSERT dbo.GeneralPreferences(BranchId,Language,BarcodeFormat,QuotationValidityDays,RequireCustomer,RequireCustomerMobile,AllowPaidInvoiceEditCancel,CurrencyLabel,GroupDigits,ShowCustomerMobile,ShowArabicName,ShowVatDetails) VALUES({newBranch.Id},N'en-KW',N'Code128',{historicalPreference.QuotationValidityDays},0,0,0,N'KD',1,1,1,1)");
+    await db.SaveChangesAsync();
     if(Id($"SELECT COUNT(*) FROM dbo.DocumentSeries WHERE BranchId={newBranch.Id}")!=18)throw new Exception("New branch has wrong series count.");
     if(Id($"SELECT COUNT(*) FROM dbo.PosTerminals WHERE BranchId={newBranch.Id} AND Code=N'9301'")!=1)throw new Exception("New terminal invalid.");
     var afterCleanupSale=Sale();Balance(b1.Id,priorStock-1);
@@ -1357,6 +1363,16 @@ try {
     // New POS cash purchase and exchange migration: test only in isolated CI fixture.
     await db.GetService<IMigrator>().MigrateAsync();
     if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final old battery migration history incomplete.");
+    // Verify the real forward migration, then exercise current EF writes and branch isolation.
+    if(Id($"SELECT COUNT(*) FROM dbo.GeneralPreferences WHERE BranchId IN({b1.Id},{b2.Id},{newBranch.Id}) AND ShowOldBatteryDetails=1")!=3)
+        throw new Exception("Existing branch invoice preferences were not preserved with the default Y.");
+    var branchPrint=await db.GeneralPreferences.SingleAsync(x=>x.BranchId==b2.Id);
+    branchPrint.ShowOldBatteryDetails=false;
+    await db.SaveChangesAsync();
+    if(await db.GeneralPreferences.AsNoTracking().Where(x=>x.BranchId==b2.Id).Select(x=>x.ShowOldBatteryDetails).SingleAsync()||
+       !await db.GeneralPreferences.AsNoTracking().Where(x=>x.BranchId==b1.Id).Select(x=>x.ShowOldBatteryDetails).SingleAsync())
+        throw new Exception("Old battery invoice print setting is not branch-specific.");
+    Console.WriteLine("OLD BATTERY PRINT SETTINGS SQL PASS: migrated existing rows, EF save, branch-specific Y/N.");
     {
         var payoutDate=Q(DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd"));
         decimal PayoutOut(int branch)=>Convert.ToDecimal(Scalar($"SELECT OutAmount FROM dbo.CashDayTotals({branch},{payoutDate})"));

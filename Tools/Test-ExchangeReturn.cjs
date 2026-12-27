@@ -1,7 +1,7 @@
 // Source-level contracts for the full old-battery exchange return.
 // The real migration and refund/stock/custody transaction use the CI SQL fixture.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
-const root=path.resolve(__dirname,".."),read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const root=path.resolve(__dirname,".."),read=p=>fs.readFileSync(path.join(root,p),"utf8").replace(/\r\n/g,"\n");
 const migration=read("Migrations/20261227104000_ReturnOldBatteryExchange.cs");
 const original=read("Database/45_RetireResidualWorkshopColumns.sql")
     .split("EXEC(N'ALTER PROCEDURE dbo.PostSalesReturn")[1].split("\nEND');")[0].replace(/''/g,"'");

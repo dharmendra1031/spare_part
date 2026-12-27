@@ -173,7 +173,7 @@
     const exchangeBrand=document.getElementById("pos-exchange-brand");
     let exchangeChoices="",purchaseBusy=false,wasBuying=false;
     const payout=document.getElementById("pos-old-battery-payout"),payoutQty=document.getElementById("pos-old-battery-qty");
-    const payoutConfirm=document.getElementById("pos-old-battery-confirm"),payoutSave=document.getElementById("pos-old-battery-save");
+    const payoutSave=document.getElementById("pos-old-battery-save");
     const payoutToken=document.getElementById("pos-old-battery-token"),payoutTotal=document.getElementById("pos-old-battery-total");
     const payoutMessage=document.getElementById("pos-old-battery-message"),payoutReceipt=document.getElementById("pos-old-battery-receipt");
     function emptyCart(){return ![...lines.children].some(row=>Number(product(row).value)>0);}
@@ -188,7 +188,6 @@
         if(!payout)return false;
         const active=exchangeEnabled.checked && emptyCart();
         if(wasBuying&&!active){
-            payoutConfirm.checked=false;
             if(!emptyCart() && exchangeEnabled.checked){
                 exchangeEnabled.checked=false;exchangeRate.value="";exchangeBrand.value="";
                 document.getElementById("pos-exchange-model").value="";
@@ -197,10 +196,10 @@
         wasBuying=active;
         payout.hidden=!active;
         document.getElementById("pos-old-battery-qty-field").hidden=!active;
-        payoutQty.disabled=payoutConfirm.disabled=!active||purchaseBusy;
+        payoutQty.disabled=!active||purchaseBusy;
         const value=active?cashPurchaseValue():null;
         payoutTotal.textContent=value?format(value.total):"0.000";
-        payoutSave.disabled=!active||!value||!payoutConfirm.checked||purchaseBusy||pending>0||
+        payoutSave.disabled=!active||!value||purchaseBusy||pending>0||
             missed.length>0||form.dataset.counterReady==="false"||payout.dataset.accounting!=="true";
         return active;
     }
@@ -749,6 +748,12 @@
         const value=cashPurchaseValue();
         if(purchaseBusy||!value||!emptyCart()||!exchangeEnabled.checked||payoutSave.disabled)return;
         const terminal=document.getElementById("terminal");
+        // Reserve the print tab within the explicit operator click before awaiting SQL.
+        // A blocked popup never affects the payout or causes a second post.
+        let popup=null;
+        if(payout.dataset.print==="true"){
+            try{popup=window.open("","_blank");if(popup)popup.opener=null;}catch{}
+        }
         const data=new FormData();
         data.append("__RequestVerificationToken",form.querySelector('[name="__RequestVerificationToken"]').value);
         data.append("Token",payoutToken.value);data.append("BranchId",payout.dataset.branch);
@@ -765,13 +770,24 @@
             const result=await response.json();
             if(!response.ok || !result.id || !result.nextToken)throw Error(result.message||payout.dataset.error);
             payoutMessage.textContent=payout.dataset.saved+" "+result.number;
-            if(result.receiptUrl){payoutReceipt.href=result.receiptUrl;payoutReceipt.hidden=false;}
             payoutToken.value=result.nextToken;
+            // Printing is post-commit: a bad URL or blocked popup cannot make a
+            // successful purchase look unposted or trigger another payout.
+            try{
+                if(result.receiptUrl){
+                    const url=new URL(result.receiptUrl,location.origin);
+                    if(url.origin===location.origin){
+                        payoutReceipt.href=url.href;payoutReceipt.hidden=false;
+                        if(popup&&!popup.closed){popup.location.replace(url.href);popup=null;}
+                    }
+                }
+            }catch{}
             exchangeEnabled.checked=false;exchangeRate.value="";exchangeBrand.value="";
             document.getElementById("pos-exchange-model").value="";
-            payoutQty.value="1";payoutConfirm.checked=false;
+            payoutQty.value="1";
         }catch(e){payoutMessage.textContent=payout.dataset.error;}
         finally{
+            try{if(popup&&!popup.closed)popup.close();}catch{}
             purchaseBusy=false;form.inert=false;delete form.dataset.submitting;
             fields.forEach(field=>field.disabled=false);sync();
         }
