@@ -14,7 +14,7 @@ public class StockPosting(AppDbContext db)
     {
         // Damage reference metadata is committed with the existing atomic stock posting.
         var damage=input.Kind==StockKind.Damage;
-        await using var transaction=damage && db.Database.CurrentTransaction is null?await db.Database.BeginTransactionAsync(ct):null;
+        await using var transaction=damage && db.Database.CurrentTransaction is null?await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct):null;
         var connection = db.Database.GetDbConnection();
         await db.Database.OpenConnectionAsync(ct);
         try
@@ -26,7 +26,7 @@ public class StockPosting(AppDbContext db)
                 await db.Database.ExecuteSqlInterpolatedAsync($"""
 DECLARE @lockResult int;
 EXEC @lockResult=sys.sp_getapplock @Resource=N'GarageERP:StockPosting',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000;
-IF @lockResult<0 THROW 51009,'Stock is busy. Retry.',1;
+IF @lockResult<0 THROW 51002,'Stock is busy. Retry.',1;
 IF EXISTS(SELECT 1 FROM OPENJSON({json}) WITH(ProductId int,Quantity decimal(18,3)) x
  LEFT JOIN dbo.StockBalances b ON b.BranchId={branchId} AND b.ProductId=x.ProductId
  WHERE COALESCE(b.Quantity,0)<x.Quantity) THROW 51010,'Insufficient available stock.',1;
@@ -35,7 +35,10 @@ IF EXISTS(SELECT 1 FROM OPENJSON({json}) WITH(ProductId int,Quantity decimal(18,
             await using var cmd = connection.CreateCommand();
             cmd.Transaction=db.Database.CurrentTransaction?.GetDbTransaction();
             cmd.CommandType = CommandType.StoredProcedure;
-            cmd.CommandText = "dbo.PostStockVoucher";
+            // The public wrapper accepts an ambient transaction only for opening stock.
+            // Damage already owns a serializable transaction and holds the stock lock,
+            // so call the same guarded core and commit the reference update atomically.
+            cmd.CommandText = damage ? "dbo.PostStockVoucherCore" : "dbo.PostStockVoucher";
             cmd.CommandTimeout = 30;
             cmd.Parameters.Add(new SqlParameter("@BranchId", SqlDbType.Int) { Value = branchId });
             cmd.Parameters.Add(new SqlParameter("@UserId", SqlDbType.Int) { Value = userId });
@@ -45,7 +48,15 @@ IF EXISTS(SELECT 1 FROM OPENJSON({json}) WITH(ProductId int,Quantity decimal(18,
             cmd.Parameters.Add(new SqlParameter("@OriginalId", SqlDbType.Int) { Value = (object?)originalId ?? DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@Note", SqlDbType.NVarChar, 250) { Value = input.Note.Trim() });
             cmd.Parameters.Add(new SqlParameter("@Lines", SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(input.Lines) });
-            var id=Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
+            int id;
+            if(damage)
+            {
+                var voucherId=new SqlParameter("@VoucherId",SqlDbType.Int){Direction=ParameterDirection.Output};
+                cmd.Parameters.Add(voucherId);
+                await cmd.ExecuteNonQueryAsync(ct);
+                id=Convert.ToInt32(voucherId.Value);
+            }
+            else id=Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
             if(damage){
                 var reference=string.IsNullOrWhiteSpace(input.ReferenceNumber)?null:input.ReferenceNumber.Trim();
                 var date=input.ReferenceDate?.ToDateTime(TimeOnly.MinValue);

@@ -1729,6 +1729,40 @@ try {
         throw new Exception("Exact item cost, opening guard or source branch quantity changed.");
     Console.WriteLine("COMMON INVENTORY PICKER SQL PASS: bilingual brand/part, OEM/alternate/barcode, branch-specific qty, manager cost, restricted user, existing opening eligibility and distinct carrying cost.");
 
+    // Regression for client Damage Voucher save: the wrapper previously rejected
+    // the application's reference transaction for kind 6 before any stock posting.
+    var damageToken=Guid.NewGuid();
+    var damageDate=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+    StockInput DamageInput(Guid token,string? type="Cash")=>new(){Kind=StockKind.Damage,Token=token,Note="Fixture damage",
+        ReferenceNumber="DMG-FIXTURE",ReferenceDate=damageDate,ReferenceInvoiceType=type,Lines=[new(){ProductId=pickerProduct.Id,Quantity=1}]};
+    var damageResult=await Picker(pickerAdmin,b1.Id).Create(DamageInput(damageToken),default);
+    if(damageResult is not RedirectToActionResult)throw new Exception("Damage voucher application save rejected valid stock.");
+    var damageId=Id($"SELECT Id FROM dbo.StockVouchers WHERE RequestToken={Q(damageToken.ToString())} AND Kind=6 AND BranchId={b1.Id}");
+    if(damageId<=0||Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE Id={damageId} AND DamageReferenceNumber=N'DMG-FIXTURE' AND DamageReferenceDate={Q(damageDate.ToString("yyyy-MM-dd"))} AND DamageInvoiceType=N'Cash'")!=1||
+       Id($"SELECT COUNT(*) FROM dbo.StockMovements WHERE VoucherId={damageId} AND BranchId={b1.Id} AND ProductId={pickerProduct.Id} AND Quantity=-1 AND CostAmount=-7")!=1||
+       Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={pickerProduct.Id}"))!=1||
+       Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b2.Id} AND ProductId={pickerProduct.Id}"))!=5)
+        throw new Exception("Damage voucher did not atomically save reference, stock, carrying cost and branch scope.");
+    if(await Picker(pickerAdmin,b1.Id).Create(DamageInput(damageToken),default) is not ViewResult)
+        throw new Exception("Duplicate damage token accepted.");
+    var badDamageToken=Guid.NewGuid();
+    var damageSeriesBefore=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=17");
+    // Deliberately force the existing metadata constraint to fail after stock posting.
+    // This is a disposable SQL fixture; production controller rejects invalid reference types earlier.
+    try{await new StockPosting(db).PostAsync(b1.Id,pickerAdmin.Id,DamageInput(badDamageToken,"Other"),null,default);throw new Exception("Invalid damage reference metadata was accepted.");}
+    catch(SqlException ex) when(ex.Number==547){}
+    if(Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE RequestToken={Q(badDamageToken.ToString())}")!=0||
+       Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={pickerProduct.Id}"))!=1||
+       Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=17")!=damageSeriesBefore)
+        throw new Exception("Damage metadata failure did not roll back voucher, balance and numbering.");
+    var blankDamageToken=Guid.NewGuid();
+    var blankDamage=DamageInput(blankDamageToken,null);blankDamage.ReferenceDate=null;blankDamage.ReferenceNumber=null;
+    if(await Picker(pickerAdmin,b1.Id).Create(blankDamage,default) is not RedirectToActionResult||
+       Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE RequestToken={Q(blankDamageToken.ToString())} AND DamageReferenceNumber IS NULL AND DamageReferenceDate IS NULL AND DamageInvoiceType IS NULL")!=1||
+       Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={pickerProduct.Id}"))!=0)
+        throw new Exception("Damage voucher with optional references blank was not posted correctly.");
+    Console.WriteLine("DAMAGE VOUCHER APPLICATION SQL PASS: positive stock Save, carrying cost, optional references, duplicate token, branch isolation and rollback on metadata failure.");
+
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

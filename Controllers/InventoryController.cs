@@ -450,6 +450,8 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
     private static bool Known(SqlException ex)=>ex.Number is >=51000 and <=51012 or 1205 or 1222 or 2601 or 2627 or 8115;
     private static string Error(int n)=>n switch
     {
+        51001=>UiText.Pick("Invalid voucher. Check type, reference and quantities.","السند غير صالح. تحقق من النوع والمرجع والكميات."),
+        51002 or 1205 or 1222=>UiText.Pick("Stock posting is busy. Retry after checking history.","ترحيل المخزون مشغول. حاول مرة أخرى بعد مراجعة السجل."),
         51003=>UiText.Pick("Inventory is disabled.","المخزون غير مفعل."),
         51004=>UiText.Pick("User or branch access denied.","لا توجد صلاحية للمستخدم أو الفرع."),
         51005=>UiText.Pick("Already posted. Check history.","تم الترحيل مسبقاً. راجع السجل."),
