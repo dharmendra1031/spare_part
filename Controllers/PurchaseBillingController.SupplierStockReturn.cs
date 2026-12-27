@@ -93,7 +93,7 @@ public partial class PurchaseBillingController
     }
 
     [HttpGet]
-    public async Task<IActionResult> PurchaseReturnHistory(string? q,int page=1,CancellationToken ct=default)
+    public async Task<IActionResult> PurchaseReturnHistory(string? q=null,int page=1,CancellationToken ct=default)
     {
         q=q?.Trim()??"";
         if(!ModelState.IsValid||q.Length>150)return BadRequest();
