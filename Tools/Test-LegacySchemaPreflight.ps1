@@ -1716,9 +1716,9 @@ try {
     if(PickerJson(await firstPicker.ProductSearch("PICK-OEM",brandId:category.Id)).GetProperty("items").GetArrayLength()!=0||
        PickerJson(await firstPicker.TransferProducts("PICK-OEM",brandId:category.Id)).GetProperty("items").GetArrayLength()!=0)
         throw new Exception("Inventory picker brand filter failed.");
-    var restricted=Picker(adjustmentUser,b1.Id);
-    if(PickerJson(await restricted.ProductSearch("PICK-OEM")).GetProperty("items")[0].GetProperty("unitCost").ValueKind!=JsonValueKind.Null||
-       PickerJson(await restricted.TransferProducts("PICK-OEM")).GetProperty("items")[0].GetProperty("costValue").ValueKind!=JsonValueKind.Null||
+    var restrictedPicker=Picker(adjustmentUser,b1.Id);
+    if(PickerJson(await restrictedPicker.ProductSearch("PICK-OEM")).GetProperty("items")[0].GetProperty("unitCost").ValueKind!=JsonValueKind.Null||
+       PickerJson(await restrictedPicker.TransferProducts("PICK-OEM")).GetProperty("items")[0].GetProperty("costValue").ValueKind!=JsonValueKind.Null||
        await Picker(adjustmentUser,b2.Id).ProductSearch("PICK-OEM") is not ForbidResult ||
        await Picker(adjustmentUser,b2.Id).TransferProducts("PICK-OEM") is not ForbidResult)
         throw new Exception("Inventory picker cost/branch authorization failed.");
