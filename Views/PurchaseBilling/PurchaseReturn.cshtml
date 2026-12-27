@@ -3,8 +3,8 @@
 var rows=ViewData["ReturnRows"] as IReadOnlyList<SupplierStockReturnRate>??[];var stock=Model.SupplierStock&&canCredit;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="PurchaseReturnHistory">@UiText.Pick("History","السجل")</a></div>
 <form asp-action="PurchaseReturn" method="post" class="form-panel direct-purchase-premium purchase-return-editor" id="purchase-form" data-enter-next
-      data-product-url="@Url.Action("SupplierStockProducts")" data-no-supplier="@UiText.Pick("Select supplier first.","اختر المورد أولاً.")"
-      data-duplicate="@UiText.Pick("Product already added.","الصنف مضاف بالفعل.")" data-invalid="@UiText.Pick("Check quantities and available stock.","تحقق من الكميات والمخزون المتاح.")">
+      data-product-url="@Url.Action("SupplierStockProducts")" data-no-supplier="@UiText.Pick("Select supplier first.","اختر المورد أولاً.")" data-missing-cost="@UiText.Pick("Actual cost is unavailable or the invoice reference does not match this item. Cannot post credit without actual cost.","التكلفة الفعلية غير متاحة أو مرجع الفاتورة لا يطابق الصنف.")"
+      data-barcode-enabled="@((ViewData["ReturnBarcodeEnabled"] is true).ToString().ToLowerInvariant())" data-scan-pending="@UiText.Pick("Wait for barcode lookup.","انتظر البحث عن الباركود.")" data-return-qty="@UiText.Pick("Return Qty","كمية المرتجع")" data-remove="@UiText.Get("Remove")" data-duplicate="@UiText.Pick("Product already added.","الصنف مضاف بالفعل.")" data-invalid="@UiText.Pick("Check quantities and available stock.","تحقق من الكميات والمخزون المتاح.")">
     <div asp-validation-summary="All" class="validation"></div>
     <input asp-for="Token" type="hidden"><input type="hidden" id="DirectStoreId" value="@(ViewData["ReturnBranchId"])"><input type="hidden" name="SupplierId" id="SupplierId" value="@(Model.SupplierId>0?Model.SupplierId.ToString():"")">
     <div class="form-grid direct-purchase-header">
@@ -14,7 +14,7 @@ var rows=ViewData["ReturnRows"] as IReadOnlyList<SupplierStockReturnRate>??[];va
         <div class="field"><label for="direct-supplier-name">@UiText.Pick("Supplier Name","اسم المورد")</label><input id="direct-supplier-name" readonly value="@(ViewData["ReturnSupplierName"])"></div>
         <div class="field"><label for="direct-supplier-mobile">@UiText.Pick("Mobile No.","الجوال")</label><input id="direct-supplier-mobile" readonly dir="ltr" value="@(ViewData["ReturnSupplierMobile"])"></div>
         <div class="field"><label for="direct-transaction-number">@UiText.Pick("Trans No. (preview)","رقم المعاملة المتوقع")</label><input id="direct-transaction-number" readonly dir="ltr" value="@(ViewData["ReturnNumber"]??UiText.Pick("Not configured","غير مهيأ"))"></div>
-        <div class="field"><label asp-for="Reference">@UiText.Pick("Invoice No.","رقم الفاتورة")</label><input asp-for="Reference" maxlength="100" required="@(!stock)" placeholder="@UiText.Pick("Purchase invoice number","رقم فاتورة الشراء")"></div>
+        <div class="field"><label asp-for="Reference">@UiText.Pick("Invoice No.","رقم الفاتورة")</label><div class="item-picker direct-lookup-field"><input asp-for="Reference" data-enter-native maxlength="100" required="@(!stock)" placeholder="@UiText.Pick("Purchase invoice number","رقم فاتورة الشراء")"><button type="button" class="button secondary" data-direct-lookup="invoice" aria-label="@UiText.Pick("Search purchase invoices","بحث فواتير الشراء")">⌕</button></div><small data-stock-mode hidden="@(!stock)">@UiText.Pick("Leave blank if the invoice is unknown.","اتركه فارغاً إذا كانت الفاتورة غير معروفة.")</small>@Html.ValidationMessage("Reference")</div>
         @if(canCredit){<div class="field"><label for="SupplierStock">@UiText.Pick("Supplier Stock","مخزون المورد")</label><label class="return-stock-check"><input id="SupplierStock" name="SupplierStock" type="checkbox" value="true" checked="@stock"> @UiText.Pick("Invoice optional","الفاتورة اختيارية")</label></div>}
         <div class="field"><label>@UiText.Pick("Date","التاريخ")</label><input readonly dir="ltr" value="@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")"></div>
         <div class="field"><label>@UiText.Pick("Trans Date","تاريخ المعاملة")</label><input readonly dir="ltr" value="@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")"></div>
@@ -22,17 +22,27 @@ var rows=ViewData["ReturnRows"] as IReadOnlyList<SupplierStockReturnRate>??[];va
         <div class="field direct-purchase-metric"><label>@UiText.Pick("Net Sale (KD)","صافي البيع (د.ك)")</label><input readonly data-return-sale dir="ltr" value="0.000"></div>
         <div class="field wide direct-purchase-notes" data-stock-mode hidden="@(!stock)"><label asp-for="Note">@UiText.Pick("Reason","السبب") *</label><textarea asp-for="Note" maxlength="250" required="@stock"></textarea></div>
     </div>
-    <div class="section-heading direct-purchase-products-heading"><h2>@UiText.Get("Products")</h2><div data-stock-mode hidden="@(!stock)" class="item-picker"><input id="supplier-return-search" data-enter-native type="search" maxlength="150" placeholder="@UiText.Pick("Barcode / search","الباركود / البحث")" autocomplete="off"><button class="button secondary" type="button" id="supplier-return-add" aria-label="@UiText.Get("Search")">⌕</button></div></div>
-    <div class="transaction-item-grid table-scroll purchase-return-grid">
-        <table class="data-table"><thead><tr><th>#</th><th>@UiText.Get("Barcode")</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part No.","رقم القطعة")</th><th>@UiText.Get("Unit")</th><th>@UiText.Pick("Stock Qty","كمية المخزون")</th><th>@UiText.Pick("Return Qty","كمية المرتجع")</th><th>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</th><th>@UiText.Pick("Sale price (KD)","سعر البيع (د.ك)")</th><th>@UiText.Pick("Return total (KD)","إجمالي المرتجع (د.ك)")</th><th></th></tr></thead><tbody id="supplier-return-lines">
+    <div class="section-heading direct-purchase-products-heading"><h2>@UiText.Get("Products")</h2></div>
+    <div class="transaction-item-grid direct-purchase-grid purchase-return-grid supplier-return-grid">
+        <div class="transaction-item-row transaction-item-head" aria-hidden="true"><span>#</span><span>@UiText.Pick("Barcode / search","الباركود / البحث")</span><span>@UiText.Pick("Brand","العلامة التجارية")</span><span>@UiText.Pick("Part No.","رقم القطعة")</span><span>@UiText.Get("Unit")</span><span>@UiText.Pick("Stock Qty","كمية المخزون")</span><span>@UiText.Pick("Return Qty","كمية المرتجع")</span><span>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</span><span>@UiText.Pick("Sale price (KD)","سعر البيع (د.ك)")</span><span>@UiText.Pick("Return total (KD)","إجمالي المرتجع (د.ك)")</span><span></span></div>
+        <div id="supplier-return-lines">
         @foreach(var row in rows){
             var qty=Model.Lines.First(x=>x.ProductId==row.ProductId).Quantity;
-            <tr data-row data-id="@row.ProductId" data-cost="@row.CostRate!.Value.ToString("F9",culture)" data-tax="@row.TaxRate.ToString("F9",culture)" data-sale="@row.SalePrice.ToString("F3",culture)" data-stock="@row.StockQty.ToString("F3",culture)">
-                <td data-seq></td><td>@row.Barcode</td><td>@row.Brand</td><td>@row.ProductName</td><td>@row.UnitName</td><td>@row.StockQty.ToString("N3")</td>
-                <td><input type="hidden" data-product-id value="@row.ProductId"><input data-qty type="number" min="@(row.UnitName.Equals("PCS",StringComparison.OrdinalIgnoreCase)?"1":"0.001")" max="@row.StockQty.ToString(culture)" step="@(row.UnitName.Equals("PCS",StringComparison.OrdinalIgnoreCase)?"1":"0.001")" value="@qty.ToString(culture)" required></td><td>@row.CostRate.Value.ToString("N3")</td><td>@row.SalePrice.ToString("N3")</td><td data-line-total>0.000</td><td><button type="button" class="button secondary" data-remove aria-label="@UiText.Get("Remove")">×</button></td>
-            </tr>
+            var pieces=row.UnitName.Equals("PCS",StringComparison.OrdinalIgnoreCase)||row.UnitCode.Equals("PCS",StringComparison.OrdinalIgnoreCase);
+            <div class="transaction-item-row" data-row data-id="@row.ProductId" data-cost="@row.CostRate!.Value.ToString("F9",culture)" data-tax="@row.TaxRate.ToString("F9",culture)" data-sale="@row.SalePrice.ToString("F3",culture)" data-stock="@row.StockQty.ToString("F3",culture)">
+                <span data-seq></span><span dir="ltr">@row.Barcode</span><span>@row.Brand</span><span data-item-name>@row.ProductName</span><span>@row.UnitName</span><span>@row.StockQty.ToString("N3")</span>
+                <div class="field"><input type="hidden" data-product-id value="@row.ProductId"><input data-qty type="number" aria-label="@UiText.Pick("Return Qty","كمية المرتجع")" min="@(pieces?"1":"0.001")" max="@row.StockQty.ToString(culture)" step="@(pieces?"1":"0.001")" value="@qty.ToString(culture)" required></div><span>@row.CostRate.Value.ToString("N3")</span><span>@row.SalePrice.ToString("N3")</span><span data-line-total>0.000</span><div><button type="button" class="button secondary item-remove" data-remove aria-label="@UiText.Get("Remove")">×</button></div>
+            </div>
         }
-        </tbody></table>
+        </div>
+        <div id="purchase-entry" class="transaction-item-row" data-stock-mode hidden="@(!stock)">
+            <span data-entry-seq>@(rows.Count+1)</span>
+            <div class="item-picker">
+                <input id="supplier-return-search" type="text" data-entry-barcode data-enter-native maxlength="150" autocomplete="off" aria-label="@UiText.Pick("Add product by barcode or search","إضافة صنف بالباركود أو البحث")" placeholder="@UiText.Pick("Barcode / search","الباركود / البحث")">
+                <button class="button secondary" type="button" id="supplier-return-add" data-entry-search aria-label="@UiText.Get("Search")" title="@UiText.Get("Search")"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+            </div>
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
         <p class="muted" id="return-invoice-hint" hidden="@stock">@UiText.Pick("Select a supplier and enter the purchase invoice number to load its items.","اختر المورد وأدخل رقم فاتورة الشراء لعرض الأصناف.")</p>
     </div>
     <div class="purchase-footer-shell direct-purchase-footer">
@@ -41,7 +51,7 @@ var rows=ViewData["ReturnRows"] as IReadOnlyList<SupplierStockReturnRate>??[];va
         <div class="form-actions"><button type="submit" id="return-load" class="button primary" hidden="@stock">@UiText.Pick("Load invoice","تحميل الفاتورة")</button><button type="submit" class="button primary" id="return-save" data-stock-mode hidden="@(!stock)">@UiText.Pick("Save return","حفظ المرتجع")</button><a class="button secondary" asp-action="PurchaseReturnHistory">@UiText.Get("Cancel")</a></div>
     </div>
 </form>
-@{ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;}
+@{ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;ViewData["ReturnInvoiceLookupUrl"]=Url.Action("ReturnInvoiceLookup");}
 <partial name="_TransactionProductDialog" model="true"/>
 <partial name="_PurchaseLookupDialog" model='Url.Action("ReturnLookup","Purchase")!'/>
 @section Scripts{

@@ -5,6 +5,7 @@
         status=el("[data-direct-status]"),prev=el("[data-direct-prev]"),next=el("[data-direct-next]"),
         mobileHead=el("[data-direct-mobile-head]"),title=document.getElementById("direct-lookup-title");
     let kind="store",page=1,request=null,opener=null;
+    const invoiceUrl=dialog.dataset.invoiceUrl,invoiceHeads=Array.from(dialog.querySelectorAll?.("[data-direct-invoice-head]")||[]);
     const field=id=>document.getElementById(id);
     function choose(row){
         if(!Number.isInteger(row.id)||row.id<=0)return;
@@ -14,12 +15,24 @@
             field("direct-store-name").value=row.name??"";
             const number=field("direct-transaction-number");
             if(number&&number.dataset.fixedNumber!=="true")number.value=row.nextInvoice??number.dataset.unconfigured;
+        }else if(kind==="invoice"){
+            const reference=field("Reference");
+            if(!reference||!row.code)return;
+            reference.value=row.code;
+            reference.dispatchEvent(new Event("change",{bubbles:true}));
+            dialog.close();
+            if(!field("SupplierStock")?.checked)form.requestSubmit(field("return-load"));
+            return;
         }else{
+            const changed=field("SupplierId").value!==String(row.id);
             field("SupplierId").value=String(row.id);
             field("direct-supplier-code").value=row.code??"";
             field("direct-supplier-name").value=row.name??"";
             field("direct-supplier-mobile").value=row.mobile??"";
-            field("SupplierId").dispatchEvent?.(new Event("change",{bubbles:true}));
+            if(changed){
+                if(invoiceUrl&&field("Reference"))field("Reference").value="";
+                field("SupplierId").dispatchEvent?.(new Event("change",{bubbles:true}));
+            }
         }
         dialog.close();
     }
@@ -29,8 +42,8 @@
         body.replaceChildren();prev.disabled=next.disabled=true;status.hidden=false;status.textContent=dialog.dataset.loading;
         el("[data-direct-page]").textContent=String(page);
         try{
-            const url=new URL(dialog.dataset.url,location.href);
-            url.searchParams.set("kind",kind);url.searchParams.set("q",query.value.trim());url.searchParams.set("page",String(page));
+            const url=new URL(kind==="invoice"?invoiceUrl:dialog.dataset.url,location.href);
+            if(kind==="invoice")url.searchParams.set("supplierId",field("SupplierId").value);else url.searchParams.set("kind",kind);url.searchParams.set("q",query.value.trim());url.searchParams.set("page",String(page));
             const res=await fetch(url,{signal:controller.signal,cache:"no-store",headers:{"Accept":"application/json"}});
             if(!res.ok||res.redirected)throw Error();
             const data=await res.json();
@@ -41,6 +54,7 @@
                 button.type="button";button.className="button secondary";button.textContent=item.code??"";code.append(button);
                 name.textContent=item.name??"";tr.append(code,name);
                 if(kind==="supplier"){const mobile=document.createElement("td");mobile.textContent=item.mobile??"";mobile.dir="ltr";tr.append(mobile);}
+                if(kind==="invoice"){for(const value of [item.date,item.total]){const cell=document.createElement("td");cell.textContent=value??"";cell.dir="ltr";tr.append(cell);}}
                 tr.addEventListener("click",()=>choose(item));body.append(tr);
             }
             status.hidden=data.items.length>0;status.textContent=dialog.dataset.empty;
@@ -51,8 +65,14 @@
         }
     }
     form.querySelectorAll("[data-direct-lookup]").forEach(button=>button.addEventListener("click",()=>{
-        kind=button.dataset.directLookup;opener=button;page=1;query.value="";
-        mobileHead.hidden=kind!=="supplier";title.textContent=kind==="supplier"?dialog.dataset.supplierTitle:dialog.dataset.storeTitle;
+        const target=button.dataset.directLookup;
+        if(target==="invoice"&&Number(field("SupplierId").value)<=0){form.querySelector('[data-direct-lookup="supplier"]').click();return;}
+        kind=target;opener=button;page=1;query.value="";
+        mobileHead.hidden=kind!=="supplier";invoiceHeads.forEach(x=>x.hidden=kind!=="invoice");
+        const codeHead=el("[data-direct-code-head]"),nameHead=el("[data-direct-name-head]");
+        if(codeHead)codeHead.textContent=kind==="invoice"?dialog.dataset.invoiceNumber:dialog.dataset.codeLabel;
+        if(nameHead)nameHead.textContent=kind==="invoice"?dialog.dataset.invoiceReference:dialog.dataset.nameLabel;
+        title.textContent=kind==="invoice"?dialog.dataset.invoiceTitle:kind==="supplier"?dialog.dataset.supplierTitle:dialog.dataset.storeTitle;
         dialog.showModal();query.focus();load();
     }));
     el("[data-direct-close]").addEventListener("click",()=>dialog.close());
@@ -61,6 +81,14 @@
     prev.addEventListener("click",()=>{if(page>1){page--;load();}});
     next.addEventListener("click",()=>{if(!next.disabled){page++;load();}});
     dialog.addEventListener("close",()=>{request?.abort();opener?.focus();});
+    if(invoiceUrl)field("Reference")?.addEventListener("keydown",e=>{
+        if(e.key!=="Enter"||e.isComposing)return;
+        e.preventDefault();
+        if(field("SupplierStock")?.checked){field("supplier-return-search")?.focus();return;}
+        if(Number(field("SupplierId").value)<=0){form.querySelector('[data-direct-lookup="supplier"]').click();return;}
+        if(!field("Reference").value.trim()){form.querySelector('[data-direct-lookup="invoice"]').click();return;}
+        form.requestSubmit(field("return-load"));
+    });
     form.addEventListener("submit",event=>{
         if(Number(field("SupplierId").value)>0&&Number(field("DirectStoreId").value)>0)return;
         event.preventDefault();event.stopImmediatePropagation();

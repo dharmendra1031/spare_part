@@ -12,6 +12,11 @@ const view=src("Views/PurchaseBilling/PurchaseReturn.cshtml"),linked=src("Views/
 assert.match(view,/name="SupplierStock" type="checkbox"/);
 assert.match(view,/_TransactionProductDialog/);
 assert.match(view,/_PurchaseLookupDialog/);
+assert.match(view,/id="purchase-entry" class="transaction-item-row"/);
+assert.match(view,/data-entry-barcode/);
+assert.match(view,/data-direct-lookup="invoice"/);
+assert.match(script,/exactBarcode/);
+assert.match(linked,/class="transaction-item-row" data-return-line/);
 assert.match(linked,/data-returned-net/);
 assert.match(linked,/name="ConfirmedTotal"/);
 assert.match(linked,/name="RefundAmount"/);

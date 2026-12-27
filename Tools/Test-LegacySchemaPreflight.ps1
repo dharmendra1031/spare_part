@@ -1841,10 +1841,21 @@ try {
     srHttp.User=new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.NameIdentifier,pickerAdmin.Id.ToString()),
          new Claim(ClaimTypes.Name,pickerAdmin.UserName!),new Claim(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType,pickerAdmin.SecurityStamp!)},"fixture"));
     BranchContext.Set(srHttp.Session,pickerAdmin.Id,b2.Id);
-    var srAccess=new AccessControl(db,new HttpContextAccessor{HttpContext=srHttp},identityOptions);
-    PurchaseBillingController Sr()=>new(db,srAccess,new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=srHttp}};
+    PurchaseBillingController Sr()=>new(db,new AccessControl(db,new HttpContextAccessor{HttpContext=srHttp},identityOptions),new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=srHttp}};
     var supplierReturnInput=new SupplierStockReturnInput{SupplierId=directSupplier.Id,SupplierStock=true,Token=Guid.NewGuid(),Note="Warranty supplier return",ConfirmedTotal=28,
         Lines=[new(){ProductId=noInvoiceProduct.Id,Quantity=1}]};
+    var invoiceLookup=PickerJson(await Sr().ReturnInvoiceLookup(directSupplier.Id,"QA-DP-CREDIT",ct:default)).GetProperty("items").EnumerateArray().Single();
+    if(invoiceLookup.GetProperty("name").GetString()!="QA-DP-CREDIT")throw new Exception("Purchase return invoice selection is not supplier/branch scoped.");
+    if(PickerJson(await Sr().ReturnInvoiceLookup(supplier.Id,"QA-DP-CREDIT",ct:default)).GetProperty("items").GetArrayLength()!=0)
+        throw new Exception("Unrelated supplier invoice was exposed.");
+    noInvoiceProduct.OemNumber="RETURN-OEM-QA";await db.SaveChangesAsync();
+    if(PickerJson(await Sr().SupplierStockProducts(directSupplier.Id,null,"RETURN-OEM-QA",ct:default)).GetProperty("items").GetArrayLength()!=1)
+        throw new Exception("Supplier return item OEM lookup failed.");
+    var priorReturnBarcode=Id("SELECT CONVERT(int,BarcodeScanning) FROM dbo.ModuleSettings WHERE Id=1");
+    Exec("UPDATE dbo.ModuleSettings SET BarcodeScanning=1 WHERE Id=1");
+    var exactReturnBarcode=PickerJson(await Sr().SupplierStockProducts(directSupplier.Id,null,noInvoiceProduct.Barcode,ct:default,exactBarcode:true)).GetProperty("items").EnumerateArray().Single();
+    if(exactReturnBarcode.GetProperty("id").GetInt32()!=noInvoiceProduct.Id)throw new Exception("Supplier return exact barcode lookup failed.");
+    Exec($"UPDATE dbo.ModuleSettings SET BarcodeScanning={priorReturnBarcode} WHERE Id=1");
     var returnLookup=await Sr().SupplierStockProducts(directSupplier.Id,null,"QA-SUP-STOCK",ct:default);
     var lookupItem=PickerJson(returnLookup).GetProperty("items").EnumerateArray().Single();
     if(lookupItem.GetProperty("cost").GetString()!="28.000000000"||lookupItem.GetProperty("stock").GetString()!="2.000")

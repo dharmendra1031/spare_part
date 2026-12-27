@@ -23,9 +23,15 @@ public partial class PurchaseBillingController
         {
             if(input.Reference is null)ModelState.AddModelError(nameof(input.Reference),UiText.Pick("Purchase invoice number is required.","رقم فاتورة الشراء مطلوب."));
             if(!ModelState.IsValid)return await SupplierStockForm(input,ct);
-            var ids=await Invoices().Where(x=>x.SupplierId==input.SupplierId&&(x.Number==input.Reference||x.SupplierReference==input.Reference)).Select(x=>x.Id).Take(2).ToListAsync(ct);
-            if(ids.Count==1)return RedirectToAction(nameof(PartialReturn),new{id=ids[0]});
-            ModelState.AddModelError(nameof(input.Reference),UiText.Pick("Enter the exact purchase invoice number for this supplier and store.","أدخل رقم فاتورة الشراء الصحيح لهذا المورد والمخزن."));
+            var matches=await Invoices().Where(x=>x.SupplierId==input.SupplierId&&(x.Number==input.Reference||x.SupplierReference==input.Reference)).OrderByDescending(x=>x.Id).Take(2).ToListAsync(ct);
+            if(matches.Count==1)
+            {
+                var invoice=matches[0];
+                if(!invoice.HasReturnable)ModelState.AddModelError(nameof(input.Reference),UiText.Pick("All items on this invoice have already been returned.","تم إرجاع جميع أصناف هذه الفاتورة."));
+                else if(invoice.AdvanceAllocated>0)ModelState.AddModelError(nameof(input.Reference),UiText.Pick("Reverse the advance allocation before returning this invoice.","اعكس تخصيص الدفعة المقدمة قبل إرجاع الفاتورة."));
+                else return RedirectToAction(nameof(PartialReturn),new{id=invoice.Id});
+            }
+            else ModelState.AddModelError(nameof(input.Reference),UiText.Pick("Select the exact purchase invoice for this supplier and store.","اختر فاتورة الشراء الصحيحة لهذا المورد والمخزن."));
             return await SupplierStockForm(input,ct);
         }
         if(!await CanStockCreditAsync())return Forbid();
@@ -62,6 +68,7 @@ public partial class PurchaseBillingController
         ViewData["ReturnBranchId"]=branch.Id;
         ViewData["ReturnNumber"]=series is {NextNumber:>0 and <999999999}?series.Prefix+series.NextNumber.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(series.Digits,'0'):null;
         ViewData["CanStockCredit"]=await CanStockCreditAsync();
+        ViewData["ReturnBarcodeEnabled"]=(await Access.SettingsAsync())?.BarcodeScanning==true;
         ViewData["ItemPickerBrands"]=await Db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Brand&&x.Active).OrderBy(x=>x.Name)
             .Select(x=>new ItemPickerBrand(x.Id,UiText.Arabic&&!string.IsNullOrEmpty(x.ArabicName)?x.ArabicName:x.Name)).ToListAsync(ct);
         if(supplier!=null&&input.SupplierStock&&input.Lines.Count is >0 and <=100)
@@ -74,22 +81,37 @@ public partial class PurchaseBillingController
     }
 
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
-    public async Task<IActionResult> SupplierStockProducts(int supplierId,string? reference,string? q,int page=1,int? brandId=null,CancellationToken ct=default)
+    public async Task<IActionResult> ReturnInvoiceLookup(int supplierId,string? q,int page=1,CancellationToken ct=default)
+    {
+        q=q?.Trim()??"";
+        if(!ModelState.IsValid||supplierId<=0||q.Length>150||page is <1 or >100000)return BadRequest();
+        if(!await Db.Suppliers.AsNoTracking().AnyAsync(s=>s.Id==supplierId&&s.Active,ct))return NotFound();
+        var rows=await Invoices().Where(x=>x.SupplierId==supplierId && x.HasReturnable && x.AdvanceAllocated==0 &&
+            (q==""||x.Number.StartsWith(q)||x.SupplierReference.StartsWith(q)))
+            .OrderByDescending(x=>x.Id).Skip((page-1)*40).Take(41).ToListAsync(ct);
+        return Json(new{items=rows.Take(40).Select(x=>new{id=x.Id,code=x.Number,name=x.SupplierReference,date=x.InvoiceDate.ToString("dd-MM-yyyy"),
+            total=x.Total.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)}),hasMore=rows.Count>40});
+    }
+
+    [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
+    public async Task<IActionResult> SupplierStockProducts(int supplierId,string? reference,string? q,int page=1,int? brandId=null,CancellationToken ct=default,bool exactBarcode=false)
     {
         q=q?.Trim()??"";reference=string.IsNullOrWhiteSpace(reference)?null:reference.Trim();
         if(!await CanStockCreditAsync())return Forbid();
-        if(!ModelState.IsValid||supplierId<=0||reference?.Length>100||q.Length>150||page is <1 or >100000||brandId is <=0)return BadRequest();
+        if(!ModelState.IsValid||supplierId<=0||reference?.Length>100||q.Length>150||page is <1 or >100000||brandId is <=0||(exactBarcode&&(q.Length is <1 or >64)))return BadRequest();
+        if(exactBarcode&&(await Access.SettingsAsync())?.BarcodeScanning!=true)return Forbid();
         if(!await Db.Suppliers.AsNoTracking().AnyAsync(s=>s.Id==supplierId&&s.Active,ct))return NotFound();
-        var query=SupplierStockRates(supplierId,reference).Where(x=>x.CostRate>0 &&
-            (q==""||x.ProductCode.StartsWith(q)||x.ProductName.Contains(q)||(x.ArabicName!=null&&x.ArabicName.Contains(q))||
-             (x.Barcode!=null&&x.Barcode.StartsWith(q))||x.Brand.Contains(q)||(x.BrandArabic!=null&&x.BrandArabic.Contains(q))));
+        var query=SupplierStockRates(supplierId,reference).Where(x=>
+            (exactBarcode?x.Barcode==q:q==""||x.ProductCode.StartsWith(q)||x.ProductName.Contains(q)||(x.ArabicName!=null&&x.ArabicName.Contains(q))||
+             (x.Barcode!=null&&x.Barcode.StartsWith(q))||x.Brand.Contains(q)||(x.BrandArabic!=null&&x.BrandArabic.Contains(q))||
+             Db.Products.Any(p=>p.Id==x.ProductId&&((p.OemNumber!=null&&p.OemNumber.StartsWith(q))||(p.AlternateNumber!=null&&p.AlternateNumber.StartsWith(q))))));
         if(brandId.HasValue)query=query.Where(x=>x.BrandId==brandId);
         var rows=await query.OrderBy(x=>x.ProductName).ThenBy(x=>x.ProductId).Skip((page-1)*40).Take(41).ToListAsync(ct);
         var culture=System.Globalization.CultureInfo.InvariantCulture;
         return Json(new{items=rows.Take(40).Select(x=>new{id=x.ProductId,barcode=x.Barcode,brand=UiText.Arabic&&!string.IsNullOrWhiteSpace(x.BrandArabic)?x.BrandArabic:x.Brand,
             name=UiText.Arabic&&!string.IsNullOrWhiteSpace(x.ArabicName)?x.ArabicName:x.ProductName,unit=x.UnitName,unitCode=x.UnitCode,
-            cost=x.CostRate!.Value.ToString("F9",culture),tax=x.TaxRate.ToString("F9",culture),stock=x.StockQty.ToString("F3",culture),sale=x.SalePrice.ToString("F3",culture),
-            source=x.SourceInvoice}),hasMore=rows.Count>40});
+            cost=x.CostRate?.ToString("F9",culture),tax=x.TaxRate.ToString("F9",culture),stock=x.StockQty.ToString("F3",culture),sale=x.SalePrice.ToString("F3",culture),
+            source=x.SourceInvoice}),hasMore=rows.Count>40,emptyMessage=UiText.Pick("No items with positive stock in this store match the search.","لا توجد أصناف بمخزون موجب في هذا المخزن تطابق البحث.")});
     }
 
     [HttpGet]

@@ -19,7 +19,7 @@ globalThis.createInventoryItemPicker=({url,describe,choose,onClose})=>{
             endpoint.searchParams.set("q",query.value.trim());endpoint.searchParams.set("page",String(p));
             if(brand?.value)endpoint.searchParams.set("brandId",brand.value);
             const response=await fetch(endpoint,{signal:ctrl.signal,headers:{Accept:"application/json"},cache:"no-store"});
-            if(!response.ok)throw Error("lookup");
+            if(!response.ok||response.redirected)throw Error("lookup");
             const data=await response.json();
             if(seq!==version||!dialog.open)return;
             page=p;more=data.hasMore===true;pageLabel.textContent=String(page);
@@ -28,7 +28,7 @@ globalThis.createInventoryItemPicker=({url,describe,choose,onClose})=>{
                 const values=[(p-1)*40+i+1,d.barcode,d.brand,d.name,d.unit];
                 if(showCost)values.push(d.cost);
                 values.push(d.stock,d.sale);
-                if(d.blocked){tr.dataset.stockBlocked="true";tr.setAttribute("aria-disabled","true");}
+                if(d.blocked){tr.dataset.stockBlocked="true";tr.setAttribute("aria-disabled","true");if(d.blockedMessage)tr.title=d.blockedMessage;}
                 for(const [j,value] of values.entries()){
                     const td=document.createElement("td");
                     if(j===3){
@@ -42,12 +42,12 @@ globalThis.createInventoryItemPicker=({url,describe,choose,onClose})=>{
                 }
                 tr.addEventListener("click",()=>{
                     if(!dialog.open||seq!==version)return;
-                    if(d.blocked){message(dialog.dataset.outOfStock);return;}
+                    if(d.blocked){message(d.blockedMessage||dialog.dataset.outOfStock);return;}
                     const error=choose(item,close);if(error)message(error);
                 });
                 results.append(tr);
             }
-            message(data.items.length?"":dialog.dataset.empty);
+            message(data.items.length?"":(typeof data.emptyMessage==="string"?data.emptyMessage:dialog.dataset.empty));
         }catch(e){if(seq===version&&e.name!=="AbortError"){more=false;message(dialog.dataset.error);}}
         finally{if(seq===version&&dialog.open){prev.disabled=page<=1;next.disabled=!more;}}
     }

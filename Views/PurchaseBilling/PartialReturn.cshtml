@@ -20,21 +20,21 @@
     <div class="field wide direct-purchase-notes"><label for="Note">@UiText.Pick("Reason","السبب") *</label><textarea id="Note" name="Note" maxlength="250" required readonly="@Model.Review">@input.Note</textarea></div>
 </div>
 <div class="section-heading direct-purchase-products-heading"><h2>@UiText.Get("Products")</h2></div>
-<div class="transaction-item-grid table-scroll purchase-return-grid"><table class="data-table">
-<thead><tr><th>#</th><th>@UiText.Get("Barcode")</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part No.","رقم القطعة")</th><th>@UiText.Get("Unit")</th><th>@UiText.Pick("Qty","الكمية")</th><th>@UiText.Pick("Returned","المرتجع")</th><th>@UiText.Pick("Remaining","المتبقي")</th><th>@UiText.Pick("Return Qty","كمية المرتجع")</th><th>@UiText.Pick("Stock Qty","كمية المخزون")</th><th>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</th><th>@UiText.Pick("Sale price (KD)","سعر البيع (د.ك)")</th><th>@UiText.Pick("Return total (KD)","إجمالي المرتجع (د.ك)")</th></tr></thead><tbody>
+<div class="transaction-item-grid direct-purchase-grid purchase-return-grid linked-return-grid">
+<div class="transaction-item-row transaction-item-head" aria-hidden="true"><span>#</span><span>@UiText.Get("Barcode")</span><span>@UiText.Pick("Brand","العلامة التجارية")</span><span>@UiText.Pick("Part No.","رقم القطعة")</span><span>@UiText.Get("Unit")</span><span>@UiText.Pick("Qty","الكمية")</span><span>@UiText.Pick("Returned","المرتجع")</span><span>@UiText.Pick("Remaining","المتبقي")</span><span>@UiText.Pick("Return Qty","كمية المرتجع")</span><span>@UiText.Pick("Stock Qty","كمية المخزون")</span><span>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</span><span>@UiText.Pick("Sale price (KD)","سعر البيع (د.ك)")</span><span>@UiText.Pick("Return total (KD)","إجمالي المرتجع (د.ك)")</span></div><div>
 @for(var i=0;i<Model.Lines.Count;i++){
     var l=Model.Lines[i];var qty=input.Lines.FirstOrDefault(x=>x.OrderLineId==l.OrderLineId)?.Quantity??0m;
     var pieces=string.Equals(l.UnitName,"PCS",StringComparison.OrdinalIgnoreCase)||string.Equals(l.UnitCode,"PCS",StringComparison.OrdinalIgnoreCase);
-<tr data-return-line data-quantity="@l.Quantity.ToString(culture)" data-returned="@l.ReturnedQty.ToString(culture)"
+<div class="transaction-item-row" data-return-line data-quantity="@l.Quantity.ToString(culture)" data-returned="@l.ReturnedQty.ToString(culture)"
     data-net="@l.NetAmount.ToString(culture)" data-tax="@l.TaxAmount.ToString(culture)"
     data-returned-net="@l.ReturnedNet.ToString(culture)" data-returned-tax="@l.ReturnedTax.ToString(culture)" data-sale="@(l.SalePrice?.ToString(culture)??"")">
-    <td>@(i+1)</td><td dir="ltr">@(string.IsNullOrWhiteSpace(l.Barcode)?"—":l.Barcode)</td><td>@(string.IsNullOrWhiteSpace(l.Brand)?"—":l.Brand)</td><td>@l.ProductName</td><td>@l.UnitName</td>
-    <td>@l.Quantity.ToString("N3")</td><td>@l.ReturnedQty.ToString("N3")</td><td>@l.Remaining.ToString("N3")</td>
-    <td><input type="hidden" name="Lines[@i].OrderLineId" value="@l.OrderLineId"><input name="Lines[@i].Quantity" type="number" min="0" max="@l.Remaining.ToString(culture)" step="@(pieces?"1":"0.001")" value="@qty.ToString(culture)" readonly="@Model.Review" required aria-label="@UiText.Pick("Return quantity","كمية المرتجع")"></td>
-    <td>@l.StockQty.ToString("N3")</td><td>@l.CostPrice.ToString("N3")</td><td>@(l.SalePrice?.ToString("N3")??"—")</td>
-    <td><output dir="ltr">@(qty>0m && qty<=l.Remaining?l.AmountFor(qty).ToString("N3"):"0.000")</output></td>
-</tr>}
-</tbody></table></div>
+    <span>@(i+1)</span><span dir="ltr">@(string.IsNullOrWhiteSpace(l.Barcode)?"—":l.Barcode)</span><span>@(string.IsNullOrWhiteSpace(l.Brand)?"—":l.Brand)</span><span data-item-name>@l.ProductName</span><span>@l.UnitName</span>
+    <span>@l.Quantity.ToString("N3")</span><span>@l.ReturnedQty.ToString("N3")</span><span>@l.Remaining.ToString("N3")</span>
+    <div class="field"><input type="hidden" name="Lines[@i].OrderLineId" value="@l.OrderLineId"><input name="Lines[@i].Quantity" type="number" min="0" max="@l.Remaining.ToString(culture)" step="@(pieces?"1":"0.001")" value="@qty.ToString(culture)" readonly="@Model.Review" required aria-label="@UiText.Pick("Return quantity","كمية المرتجع")"></div>
+    <span>@l.StockQty.ToString("N3")</span><span>@l.CostPrice.ToString("N3")</span><span>@(l.SalePrice?.ToString("N3")??"—")</span>
+    <span><output dir="ltr">@(qty>0m && qty<=l.Remaining?l.AmountFor(qty).ToString("N3"):"0.000")</output></span>
+</div>}
+</div></div>
 @if(Model.Review){
     <input type="hidden" name="ConfirmedTotal" value="@Model.ReturnTotal.ToString(culture)"><input type="hidden" name="RefundAmount" value="@Model.RequiredRefund.ToString(culture)">
     @if(Model.RequiredRefund>0){
