@@ -1652,8 +1652,29 @@ try {
         return await controller.Create(new StockInput{Kind=kind,Token=token??Guid.NewGuid(),Note=reason,Lines=[new(){ProductId=product.Id,Quantity=1}]},default,adjustmentPassword:credential);
     }
     if(await Adjustment(StockKind.AdjustmentIn,adjustmentCredential) is not ViewResult)throw new Exception("Unconfigured password accepted.");
-    adjustmentUser.AdjustmentPasswordHash=manager.PasswordHasher.HashPassword(adjustmentUser,adjustmentCredential);
-    if(!(await manager.UpdateAsync(adjustmentUser)).Succeeded)throw new Exception("Set adjustment credential.");
+    // Exercise the real Super Admin User Master save, not manual hash assignment.
+    using var roleManager=new RoleManager<IdentityRole<int>>(new DirectPermissionRoleStore(db,errors),
+        new IRoleValidator<IdentityRole<int>>[]{new RoleValidator<IdentityRole<int>>()},new UpperInvariantLookupNormalizer(),errors,
+        NullLogger<RoleManager<IdentityRole<int>>>.Instance);
+    var adminHttp=new DefaultHttpContext{Session=new AdjustmentFixtureSession()};
+    adminHttp.User=new ClaimsPrincipal(new ClaimsIdentity(new[]{
+        new Claim(ClaimTypes.NameIdentifier,user.Id.ToString()),new Claim(ClaimTypes.Name,user.UserName!),
+        new Claim(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType,user.SecurityStamp??"")}, "fixture"));
+    adminHttp.Request.Method="POST";
+    adminHttp.Request.ContentType="application/x-www-form-urlencoded";
+    adminHttp.Request.Form=new FormCollection(new Dictionary<string,Microsoft.Extensions.Primitives.StringValues>{{"BranchId",b1.Id.ToString()}});
+    var adminAccess=new AccessControl(db,new HttpContextAccessor{HttpContext=adminHttp},identityOptions);
+    var userEditor=new UsersController(db,manager,roleManager,adminAccess){ControllerContext=new ControllerContext{HttpContext=adminHttp},
+        TempData=new TempDataDictionary(adminHttp,new PurchaseFixtureTempData())};
+    var oldLoginHash=adjustmentUser.PasswordHash;
+    var oldStamp=adjustmentUser.SecurityStamp;
+    if(await userEditor.Edit(new UserInput{Id=adjustmentUser.Id,Name="Adjustment fixture",UserName=adjustmentUser.UserName!,
+        BranchId=b1.Id,RoleId=adjustmentRole.Id,Active=true,Version=adjustmentUser.ConcurrencyStamp,AdjustmentPassword=adjustmentCredential},default) is not RedirectToActionResult)
+        throw new Exception("User Master adjustment password save failed: "+string.Join("; ",userEditor.ModelState.Values.SelectMany(x=>x.Errors).Select(x=>x.ErrorMessage)));
+    await db.Entry(adjustmentUser).ReloadAsync();
+    if(adjustmentUser.PasswordHash!=oldLoginHash || adjustmentUser.SecurityStamp==oldStamp)
+        throw new Exception("Adjustment password changed login password or failed to invalidate stale login.");
+    Console.WriteLine("USER MASTER ADJUSTMENT PASSWORD SAVE PASS: assigned credential stored and login password preserved.");
     if(adjustmentUser.AdjustmentPasswordHash==adjustmentCredential || (await db.Users.AsNoTracking().SingleAsync(x=>x.Id==adjustmentUser.Id)).AdjustmentPasswordHash!=adjustmentUser.AdjustmentPasswordHash)
         throw new Exception("Adjustment credential was not stored as a hash.");
     if(await Adjustment(StockKind.AdjustmentIn,null) is not ViewResult ||

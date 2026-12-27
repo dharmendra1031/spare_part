@@ -135,7 +135,9 @@ public class UsersController(AppDbContext db, UserManager<AppUser> users, RoleMa
         });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        TempData["Message"] = "User saved.";
+        TempData["Message"] = adjustmentChanged
+            ? UiText.Pick("User saved. For the changed stock adjustment password, the user must sign out and sign in again.", "تم حفظ المستخدم. يجب تسجيل الخروج والدخول مجدداً بعد تغيير كلمة مرور التسوية.")
+            : "User saved.";
         return RedirectToAction(nameof(Index));
     }
 
