@@ -27,7 +27,7 @@
             <tbody>
             @foreach(var r in Model.Rows)
             {
-                <tr><td>@(++serial)</td><td><a asp-controller="Sales" asp-action="Details" asp-route-id="@r.InvoiceId"><bdi>@r.Reference</bdi></a><small class="muted">@KuwaitTime.Format(r.PostedUtc)</small></td><td>@r.Brand</td><td>@r.PartNumber</td>
+                <tr><td>@(++serial)</td><td><a asp-controller="Sales" asp-action="Details" asp-route-id="@r.InvoiceId"><bdi>@r.Reference</bdi></a>@if(Model.From!=Model.To){<small class="muted">@KuwaitTime.Format(r.PostedUtc)</small>}</td><td>@r.Brand</td><td>@r.PartNumber</td>
                     <td><bdi>@r.Quantity.ToString("0.###") @r.UnitCode</bdi></td><td><bdi>@(r.Cash?.ToString("N3"))</bdi></td><td><bdi>@(r.Knet?.ToString("N3"))</bdi></td><td><bdi>@r.Total.ToString("N3")</bdi></td><td>@(r.OldBattery?UiText.Pick("Old","قديمة"):"")</td></tr>
             }
             @if(Model.Rows.Count==0){<tr><td colspan="9">@UiText.Get("No records found.")</td></tr>}

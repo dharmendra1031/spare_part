@@ -195,7 +195,7 @@
         <Value>=First(Fields!Logo.Value, "SalesDetailHeader")</Value>
         <MIMEType>image/png</MIMEType>
         <Sizing>FitProportional</Sizing>
-        <Top>0.03in</Top>
+        <Top>0.01in</Top>
         <Left>0in</Left>
         <Height>0.53in</Height>
         <Width>.82in</Width>
@@ -213,7 +213,7 @@
                 <Value>=First(Fields!CompanyText.Value, "SalesDetailHeader")</Value>
                 <Style>
                   <FontFamily>Arial</FontFamily>
-                  <FontSize>13pt</FontSize>
+                  <FontSize>14pt</FontSize>
                   <FontWeight>Bold</FontWeight>
                   <Color>#17354D</Color>
                 </Style>
@@ -226,7 +226,7 @@
         </Paragraphs>
         <Top>0in</Top>
         <Left>0.88in</Left>
-        <Height>0.51in</Height>
+        <Height>0.49in</Height>
         <Width>6.32in</Width>
         <Style>
           <Direction>=Parameters!Direction.Value</Direction>
@@ -255,9 +255,9 @@
             </Style>
           </Paragraph>
         </Paragraphs>
-        <Top>0.51in</Top>
+        <Top>0.49in</Top>
         <Left>0.88in</Left>
-        <Height>0.19in</Height>
+        <Height>0.14in</Height>
         <Width>6.32in</Width>
         <Style>
           <Direction>=Parameters!Direction.Value</Direction>
@@ -287,9 +287,9 @@
             </Style>
           </Paragraph>
         </Paragraphs>
-        <Top>0.74in</Top>
+        <Top>0.65in</Top>
         <Left>0in</Left>
-        <Height>0.34in</Height>
+        <Height>0.33in</Height>
         <Width>7.2in</Width>
         <Style>
           <BackgroundColor>#17354D</BackgroundColor>
@@ -320,22 +320,23 @@
             </Style>
           </Paragraph>
         </Paragraphs>
-        <Top>1.14in</Top>
+        <Top>1.02in</Top>
         <Left>0in</Left>
-        <Height>0.3in</Height>
+        <Height>0.29in</Height>
         <Width>3.56in</Width>
         <Style>
           <Border>
-            <Color>#C1CDD8</Color>
+            <Color>#D7E1E8</Color>
             <Style>Solid</Style>
-            <Width>0.7pt</Width>
+            <Width>0.5pt</Width>
           </Border>
-          <BackgroundColor>#F3F6F9</BackgroundColor>
+          <BackgroundColor>#F4F7FA</BackgroundColor>
           <Direction>=Parameters!Direction.Value</Direction>
           <PaddingLeft>3pt</PaddingLeft>
           <PaddingRight>3pt</PaddingRight>
           <PaddingTop>2pt</PaddingTop>
           <PaddingBottom>2pt</PaddingBottom>
+          <VerticalAlign>Middle</VerticalAlign>
         </Style>
       </Textbox>
       <Textbox Name="PeriodInfo">
@@ -344,7 +345,7 @@
           <Paragraph>
             <TextRuns>
               <TextRun>
-                <Value>=Parameters!PeriodLabel.Value &amp; ": " &amp; Format(First(Fields!PeriodFrom.Value, "SalesDetailHeader"),"dd-MM-yyyy") &amp; " – " &amp; Format(First(Fields!PeriodTo.Value, "SalesDetailHeader"),"dd-MM-yyyy")</Value>
+                <Value>=Parameters!PeriodLabel.Value &amp; ": " &amp; IIF(First(Fields!PeriodFrom.Value,"SalesDetailHeader")=First(Fields!PeriodTo.Value,"SalesDetailHeader"),Format(First(Fields!PeriodFrom.Value,"SalesDetailHeader"),"dd-MM-yyyy"),Format(First(Fields!PeriodFrom.Value,"SalesDetailHeader"),"dd-MM-yyyy") &amp; " – " &amp; Format(First(Fields!PeriodTo.Value,"SalesDetailHeader"),"dd-MM-yyyy"))</Value>
                 <Style>
                   <FontFamily>Arial</FontFamily>
                   <FontSize>9pt</FontSize>
@@ -358,155 +359,125 @@
             </Style>
           </Paragraph>
         </Paragraphs>
-        <Top>1.14in</Top>
+        <Top>1.02in</Top>
         <Left>3.64in</Left>
-        <Height>0.3in</Height>
+        <Height>0.29in</Height>
         <Width>3.56in</Width>
         <Style>
           <Border>
-            <Color>#C1CDD8</Color>
+            <Color>#D7E1E8</Color>
             <Style>Solid</Style>
-            <Width>0.7pt</Width>
+            <Width>0.5pt</Width>
           </Border>
-          <BackgroundColor>#F3F6F9</BackgroundColor>
+          <BackgroundColor>#F4F7FA</BackgroundColor>
           <Direction>=Parameters!Direction.Value</Direction>
           <PaddingLeft>3pt</PaddingLeft>
           <PaddingRight>3pt</PaddingRight>
           <PaddingTop>2pt</PaddingTop>
           <PaddingBottom>2pt</PaddingBottom>
-        </Style>
-      </Textbox>
-      <Textbox Name="ReportScope">
-        <CanGrow>true</CanGrow>
-        <Paragraphs>
-          <Paragraph>
-            <TextRuns>
-              <TextRun>
-                <Value>=Parameters!Scope.Value</Value>
-                <Style>
-                  <FontFamily>Arial</FontFamily>
-                  <FontSize>8pt</FontSize>
-                  <Color>#526577</Color>
-                </Style>
-              </TextRun>
-            </TextRuns>
-            <Style>
-              <TextAlign>Left</TextAlign>
-            </Style>
-          </Paragraph>
-        </Paragraphs>
-        <Top>1.47in</Top>
-        <Left>0in</Left>
-        <Height>0.31in</Height>
-        <Width>7.2in</Width>
-        <Style>
-          <Direction>=Parameters!Direction.Value</Direction>
-          <PaddingLeft>1pt</PaddingLeft>
-          <PaddingRight>1pt</PaddingRight>
-          <PaddingTop>2pt</PaddingTop>
-          <PaddingBottom>2pt</PaddingBottom>
+          <VerticalAlign>Middle</VerticalAlign>
         </Style>
       </Textbox>
       <Tablix Name="Summary">
         <TablixBody>
           <TablixColumns>
             <TablixColumn>
-              <Width>0.38in</Width>
+              <Width>0.34in</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>1.18in</Width>
+              <Width>1.22in</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>0.87in</Width>
+              <Width>0.86in</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>1.50in</Width>
+              <Width>1.65in</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>0.60in</Width>
+              <Width>0.58in</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>0.69in</Width>
+              <Width>0.68in</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>0.69in</Width>
+              <Width>0.68in</Width>
             </TablixColumn>
             <TablixColumn>
               <Width>0.79in</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>0.50in</Width>
+              <Width>0.40in</Width>
             </TablixColumn>
           </TablixColumns>
           <TablixRows>
             <TablixRow>
-              <Height>0.31in</Height>
+              <Height>0.32in</Height>
               <TablixCells>
-                <TablixCell><CellContents><Textbox Name="SerialHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!SerialHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="ReferenceHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!ReferenceHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="BrandHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!BrandHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="PartNumberHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!PartNumberHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="QuantityHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!QuantityHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="CashHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!CashHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="KnetHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!KnetHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="TotalHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!TotalHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="OldBatteryHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!OldBatteryHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="SerialHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!SerialHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="ReferenceHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!ReferenceHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="BrandHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!BrandHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="PartNumberHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!PartNumberHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="QuantityHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!QuantityHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="CashHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!CashHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="KnetHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!KnetHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="TotalHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!TotalHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="OldBatteryHeader"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!OldBatteryHeader.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
               </TablixCells>
             </TablixRow>
             <TablixRow>
-              <Height>0.26in</Height>
+              <Height>0.28in</Height>
               <TablixCells>
-                <TablixCell><CellContents><Textbox Name="SerialDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Serial.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F4F7FA", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="ReferenceDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Reference.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F4F7FA", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="BrandDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Brand.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F4F7FA", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="PartNumberDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!PartNumber.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F4F7FA", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="QuantityDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Quantity.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F4F7FA", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="CashDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=IIF(IsNothing(Fields!Cash.Value),"",Format(Fields!Cash.Value,"N3"))</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F4F7FA", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="KnetDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=IIF(IsNothing(Fields!Knet.Value),"",Format(Fields!Knet.Value,"N3"))</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F4F7FA", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="TotalDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=IIF(IsNothing(Fields!Total.Value),"",Format(Fields!Total.Value,"N3"))</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F4F7FA", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="OldBatteryDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!OldBattery.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F4F7FA", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="SerialDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Serial.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="ReferenceDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Reference.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="BrandDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Brand.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="PartNumberDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!PartNumber.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="QuantityDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Quantity.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="CashDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=IIF(IsNothing(Fields!Cash.Value),"",Format(Fields!Cash.Value,"N3"))</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>=IIF(Fields!Cash.Value &lt; 0,"#A52E36","#17354D")</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="KnetDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=IIF(IsNothing(Fields!Knet.Value),"",Format(Fields!Knet.Value,"N3"))</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>=IIF(Fields!Knet.Value &lt; 0,"#A52E36","#17354D")</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="TotalDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=IIF(IsNothing(Fields!Total.Value),"",Format(Fields!Total.Value,"N3"))</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>=IIF(Fields!Total.Value &lt; 0,"#A52E36","#17354D")</Color><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="OldBatteryDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!OldBattery.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17634B</Color><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
               </TablixCells>
             </TablixRow>
             <TablixRow>
-              <Height>0.26in</Height>
+              <Height>0.29in</Height>
               <TablixCells>
-                <TablixCell><CellContents><Textbox Name="SerialSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="ReferenceSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="BrandSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="PartNumberSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!SubtotalLabel.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="QuantitySubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="CashSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(First(Fields!CashTotal.Value,"SalesDetailHeader"),"N3")</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="KnetSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(First(Fields!KnetTotal.Value,"SalesDetailHeader"),"N3")</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="TotalSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(First(Fields!SalesTotal.Value,"SalesDetailHeader"),"N3")</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="OldBatterySubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="SerialSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>=IIF(Parameters!WithExpenses.Value,"#17354D","#FFFFFF")</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(Parameters!WithExpenses.Value,"#EAF1F7","#17354D")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><LeftBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></LeftBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="ReferenceSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>=IIF(Parameters!WithExpenses.Value,"#17354D","#FFFFFF")</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(Parameters!WithExpenses.Value,"#EAF1F7","#17354D")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="BrandSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>=IIF(Parameters!WithExpenses.Value,"#17354D","#FFFFFF")</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(Parameters!WithExpenses.Value,"#EAF1F7","#17354D")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="PartNumberSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!SubtotalLabel.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>=IIF(Parameters!WithExpenses.Value,"#17354D","#FFFFFF")</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(Parameters!WithExpenses.Value,"#EAF1F7","#17354D")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="QuantitySubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>=IIF(Parameters!WithExpenses.Value,"#17354D","#FFFFFF")</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(Parameters!WithExpenses.Value,"#EAF1F7","#17354D")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="CashSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(First(Fields!CashTotal.Value,"SalesDetailHeader"),"N3")</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>=IIF(Parameters!WithExpenses.Value,"#17354D","#FFFFFF")</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(Parameters!WithExpenses.Value,"#EAF1F7","#17354D")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="KnetSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(First(Fields!KnetTotal.Value,"SalesDetailHeader"),"N3")</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>=IIF(Parameters!WithExpenses.Value,"#17354D","#FFFFFF")</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(Parameters!WithExpenses.Value,"#EAF1F7","#17354D")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="TotalSubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(First(Fields!SalesTotal.Value,"SalesDetailHeader"),"N3")</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>=IIF(Parameters!WithExpenses.Value,"#17354D","#FFFFFF")</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(Parameters!WithExpenses.Value,"#EAF1F7","#17354D")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="OldBatterySubtotal"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>=IIF(Parameters!WithExpenses.Value,"#17354D","#FFFFFF")</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(Parameters!WithExpenses.Value,"#EAF1F7","#17354D")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><RightBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></RightBorder></Style></Textbox></CellContents></TablixCell>
               </TablixCells>
             </TablixRow>
             <TablixRow>
-              <Height>0.26in</Height>
+              <Height>0.29in</Height>
               <TablixCells>
-                <TablixCell><CellContents><Textbox Name="SerialExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="ReferenceExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="BrandExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="PartNumberExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!ExpensesLabel.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="QuantityExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="CashExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="KnetExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="TotalExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(First(Fields!Expenses.Value,"SalesDetailHeader"),"N3")</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="OldBatteryExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="SerialExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#875516</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#FFF5E3</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><LeftBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></LeftBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="ReferenceExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#875516</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#FFF5E3</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="BrandExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#875516</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#FFF5E3</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="PartNumberExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!ExpensesLabel.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#875516</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#FFF5E3</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="QuantityExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#875516</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#FFF5E3</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="CashExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#875516</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#FFF5E3</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="KnetExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#875516</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#FFF5E3</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="TotalExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(First(Fields!Expenses.Value,"SalesDetailHeader"),"N3")</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#875516</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#FFF5E3</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="OldBatteryExpenses"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#875516</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#FFF5E3</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><RightBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></RightBorder></Style></Textbox></CellContents></TablixCell>
               </TablixCells>
             </TablixRow>
             <TablixRow>
-              <Height>0.26in</Height>
+              <Height>0.29in</Height>
               <TablixCells>
-                <TablixCell><CellContents><Textbox Name="SerialAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="ReferenceAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="BrandAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="PartNumberAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!AfterExpensesLabel.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="QuantityAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="CashAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="KnetAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="TotalAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(First(Fields!AfterExpenses.Value,"SalesDetailHeader"),"N3")</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="OldBatteryAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#C1CDD8</Color><Style>Solid</Style><Width>0.6pt</Width></Border><BackgroundColor>#EAF0F6</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>2pt</PaddingLeft><PaddingRight>2pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="SerialAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><LeftBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></LeftBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="ReferenceAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="BrandAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="PartNumberAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!AfterExpensesLabel.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="QuantityAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="CashAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="KnetAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="TotalAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(First(Fields!AfterExpenses.Value,"SalesDetailHeader"),"N3")</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="OldBatteryAfter"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=""</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>None</Style><Width>0.5pt</Width></Border><BackgroundColor>#17354D</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign><TopBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></TopBorder><BottomBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><RightBorder><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></RightBorder></Style></Textbox></CellContents></TablixCell>
               </TablixCells>
             </TablixRow>
           </TablixRows>
@@ -552,9 +523,9 @@
         </TablixRowHierarchy>
         <DataSetName>SalesDetailRows</DataSetName>
         <NoRowsMessage>=Parameters!NoRows.Value</NoRowsMessage>
-        <Top>1.81in</Top>
+        <Top>1.37in</Top>
         <Left>0in</Left>
-        <Height>1.35in</Height>
+        <Height>1.47in</Height>
         <Width>7.2in</Width>
         <Style />
       </Tablix>
@@ -567,19 +538,20 @@
                 <Value>=Parameters!SubtotalLabel.Value &amp; ": " &amp; Format(First(Fields!SalesTotal.Value,"SalesDetailHeader"),"N3")</Value>
                 <Style>
                   <FontFamily>Arial</FontFamily>
-                  <FontSize>8pt</FontSize>
-                  <Color>#526577</Color>
+                  <FontSize>9pt</FontSize>
+                  <Color>=IIF(Parameters!WithExpenses.Value,"#17354D","#FFFFFF")</Color>
+                  <FontWeight>Bold</FontWeight>
                 </Style>
               </TextRun>
             </TextRuns>
             <Style>
-              <TextAlign>Left</TextAlign>
+              <TextAlign>Right</TextAlign>
             </Style>
           </Paragraph>
         </Paragraphs>
-        <Top>2.44in</Top>
+        <Top>1.92in</Top>
         <Left>0in</Left>
-        <Height>0.30in</Height>
+        <Height>0.29in</Height>
         <Width>7.2in</Width>
         <Visibility>
           <Hidden>=CountRows("SalesDetailRows")&lt;&gt;0</Hidden>
@@ -590,6 +562,13 @@
           <PaddingRight>1pt</PaddingRight>
           <PaddingTop>2pt</PaddingTop>
           <PaddingBottom>2pt</PaddingBottom>
+          <BackgroundColor>=IIF(Parameters!WithExpenses.Value,"#EAF1F7","#17354D")</BackgroundColor>
+          <VerticalAlign>Middle</VerticalAlign>
+          <Border>
+            <Color>#D7E1E8</Color>
+            <Style>Solid</Style>
+            <Width>0.5pt</Width>
+          </Border>
         </Style>
       </Textbox>
       <Textbox Name="EmptyExpenses">
@@ -598,22 +577,23 @@
           <Paragraph>
             <TextRuns>
               <TextRun>
-                <Value>=Parameters!ExpensesLabel.Value &amp; ": " &amp; Format(First(Fields!Expenses.Value,"SalesDetailHeader"),"N3") &amp; vbCrLf &amp; Parameters!AfterExpensesLabel.Value &amp; ": " &amp; Format(First(Fields!AfterExpenses.Value,"SalesDetailHeader"),"N3")</Value>
+                <Value>=Parameters!ExpensesLabel.Value &amp; ": " &amp; Format(First(Fields!Expenses.Value,"SalesDetailHeader"),"N3")</Value>
                 <Style>
                   <FontFamily>Arial</FontFamily>
-                  <FontSize>8pt</FontSize>
-                  <Color>#526577</Color>
+                  <FontSize>9pt</FontSize>
+                  <Color>#875516</Color>
+                  <FontWeight>Bold</FontWeight>
                 </Style>
               </TextRun>
             </TextRuns>
             <Style>
-              <TextAlign>Left</TextAlign>
+              <TextAlign>Right</TextAlign>
             </Style>
           </Paragraph>
         </Paragraphs>
-        <Top>2.76in</Top>
+        <Top>2.21in</Top>
         <Left>0in</Left>
-        <Height>0.54in</Height>
+        <Height>0.29in</Height>
         <Width>7.2in</Width>
         <Visibility>
           <Hidden>=CountRows("SalesDetailRows")&lt;&gt;0 Or Not Parameters!WithExpenses.Value</Hidden>
@@ -624,19 +604,99 @@
           <PaddingRight>1pt</PaddingRight>
           <PaddingTop>2pt</PaddingTop>
           <PaddingBottom>2pt</PaddingBottom>
+          <BackgroundColor>#FFF5E3</BackgroundColor>
+          <VerticalAlign>Middle</VerticalAlign>
+          <Border>
+            <Color>#D7E1E8</Color>
+            <Style>Solid</Style>
+            <Width>0.5pt</Width>
+          </Border>
+        </Style>
+      </Textbox>
+      <Textbox Name="EmptyAfterExpenses">
+        <CanGrow>true</CanGrow>
+        <Paragraphs>
+          <Paragraph>
+            <TextRuns>
+              <TextRun>
+                <Value>=Parameters!AfterExpensesLabel.Value &amp; ": " &amp; Format(First(Fields!AfterExpenses.Value,"SalesDetailHeader"),"N3")</Value>
+                <Style>
+                  <FontFamily>Arial</FontFamily>
+                  <FontSize>9pt</FontSize>
+                  <Color>#FFFFFF</Color>
+                  <FontWeight>Bold</FontWeight>
+                </Style>
+              </TextRun>
+            </TextRuns>
+            <Style>
+              <TextAlign>Right</TextAlign>
+            </Style>
+          </Paragraph>
+        </Paragraphs>
+        <Top>2.50in</Top>
+        <Left>0in</Left>
+        <Height>0.29in</Height>
+        <Width>7.2in</Width>
+        <Visibility>
+          <Hidden>=CountRows("SalesDetailRows")&lt;&gt;0 Or Not Parameters!WithExpenses.Value</Hidden>
+        </Visibility>
+        <Style>
+          <Direction>=Parameters!Direction.Value</Direction>
+          <PaddingLeft>1pt</PaddingLeft>
+          <PaddingRight>1pt</PaddingRight>
+          <PaddingTop>2pt</PaddingTop>
+          <PaddingBottom>2pt</PaddingBottom>
+          <BackgroundColor>#17354D</BackgroundColor>
+          <VerticalAlign>Middle</VerticalAlign>
+          <Border>
+            <Color>#D7E1E8</Color>
+            <Style>Solid</Style>
+            <Width>0.5pt</Width>
+          </Border>
         </Style>
       </Textbox>
     </ReportItems>
-    <Height>3.31in</Height>
+    <Height>2.86in</Height>
     <Style />
   </Body>
   <Width>7.2in</Width>
   <Page>
     <PageFooter>
-      <Height>0.34in</Height>
+      <Height>0.53in</Height>
       <PrintOnFirstPage>true</PrintOnFirstPage>
       <PrintOnLastPage>true</PrintOnLastPage>
       <ReportItems>
+        <Textbox Name="ReportScope">
+          <CanGrow>true</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=Parameters!Scope.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>7.5pt</FontSize>
+                    <Color>#526577</Color>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Left</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>0.00in</Top>
+          <Left>0in</Left>
+          <Height>0.24in</Height>
+          <Width>7.2in</Width>
+          <Style>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <PaddingLeft>1pt</PaddingLeft>
+            <PaddingRight>1pt</PaddingRight>
+            <PaddingTop>1pt</PaddingTop>
+            <PaddingBottom>1pt</PaddingBottom>
+          </Style>
+        </Textbox>
         <Textbox Name="Footer">
           <CanGrow>true</CanGrow>
           <Paragraphs>
@@ -646,7 +706,7 @@
                   <Value>=Parameters!PrintInfo.Value &amp; "   |   " &amp; Globals!PageNumber &amp; " / " &amp; Globals!TotalPages</Value>
                   <Style>
                     <FontFamily>Arial</FontFamily>
-                    <FontSize>8pt</FontSize>
+                    <FontSize>7.5pt</FontSize>
                   </Style>
                 </TextRun>
               </TextRuns>
@@ -655,19 +715,20 @@
               </Style>
             </Paragraph>
           </Paragraphs>
-          <Top>0in</Top>
+          <Top>0.26in</Top>
           <Left>0in</Left>
-          <Height>0.28in</Height>
+          <Height>0.25in</Height>
           <Width>7.2in</Width>
           <Style>
             <Border>
-              <Color>#C1CDD8</Color>
+              <Color>#D7E1E8</Color>
               <Style>Solid</Style>
-              <Width>0.6pt</Width>
+              <Width>0.5pt</Width>
             </Border>
             <Direction>=Parameters!Direction.Value</Direction>
             <PaddingLeft>4pt</PaddingLeft>
             <PaddingRight>4pt</PaddingRight>
+            <BackgroundColor>#F5F8FA</BackgroundColor>
           </Style>
         </Textbox>
       </ReportItems>

@@ -18,7 +18,7 @@ public static class SalesDetailReportPdf
         var rows=data.Tables["SalesDetailRows"]!;
         var serial=0;
         foreach(var r in page.Rows)
-            rows.Rows.Add(++serial,r.Reference+"\n"+r.PostedUtc.AddHours(3).ToString("dd-MM-yyyy"),r.Brand,r.PartNumber,
+            rows.Rows.Add(++serial,r.Reference+(page.From==page.To?"":"\n"+r.PostedUtc.AddHours(3).ToString("dd-MM-yyyy")),r.Brand,r.PartNumber,
                 r.Quantity.ToString("0.###")+" "+r.UnitCode,(object?)r.Cash??DBNull.Value,(object?)r.Knet??DBNull.Value,r.Total,r.OldBattery?UiText.Pick("Old","قديمة"):"");
         var names=new[]{company?.ArabicName,company?.Name}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
         var companyText=names.Length>0?string.Join("\n",names):branch.Name;
@@ -39,7 +39,7 @@ public static class SalesDetailReportPdf
             new("SerialHeader","#"),new("ReferenceHeader",T("Invoice no.","رقم الفاتورة")),new("BrandHeader",T("Brand","العلامة")),
             new("PartNumberHeader",T("Part no.","رقم القطعة")),new("QuantityHeader",T("Qty","الكمية")),
             new("CashHeader","Cash"),new("KnetHeader","KNET"),new("TotalHeader",T("Total (KD)","الإجمالي (د.ك)")),
-            new("OldBatteryHeader",T("Old battery","بطارية قديمة"))
+            new("OldBatteryHeader",T("Old","قديمة"))
         ]);
         return report.Render("PDF");
     }
