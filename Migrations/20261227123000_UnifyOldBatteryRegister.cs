@@ -164,8 +164,13 @@ IF CHARINDEX(N'ALTER FUNCTION dbo.CashDayTotals',@sql COLLATE Latin1_General_100
 SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@amount,N'SELECT CONVERT(decimal(28,3),-p.CashUnitPrice*p.Quantity)');
 SET @sql=REPLACE(@sql COLLATE Latin1_General_100_BIN2,@source,N'FROM dbo.BatteryCores p WHERE p.CashReceiptNo IS NOT NULL AND p.BranchId=@BranchId AND p.ReceivedUtc>=d.StartUtc AND p.ReceivedUtc<d.EndUtc');
 EXEC sys.sp_executesql @sql;
--- Prevent retirement if any other database module still owns an old-table dependency.
-IF EXISTS(SELECT 1 FROM sys.sql_expression_dependencies WHERE referenced_id=OBJECT_ID(N'dbo.OldBatteryPurchases',N'U'))
+-- The old table's own CHECK constraints reference its columns and are retired
+-- with the table. Every other dependency (including inbound FKs) must block it.
+DECLARE @oldTable int=OBJECT_ID(N'dbo.OldBatteryPurchases',N'U');
+IF EXISTS(SELECT 1 FROM sys.sql_expression_dependencies d
+ WHERE d.referenced_id=@oldTable AND NOT EXISTS(
+  SELECT 1 FROM sys.check_constraints c WHERE c.object_id=d.referencing_id AND c.parent_object_id=@oldTable))
+ OR EXISTS(SELECT 1 FROM sys.foreign_keys WHERE referenced_object_id=@oldTable)
  THROW 53110,'Unexpected old cash purchase dependency. Stop upgrade.',1;
 DROP TABLE dbo.OldBatteryPurchases;
 """);

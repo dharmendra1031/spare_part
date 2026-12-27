@@ -1410,6 +1410,19 @@ try {
     var mergeOriginalCore=Id($"SELECT c.Id FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId={posObInvoice}");
     var mergeOriginalAudit=Id("SELECT COUNT(*) FROM dbo.AccessLog WHERE TargetType=N'OldBatteryPurchase'");
     if(ObState()!=mergeState||Id("SELECT COUNT(*) FROM dbo.Expenses")!=mergeExpenses)throw new Exception("Pre-consolidation payout changed stock, invoice or expense state.");
+    // Real external dependencies must still block retirement and rollback the entire migration.
+    // Self-referencing CHECK constraints in the old table, however, belong to that table.
+    Exec("CREATE VIEW dbo.QA_CashPurchaseDependency AS SELECT Id,UnitPrice FROM dbo.OldBatteryPurchases;");
+    try
+    {
+        await db.GetService<IMigrator>().MigrateAsync();
+        throw new Exception("External old cash table dependency was not rejected.");
+    }catch(SqlException e) when(e.Number==53110 && e.Message.Contains("Unexpected old cash purchase dependency")){}
+    if(Id("SELECT CASE WHEN OBJECT_ID(N'dbo.OldBatteryPurchases',N'U') IS NOT NULL AND COL_LENGTH(N'dbo.BatteryCores',N'CashReceiptNo') IS NULL AND OBJECT_ID(N'dbo.SeqOldBatteryCashReceipt') IS NULL THEN 1 ELSE 0 END")!=1||
+       Id("SELECT COUNT(*) FROM dbo.OldBatteryPurchases")!=3||MergeOut(b1.Id)!=mergeOut1||MergeOut(b2.Id)!=mergeOut2||
+       Id("SELECT COUNT(*) FROM dbo.BatteryCores")!=mergeExistingCores)
+        throw new Exception("Rejected dependency migration partially changed storage or cash.");
+    Exec("DROP VIEW dbo.QA_CashPurchaseDependency;");
     await db.GetService<IMigrator>().MigrateAsync();
     if(Id("SELECT CASE WHEN OBJECT_ID(N'dbo.OldBatteryPurchases',N'U') IS NULL AND OBJECT_ID(N'dbo.OldBatteryPurchases',N'V') IS NOT NULL THEN 1 ELSE 0 END")!=1||
        Id("SELECT COUNT(*) FROM dbo.BatteryCores")!=mergeExistingCores+3||
@@ -1427,6 +1440,11 @@ try {
     if(Id(MergePurchase(b1.Id,terminal.Id,mergeToken,2))!=mergeFirst||MergeOut(b1.Id)!=mergeOut1||
        Id("SELECT COUNT(*) FROM dbo.BatteryCores")!=mergeExistingCores+3)
        throw new Exception("Migrated receipt token allowed duplicate payout.");
+    RequireRejectWhole(MergePurchase(b2.Id,dueTerminal2.Id,mergeToken,2),53104);
+    var exchangeToken=Q(Convert.ToString(Scalar($"SELECT RequestToken FROM dbo.BatteryCores WHERE Id={mergeOriginalCore}"))!);
+    RequireRejectWhole(MergePurchase(b1.Id,terminal.Id,exchangeToken,2),53104);
+    if(MergeOut(b1.Id)!=mergeOut1||MergeOut(b2.Id)!=mergeOut2||Id("SELECT COUNT(*) FROM dbo.BatteryCores")!=mergeExistingCores+3)
+        throw new Exception("Cross-branch or POS exchange token replay changed the unified register.");
     Console.WriteLine("UNIFIED OLD BATTERY REGISTER SQL PASS: both branches, repeated descriptions, original receipt IDs/metadata/audit, unchanged cash/stock/invoice totals, one physical table and idempotent legacy receipt replay.");
     if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final old battery migration history incomplete.");
     // Verify the real forward migration, then exercise current EF writes and branch isolation.
