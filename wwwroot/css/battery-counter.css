@@ -1,6 +1,5 @@
 #sales-form.pos-simple-counter [data-cart-photo]{object-fit:contain;float:inline-start;margin-inline-end:.5rem;border-radius:.4rem}
-#sales-form.pos-simple-counter :is(.pos-exchange,.pos-battery-line)[hidden],
-#sales-form.pos-simple-counter #pos-exchange-choice[hidden]{display:none}
+#sales-form.pos-simple-counter :is(.pos-exchange,.pos-battery-line)[hidden]{display:none}
 #sales-form.pos-simple-counter .pos-battery-line{padding:.55rem .7rem;border:1px solid #d7d0ee;border-radius:.55rem}
 #sales-form.pos-simple-counter .pos-battery-line summary{font-weight:700;color:#302956;cursor:pointer}
 #sales-form.pos-simple-counter :is(.pos-exchange,.pos-battery-line) .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.55rem;min-inline-size:0;margin-block-start:.5rem}

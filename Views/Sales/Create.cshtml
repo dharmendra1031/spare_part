@@ -218,7 +218,7 @@
             <label class="check-field"><input type="checkbox" name="OldBatteryReceived" id="pos-exchange-enabled" value="true" checked="@input.OldBatteryReceived"> @UiText.Pick("Old battery received","تم استلام البطارية القديمة")</label>
             <fieldset class="form-grid" id="pos-exchange-fields" disabled="@(!input.OldBatteryReceived)" hidden="@(!input.OldBatteryReceived)">
                 <input type="hidden" id="pos-old-battery-token" value="@Guid.NewGuid()">
-                <div class="field" id="pos-exchange-choice"><label for="pos-exchange-product">@UiText.Pick("New battery on this bill","البطارية الجديدة في هذه الفاتورة")</label><select id="pos-exchange-product" name="OldBatteryProductId" data-selected="@input.OldBatteryProductId"><option value="">@UiText.Get("Select")</option></select></div>
+                <input type="hidden" id="pos-exchange-product" name="OldBatteryProductId" value="@input.OldBatteryProductId">
                 <div class="field">
                     <label for="pos-exchange-brand">@UiText.Pick("Old battery brand (optional)","علامة البطارية القديمة (اختياري)")</label>
                     <input id="pos-exchange-brand" name="OldBatteryBrandName" value="@input.OldBatteryBrandName" maxlength="80" autocomplete="off" dir="auto"

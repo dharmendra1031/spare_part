@@ -79,8 +79,7 @@ internal static class PosProductSearch
                   {
                       Id=p.Id,Text=(arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name)+" ("+unit.Name+")",
                       Brand=brand==null?null:arabic && brand.ArabicName!=null && brand.ArabicName!=""?brand.ArabicName:brand.Name,
-                      Rate=p.SellingPrice,Unit=unit.Code,UnitName=unit.Name,Barcode=p.Barcode,ImageUrl=p.ImageUrl,
-                      BatteryCategory=db.Lookups.Any(c=>c.Id==p.CategoryId && c.Kind==LookupKind.ProductCategory && c.Active && c.Code.ToUpper()=="BATTERY")
+                      Rate=p.SellingPrice,Unit=unit.Code,UnitName=unit.Name,Barcode=p.Barcode,ImageUrl=p.ImageUrl
                   };
         if(!inventory)return items;
         return from item in items
@@ -89,7 +88,7 @@ internal static class PosProductSearch
                select new PosLookupItem
                {
                    Id=item.Id,Text=item.Text,Brand=item.Brand,Rate=item.Rate,Unit=item.Unit,UnitName=item.UnitName,
-                   Barcode=item.Barcode,ImageUrl=item.ImageUrl,BatteryCategory=item.BatteryCategory,Available=(decimal?)stock.Quantity??0m
+                   Barcode=item.Barcode,ImageUrl=item.ImageUrl,Available=(decimal?)stock.Quantity??0m
                };
     }
 
@@ -146,6 +145,5 @@ internal sealed class PosLookupItem
     public string UnitName { get; init; }="";
     public string? Barcode { get; init; }
     public string? ImageUrl { get; init; }
-    public bool BatteryCategory { get; init; }
     public decimal? Available { get; init; }
 }

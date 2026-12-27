@@ -150,7 +150,6 @@
         }
         if(!keepRate){rate.value=found.rate;delete row.dataset.negotiatedRate;}
         row.dataset.batteryEligible=String(wholeQty(row));
-        row.dataset.exchangeEligible=String(found.exchangeEligible===true && wholeQty(row));
         const battery=row.querySelector("[data-battery-line]");
         if(battery){
             delete battery.dataset.count;
@@ -171,7 +170,7 @@
     const exchangeEnabled=document.getElementById("pos-exchange-enabled"),exchangeFields=document.getElementById("pos-exchange-fields");
     const exchangeProduct=document.getElementById("pos-exchange-product"),exchangeRate=document.getElementById("pos-exchange-rate");
     const exchangeBrand=document.getElementById("pos-exchange-brand");
-    let exchangeChoices="",purchaseBusy=false,wasBuying=false;
+    let purchaseBusy=false,wasBuying=false;
     const payout=document.getElementById("pos-exchange-panel");
     const payoutToken=document.getElementById("pos-old-battery-token");
     const payoutMessage=document.getElementById("pos-old-battery-message"),payoutReceipt=document.getElementById("pos-old-battery-receipt");
@@ -193,8 +192,9 @@
         if(!payout)return false;
         const active=exchangeEnabled.checked && emptyCart();
         if(wasBuying&&!active && !emptyCart() && exchangeEnabled.checked){
-            exchangeEnabled.checked=false;exchangeRate.value="";exchangeBrand.value="";
-            document.getElementById("pos-exchange-model").value="";
+            // A previously typed cash payout must never become a sale discount
+            // implicitly. Preserve the operator's tick, clear only the price.
+            exchangeRate.value="";
         }
         if(active&&!wasBuying){payoutMessage.textContent="";payoutReceipt.hidden=true;}
         wasBuying=active;
@@ -204,36 +204,24 @@
     }
     function syncExchange(){
         if(!exchangeFields)return null;
-        const eligible=[...lines.children].filter(row=>row.dataset.exchangeEligible==="true" && Number(product(row).value)>0);
+        const eligible=[...lines.children].filter(row=>row.dataset.batteryEligible==="true" && Number(product(row).value)>0);
         if(payout)payout.hidden=false;
-        const choice=document.getElementById("pos-exchange-choice");
         const buying=syncCashPurchase();
-        if(choice)choice.hidden=buying || eligible.length===1 && (!exchangeProduct.dataset.selected || exchangeProduct.dataset.selected===product(eligible[0]).value);
         exchangeFields.hidden=exchangeFields.disabled=!exchangeEnabled.checked;
+        const amount=fils.pos(exchangeRate.value.trim()===""?"0":exchangeRate.value);
         const exchangeSummary=document.getElementById("pos-exchange-summary");
-        if(exchangeSummary)exchangeSummary.hidden=!exchangeEnabled.checked||buying||!((fils.pos(exchangeRate.value)??0n)>0n);
-        if(!exchangeEnabled.checked||buying)return null;
-        const signature=eligible.map(row=>product(row).value+":"+row.querySelector("[data-product-name]")?.textContent).join("|");
-        if(signature!==exchangeChoices){
-            const selected=exchangeProduct.value||exchangeProduct.dataset.selected;
-            const options=eligible.map(row=>{
-                const option=document.createElement("option");
-                option.value=product(row).value;option.textContent=row.querySelector("[data-product-name]")?.textContent||option.value;
-                return option;
-            });
-            exchangeProduct.replaceChildren(exchangeProduct.options[0],...options);
-            if(options.some(x=>x.value===selected))exchangeProduct.value=selected;
-            else if(!selected && options.length===1)exchangeProduct.value=options[0].value;
-            if(exchangeProduct.value)exchangeProduct.dataset.selected="";
-            window.jQuery(exchangeProduct).trigger?.("change.select2");
-            exchangeChoices=signature;
+        if(exchangeSummary)exchangeSummary.hidden=!exchangeEnabled.checked||buying||!(amount>0n);
+        if(!exchangeEnabled.checked||buying){exchangeProduct.value="";return null;}
+        // Cashier has already selected the item in the cart. Link internally to
+        // that whole-piece line (first eligible line for a multi-item bill).
+        // Do not move a priced credit from a missing saved item to another item.
+        if(!exchangeProduct.value || amount===0n){
+            if(!eligible.some(row=>product(row).value===exchangeProduct.value))
+                exchangeProduct.value=eligible.length?product(eligible[0]).value:"";
         }
         const id=exchangeProduct.value;
-        if(id)exchangeProduct.dataset.selected="";
         const brand=exchangeBrand?.value.trim()??"";
-        let amount;
-        try{amount=exchangeRate.value.trim()===""?0n:milli(exchangeRate.value);}catch{return {id,valid:false,amount:0n};}
-        return {id,valid:amount<=999999999999n&&brand.length<=80&&eligible.some(row=>product(row).value===id),amount};
+        return {id,valid:amount!==null&&amount<=999999999999n&&brand.length<=80&&eligible.some(row=>product(row).value===id),amount:amount??0n};
     }
     function sync(){
         if(form.isConnected===false || form.dataset.historyBound==="true")return;
@@ -560,8 +548,6 @@
         if(exchangeEnabled && product(row).value===exchangeProduct.value){
             exchangeEnabled.checked=false;
             exchangeProduct.value="";
-            exchangeProduct.dataset.selected="";
-            exchangeChoices="";
             exchangeRate.value="";
             for(const id of ["pos-exchange-model","pos-capacity"]){
                 const field=document.getElementById(id);

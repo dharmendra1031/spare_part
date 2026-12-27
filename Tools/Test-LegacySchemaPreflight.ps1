@@ -1422,9 +1422,15 @@ try {
             PayoutOut(b1.Id)!=cashBefore+6||PayoutOut(b2.Id)!=otherBefore||
             ObState()!=before||Id("SELECT COUNT(*) FROM dbo.Expenses")!=expensesBefore)
             throw new Exception("Cash purchase did not record exactly one branch payout without sale, stock or expense writes.");
-        // The generic fixture category is not a battery. A PCS item is not enough.
-        RequireRejectWhole(PricePost(1,5,3,4,$",@ExchangeProductId={priceProduct.Id},@ExchangeBrandName=N'NOT BATTERY',@ExchangeCredit=1"),51712);
-        Console.WriteLine("POS CASH PURCHASE SQL PASS: cash out once, positive rate, token replay, branch guard, real battery category and no stock/invoice/expense writes.");
+        Console.WriteLine("POS CASH PURCHASE SQL PASS: cash out once, positive rate, token replay, branch guard and no stock/invoice/expense writes.");
+        // Existing battery master records may use an ordinary legacy category.
+        // An explicit old-battery tick on a selected whole-piece sale still works.
+        var legacyObInvoice=Id($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={posObLine},@Payments={Pay(8)},@ConfirmedTotal=8,@Counter=1,@ExchangeProductId={posObProduct.Id},@ExchangeCredit=0");
+        var legacyCore=await OldBatteryHistory.PosExchanges(db,b1.Id).SingleAsync(x=>x.InvoiceId==legacyObInvoice);
+        if(legacyCore.Quantity!=1||legacyCore.TotalPrice!=0 ||
+           Id($"SELECT COUNT(*) FROM dbo.SalesLines WHERE InvoiceId={legacyObInvoice} AND NetAmount=8 AND ExchangeCredit=0")!=1)
+            throw new Exception("Tick-only exchange on a legacy-category piece product did not retain actual sale value and receipt.");
+        Console.WriteLine("LEGACY CATEGORY OLD BATTERY LINK SQL PASS: selected whole-piece line, no duplicate selection or extra credit.");
     }
 
 
