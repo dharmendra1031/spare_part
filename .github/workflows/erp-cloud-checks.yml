@@ -2,7 +2,7 @@ name: ERP cloud checks
 
 on:
   push:
-    branches: ['development-*']
+    branches: ['development', 'development-*']
   workflow_dispatch:
 
 permissions:
