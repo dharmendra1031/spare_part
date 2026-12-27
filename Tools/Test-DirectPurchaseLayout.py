@@ -31,7 +31,7 @@ def page(rtl,vat,rows,order=False,saved=False):
     return f'''<!doctype html><html dir="{"rtl" if rtl else "ltr"}"><head><style>{css}</style></head><body>
      <div class="app"><aside class="sidebar"><div class="brand">Keifac Retail</div><a class="nav-link active">{title}</a></aside>
      <div class="workspace"><header class="topbar"><button class="menu-toggle">☰</button><span class="topbar-title">Workspace / {title}</span><span class="topbar-tag">MANAGE1</span></header>
-     <main class="content" id="main-content"><div class="page-heading"><h1>{title}</h1><button class="button secondary">History</button></div>{success}
+     <main class="content" id="main-content"><div class="page-heading direct-purchase-page-heading"><h1>{title}</h1>{success}<button class="button secondary">History</button></div>
      <form class="form-panel direct-purchase-premium" id="purchase-form"><div class="form-grid direct-purchase-header">{field}</div>
      <div class="section-heading direct-purchase-products-heading"><h2>Products</h2><button type="button" class="button secondary">+ New Product</button></div>
      <div class="transaction-item-grid direct-purchase-grid {"has-item-tax" if vat else ""}">
