@@ -830,6 +830,9 @@ body.app-ready:has(#sales-form) .nav-backdrop:not([hidden]) {display:block;posit
 .stock-dialog-heading,.stock-dialog-search{display:flex;align-items:center;gap:.5rem}
 .stock-dialog-heading{justify-content:space-between}
 .stock-dialog-heading h2{margin:0}
+.stock-dialog-search:has([data-picker-brand-filter]){flex-wrap:wrap}
+.stock-dialog-search [data-picker-brand-filter]{flex:0 1 13rem;min-inline-size:0;max-inline-size:100%;min-height:2rem}
+@media(max-width:550px){.stock-dialog-search:has([data-picker-brand-filter]) input{flex-basis:100%}.stock-dialog-search [data-picker-brand-filter]{flex:1}}
 .stock-dialog-results{min-block-size:0;overflow:auto;overscroll-behavior:contain}
 .stock-dialog-results table{min-inline-size:48rem}
 .stock-dialog-results thead{position:sticky;inset-block-start:0;background:#e9eef5}

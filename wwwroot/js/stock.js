@@ -6,7 +6,7 @@
     const scan=document.getElementById("stock-barcode");
     const error=document.getElementById("stock-error"),empty=document.getElementById("stock-empty"),post=document.getElementById("stock-post"),table=document.getElementById("stock-entry-table");
     let adding=false;
-    const searchOpen=document.getElementById("stock-search-open"),dialog=document.getElementById("stock-product-dialog");
+    const searchOpen=document.getElementById("stock-search-open"),dialog=document.getElementById("transaction-product-dialog");
     const barcodeEnabled=form.dataset.barcodeEnabled==="true";
     function showError(message=""){if(error){error.textContent=message;error.hidden=!message;}}
     const kind = form.querySelector("[name=Kind]");
@@ -268,55 +268,21 @@
     }
     scan?.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();e.stopPropagation();if(!e.repeat)scanProduct();}});
     // Search stays outside the posting form; selecting a result always reuses ItemCost.
-    let searchTimer,searchRequest,searchVersion=0,searchPage=1,searchHasMore=false;
-    const searchQuery=document.getElementById("stock-search-query"),searchResults=document.getElementById("stock-search-results");
-    const searchStatus=document.getElementById("stock-search-status"),searchPrev=document.getElementById("stock-search-prev"),searchNext=document.getElementById("stock-search-next"),searchPageLabel=document.getElementById("stock-search-page");
-    function searchMessage(text){searchStatus.textContent=text;searchStatus.hidden=!text;}
-    async function loadProducts(page){
-        clearTimeout(searchTimer);searchRequest?.abort();
-        const request=new AbortController();searchRequest=request;const seq=++searchVersion;
-        searchResults.replaceChildren();searchPrev.disabled=true;searchNext.disabled=true;searchMessage(dialog.dataset.loading);
-        try{
-            const url=new URL(form.dataset.productUrl,location.origin);
-            url.searchParams.set("q",searchQuery.value.trim());url.searchParams.set("page",String(page));
-            const response=await fetch(url,{headers:{Accept:"application/json"},signal:request.signal,cache:"no-store"});
-            if(!response.ok)throw Error("search");
-            const result=await response.json();if(seq!==searchVersion||!dialog.open)return;
-            searchPage=page;searchHasMore=result.hasMore===true;searchPageLabel.textContent=String(page);
-            result.items.forEach((item,i)=>{
-                const row=document.createElement("tr");row.dataset.productId=String(item.id);
-                const values=[(page-1)*40+i+1,item.barcode,item.brand||"—",item.name,item.unit];
-                const showCost=form.dataset.showPickerCost==="true";if(showCost)values.push(item.unitCost??"—");values.push(item.currentQuantity??"—",item.salePrice??"—");
-                const out=unavailable(item),blocked=out&&checkOutgoingStock();
-                if(blocked){row.dataset.stockBlocked="true";row.setAttribute("aria-disabled","true");}
-                for(const [j,value] of values.entries()){
-                    const td=document.createElement("td");
-                    if(j===3){const b=document.createElement("button");b.type="button";b.className="stock-result-select";b.textContent=value??"";b.disabled=blocked;td.append(b);}
-                    else td.textContent=value??"";
-                    if(j===(showCost?6:5)&&out){td.className="purchase-out-of-stock";td.textContent=String(value)+" · "+form.dataset.outOfStock;}
-                    row.append(td);
-                }
-                searchResults.append(row);
-            });
-            searchMessage(result.items.length?"":dialog.dataset.empty);
-        }catch(e){if(seq===searchVersion&&e.name!=="AbortError"){searchHasMore=false;searchMessage(dialog.dataset.error);}}
-        finally{if(seq===searchVersion&&dialog.open){searchPrev.disabled=searchPage<=1;searchNext.disabled=!searchHasMore;}}
-    }
+    const picker=dialog?createInventoryItemPicker({
+        url:form.dataset.productUrl,
+        describe:item=>({barcode:item.barcode,brand:item.brand||"—",name:item.name,unit:item.unit,
+            cost:item.unitCost,stock:item.currentQuantity,sale:item.salePrice,
+            out:unavailable(item),blocked:unavailable(item)&&checkOutgoingStock()}),
+        choose:(item,close)=>{
+            if(adding||form.dataset.submitting)return form.dataset.busy;
+            close();addProduct({id:item.id});
+        },
+        onClose:()=>{if(scan&&!scan.disabled&&document.activeElement===document.body)scan.focus();}
+    }):null;
     function openProductSearch(term=""){
-        if(!dialog||dialog.open||form.dataset.submitting)return;
-        searchQuery.value=term||"";searchPage=1;searchHasMore=false;dialog.showModal();searchQuery.focus();searchQuery.select();loadProducts(1);
+        if(!form.dataset.submitting)picker?.open(term);
     }
-    if(dialog){
-        searchOpen.addEventListener("click",()=>openProductSearch(scan?.value.trim()));
-        document.getElementById("stock-search-close").addEventListener("click",()=>dialog.close());
-        document.getElementById("stock-search-go").addEventListener("click",()=>loadProducts(1));
-        searchQuery.addEventListener("input",()=>{clearTimeout(searchTimer);searchRequest?.abort();++searchVersion;searchResults.replaceChildren();searchPrev.disabled=true;searchNext.disabled=true;searchTimer=setTimeout(()=>loadProducts(1),200);});
-        searchQuery.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();loadProducts(1);}});
-        searchPrev.addEventListener("click",()=>{if(searchPage>1)loadProducts(searchPage-1);});
-        searchNext.addEventListener("click",()=>{if(searchHasMore)loadProducts(searchPage+1);});
-        searchResults.addEventListener("click",e=>{const row=e.target.closest("[data-product-id]");if(row&&!adding){if(row.dataset.stockBlocked==="true"){searchMessage(form.dataset.outOfStock);return;}dialog.close();addProduct({id:row.dataset.productId});}});
-        dialog.addEventListener("close",()=>{clearTimeout(searchTimer);searchRequest?.abort();++searchVersion;if(scan&&!scan.disabled&&document.activeElement===document.body)scan.focus();});
-    }
+    searchOpen?.addEventListener("click",()=>openProductSearch(scan?.value.trim()));
     lines.addEventListener("click", event => {
         const button=event.target.closest("[data-stock-remove]");
         if (!button) return;

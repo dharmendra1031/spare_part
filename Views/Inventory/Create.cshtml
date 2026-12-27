@@ -1,7 +1,7 @@
 @model StockInput
 @inject Garage_spare_parts.Data.AccessControl StockAccess
 @{ViewData["Title"]=UiText.Pick("New","جديد")+" — "+StockText.Name(Model.Kind);
-    var products=(Dictionary<int,StockProductOption>)ViewData["StockProducts"]!;
+    var products=(Dictionary<int,InventoryItemOption>)ViewData["StockProducts"]!;
     var barcodeEnabled=ViewData["BarcodeEnabled"] is true;
     var culture=System.Globalization.CultureInfo.InvariantCulture;
     var adjustment=Model.Kind is StockKind.AdjustmentIn or StockKind.AdjustmentOut;
@@ -13,7 +13,7 @@
 }
 <div class="page-heading"><h1 id="stock-page-title">@ViewData["Title"]</h1><a class="button secondary" asp-action="History" asp-route-kind="@Model.Kind" id="stock-history-link">@UiText.Pick("History","السجل")</a></div>
 <form asp-action="Create" method="post" class="form-panel voucher-item-workspace @(adjustment?"stock-adjustment-form":"")" data-enter-next id="stock-form" data-can-cost="@canViewCost.ToString().ToLowerInvariant()" data-can-price="@canPrice.ToString().ToLowerInvariant()" data-cost-url="@Url.Action("ItemCost","Inventory")" data-product-url="@Url.Action("ProductSearch","Inventory")" data-barcode-enabled="@barcodeEnabled.ToString().ToLowerInvariant()"
-      data-negative-stock="@((ViewData["NegativeStock"] is true).ToString().ToLowerInvariant())" data-out-of-stock="@UiText.Pick("Out of stock","نفد المخزون")" data-stock-insufficient="@UiText.Pick("Insufficient available stock.","المخزون المتاح غير كافٍ")" data-show-picker-cost="@canViewCost.ToString().ToLowerInvariant()" data-item-error="@UiText.Pick("Product not found. Check the barcode or search again.","الصنف غير موجود. تحقق من الباركود أو أعد البحث.")"
+      data-negative-stock="@((ViewData["NegativeStock"] is true).ToString().ToLowerInvariant())" data-out-of-stock="@UiText.Pick("Out of stock","نفد المخزون")" data-stock-insufficient="@UiText.Pick("Insufficient available stock.","المخزون المتاح غير كافٍ")" data-item-error="@UiText.Pick("Product not found. Check the barcode or search again.","الصنف غير موجود. تحقق من الباركود أو أعد البحث.")"
       data-opening-exists="@UiText.Pick("Stock history exists. Use Stock In.","توجد حركة مخزون سابقة. استخدم إدخال المخزون.")"
       data-duplicate="@UiText.Pick("Product already added.","الصنف مضاف بالفعل.")"
       data-opening-switch="@UiText.Pick("Remove the products before switching to Opening stock.","أزل الأصناف قبل التبديل إلى الرصيد الافتتاحي.")"
@@ -50,13 +50,13 @@
         <div id="stock-lines">
         @for(var i=0;i<Model.Lines.Count;i++){
         var item=products.GetValueOrDefault(Model.Lines[i].ProductId);
-        <div class="stock-entry-line" data-stock-line data-before-qty="@item?.CurrentQuantity.ToString("0.000",culture)" data-current-price="@item?.SellingPrice.ToString("0.000",culture)">
+        <div class="stock-entry-line" data-stock-line data-before-qty="@item?.Balance.ToString("0.000",culture)" data-current-price="@item?.SellingPrice.ToString("0.000",culture)">
             <input type="hidden" name="Lines.Index" value="@i">
             <input type="hidden" data-stock-product name="Lines[@i].ProductId" value="@Model.Lines[i].ProductId">
             <span data-stock-seq>@(i+1)</span>
             <span data-stock-barcode dir="ltr">@item?.Barcode</span>
             <span data-stock-code data-code="@item?.Code" data-brand="@item?.Brand">@(adjustment ? item?.Brand : item?.Code)</span>
-            <div class="stock-entry-product" data-product-label>@(item?.Name??("#"+Model.Lines[i].ProductId))</div>
+            <div class="stock-entry-product" data-product-label>@(item?.PartNumber??("#"+Model.Lines[i].ProductId))</div>
             <span data-stock-unit>@item?.Unit</span>
             <span data-adjustment-column data-stock-before dir="ltr" hidden="@(!adjustment)">—</span>
             <div class="field"><label class="stock-mobile-label" for="stock-qty-@i">@UiText.Pick("Quantity","الكمية")</label><input id="stock-qty-@i" type="number" data-stock-qty name="Lines[@i].Quantity" value="@(Model.Lines[i].Quantity>0?Model.Lines[i].Quantity.ToString(culture):"")" min="0.001" step="0.001" max="999999999999999.999" required></div>
@@ -109,15 +109,7 @@
         </div>
     </dialog>
 </form>
-<dialog id="stock-product-dialog" class="stock-product-dialog" aria-labelledby="stock-product-title"
-        data-empty="@UiText.Pick("No products found.","لا توجد أصناف.")"
-        data-loading="@UiText.Pick("Loading…","جار التحميل…")"
-        data-error="@UiText.Pick("Unable to load products. Try again.","تعذر تحميل الأصناف. حاول مرة أخرى.")">
-    <div class="stock-dialog-heading"><h2 id="stock-product-title">@UiText.Pick("Select product","اختر صنفاً")</h2><button type="button" id="stock-search-close" class="button secondary" aria-label="@UiText.Get("Close")">×</button></div>
-    <div class="stock-dialog-search"><input id="stock-search-query" type="search" maxlength="150" autocomplete="off" aria-label="@UiText.Get("Search")" placeholder="@UiText.Pick("Brand, Part Number, code, barcode or OEM","العلامة التجارية أو رقم القطعة أو الرمز أو الباركود أو رقم المصنع")"><button type="button" id="stock-search-go" class="button primary">@UiText.Get("Search")</button></div>
-    <p id="stock-search-status" role="status" aria-live="polite" hidden></p>
-    <div class="table-scroll stock-dialog-results"><table class="data-table"><thead><tr><th>#</th><th>@UiText.Get("Barcode")</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part Number","رقم القطعة")</th><th>@UiText.Get("Unit")</th>@if(canViewCost){<th>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</th>}<th>@UiText.Pick("Available Stock","المخزون المتاح")</th><th>@UiText.Pick("Selling Price (KD)","سعر البيع (د.ك)")</th></tr></thead><tbody id="stock-search-results"></tbody></table></div>
-    <div class="pager"><button type="button" id="stock-search-prev" class="button secondary" disabled>@UiText.Pick("Previous","السابق")</button><span id="stock-search-page">1</span><button type="button" id="stock-search-next" class="button secondary" disabled>@UiText.Pick("Next","التالي")</button></div>
-</dialog>
-@section Scripts { <link rel="stylesheet" href="~/css/voucher-item-grid.css" asp-append-version="true"><script src="~/js/stock.js" asp-append-version="true" defer></script> }
+@{ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;}
+<partial name="_TransactionProductDialog" model="canViewCost" />
+@section Scripts { <link rel="stylesheet" href="~/css/voucher-item-grid.css" asp-append-version="true"><script src="~/js/inventory-item-picker.js" asp-append-version="true" defer></script><script src="~/js/stock.js" asp-append-version="true" defer></script> }
 

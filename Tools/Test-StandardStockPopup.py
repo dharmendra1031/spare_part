@@ -1,14 +1,15 @@
 # Browser entry-point fixture, not a live database. Use the real stock.js.
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from InventoryPickerFixture import picker_dialog
 root=Path(__file__).resolve().parent.parent
 html='''<form method="post" id="stock-form" data-product-url="/products" data-cost-url="/item" data-barcode-enabled="true" data-negative-stock="false" data-show-picker-cost="true" data-out-of-stock="Out of stock" data-item-error="Lookup error" data-busy="Busy" data-empty="Choose product" data-cost-invalid="Invalid" data-limit="Limit" data-duplicate="Duplicate">
 <select name="Kind"><option value="3" selected data-number="OUT-1-000001">Out</option><option value="2" data-number="REC-1-000001">In</option><option value="6">Damage</option><option value="4" data-number="ADJ-IN-1-000001">Increase</option><option value="5" data-number="ADJ-OUT-1-000001">Decrease</option></select>
 <input id="stock-voucher-number" readonly><input name="Note" required value="Fixture correction"><div id="stock-destination"><select></select></div><div id="stock-error"></div>
 <div id="stock-entry-table"><div id="stock-lines"></div><div id="stock-next-seq"></div><input id="stock-barcode"><button type="button" id="stock-search-open">Search</button></div><span id="stock-item-count"></span><span id="stock-total-qty" data-mixed="Mixed units"></span><span id="stock-footer-cost"><strong id="stock-footer-cost-value"></strong></span><button id="stock-post">Post</button>
 <template id="stock-template"><div data-stock-line><input type="hidden" data-stock-product><span data-stock-seq></span><span data-stock-barcode></span><span data-stock-code></span><span data-product-label></span><span data-stock-unit></span><span data-stock-before></span><span data-stock-after></span><input data-stock-qty><div data-stock-cost><input data-unit-cost></div><span data-cost-message></span><div data-stock-total><input data-line-total></div><input data-selling-price><input data-expected-price><button type="button" data-stock-remove>Remove</button></div></template><dialog id="stock-adjustment-password-dialog"><input type="password" id="stock-adjustment-password" name="adjustmentPassword" maxlength="128" required disabled><button type="button" id="stock-adjustment-confirm">Confirm</button><button type="button" id="stock-adjustment-cancel">Cancel</button></dialog></form>
-<dialog id="stock-product-dialog" data-loading="Loading" data-empty="Empty" data-error="Error"><input id="stock-search-query"><button id="stock-search-close">Close</button><button id="stock-search-go">Search</button><span id="stock-search-status"></span><table><tbody id="stock-search-results"></tbody></table><button id="stock-search-prev">Previous</button><span id="stock-search-page"></span><button id="stock-search-next">Next</button></dialog>'''
-mock="""() => {const rows=[{id:1,code:'A',barcode:'111',brand:'Brand A',name:'Zero item',unit:'PCS',currentQuantity:'0.000',unitCost:'4.000',salePrice:'6.000',text:'Zero item'},{id:2,code:'B',barcode:'222',brand:'Brand B',name:'Available item',unit:'PCS',currentQuantity:'5.000',unitCost:'5.000',salePrice:'7.000',text:'Available item'}];window.itemCalls=0;window.fetch=async(url)=>{const u=new URL(url,location.href);if(u.pathname==='/products')return {ok:true,json:async()=>({items:rows,hasMore:false})};window.itemCalls++;const item=rows.find(x=>String(x.id)===u.searchParams.get('id')||x.barcode===u.searchParams.get('barcode'));return item?{ok:true,json:async()=>item}:{ok:false,status:404}};}"""
+''' + picker_dialog()
+mock="""() => {const rows=[{id:1,code:'A',barcode:'111',brand:'Brand A',name:'Zero item',unit:'PCS',currentQuantity:'0.000',unitCost:'4.000',salePrice:'6.000',text:'Zero item'},{id:2,code:'B',barcode:'222',brand:'Brand B',name:'Available item',unit:'PCS',currentQuantity:'5.000',unitCost:'5.000',salePrice:'7.000',text:'Available item'}];window.itemCalls=0;window.pickerCalls=[];window.fetch=async(url)=>{const u=new URL(url,location.href);if(u.pathname==='/products'){const q=u.searchParams.get('q'),p=Number(u.searchParams.get('page')),brand=u.searchParams.get('brandId');window.pickerCalls.push({q,p,brand});const filtered=brand?rows.filter(x=>String(x.id)===brand):rows;return {ok:true,json:async()=>q==='pages'?{items:[filtered[Math.min(p-1,filtered.length-1)]],hasMore:p===1}:{items:filtered,hasMore:false}};}window.itemCalls++;const item=rows.find(x=>String(x.id)===u.searchParams.get('id')||x.barcode===u.searchParams.get('barcode'));return item?{ok:true,json:async()=>item}:{ok:false,status:404}};}"""
 with sync_playwright() as p:
     browser=p.chromium.launch(channel='msedge',headless=True)
     page=browser.new_page(viewport={'width':1008,'height':561})
@@ -16,10 +17,22 @@ with sync_playwright() as p:
     page.goto('https://fixture.invalid/')
     page.evaluate(mock)
     page.add_script_tag(path=str(root/'wwwroot/js/fils.js'))
+    page.add_script_tag(path=str(root/'wwwroot/js/inventory-item-picker.js'))
     page.add_script_tag(path=str(root/'wwwroot/js/stock.js'))
     page.click('#stock-search-open')
-    page.wait_for_selector('#stock-search-results tr')
-    rows=page.locator('#stock-search-results tr')
+    page.wait_for_selector('[data-picker-results] tr')
+    rows=page.locator('[data-picker-results] tr')
+    page.select_option('[data-picker-brand-filter]','2')
+    page.wait_for_function("document.querySelectorAll('[data-picker-results] tr').length===1 && pickerCalls.at(-1).brand==='2'")
+    page.select_option('[data-picker-brand-filter]','')
+    page.wait_for_function("document.querySelectorAll('[data-picker-results] tr').length===2")
+    page.fill('[data-picker-query]','pages')
+    page.wait_for_function("!document.querySelector('[data-picker-next]').disabled")
+    page.click('[data-picker-next]')
+    page.wait_for_function("document.querySelector('[data-picker-page]').textContent==='2'")
+    assert rows.first.locator('td').first.inner_text()=='41'
+    page.fill('[data-picker-query]','')
+    page.wait_for_function("document.querySelectorAll('[data-picker-results] tr').length===2 && document.querySelector('[data-picker-page]').textContent==='1'")
     assert rows.nth(0).get_attribute('aria-disabled')=='true'
     assert rows.nth(0).locator('td').nth(6).inner_text()=='0.000 · Out of stock'
     rows.nth(0).locator('td').first.click()
@@ -33,7 +46,7 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#stock-error').textContent==='Out of stock'")
     assert page.locator('#stock-lines > div').count()==0
     page.select_option('[name=Kind]','2');page.fill('#stock-barcode','')
-    page.click('#stock-search-open');page.wait_for_selector('#stock-search-results tr')
+    page.click('#stock-search-open');page.wait_for_selector('[data-picker-results] tr')
     assert rows.nth(0).get_attribute('aria-disabled') is None
     rows.nth(0).locator('td').first.click()
     page.wait_for_selector('#stock-lines > div')

@@ -34,7 +34,7 @@
 .transfer-voucher #transfer-entry-seq{font-weight:700;color:#102a43;min-width:1.6rem;text-align:center}
 .transfer-voucher .transfer-action-row .item-picker{display:flex;align-items:stretch;gap:.35rem;flex:1;min-width:0}
 .transfer-voucher #transfer-scan{flex:1;min-width:0;border:1px solid #8194a6;border-radius:.35rem;padding:.4rem .6rem}
-.transfer-voucher #transfer-product-open,.transfer-lookup .transfer-search-button{background:#075e50;color:#fff;border-color:#075e50;min-width:7rem}
+.transfer-voucher #transfer-product-open{background:#075e50;color:#fff;border-color:#075e50;min-width:7rem}
 .transfer-voucher #transfer-stock-warning:not([hidden]){background:#fee2e2;color:#991b1b;border:1px solid #ef9a9a;border-radius:.35rem;padding:.35rem .55rem;margin:0;font-weight:700}
 .transfer-voucher .transfer-insufficient td,.transfer-lookup .transfer-insufficient td{background:#fee2e2;color:#991b1b}
 .transfer-voucher .transfer-insufficient input{border-color:#b91c1c;color:#991b1b}
@@ -44,14 +44,7 @@
 .transfer-voucher #transfer-note{min-height:44px;height:3rem;resize:vertical}
 .transfer-lookup{max-width:min(1100px,95vw);width:100%;max-height:85dvh;overflow:auto}
 .transfer-lookup .stock-dialog-heading{background:#123653;color:#fff;border-radius:.35rem;padding:.35rem .5rem}
-.transfer-lookup .transfer-search-controls{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin:.4rem 0}
-.transfer-lookup .transfer-search-controls input{min-width:12rem;flex:1;padding:.4rem;border:1px solid #8194a6;border-radius:.35rem}
-.transfer-lookup .transfer-search-controls select{min-height:34px;max-width:14rem}
 .transfer-lookup .table-scroll{max-height:50dvh;overflow:auto}
-.transfer-lookup .transfer-selectable{cursor:pointer}
-.transfer-lookup .transfer-selectable:hover td{background:#d6eee6}
-.transfer-lookup .transfer-selectable:focus-visible{outline:2px solid #075e50;outline-offset:-2px}
-.transfer-lookup tr[aria-disabled=true]{cursor:not-allowed}
 @@media(max-width:1000px){.transfer-voucher .transfer-header{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @@media(max-width:600px){.transfer-voucher .transfer-header{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @@media(max-width:360px){.transfer-voucher .transfer-header{grid-template-columns:1fr}}
@@ -111,12 +104,7 @@
     </tbody></table></div>
     @if(Model.Destinations.Count==0){<p>@UiText.Pick("No authorized destination store. Ask an administrator.","لا يوجد مخزن وجهة مصرح به. راجع المسؤول.")</p>}
 </dialog>}
-<dialog class="stock-product-dialog transfer-lookup" id="transfer-product-dialog">
-    <div class="stock-dialog-heading"><h2>@UiText.Pick("Select item","اختر صنفاً")</h2><button type="button" class="button secondary" data-transfer-close>×</button></div>
-    <div class="transfer-search-controls"><input id="transfer-product-query" type="search" maxlength="150" autocomplete="off" placeholder="@UiText.Pick("Item code, Brand, Part Number, Barcode","رمز الصنف، العلامة، رقم القطعة، الباركود")"><label for="transfer-brand">@UiText.Pick("Brand","العلامة")</label><select id="transfer-brand"><option value="">@UiText.Pick("All brands","كل العلامات")</option>@foreach(var brand in Model.Brands){<option value="@brand.Id">@brand.Name</option>}</select><button type="button" id="transfer-search-button" class="button transfer-search-button">@UiText.Get("Search")</button></div>
-    <p role="status" id="transfer-search-status"></p>
-    <div class="table-scroll"><table class="data-table"><thead><tr><th>@UiText.Pick("Barcode","الباركود")</th><th>@UiText.Pick("Brand","العلامة")</th><th>@UiText.Pick("Part Number","رقم القطعة")</th><th>UOM</th><th>@UiText.Pick("Available","المتاح")</th>@if(Model.CanViewCost){<th>@UiText.Pick("Unit Cost (KD)","تكلفة الوحدة")</th>}<th>@UiText.Pick("Unit Selling (KD)","سعر البيع")</th></tr></thead><tbody id="transfer-results"></tbody></table></div>
-    <div class="pager"><button type="button" id="transfer-prev" class="button secondary">@UiText.Pick("Previous","السابق")</button><span id="transfer-page">1</span><button type="button" id="transfer-next" class="button secondary">@UiText.Pick("Next","التالي")</button><button type="button" class="button secondary" data-transfer-close>@UiText.Get("Close")</button></div>
-</dialog>
+@{ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;ViewData["ItemPickerBrands"]=Model.Brands;ViewData["PickerCostHint"]=UiText.Pick("Carrying cost per unit at the source store.","تكلفة الوحدة الدفترية في المخزن المصدر.");}
+<partial name="_TransactionProductDialog" model="Model.CanViewCost" />
 <script type="application/json" id="transfer-initial">@Html.Raw(JsonSerializer.Serialize(rows))</script>
-@section Scripts {<link rel="stylesheet" href="~/css/voucher-item-grid.css" asp-append-version="true"><script src="~/js/stock-transfer.js" asp-append-version="true" defer></script>}
+@section Scripts {<link rel="stylesheet" href="~/css/voucher-item-grid.css" asp-append-version="true"><script src="~/js/inventory-item-picker.js" asp-append-version="true" defer></script><script src="~/js/stock-transfer.js" asp-append-version="true" defer></script>}

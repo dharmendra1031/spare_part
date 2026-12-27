@@ -28,10 +28,9 @@
   const form=document.getElementById("transfer-voucher");
   if(!form)return;
   const get=id=>document.getElementById(id), lines=get("transfer-lines"), error=get("transfer-error");
-  const storeDialog=get("transfer-store-dialog"),productDialog=get("transfer-product-dialog"), scan=get("transfer-scan");
-  const query=get("transfer-product-query"), results=get("transfer-results"), status=get("transfer-search-status");
-  const rows=new Map();let idx=0,searchTimer,request,version=0,page=1,hasMore=false,scanning=false;
-  const showCost=form.dataset.showCost==="true",damage=form.dataset.damage==="true",brand=get("transfer-brand");
+  const storeDialog=get("transfer-store-dialog"),scan=get("transfer-scan");
+  const rows=new Map();let idx=0,scanning=false;
+  const showCost=form.dataset.showCost==="true",damage=form.dataset.damage==="true";
   const stockWarning=get("transfer-stock-warning");
   function say(message=""){error.textContent=message;error.hidden=!message;}
   function cell(tr,text,number=false){const td=document.createElement("td");if(number)td.dataset.number="";td.textContent=text??"";tr.append(td);return td;}
@@ -91,40 +90,21 @@
   storeDialog.addEventListener("click",e=>{const row=e.target.closest("[data-store-id]");if(!row)return;get("transfer-destination").value=row.dataset.storeId;get("transfer-to-code").value=row.dataset.storeCode;get("transfer-to-name").value=row.dataset.storeName;storeDialog.close();say();update();});
   }
   for(const btn of document.querySelectorAll("[data-transfer-close]"))btn.addEventListener("click",()=>btn.closest("dialog").close());
-  async function load(p){
-    clearTimeout(searchTimer);request?.abort();request=new AbortController();const seq=++version;
-    results.replaceChildren();status.textContent="…";get("transfer-prev").disabled=get("transfer-next").disabled=true;
-    try{
-      const url=new URL(form.dataset.productsUrl,location.origin);url.searchParams.set("q",query.value.trim());url.searchParams.set("page",String(p));if(brand.value)url.searchParams.set("brandId",brand.value);
-      const r=await fetch(url,{signal:request.signal,cache:"no-store"});if(!r.ok)throw Error();
-      const data=await r.json();if(seq!==version||!productDialog.open)return;
-      page=p;hasMore=data.hasMore;get("transfer-page").textContent=String(p);
-      for(const item of data.items){
-        const row=document.createElement("tr");
-        cell(row,item.barcode||"—");cell(row,item.brand);cell(row,item.partNumber);cell(row,item.unit);
-        const available=cell(row,item.balance??"—",true);
-        if(!canAdd(item.balance)){row.classList.add("transfer-insufficient");row.setAttribute("aria-disabled","true");const badge=document.createElement("span");badge.className="transfer-stock-message";badge.textContent=form.dataset.out;available.append(badge);}
-        if(showCost){const rate=estimate("1",item.balance,item.costValue).rate;cell(row,rate===null?"—":fmt(rate),true);}
-        cell(row,item.sellingPrice??"—",true);
-        if(canAdd(item.balance)){
-          row.classList.add("transfer-selectable");row.tabIndex=0;
-          const choose=()=>{if(rows.size>=100&&!rows.has(String(item.id))){status.textContent=form.dataset.limit;return;}productDialog.close();if(add(item)){say();scan.value="";}};
-          row.addEventListener("click",choose);
-          row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose();}});
-        }
-        results.append(row);
-      }
-      status.textContent=data.items.length?"":form.dataset.none;
-    }catch(e){if(seq===version&&e.name!=="AbortError")status.textContent=form.dataset.error;}
-    finally{if(seq===version&&productDialog.open){get("transfer-prev").disabled=page<=1;get("transfer-next").disabled=!hasMore;}}
-  }
-  function open(q=""){if(productDialog.open)return;query.value=q;page=1;hasMore=false;productDialog.showModal();query.focus();load(1);}
+  const picker=createInventoryItemPicker({
+    url:form.dataset.productsUrl,
+    describe:item=>{
+      const rate=showCost?estimate("1",item.balance,item.costValue).rate:null;
+      return {barcode:item.barcode,brand:item.brand||"—",name:item.partNumber,unit:item.unit,
+        cost:rate===null?"—":fmt(rate),stock:item.balance,sale:item.sellingPrice,
+        out:!canAdd(item.balance),blocked:!canAdd(item.balance)};
+    },
+    choose:(item,close)=>{
+      if(rows.size>=100&&!rows.has(String(item.id)))return form.dataset.limit;
+      close();if(add(item)){say();scan.value="";}
+    }
+  });
+  const open=q=>picker.open(q);
   get("transfer-product-open").addEventListener("click",()=>open(scan.value.trim()));
-  query.addEventListener("input",()=>{clearTimeout(searchTimer);request?.abort();++version;results.replaceChildren();searchTimer=setTimeout(()=>load(1),200);});
-  query.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();load(1);}});
-  brand.addEventListener("change",()=>load(1));get("transfer-search-button").addEventListener("click",()=>load(1));
-  get("transfer-prev").addEventListener("click",()=>{if(page>1)load(page-1);});get("transfer-next").addEventListener("click",()=>{if(hasMore)load(page+1);});
-  productDialog.addEventListener("close",()=>{request?.abort();clearTimeout(searchTimer);++version;});
   scan.addEventListener("keydown",async e=>{
     if(e.key!=="Enter"||e.isComposing)return;e.preventDefault();e.stopPropagation();
     const text=scan.value.trim();if(scanning)return;

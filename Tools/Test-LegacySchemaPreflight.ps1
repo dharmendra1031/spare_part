@@ -1678,6 +1678,57 @@ try {
     if(Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE BranchId={b1.Id}")!=beforeCount+2)
         throw new Exception("Adjustment token or denial created extra vouchers.");
     Console.WriteLine("STOCK ADJUSTMENT PASS: actual controller and SQL; assigned hash, missing/wrong/login password, blank reason, increase/decrease, replay and revoked credential.");
+    // Both inventory picker entry points must share bilingual/OEM/brand search and branch
+    // balances, while keeping master cost and source carrying cost distinct.
+    var pickerBrand=new LookupItem{Kind=LookupKind.Brand,Code="QA-PICKER-BRAND",Name="Picker Brand",ArabicName="علامة اختبار"};
+    db.Lookups.Add(pickerBrand);await db.SaveChangesAsync();
+    var pickerProduct=new Product{Code="QA-PICKER-ITEM",Barcode="990012345678",Name="Picker Special Model",ArabicName="صنف اختبار",
+        BrandId=pickerBrand.Id,CategoryId=category.Id,UnitId=unit.Id,OemNumber="PICK-OEM-42",AlternateNumber="PICK-ALT-42",PurchasePrice=5,SellingPrice=9};
+    db.Products.Add(pickerProduct);await db.SaveChangesAsync();
+    string PickerStock(decimal qty,decimal cost)=>Q(JsonSerializer.Serialize(new[]{new{ProductId=pickerProduct.Id,Quantity=qty,CostAmount=cost}}));
+    Exec($"EXEC dbo.PostStockVoucher @BranchId={b1.Id},@UserId={user.Id},@Kind=1,@Token={Token()},@Note=N'Picker fixture',@Lines={PickerStock(2,14)}");
+    Exec($"EXEC dbo.PostStockVoucher @BranchId={b2.Id},@UserId={user.Id},@Kind=1,@Token={Token()},@Note=N'Picker fixture',@Lines={PickerStock(5,30)}");
+    var pickerAdmin=new AppUser{UserName="picker-admin-fixture",RoleId=role.Id,LockoutEnabled=true};
+    if(!(await manager.CreateAsync(pickerAdmin,loginCredential)).Succeeded)throw new Exception("Picker admin creation.");
+    InventoryController Picker(AppUser actor,int branch)
+    {
+        var http=new DefaultHttpContext{Session=new AdjustmentFixtureSession()};
+        http.User=new ClaimsPrincipal(new ClaimsIdentity(new[]{
+            new Claim(ClaimTypes.NameIdentifier,actor.Id.ToString()),
+            new Claim(ClaimTypes.Name,actor.UserName!),
+            new Claim(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType,actor.SecurityStamp!)}, "fixture"));
+        BranchContext.Set(http.Session,actor.Id,branch);
+        var access=new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions);
+        return new InventoryController(db,access,new StockPosting(db),manager){ControllerContext=new ControllerContext{HttpContext=http}};
+    }
+    JsonElement PickerJson(IActionResult result)=>result is JsonResult json?JsonSerializer.SerializeToElement(json.Value,new JsonSerializerOptions(JsonSerializerDefaults.Web)):throw new Exception("Expected picker JSON.");
+    var firstPicker=Picker(pickerAdmin,b1.Id);
+    foreach(var term in new[]{"PICK-OEM","PICK-ALT","Picker Special","صنف اختبار","Picker Brand","علامة اختبار","990012345678"})
+    {
+        var standard=PickerJson(await firstPicker.ProductSearch(term,brandId:pickerBrand.Id)).GetProperty("items").EnumerateArray().Single();
+        var transfer=PickerJson(await firstPicker.TransferProducts(term,brandId:pickerBrand.Id)).GetProperty("items").EnumerateArray().Single();
+        if(standard.GetProperty("id").GetInt32()!=pickerProduct.Id||transfer.GetProperty("id").GetInt32()!=pickerProduct.Id||
+           standard.GetProperty("unit").GetString()!=unit.Name||transfer.GetProperty("unit").GetString()!=unit.Name||
+           standard.GetProperty("currentQuantity").GetString()!="2.000"||transfer.GetProperty("balance").GetString()!="2.000"||
+           standard.GetProperty("unitCost").GetString()!="5.000"||transfer.GetProperty("costValue").GetString()!="14.000")
+            throw new Exception("Inventory pickers differ by search, branch, unit or cost semantics.");
+    }
+    if(PickerJson(await firstPicker.ProductSearch("PICK-OEM",brandId:category.Id)).GetProperty("items").GetArrayLength()!=0||
+       PickerJson(await firstPicker.TransferProducts("PICK-OEM",brandId:category.Id)).GetProperty("items").GetArrayLength()!=0)
+        throw new Exception("Inventory picker brand filter failed.");
+    var restricted=Picker(adjustmentUser,b1.Id);
+    if(PickerJson(await restricted.ProductSearch("PICK-OEM")).GetProperty("items")[0].GetProperty("unitCost").ValueKind!=JsonValueKind.Null||
+       PickerJson(await restricted.TransferProducts("PICK-OEM")).GetProperty("items")[0].GetProperty("costValue").ValueKind!=JsonValueKind.Null||
+       await Picker(adjustmentUser,b2.Id).ProductSearch("PICK-OEM") is not ForbidResult ||
+       await Picker(adjustmentUser,b2.Id).TransferProducts("PICK-OEM") is not ForbidResult)
+        throw new Exception("Inventory picker cost/branch authorization failed.");
+    var exactPicker=PickerJson(await firstPicker.ItemCost(pickerProduct.Id,null,default));
+    if(exactPicker.GetProperty("currentQuantity").GetString()!="2.000"||exactPicker.GetProperty("unitCost").GetString()!="5.000"||
+       await firstPicker.ItemCost(pickerProduct.Id,null,default,StockKind.Opening) is not ConflictResult ||
+       PickerJson(await Picker(pickerAdmin,b2.Id).TransferProducts("PICK-OEM")).GetProperty("items")[0].GetProperty("balance").GetString()!="5.000")
+        throw new Exception("Exact item cost, opening guard or source branch quantity changed.");
+    Console.WriteLine("COMMON INVENTORY PICKER SQL PASS: bilingual brand/part, OEM/alternate/barcode, branch-specific qty, manager cost, restricted user, existing opening eligibility and distinct carrying cost.");
+
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

@@ -2,6 +2,7 @@
 from pathlib import Path
 import json, re, os
 from playwright.sync_api import sync_playwright
+from InventoryPickerFixture import picker_dialog
 root=Path(__file__).resolve().parent.parent
 view=(root/'Views/Inventory/Transfer.cshtml').read_text(encoding='utf-8')
 style=re.search(r'<style>(.*?)</style>',view,re.S).group(1).replace('@@media','@media')
@@ -9,7 +10,7 @@ assert re.search(r'<tbody id="transfer-lines"></tbody>\s*<tbody class="voucher-e
 assert 'class="transfer-action-row" id="transfer-entry"' not in view
 common=(root/'wwwroot/css/voucher-item-grid.css').read_text(encoding='utf-8')
 css=(root/'wwwroot/css/site.css').read_text(encoding='utf-8')+style+common
-js=(root/'wwwroot/js/fils.js').read_text(encoding='utf-8')+'\n'+(root/'wwwroot/js/stock-transfer.js').read_text(encoding='utf-8')
+js='\n'.join((root/'wwwroot/js'/file).read_text(encoding='utf-8') for file in ['fils.js','inventory-item-picker.js','stock-transfer.js'])
 out=Path(os.environ.get('RUNNER_TEMP','.'))/'transfer-layout'
 out.mkdir(exist_ok=True)
 def fixture(cost,damage=False):
@@ -36,7 +37,7 @@ def fixture(cost,damage=False):
     <div class="field voucher-note"><label>Notes</label><textarea id="transfer-note" required>Stock transfer fixture</textarea></div>
     <div class="voucher-item-footer"><div class="voucher-footer-totals"><span>Sale: <strong data-transfer-sale-total>0.000</strong></span></div><div class="form-actions transfer-footer-actions"><button type="submit" id="transfer-save">Save / Post</button><a class="button">Cancel</a></div></div></form>
     <dialog id="transfer-store-dialog" class="transfer-lookup"><input id="transfer-store-query"><table><tr data-store-id="2" data-store-code="2" data-store-name="Bait Batariyat"><td>2</td></tr></table></dialog>
-    <dialog id="transfer-product-dialog" class="transfer-lookup stock-product-dialog"><div class="stock-dialog-heading"><h2>Select Item</h2><button type="button" data-transfer-close>×</button></div><div class="transfer-search-controls"><input id="transfer-product-query"><label for="transfer-brand">Brand</label><select id="transfer-brand"><option value="">All brands</option><option value="1">AcDelco</option></select><button type="button" id="transfer-search-button">Search</button></div><p id="transfer-search-status"></p><div class="table-scroll"><table class="data-table"><thead><tr><th>Barcode</th><th>Brand</th><th>Part Number</th><th>UOM</th><th>Available</th>{costhead}<th>Unit Selling (KD)</th></tr></thead><tbody id="transfer-results"></tbody></table></div><div class="pager"><button id="transfer-prev">Previous</button><span id="transfer-page">1</span><button id="transfer-next">Next</button><button type="button" data-transfer-close>Close</button></div></dialog>
+    {picker_dialog(cost)}
     <script type="application/json" id="transfer-initial">[]</script></main></div></div></body></html>'''
     if damage:
         html=html.replace('Transfer Voucher','Damage Voucher').replace('class="form-panel transfer-voucher voucher-item-workspace"','class="form-panel transfer-voucher voucher-item-workspace damage-voucher" data-damage="true"').replace('<input id="transfer-destination" type="hidden" value="2">','')
@@ -71,16 +72,21 @@ with sync_playwright() as p:
    assert page.locator('#transfer-entry').evaluate("el=>el.closest('.transfer-grid-scroll')!==null")
    assert page.locator('#transfer-save').bounding_box()['y']+page.locator('#transfer-save').bounding_box()['height']<=height+1,(width,height,damage)
    page.locator('#transfer-product-open').click()
-   page.locator('#transfer-results tr').nth(1).wait_for()
-   assert page.locator('#transfer-results tr').count()==2
-   assert page.locator('#transfer-results button').count()==0
-   assert page.locator('#transfer-results tr').nth(1).get_attribute('aria-disabled')=='true'
-   disabled_row=page.locator('#transfer-results tr').nth(1).bounding_box()
+   page.locator('[data-picker-results] tr').nth(1).wait_for()
+   assert page.locator('[data-picker-results] tr').count()==2
+   assert page.locator('[data-picker-results] button').count()==2
+   assert page.locator('[data-picker-results] tr').nth(1).locator('button').is_disabled()
+   assert page.locator('[data-picker-results] tr').first.locator('td').first.inner_text()=='1'
+   assert page.locator('[data-picker-results] tr').first.locator('td').nth(3).inner_text()=='55D23L'
+   if cost: assert page.locator('[data-picker-results] tr').first.locator('td').nth(5).inner_text()=='19.500'
+   else: assert page.locator('[data-picker-results] tr').first.locator('td').count()==7
+   assert page.locator('[data-picker-results] tr').nth(1).get_attribute('aria-disabled')=='true'
+   disabled_row=page.locator('[data-picker-results] tr').nth(1).bounding_box()
    assert disabled_row and disabled_row['width']>0 and disabled_row['height']>0
    page.mouse.click(disabled_row['x']+disabled_row['width']/2,disabled_row['y']+disabled_row['height']/2)
-   assert page.locator('#transfer-lines tr').count()==0 and page.locator('#transfer-product-dialog').is_visible()
+   assert page.locator('#transfer-lines tr').count()==0 and page.locator('#transaction-product-dialog').is_visible()
    if width==1366 and cost:page.screenshot(path=str(out/('damage_search_admin.png' if damage else 'transfer_search_admin.png')))
-   page.locator('#transfer-results tr').first.click()
+   page.locator('[data-picker-results] tr').first.locator('button').press('Enter')
    assert page.locator('#transfer-lines tr').count()==1 and page.locator('#transfer-save').is_enabled()
    assert page.locator('#transfer-entry-seq').inner_text()=='2'
    assert page.locator('input[data-transfer-sale-total]').input_value()=='30.000'
@@ -96,9 +102,9 @@ with sync_playwright() as p:
    qty.fill('2')
    assert page.locator('#transfer-save').is_enabled()
    scan=page.locator('#transfer-scan');scan.fill('222222');scan.press('Enter')
-   page.locator('#transfer-product-dialog').wait_for(state='visible')
+   page.locator('#transaction-product-dialog').wait_for(state='visible')
    assert page.locator('#transfer-lines tr').count()==1
-   page.locator('#transfer-product-dialog [data-transfer-close]').first.click()
+   page.locator('#transaction-product-dialog [data-picker-close]').first.click()
    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
    assert 90<scan.bounding_box()['width']<300
    assert page.locator('strong[data-transfer-sale-total]').inner_text()=='60.000'
