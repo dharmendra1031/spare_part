@@ -107,4 +107,18 @@ with sync_playwright() as p:
      page.screenshot(path=str(out/'counter_small_laptop.png'))
     print(*state,'all controls reachable, fixed panels stable' if width>=768 else 'mobile fallback reachable')
     page.close()
+ # Cash-only old battery uses the existing footer and total, not another payout panel.
+ for width,height in [(1366,768),(390,844)]:
+  for rtl in [False,True]:
+   page=b.new_page(viewport={'width':width,'height':height})
+   page.set_content(h)
+   if rtl:page.evaluate("document.documentElement.dir='rtl'")
+   page.evaluate("""()=>{document.querySelector('#sales-form').dataset.oldBatteryBuying='true';document.querySelector('#sale-lines').replaceChildren();document.querySelector('#pos-exchange-enabled').checked=true;document.querySelector('#pos-exchange-fields').hidden=false;document.querySelector('#sale-total').value='3.000';}""")
+   assert page.locator('.pos-grand-total').is_visible()
+   assert not page.locator('.pos-payment-options').is_visible()
+   assert not page.locator('.pos-summary-details').is_visible()
+   assert page.locator('.transaction-actions .button:visible').count()==3
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+   print(width,height,rtl,'cash purchase: existing footer, total and compact fields only')
+   page.close()
  b.close()

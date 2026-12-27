@@ -208,7 +208,12 @@
     <div class="pos-panel-heading"><h2 id="pos-items-title">@UiText.Pick("Invoice Items","أصناف الفاتورة") <span id="sale-count" class="pos-count">0</span></h2>@if(!simpleCounter){<div class="pos-invoice-number"><span>@UiText.Pick("Expected invoice:","الفاتورة المتوقعة:")</span> <strong id="pos-current-invoice-number" dir="ltr">@(ViewData["NextInvoiceNumber"]??UiText.Pick("Not configured","غير مهيأ"))</strong></div>}</div>
     @if(simpleCounter)
     {
-        <section id="pos-exchange-panel" class="pos-exchange" aria-labelledby="pos-exchange-title">
+        <section id="pos-exchange-panel" class="pos-exchange" aria-labelledby="pos-exchange-title"
+                     data-url="@Url.Action("BuyOldBattery")" data-branch="@(Context.Session.GetInt32("BranchId"))"
+                     data-accounting="@Model.Settings.Accounting.ToString().ToLowerInvariant()" data-print="@canPrint.ToString().ToLowerInvariant()"
+                     data-error="@UiText.Pick("Payout not confirmed. Check history; do not pay twice. Retry the same details.","لم يتم تأكيد الدفع. تحقق من السجل ولا تدفع مرتين. أعد المحاولة بنفس البيانات.")"
+                     data-saved="@UiText.Pick("Cash purchase saved:","تم حفظ الشراء النقدي:")"
+                     data-unavailable="@UiText.Pick("Enable Accounting to record cash purchases.","فعّل المحاسبة لتسجيل الشراء النقدي.")">
             <h2 id="pos-exchange-title">@UiText.Pick("Old Battery","البطارية القديمة")</h2>
             <label class="check-field"><input type="checkbox" name="OldBatteryReceived" id="pos-exchange-enabled" value="true" checked="@input.OldBatteryReceived"> @UiText.Pick("Old battery received","تم استلام البطارية القديمة")</label>
             <fieldset class="form-grid" id="pos-exchange-fields" disabled="@(!input.OldBatteryReceived)" hidden="@(!input.OldBatteryReceived)">
@@ -235,20 +240,6 @@
                         <small>@UiText.Pick("Previous exchange total (KD). Enter a new price for one old battery.","إجمالي الاستبدال السابق في المسودة (د.ك). أدخل سعر البطارية الواحدة.") <bdi>@input.OldBatteryCredit.ToString("0.000",culture)</bdi></small>
                     }
                 </div>
-                <div class="field" id="pos-old-battery-qty-field" hidden>
-                    <label for="pos-old-battery-qty">@UiText.Pick("Quantity (PCS)","الكمية (قطعة)")</label>
-                    <input id="pos-old-battery-qty" type="number" min="1" max="100" step="1" value="1">
-                </div>
-                <div id="pos-old-battery-payout" class="pos-old-battery-payout" hidden
-                     data-url="@Url.Action("BuyOldBattery")" data-branch="@(Context.Session.GetInt32("BranchId"))"
-                     data-accounting="@Model.Settings.Accounting.ToString().ToLowerInvariant()" data-print="@canPrint.ToString().ToLowerInvariant()"
-                     data-error="@UiText.Pick("Payout not confirmed. Check history; do not pay twice. Retry the same details.","لم يتم تأكيد الدفع. تحقق من السجل ولا تدفع مرتين. أعد المحاولة بنفس البيانات.")"
-                     data-saved="@UiText.Pick("Cash purchase saved:","تم حفظ الشراء النقدي:")">
-                    <strong>@UiText.Pick("Cash payout (KD)","المبلغ النقدي (د.ك)") <bdi id="pos-old-battery-total">0.000</bdi></strong>
-                    <button type="button" id="pos-old-battery-save" class="button primary" disabled>@(canPrint?UiText.Pick("Save & print","حفظ وطباعة"):UiText.Pick("Save cash purchase","حفظ الشراء النقدي"))</button>
-                    <small>@UiText.Pick("Record cash already paid.","سجل النقد المدفوع فعلياً.")</small>
-                    @if(!Model.Settings.Accounting){<small>@UiText.Pick("Enable Accounting to record cash purchases.","فعّل المحاسبة لتسجيل الشراء النقدي.")</small>}
-                </div>
             </fieldset>
             <div class="pos-old-battery-result" aria-live="polite"><span id="pos-old-battery-message"></span> <a id="pos-old-battery-receipt" hidden target="_blank" rel="noopener">@UiText.Pick("Print receipt","طباعة الإيصال")</a></div>
         </section>
@@ -269,10 +260,10 @@
     <template id="sale-template"><partial name="_SaleLine" model='new SaleLineEditor("__index__",new SaleLineInput(),Model.CanDiscount,Model.Taxes,simpleCounter)' /></template>
     </section>
     <section class="pos-checkout" aria-labelledby="pos-checkout-title">
-    <div class="pos-panel-heading"><h2 id="pos-checkout-title">@UiText.Pick("Invoice Summary","ملخص الفاتورة")</h2></div>
+    <div class="pos-panel-heading"><h2 id="pos-checkout-title" data-purchase-label="@UiText.Pick("Old Battery Purchase","شراء بطارية قديمة")">@UiText.Pick("Invoice Summary","ملخص الفاتورة")</h2></div>
     <div id="pos-historical-summary" hidden></div>
     <div class="form-grid pos-summary pos-summary-primary">
-        <div class="field pos-grand-total"><label for="sale-total">@(simpleCounter?UiText.Pick("Net Payable (KD)","صافي المبلغ المستحق (د.ك)"):UiText.Pick("Invoice total (KD)","إجمالي الفاتورة (د.ك)"))</label><input id="sale-total" name="ConfirmedTotal" type="text" value="0.000" readonly dir="ltr"></div>
+        <div class="field pos-grand-total"><label id="sale-total-label" for="sale-total" data-purchase-label="@UiText.Pick("Cash Payout (KD)","النقد المدفوع (د.ك)")">@(simpleCounter?UiText.Pick("Net Payable (KD)","صافي المبلغ المستحق (د.ك)"):UiText.Pick("Invoice total (KD)","إجمالي الفاتورة (د.ك)"))</label><input id="sale-total" name="ConfirmedTotal" type="text" value="0.000" readonly dir="ltr"></div>
         <div><strong>@UiText.Pick("Paid","المدفوع")</strong><p id="sale-paid">0.000</p></div>
         <div><strong>@UiText.Pick("Due","المتبقي")</strong><p id="sale-due">0.000</p></div>
     </div>
@@ -326,8 +317,8 @@
     </div>
 
     <div class="form-actions transaction-actions">
-        <button type="submit" class="button @(counterA4 && canPrint?"secondary":"primary")" id="sale-save" disabled data-sale-submit>@(input.CorrectsInvoiceId.HasValue?UiText.Pick("Save correction","حفظ التصحيح"):UiText.Pick("Save invoice","حفظ الفاتورة"))</button>
-        @if(canPrint){<button type="submit" class="button @(counterA4?"primary":"secondary")" name="print" value="true" id="sale-save-print" disabled data-sale-submit>@(counterA4?UiText.Pick("Save & print A4","حفظ وطباعة A4"):UiText.Pick("Save & print","حفظ وطباعة"))</button>}
+        <button type="submit" class="button @(counterA4 && canPrint?"secondary":"primary")" id="sale-save" data-purchase-label="@UiText.Pick("Save receipt","حفظ الإيصال")" disabled data-sale-submit>@(input.CorrectsInvoiceId.HasValue?UiText.Pick("Save correction","حفظ التصحيح"):UiText.Pick("Save invoice","حفظ الفاتورة"))</button>
+        @if(canPrint){<button type="submit" class="button @(counterA4?"primary":"secondary")" name="print" value="true" id="sale-save-print" data-purchase-label="@UiText.Pick("Save & print","حفظ وطباعة")" disabled data-sale-submit>@(counterA4?UiText.Pick("Save & print A4","حفظ وطباعة A4"):UiText.Pick("Save & print","حفظ وطباعة"))</button>}
         <a class="button secondary" asp-action="Index">@UiText.Get("Cancel")</a>
     </div>
     </section>

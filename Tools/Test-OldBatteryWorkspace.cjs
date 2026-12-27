@@ -49,4 +49,7 @@ assert.ok(!rdlc.includes('Name="StatusHeader"')&&!schema.includes('name="Status"
 assert.ok(!read("Data/OldBatteryPermissions.cs").includes("RetailRecord"));
 assert.ok(!sales.includes("saved-battery-dialog")&&!sales.includes("_RetailBatteryReceipt"));
 assert.ok(sales.includes('name="OldBatteryBrandName"'));
+assert.ok(sales.includes('id="pos-exchange-panel"')&&sales.includes('id="sale-save"')&&sales.includes('id="sale-save-print"'));
+assert.ok(!sales.includes('id="pos-old-battery-save"')&&!sales.includes('id="pos-old-battery-qty"')&&!sales.includes('class="pos-old-battery-payout"'));
+assert.ok(read("wwwroot/js/sales.js").includes('event.preventDefault();')&&read("wwwroot/js/sales.js").includes('return postCashPurchase(event.submitter'));
 console.log("PASS: posted POS exchange source, compact toolbar, fixed typed RDLC rows and header metrics.");
