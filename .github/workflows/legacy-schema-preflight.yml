@@ -3,6 +3,9 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Controllers/PurchaseBillingController*.cs'
+      - 'Models/PurchaseBillingModels.cs'
+      - 'Data/PurchasePosting.cs'
       - 'Data/SalesDetailReport*.cs'
       - 'Models/SalesDetailReportModels.cs'
       - 'Controllers/ReportsController.cs'
