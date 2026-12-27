@@ -56,9 +56,13 @@ jobs:
       - name: Verify compact cash receipt text against report
         run: |
           python -m pip install --disable-pip-version-check pypdf playwright
+          if ($LASTEXITCODE -ne 0) { throw "Python dependency installation failed" }
           python Tools/Test-OldBatteryPdfText.py
+          if ($LASTEXITCODE -ne 0) { throw "Test-OldBatteryPdfText.py failed" }
           python Tools/Test-SalesDetailPdfText.py
+          if ($LASTEXITCODE -ne 0) { throw "Test-SalesDetailPdfText.py failed" }
           python Tools/Test-SalesDetailLayout.py
+          if ($LASTEXITCODE -ne 0) { throw "Test-SalesDetailLayout.py failed" }
       - uses: actions/upload-artifact@v4
         if: success()
         with:

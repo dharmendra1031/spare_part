@@ -3,10 +3,14 @@ import os
 from pathlib import Path
 from pypdf import PdfReader
 root=Path(os.environ["RUNNER_TEMP"])/"old-battery-rdlc"
+def normalize(text):
+    # ReportViewer may extract a PDF font space as U+0003 and minus as U+0010.
+    return " ".join(text.replace("\x03", " ").replace("\x10", "-").split())
+
 def report(name):
     matches=list(root.rglob(f"en-KW-{name}.pdf"))
     assert len(matches)==1,matches
-    return " ".join(" ".join(p.extract_text() for p in PdfReader(matches[0]).pages).split())
+    return normalize(" ".join(p.extract_text() for p in PdfReader(matches[0]).pages))
 sale=report("sales-detail")
 expense=report("sales-expenses")
 empty=report("sales-empty-expenses")
@@ -24,7 +28,7 @@ print("PASS actual sales detail PDFs: subtotal, expense subtraction, empty-sale 
 
 multi=list(root.rglob("en-KW-sales-multipage.pdf"))
 assert len(multi)==1,multi
-pages=[" ".join(p.extract_text().split()) for p in PdfReader(multi[0]).pages]
+pages=[normalize(p.extract_text()) for p in PdfReader(multi[0]).pages]
 summary=[p for p in pages if "Sales after deductions" in p]
 assert len(summary)==1 and "Subtotal" in summary[0] and "Less: expenses" in summary[0] and "Less: old battery cash purchase" in summary[0] and "POS exchange credit (already adjusted)" in summary[0], pages
 print("PASS multipage subtotal, expenses and final total remain together.")
