@@ -1389,8 +1389,45 @@ try {
         !formattedReturn.Contains("Id=@InvoiceId)\r\n\t)") || !formattedReturn.Contains("IF @CancelInvoice = 1\r\n\tINSERT"))
         throw new Exception("Incomplete Windows return formatting fixture.");
     Exec(formattedReturn);
-    await db.GetService<IMigrator>().MigrateAsync();
+    await db.GetService<IMigrator>().MigrateAsync("20261227110000_PosOldBatteryLink");
     Console.WriteLine("WINDOWS EXCHANGE RETURN MIGRATION PASS: mixed CRLF and whitespace accepted, changed business predicate rejected without partial migration.");
+
+    // Exercise real pre-existing cash receipts in BOTH branches before consolidating storage.
+    // The historical price/identity/number/token must remain, not be recreated as a sale.
+    var mergeDate=Q(DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd"));
+    decimal MergeOut(int branch)=>Convert.ToDecimal(Scalar($"SELECT OutAmount FROM dbo.CashDayTotals({branch},{mergeDate})"));
+    var mergeState=ObState();var mergeExpenses=Id("SELECT COUNT(*) FROM dbo.Expenses");
+    var mergeToken=Token();
+    string MergePurchase(int branch,int pos,string token,decimal rate,string details="")=>
+        $"EXEC dbo.PostOldBatteryPurchase @BranchId={branch},@UserId={user.Id},@TerminalId={pos},@Token={token},@Quantity=1,@UnitPrice={rate.ToString(System.Globalization.CultureInfo.InvariantCulture)},@Confirmed=1{details}";
+    var mergeFirst=Id(MergePurchase(b1.Id,terminal.Id,mergeToken,2));
+    var mergeSecond=Id(MergePurchase(b1.Id,terminal.Id,Token(),5)); // same blank descriptive identity is valid
+    var mergeBrand=new string('B',80);var mergeModel=new string('M',80);
+    var mergeThird=Id(MergePurchase(b2.Id,dueTerminal2.Id,Token(),3,$",@Brand={Q(mergeBrand)},@Model={Q(mergeModel)}"));
+    var mergeMax=new[]{mergeFirst,mergeSecond,mergeThird}.Max();
+    var mergeOut1=MergeOut(b1.Id);var mergeOut2=MergeOut(b2.Id);
+    var mergeExistingCores=Id("SELECT COUNT(*) FROM dbo.BatteryCores");
+    var mergeOriginalCore=Id($"SELECT c.Id FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId={posObInvoice}");
+    var mergeOriginalAudit=Id("SELECT COUNT(*) FROM dbo.AccessLog WHERE TargetType=N'OldBatteryPurchase'");
+    if(ObState()!=mergeState||Id("SELECT COUNT(*) FROM dbo.Expenses")!=mergeExpenses)throw new Exception("Pre-consolidation payout changed stock, invoice or expense state.");
+    await db.GetService<IMigrator>().MigrateAsync();
+    if(Id("SELECT CASE WHEN OBJECT_ID(N'dbo.OldBatteryPurchases',N'U') IS NULL AND OBJECT_ID(N'dbo.OldBatteryPurchases',N'V') IS NOT NULL THEN 1 ELSE 0 END")!=1||
+       Id("SELECT COUNT(*) FROM dbo.BatteryCores")!=mergeExistingCores+3||
+       Id("SELECT COUNT(*) FROM dbo.BatteryCores WHERE TransactionType=2 AND RetailLineId IS NULL")!=3||
+       Id($"SELECT COUNT(*) FROM dbo.BatteryCores WHERE Id={mergeOriginalCore} AND TransactionType=1 AND RetailLineId IS NOT NULL")!=1||
+       Id($"SELECT COUNT(*) FROM dbo.BatteryCores WHERE CashReceiptNo={mergeThird} AND CashBrand={Q(mergeBrand)} AND CashModel={Q(mergeModel)} AND BranchId={b2.Id}")!=1||
+       Id("SELECT COUNT(*) FROM dbo.OldBatteryPurchases")!=3||MergeOut(b1.Id)!=mergeOut1||MergeOut(b2.Id)!=mergeOut2||
+       ObState()!=mergeState||Id("SELECT COUNT(*) FROM dbo.Expenses")!=mergeExpenses||
+       Id("SELECT COUNT(*) FROM dbo.AccessLog WHERE TargetType=N'OldBatteryPurchase'")!=mergeOriginalAudit)
+        throw new Exception("Consolidation changed historical receipt fields, sales, stock, cash totals or audit.");
+    var preservedMerge=await OldBatteryHistory.CashPurchases(db,b1.Id).SingleAsync(x=>x.Id==mergeFirst);
+    if(preservedMerge.Reference!=OldBatteryHistory.PurchaseNumber(b1.Id,mergeFirst)||preservedMerge.TotalPrice!=2||
+       await OldBatteryHistory.CashPurchases(db,b2.Id).AnyAsync(x=>x.Id==mergeFirst))
+       throw new Exception("Consolidated history/reprint receipt identity or branch filter changed.");
+    if(Id(MergePurchase(b1.Id,terminal.Id,mergeToken,2))!=mergeFirst||MergeOut(b1.Id)!=mergeOut1||
+       Id("SELECT COUNT(*) FROM dbo.BatteryCores")!=mergeExistingCores+3)
+       throw new Exception("Migrated receipt token allowed duplicate payout.");
+    Console.WriteLine("UNIFIED OLD BATTERY REGISTER SQL PASS: both branches, repeated descriptions, original receipt IDs/metadata/audit, unchanged cash/stock/invoice totals, one physical table and idempotent legacy receipt replay.");
     if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final old battery migration history incomplete.");
     // Verify the real forward migration, then exercise current EF writes and branch isolation.
     if(Id($"SELECT COUNT(*) FROM dbo.GeneralPreferences WHERE BranchId IN({b1.Id},{b2.Id},{newBranch.Id}) AND ShowOldBatteryDetails=1")!=3)
@@ -1414,6 +1451,7 @@ try {
         RequireRejectWhole(Payout(Token(),3,1,0),53100);
         RequireRejectWhole(Payout(Token(),3).Replace($"@BranchId={b1.Id}",$"@BranchId={b2.Id}"),53103);
         var paid=Id(Payout(payoutToken,3,2));
+        if(paid<=mergeMax)throw new Exception("New receipt sequence reused an original number.");
         if(Id(Payout(payoutToken,3,2))!=paid)throw new Exception("Idempotent cash receipt retry returned another ID.");
         RequireRejectWhole(Payout(payoutToken,4,2),53104);
         var row=await OldBatteryHistory.CashPurchases(db,b1.Id).SingleAsync(x=>x.Id==paid);

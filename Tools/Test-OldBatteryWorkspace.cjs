@@ -22,6 +22,8 @@ assert.ok(!controller.includes("[HttpPost")&&!controller.includes("INSERT dbo.St
 assert.ok(controller.includes("OldBatteryHistory.PosExchanges")&&controller.includes("OldBatteryHistory.Archive"));
 assert.ok(source.includes("FROM dbo.BatteryCores c")&&source.includes("c.RequestToken=i.RequestToken")&&source.includes("i.BranchId=c.BranchId"));
 assert.ok(source.includes("l.ExchangeCredit")&&source.includes("FROM dbo.StandaloneOldBatteryReturns"));
+assert.ok(source.includes("FROM dbo.BatteryCores p WHERE p.BranchId={branchId} AND p.CashReceiptNo IS NOT NULL"));
+assert.ok(!source.includes("FROM dbo.OldBatteryPurchases"));
 assert.ok(rows.includes("@row.Identity")&&rows.includes("@row.TotalPrice"));
 assert.ok(index.includes('name="q"')&&report.includes('name="pdf"')&&report.includes('name="csv"'));
 assert.ok(actions.includes('asp-controller="OldBatteryReturns" asp-action="Index"'));

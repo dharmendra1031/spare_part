@@ -32,11 +32,11 @@ public static class OldBatteryHistory
 
     public static IQueryable<OldBatteryHistoryRow> CashPurchases(AppDbContext db,int branchId) =>
         db.Database.SqlQuery<OldBatteryHistoryRow>($"""
-            SELECT p.Id,CONVERT(int,NULL) InvoiceId,
-                CONCAT(N'OB-',p.BranchId,N'-',CASE WHEN p.Id<1000000 THEN RIGHT(CONCAT(N'000000',p.Id),6) ELSE CONVERT(nvarchar(11),p.Id) END) Reference,
-                p.PostedUtc ReceivedUtc,COALESCE(NULLIF(CONCAT_WS(N' / ',NULLIF(p.Brand,N''),NULLIF(p.Model,N'')),N''),N'Old battery') [Identity],
-                p.Quantity,p.UnitPrice,CONVERT(decimal(18,3),p.Quantity*p.UnitPrice) TotalPrice,CONVERT(bit,0) ReturnedToCustomer
-            FROM dbo.OldBatteryPurchases p WHERE p.BranchId={branchId}
+            SELECT p.CashReceiptNo Id,CONVERT(int,NULL) InvoiceId,
+                CONCAT(N'OB-',p.BranchId,N'-',CASE WHEN p.CashReceiptNo<1000000 THEN RIGHT(CONCAT(N'000000',p.CashReceiptNo),6) ELSE CONVERT(nvarchar(11),p.CashReceiptNo) END) Reference,
+                p.ReceivedUtc,COALESCE(NULLIF(CONCAT_WS(N' / ',NULLIF(p.CashBrand,N''),NULLIF(p.CashModel,N'')),N''),N'Old battery') [Identity],
+                p.Quantity,p.CashUnitPrice UnitPrice,CONVERT(decimal(18,3),p.Quantity*p.CashUnitPrice) TotalPrice,CONVERT(bit,0) ReturnedToCustomer
+            FROM dbo.BatteryCores p WHERE p.BranchId={branchId} AND p.CashReceiptNo IS NOT NULL
             """);
 
     public static Task<bool> HasArchiveAsync(AppDbContext db,int branchId,CancellationToken ct) =>

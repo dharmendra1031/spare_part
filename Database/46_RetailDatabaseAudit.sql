@@ -9,7 +9,12 @@ SELECT @@SERVERNAME ServerName,DB_NAME() DatabaseName,(SELECT COUNT(*) FROM sys.
 SELECT Inventory,Sales,Purchase,Customer,Accounting,CreditSales,NegativeStock,BarcodeScanning,Vat FROM dbo.ModuleSettings WHERE Id=1;
 DECLARE @issues TABLE(CheckName nvarchar(100),IssueCount bigint);
 DECLARE @standaloneBatteryApplied bit=CASE WHEN EXISTS(SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId=N'20261226123000_StandaloneOldBatteryReturns') THEN 1 ELSE 0 END;
-INSERT @issues SELECT N'Business table count',CASE WHEN COUNT(*)=43+CONVERT(int,@standaloneBatteryApplied) THEN 0 ELSE 1 END FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory';
+DECLARE @alertsApplied bit=CASE WHEN EXISTS(SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId=N'20261226170000_TransferDestinationAlerts') THEN 1 ELSE 0 END,
+ @cashApplied bit=CASE WHEN EXISTS(SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId=N'20261227102000_PosOldBatteryPurchase') THEN 1 ELSE 0 END,
+ @unifiedApplied bit=CASE WHEN EXISTS(SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId=N'20261227123000_UnifyOldBatteryRegister') THEN 1 ELSE 0 END;
+INSERT @issues SELECT N'Business table count',CASE WHEN COUNT(*)=43+CONVERT(int,@standaloneBatteryApplied)+4*CONVERT(int,@alertsApplied)+CONVERT(int,@cashApplied)-CONVERT(int,@unifiedApplied) THEN 0 ELSE 1 END FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory';
+INSERT @issues SELECT N'Old battery active register storage',CASE WHEN @unifiedApplied=1 AND (OBJECT_ID(N'dbo.OldBatteryPurchases',N'U') IS NOT NULL OR OBJECT_ID(N'dbo.OldBatteryPurchases',N'V') IS NULL OR COL_LENGTH(N'dbo.BatteryCores',N'CashReceiptNo') IS NULL) THEN 1
+ WHEN @unifiedApplied=0 AND @cashApplied=1 AND OBJECT_ID(N'dbo.OldBatteryPurchases',N'U') IS NULL THEN 1 ELSE 0 END;
 INSERT @issues SELECT N'Standalone old battery migration/table mismatch',CASE WHEN @standaloneBatteryApplied=CASE WHEN OBJECT_ID(N'dbo.StandaloneOldBatteryReturns',N'U') IS NULL THEN 0 ELSE 1 END THEN 0 ELSE 1 END;
 INSERT @issues SELECT N'Untrusted/disabled foreign keys',COUNT_BIG(*) FROM sys.foreign_keys WHERE is_disabled=1 OR is_not_trusted=1;
 INSERT @issues SELECT N'Untrusted/disabled check constraints',COUNT_BIG(*) FROM sys.check_constraints WHERE is_disabled=1 OR is_not_trusted=1;
