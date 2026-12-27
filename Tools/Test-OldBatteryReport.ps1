@@ -17,9 +17,9 @@ var company=new CompanyProfile{Name="Sample automotive company",ArabicName="شر
 var from=new DateOnly(2026,12,1);var to=new DateOnly(2026,12,26);
 OldBatteryHistoryRow Row(int i)=>new(){Id=i,InvoiceId=i,Reference=$"INV-2-{i:000000}",ReceivedUtc=new DateTime(2026,12,25,21,30,0,DateTimeKind.Utc),
     Identity=i==1?"Old battery":i%2==0?"Bosch / S4 95 Ah":"بطارية قديمة",Quantity=1,UnitPrice=2.5m,TotalPrice=2.5m};
-void Render(string name,IReadOnlyList<OldBatteryHistoryRow> rows,bool archive=false,bool multiple=false)
+void Render(string name,IReadOnlyList<OldBatteryHistoryRow> rows,bool archive=false,bool multiple=false,bool cash=false,bool receipt=false)
 {
-    var pdf=OldBatteryReportPdf.Render(rows,from,to,archive,company,branch,"Sample operator");
+    var pdf=OldBatteryReportPdf.Render(rows,from,to,archive,company,branch,"Sample operator",cash,receipt);
     if(pdf.Length<100||System.Text.Encoding.ASCII.GetString(pdf,0,4)!="%PDF")throw new Exception("Invalid PDF.");
     using var document=PdfReader.Open(new MemoryStream(pdf),PdfDocumentOpenMode.Import);
     if((multiple?document.PageCount<2:document.PageCount!=1)||document.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-210)>0.5||Math.Abs(p.Height.Millimeter-297)>0.5))
@@ -36,6 +36,9 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     Render(lang+"-multipage",Enumerable.Range(1,75).Select(Row).ToArray(),multiple:true);
     var archived=Row(3);archived.InvoiceId=null;archived.Reference="#3";
     Render(lang+"-archive",new[]{archived},archive:true);
+    var bought=Row(4);bought.InvoiceId=null;bought.Reference="OB-2-000004";bought.Quantity=2;bought.TotalPrice=5;
+    Render(lang+"-cash-purchase",new[]{bought},cash:true,receipt:true);
+    Render(lang+"-cash-report",new[]{bought},cash:true);
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs') -Encoding UTF8
 & dotnet run --project (Join-Path $temp 'OldBatteryRender.csproj') -c Release -- $temp

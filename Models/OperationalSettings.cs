@@ -20,6 +20,7 @@ public class GeneralPreferences
     public bool ShowCustomerMobile { get; set; } = true;
     public bool ShowArabicName { get; set; } = true;
     public bool ShowVatDetails { get; set; } = true;
+    public bool ShowOldBatteryDetails { get; set; } = true;
     [StringLength(250)] public string? InvoiceMessageEn { get; set; }
     [StringLength(250)] public string? InvoiceMessageAr { get; set; }
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string AmountFormat => GroupDigits ? "N3" : "F3";

@@ -470,3 +470,10 @@ body:has(#sales-form.pos-simple-counter) .workspace>.footer{display:none}
  #sales-form.pos-simple-counter #counter-contact:has(.pos-sale-type){grid-template-columns:minmax(4.4rem,.6fr) minmax(0,1fr)}
  #sales-form.pos-simple-counter #counter-contact .pos-customer-name-field{grid-column:1/-1}
 }
+
+.pos-old-battery-payout{grid-column:1/-1;display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;padding:.65rem;border:1px solid var(--border,#d6dce5);border-radius:.45rem;background:#f8fafc}
+.pos-old-battery-payout[hidden],#pos-old-battery-qty-field[hidden],#pos-old-battery-receipt[hidden]{display:none}
+.pos-old-battery-result{grid-column:1/-1;font-size:.8rem;color:#102a43}
+.pos-old-battery-result:has(#pos-old-battery-message:empty):has(#pos-old-battery-receipt[hidden]){display:none}
+.pos-old-battery-result:not(:has(#pos-old-battery-message:empty)){background:#fff;padding:.25rem .4rem;border-radius:.25rem}
+.pos-old-battery-result a{font-weight:600}

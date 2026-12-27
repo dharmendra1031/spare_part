@@ -1,25 +1,30 @@
 @model OldBatteryHistoryPage
+@inject Garage_spare_parts.Data.AccessControl Access
 @{
     ViewData["Title"]=UiText.Pick("Old Battery Return","استلام بطاريات قديمة");
     ViewData["OldBatteryWorkspace"]=true;
+    ViewData["OldBatteryCashPurchase"]=Model.IsCashPurchase;
+    var source=Model.IsCashPurchase?"cash":"pos";
 }
 <div class="ob-workspace">
     <header class="page-heading ob-heading">
         <div class="ob-title-block">
-            <div class="ob-title-line"><h1>@ViewData["Title"]</h1><span class="ob-sync-badge"><span class="ob-sync-dot" aria-hidden="true"></span>@UiText.Pick("POS exchanges","استبدالات نقطة البيع")</span></div>
+            <div class="ob-title-line"><h1>@ViewData["Title"]</h1><span class="ob-sync-badge"><span class="ob-sync-dot" aria-hidden="true"></span>@(Model.IsCashPurchase?UiText.Pick("Cash purchases","الشراء النقدي"):UiText.Pick("POS exchanges","استبدالات نقطة البيع"))</span></div>
             <div class="ob-heading-meta"><span><strong>@UiText.Get("Branch"):</strong> @Model.Branch</span><span class="ob-meta-divider" aria-hidden="true"></span><bdi>@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")</bdi></div>
         </div>
         <partial name="_OldBatteryActions" />
     </header>
+    <div class="ob-archive"><a class="ob-period-tab @(!Model.IsCashPurchase?"is-current":null)" asp-route-source="pos">@UiText.Pick("POS exchanges","استبدالات نقطة البيع")</a>
+    <a class="ob-period-tab @(Model.IsCashPurchase?"is-current":null)" asp-route-source="cash">@UiText.Pick("Cash purchases","الشراء النقدي")</a></div>
     @if(Model.Totals is { } totals)
     {
-        var summary=new OldBatterySummary(totals,false,UiText.Pick("Matching POS receipts","إيصالات نقطة البيع المطابقة"));
+        var summary=new OldBatterySummary(totals,false,UiText.Pick("Matching receipts","الإيصالات المطابقة"),Model.IsCashPurchase);
         <partial name="_OldBatteryTotals" model="summary" />
     }
     <section class="ob-card ob-report-records" aria-labelledby="ob-list-title">
         <div class="ob-list-toolbar">
             <div class="ob-list-title"><h2 id="ob-list-title">@UiText.Pick("Received batteries","البطاريات المستلمة")</h2><span class="ob-record-count">@Model.Rows.Count @UiText.Pick("shown","معروضة")</span></div>
-            <form method="get" class="ob-search">
+            <form method="get" class="ob-search"><input type="hidden" name="source" value="@source">
                 @if(Model.InvoiceId.HasValue){<input type="hidden" name="invoiceId" value="@Model.InvoiceId">}
                 <div class="field ob-search-field">
                     <label class="ob-sr-only" for="old-battery-search">@UiText.Get("Search")</label>
@@ -27,7 +32,7 @@
                     <input id="old-battery-search" name="q" value="@Model.Search" maxlength="150" type="search" autocomplete="off" placeholder="@UiText.Pick("Invoice, brand or model","الفاتورة أو العلامة أو الطراز")">
                 </div>
                 <button class="button primary" type="submit">@UiText.Get("Search")</button>
-                @if(!string.IsNullOrEmpty(Model.Search)||Model.InvoiceId.HasValue){<a class="button secondary" asp-action="Index">@UiText.Get("All")</a>}
+                @if(!string.IsNullOrEmpty(Model.Search)||Model.InvoiceId.HasValue){<a class="button secondary" asp-action="Index" asp-route-source="@source">@UiText.Get("All")</a>}
             </form>
         </div>
         @if(Model.InvoiceId.HasValue){<p class="muted">@UiText.Pick("Filtered to the selected sales invoice.","تمت التصفية حسب فاتورة المبيعات المحددة.")</p>}
@@ -37,8 +42,8 @@
         <div class="ob-table-footer">
             <span>@UiText.Pick("Page","صفحة") @Model.Page</span>
             <div class="pager">
-                @if(Model.Page>1){<a class="button secondary" asp-route-invoiceId="@Model.InvoiceId" asp-route-q="@Model.Search" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
-                @if(Model.HasNext){<a class="button secondary" asp-route-invoiceId="@Model.InvoiceId" asp-route-q="@Model.Search" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
+                @if(Model.Page>1){<a class="button secondary" asp-route-source="@source" asp-route-invoiceId="@Model.InvoiceId" asp-route-q="@Model.Search" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}
+                @if(Model.HasNext){<a class="button secondary" asp-route-source="@source" asp-route-invoiceId="@Model.InvoiceId" asp-route-q="@Model.Search" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}
             </div>
         </div>
         }

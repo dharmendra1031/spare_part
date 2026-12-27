@@ -258,7 +258,9 @@ internal static class DatabaseInitialization
                     ("20261212010000_RetailBatteryCore", ["RecordRetailBatteryCore"]),
                     ("20261212014000_RolePermissionMatrix", ["PermissionModules", "RolePermissionClaims", "RolePermissionMatrixMigration", "RolePermissions_LegacyMigration"]),
                     ("20261226123000_StandaloneOldBatteryReturns", ["StandaloneOldBatteryReturns"]),
-                    ("20261226170000_TransferDestinationAlerts", ["TransferAlertRecipients", "TransferAlerts", "TransferAlertInbox", "TransferAlertDeliveries", "TransferAlertEligibleUsers", "TR_StockVouchers_TransferAlert"])
+                    ("20261226170000_TransferDestinationAlerts", ["TransferAlertRecipients", "TransferAlerts", "TransferAlertInbox", "TransferAlertDeliveries", "TransferAlertEligibleUsers", "TR_StockVouchers_TransferAlert"]),
+                    ("20261227102000_PosOldBatteryPurchase", ["OldBatteryPurchases", "PostOldBatteryPurchase"]),
+                    ("20261227103000_PrintOldBatteryInvoice", ["GeneralPreferences.ShowOldBatteryDetails"])
                 };
                 var checks = conflicts.Where(x => pending.Contains(x.Migration))
                     .SelectMany(x => x.Names.Select(name => new { x.Migration, Name = name }))

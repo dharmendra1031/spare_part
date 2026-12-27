@@ -1,4 +1,6 @@
 @model IReadOnlyList<OldBatteryHistoryRow>
+@inject Garage_spare_parts.Data.AccessControl Access
+@{var cash=ViewData["OldBatteryCashPurchase"] is true;var canPrint=cash && await Access.CanAsync("Sales","Print");}
 <div class="table-scroll ob-table-scroll" role="region" aria-label="@UiText.Pick("Old battery history","سجل البطاريات القديمة")" tabindex="0">
     <table class="data-table ob-table ob-report-table">
         <thead><tr>
@@ -12,9 +14,9 @@
         @foreach(var row in Model)
         {
             <tr>
-                <td dir="ltr">@if(row.InvoiceId is int invoiceId){<a class="ob-invoice-link" asp-controller="Sales" asp-action="Details" asp-route-id="@invoiceId">@row.Reference</a>}else{<strong>@row.Reference</strong>}</td>
+                <td dir="ltr">@if(row.InvoiceId is int invoiceId){<a class="ob-invoice-link" asp-controller="Sales" asp-action="Details" asp-route-id="@invoiceId">@row.Reference</a>}else if(canPrint){<a class="ob-invoice-link" asp-controller="Sales" asp-action="OldBatteryPurchaseReceipt" asp-route-id="@row.Id" target="_blank" rel="noopener">@row.Reference</a>}else{<strong>@row.Reference</strong>}</td>
                 <td><bdi>@KuwaitTime.Format(row.ReceivedUtc)</bdi></td>
-                <td><strong>@row.Identity</strong></td>
+                <td><strong>@row.Identity</strong>@if(row.ReturnedToCustomer){<small> @UiText.Pick("Returned to customer","أعيدت للعميل")</small>}</td>
                 <td class="amount-cell" dir="ltr">@row.Quantity</td>
                 <td class="amount-cell" dir="ltr">@row.UnitPrice.ToString("0.000")</td>
                 <td class="amount-cell ob-amount" dir="ltr">@row.TotalPrice.ToString("0.000")</td>

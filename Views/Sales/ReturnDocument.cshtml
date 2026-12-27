@@ -4,6 +4,7 @@
 <h1>@ViewData["Title"] — @Model.Header.Number</h1>
 <p>@Model.Header.InvoiceNumber — @Model.Header.CustomerName — @Model.Header.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</p>
 <p>@Model.Header.Note</p>
+@if(Model.OldBatteryHandedBack){<p class="notice">@UiText.Pick("Old battery handed back to the customer.","تم تسليم البطارية القديمة للعميل.")</p>}
 <div class="table-scroll"><table class="data-table"><thead><tr><th>@UiText.Get("Product")</th><th>@UiText.Pick("Qty","الكمية")</th><th>@UiText.Get("Discount")</th><th>@UiText.Get("Net")</th><th>@UiText.Get("VAT")</th><th>@UiText.Get("Total")</th></tr></thead><tbody>
 @foreach(var l in Model.Lines){<tr><td>@l.ProductCode — @l.ProductName</td><td>@l.Quantity.ToString("N3")</td><td>@l.Discount.ToString("N3")</td><td>@l.NetAmount.ToString("N3")</td><td>@l.TaxAmount.ToString("N3")</td><td>@((l.NetAmount+l.TaxAmount).ToString("N3"))</td></tr>}
 </tbody></table></div>

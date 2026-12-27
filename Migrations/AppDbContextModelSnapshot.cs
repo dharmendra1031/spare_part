@@ -360,6 +360,9 @@ namespace Garage_spare_parts.Migrations
                     b.Property<bool>("ShowVatDetails")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("ShowOldBatteryDetails")
+                        .HasColumnType("bit");
+
                     b.Property<string>("InvoiceMessageEn")
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");

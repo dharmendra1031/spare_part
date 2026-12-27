@@ -8,7 +8,7 @@ namespace Garage_spare_parts.Data;
 public static class OldBatteryReportPdf
 {
     public static byte[] Render(IReadOnlyList<OldBatteryHistoryRow> rows,DateOnly from,DateOnly to,bool archive,
-        CompanyProfile? company,Branch branch,string printedBy)
+        CompanyProfile? company,Branch branch,string printedBy,bool cashPurchase=false,bool receipt=false)
     {
         if(rows.Count>1000)throw new ArgumentException("A bounded complete report is required.");
         const string prefix="Garage_spare_parts.Reports.";
@@ -21,7 +21,7 @@ public static class OldBatteryReportPdf
         data.ReadXmlSchema(schema);
         var details=data.Tables["OldBatteryRows"]!;
         foreach(var row in rows)
-            details.Rows.Add(row.Reference,row.ReceivedUtc.AddHours(3),row.Identity,row.Quantity,row.UnitPrice,row.TotalPrice);
+            details.Rows.Add(row.Reference,row.ReceivedUtc.AddHours(3),row.Identity+(row.ReturnedToCustomer?UiText.Pick(" (returned to customer)"," (أعيدت للعميل)"):""),row.Quantity,row.UnitPrice,row.TotalPrice);
         string T(string en,string ar)=>UiText.Pick(en,ar);
         var companyNames=new[]{company?.ArabicName,company?.Name}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
         var companyText=companyNames.Length>0?string.Join("\n",companyNames):branch.Name;
@@ -32,17 +32,17 @@ public static class OldBatteryReportPdf
             rows.Count,rows.Sum(x=>(long)x.Quantity),rows.Sum(x=>x.TotalPrice));
         using var report=FixedRdlc.Bind(layout,data);
         report.SetParameters([
-            new ReportParameter("Title",archive?"ARCHIVED OLD BATTERY RECEIPTS / إيصالات البطاريات القديمة المؤرشفة":"OLD BATTERY RETURN REPORT / تقرير استلام البطاريات القديمة"),
+            new ReportParameter("Title",receipt?"OLD BATTERY CASH PURCHASE RECEIPT / إيصال شراء بطارية قديمة نقداً":cashPurchase?"OLD BATTERY CASH PURCHASE REPORT / تقرير شراء البطاريات القديمة نقداً":archive?"ARCHIVED OLD BATTERY RECEIPTS / إيصالات البطاريات القديمة المؤرشفة":"OLD BATTERY RETURN REPORT / تقرير استلام البطاريات القديمة"),
             new("BranchLabel",T("Branch","الفرع")),
             new("PeriodLabel",T("Period","الفترة")),
             new("ReceiptCountLabel",T("Receipts","الإيصالات")),
             new("BatteryCountLabel",T("Batteries received","البطاريات المستلمة")),
-            new("ExchangeTotalLabel",archive?T("Recorded value","القيمة المسجلة"):T("Exchange value","قيمة الاستبدال")),
-            new("Scope",archive?T("Archived standalone records only","الإيصالات المستقلة المؤرشفة فقط"):T("Posted POS old battery exchanges only · original invoice values","استبدالات نقطة البيع المرحلة فقط · قيم الفاتورة الأصلية")),
+            new("ExchangeTotalLabel",cashPurchase?T("Cash paid","النقد المدفوع"):archive?T("Recorded value","القيمة المسجلة"):T("Exchange value","قيمة الاستبدال")),
+            new("Scope",cashPurchase?T("Standalone cash purchases · actual cash paid","شراء نقدي مستقل · النقد المدفوع فعلياً"):archive?T("Archived standalone records only","الإيصالات المستقلة المؤرشفة فقط"):T("Posted POS old battery exchanges only · all original receipts including returned batteries","استبدالات نقطة البيع المرحلة · كل إيصالات الاستلام الأصلية بما فيها المعادة")),
             new("NoRows",UiText.Get("No records found.")),
             new("Direction",UiText.Arabic?"RTL":"LTR"),
             new("PrintInfo",T("Printed by","طبع بواسطة")+": "+printedBy+" | "+T("Printed on","طبع في")+": "+DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")),
-            new("ReferenceHeader",archive?T("Receipt","الإيصال"):T("Invoice","الفاتورة")),
+            new("ReferenceHeader",(archive||cashPurchase)?T("Receipt","الإيصال"):T("Invoice","الفاتورة")),
             new("DateHeader",T("Received date","تاريخ الاستلام")),
             new("BatteryHeader",T("Old battery brand / model","علامة / طراز البطارية القديمة")),
             new("QuantityHeader",T("Qty","الكمية")),

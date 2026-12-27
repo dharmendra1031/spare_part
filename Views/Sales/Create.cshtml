@@ -208,10 +208,11 @@
     <div class="pos-panel-heading"><h2 id="pos-items-title">@UiText.Pick("Invoice Items","أصناف الفاتورة") <span id="sale-count" class="pos-count">0</span></h2>@if(!simpleCounter){<div class="pos-invoice-number"><span>@UiText.Pick("Expected invoice:","الفاتورة المتوقعة:")</span> <strong id="pos-current-invoice-number" dir="ltr">@(ViewData["NextInvoiceNumber"]??UiText.Pick("Not configured","غير مهيأ"))</strong></div>}</div>
     @if(simpleCounter)
     {
-        <section hidden id="pos-exchange-panel" class="pos-exchange" aria-labelledby="pos-exchange-title">
-            <h2 id="pos-exchange-title">@UiText.Pick("Old Battery Exchange · 1 per invoice","استبدال بطارية قديمة واحدة لكل فاتورة")</h2>
+        <section id="pos-exchange-panel" class="pos-exchange" aria-labelledby="pos-exchange-title">
+            <h2 id="pos-exchange-title">@UiText.Pick("Old Battery","البطارية القديمة")</h2>
             <label class="check-field"><input type="checkbox" name="OldBatteryReceived" id="pos-exchange-enabled" value="true" checked="@input.OldBatteryReceived"> @UiText.Pick("Old battery received","تم استلام البطارية القديمة")</label>
             <fieldset class="form-grid" id="pos-exchange-fields" disabled="@(!input.OldBatteryReceived)" hidden="@(!input.OldBatteryReceived)">
+                <input type="hidden" id="pos-old-battery-token" value="@Guid.NewGuid()">
                 <div class="field" id="pos-exchange-choice"><label for="pos-exchange-product">@UiText.Pick("New battery on this bill","البطارية الجديدة في هذه الفاتورة")</label><select id="pos-exchange-product" name="OldBatteryProductId" data-selected="@input.OldBatteryProductId"><option value="">@UiText.Get("Select")</option></select></div>
                 <div class="field">
                     <label for="pos-exchange-brand">@UiText.Pick("Old battery brand (optional)","علامة البطارية القديمة (اختياري)")</label>
@@ -226,15 +227,30 @@
                     <input id="pos-capacity" type="hidden" name="OldBatteryCapacityAh" value="@input.OldBatteryCapacityAh">
                 }
                 <div class="field">
-                    <label for="pos-exchange-rate">@UiText.Pick("Exchange price (KD)","قيمة الاستبدال (د.ك)")</label>
-                    <input id="pos-exchange-rate" name="OldBatteryUnitRate" type="number" min="0" max="999999999.999" step="0.001" required
+                    <label for="pos-exchange-rate">@UiText.Pick("Old battery price (KD)","قيمة البطارية القديمة (د.ك)")</label>
+                    <input id="pos-exchange-rate" name="OldBatteryUnitRate" type="number" min="0" max="999999999.999" step="0.001"
                            value="@(input.OldBatteryUnitRate?.ToString("0.000",culture))">
                     @if(input.OldBatteryReceived && !input.OldBatteryUnitRate.HasValue && input.OldBatteryCredit>0)
                     {
                         <small>@UiText.Pick("Previous exchange total (KD). Enter a new price for one old battery.","إجمالي الاستبدال السابق في المسودة (د.ك). أدخل سعر البطارية الواحدة.") <bdi>@input.OldBatteryCredit.ToString("0.000",culture)</bdi></small>
                     }
                 </div>
+                <div class="field" id="pos-old-battery-qty-field" hidden>
+                    <label for="pos-old-battery-qty">@UiText.Pick("Quantity (PCS)","الكمية (قطعة)")</label>
+                    <input id="pos-old-battery-qty" type="number" min="1" max="100" step="1" value="1">
+                </div>
+                <div id="pos-old-battery-payout" class="pos-old-battery-payout" hidden
+                     data-url="@Url.Action("BuyOldBattery")" data-branch="@(Context.Session.GetInt32("BranchId"))"
+                     data-accounting="@Model.Settings.Accounting.ToString().ToLowerInvariant()"
+                     data-error="@UiText.Pick("Payout not confirmed. Check history; do not pay twice. Retry the same details.","لم يتم تأكيد الدفع. تحقق من السجل ولا تدفع مرتين. أعد المحاولة بنفس البيانات.")"
+                     data-saved="@UiText.Pick("Cash purchase saved:","تم حفظ الشراء النقدي:")">
+                    <strong>@UiText.Pick("Cash payout (KD)","المبلغ النقدي (د.ك)") <bdi id="pos-old-battery-total">0.000</bdi></strong>
+                    <label class="check-field"><input type="checkbox" id="pos-old-battery-confirm">@UiText.Pick("Confirm actual cash paid","تأكيد دفع النقد فعلياً")</label>
+                    <button type="button" id="pos-old-battery-save" class="button primary" disabled>@UiText.Pick("Save cash purchase","حفظ الشراء النقدي")</button>
+                    @if(!Model.Settings.Accounting){<small>@UiText.Pick("Enable Accounting to record cash purchases.","فعّل المحاسبة لتسجيل الشراء النقدي.")</small>}
+                </div>
             </fieldset>
+            <div class="pos-old-battery-result" aria-live="polite"><span id="pos-old-battery-message"></span> <a id="pos-old-battery-receipt" hidden target="_blank" rel="noopener">@UiText.Pick("Print receipt","طباعة الإيصال")</a></div>
         </section>
     }
     <div class="pos-cart-scroll @(Model.CanDiscount?"with-discount":"") @(Model.Taxes.Count>0?"with-tax":"")">

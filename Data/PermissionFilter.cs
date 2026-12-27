@@ -133,7 +133,8 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
                 "ReverseReceipt" => await access.CanAsync("CustomerAccounts","Post") && await access.CanAsync("CustomerAccounts","Reverse"),
                 "PartialReturn" or "PreviewReturn" or "ReturnSelected" => await access.CanAsync("Sales","View") && await access.CanAsync("Sales","Post") && await access.CanAsync("Sales","Reverse"),
                 "CorrectInvoice" => (await access.SettingsAsync())!.SpareParts && await access.CanAsync("Sales","View") && await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post") && await access.CanAsync("Sales","Approve") && await access.CanAsync("Sales","Reverse"),
-                "Create" or "Item" or "Catalog" or "CounterSetup" => (await access.SettingsAsync())!.SpareParts && await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post"),
+                "OldBatteryPurchaseReceipt" => await access.CanAsync("Sales","View") && await access.CanAsync("Sales","Print"),
+                "Create" or "Item" or "Catalog" or "CounterSetup" or "BuyOldBattery" => (await access.SettingsAsync())!.SpareParts && await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post"),
                 _ => false
             };
         else if (controller == "CostReports")

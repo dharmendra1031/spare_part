@@ -156,10 +156,11 @@ public partial class SalesController : Controller
         if(input.OldBatteryReceived)
         {
             const decimal maxExchangeCredit=999999999.999m;
-            if(input.OldBatteryUnitRate is not decimal unitRate || unitRate<0 || unitRate>maxExchangeCredit ||
+            var unitRate=input.OldBatteryUnitRate??0m;
+            if(unitRate<0 || unitRate>maxExchangeCredit ||
                 unitRate!=decimal.Round(unitRate,3) || input.OldBatteryQuantity!=1)
                 ModelState.AddModelError(nameof(input.OldBatteryUnitRate),UiText.Pick(
-                    "Enter the exchange price for one old battery only.",
+                    "Enter a valid optional exchange price for one old battery only.",
                     "أدخل قيمة الاستبدال لبطارية قديمة واحدة فقط."));
             else
                 input.OldBatteryCredit=unitRate;
@@ -385,7 +386,8 @@ public partial class SalesController : Controller
         var rows=await query.Take(batch?100:2).ToListAsync(ct);
         if(!batch && rows.Count!=1)return NotFound();
         var result=rows.Select(item=>new {
-            item.Id,item.Text,item.Brand,item.Unit,WholePiece=IsWholePiece(item.Unit,item.UnitName),item.Barcode,
+            item.Id,item.Text,item.Brand,item.Unit,WholePiece=IsWholePiece(item.Unit,item.UnitName),
+            ExchangeEligible=item.BatteryCategory && IsWholePiece(item.Unit,item.UnitName),item.Barcode,
             Image=Url.Content(ProductImages.Resolve(env.WebRootPath,item.Id,item.ImageUrl)),
             Rate=item.Rate.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),
             Available=item.Available.HasValue?QtyText(item.Available.Value):null
@@ -523,6 +525,7 @@ public partial class SalesController : Controller
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.AccessLog al WHERE al.TargetType=N'SalesInvoice' AND al.TargetId=i.Id AND al.Action=N'Invoice cancelled') THEN 1 ELSE 0 END) Cancelled,
         CONVERT(bit,0) Delivered,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=i.Id AND c.RequestToken=i.RequestToken) THEN 1 ELSE 0 END) HasExchange,
+        CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=i.Id AND c.RequestToken=i.RequestToken AND c.BranchId=i.BranchId AND c.Status=1) THEN 1 ELSE 0 END) ExchangeHeld,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.SalesLines w WHERE w.InvoiceId=i.Id AND (w.BatterySerial IS NOT NULL OR w.InstallationDate IS NOT NULL OR w.WarrantyMonths IS NOT NULL OR (NULLIF(LTRIM(RTRIM(w.ExtraBatteryUnits)),N'') IS NOT NULL AND (ISJSON(w.ExtraBatteryUnits)<>1 OR EXISTS(SELECT 1 FROM OPENJSON(CASE WHEN ISJSON(w.ExtraBatteryUnits)=1 THEN w.ExtraBatteryUnits ELSE N'[]' END)))))) THEN 1 ELSE 0 END) HasWarranty,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.SalesQuotations q WHERE q.InvoiceId=i.Id) THEN 1 ELSE 0 END) QuotationLinked,
         CONVERT(bit,COALESCE((SELECT g.AllowPaidInvoiceEditCancel FROM dbo.GeneralPreferences g WHERE g.BranchId=i.BranchId),0)) AllowPaidInvoiceEditCancel

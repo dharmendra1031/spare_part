@@ -28,12 +28,17 @@ public static class SalesInvoicePdf
                 unit.InstallationDate is DateOnly date?"Installed: "+date.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture):null,
                 unit.WarrantyMonths is short months?$"Warranty: {months} mo / شهر":null
             }.Where(x=>x!=null))).Where(x=>x.Length>0));
+            // Discount already includes the posted exchange credit. When the exchange is not
+            // printed, pass zero visible exchange credit; the fixed layout shows the full discount.
+            // This changes only the customer PDF, never the posted sale or old-battery register.
+            var showExchange=preferences.ShowOldBatteryDetails && line.ExchangeCredit>0m;
             table.Rows.Add(line.ProductCode,line.ProductDescription??"",
                 line.UnitName??line.UnitCode,line.Quantity,line.Rate,line.Discount,line.TaxAmount,line.Total,
                 line.EnglishName ?? line.ProductName,preferences.ShowArabicName?line.ArabicName:null,
                 line.NetAmount,line.TaxRate,line.BrandEnglish,line.BrandArabic,
                 line.BatterySerial,line.InstallationDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),
-                line.WarrantyMonths,extraDetails,line.OldBatteryIdentity,line.OldBatteryQuantity,line.ExchangeCredit);
+                line.WarrantyMonths,extraDetails,showExchange?line.OldBatteryIdentity:null,
+                showExchange?line.OldBatteryQuantity:null,showExchange?line.ExchangeCredit:0m);
         }
         var header = data.Tables["InvoiceHeader"]!.NewRow();
         header["Logo"] = DBNull.Value;

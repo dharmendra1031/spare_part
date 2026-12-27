@@ -10,6 +10,7 @@ public sealed class OldBatteryHistoryRow
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal TotalPrice { get; set; }
+    public bool ReturnedToCustomer { get; set; }
 }
 
 public sealed class OldBatteryReturnTotals
@@ -20,10 +21,10 @@ public sealed class OldBatteryReturnTotals
 }
 
 public sealed record OldBatteryHistoryPage(string Branch,string Search,int Page,bool HasNext,
-    IReadOnlyList<OldBatteryHistoryRow> Rows,OldBatteryReturnTotals? Totals,int? InvoiceId=null);
+    IReadOnlyList<OldBatteryHistoryRow> Rows,OldBatteryReturnTotals? Totals,int? InvoiceId=null,bool IsCashPurchase=false);
 
 public sealed record OldBatteryReturnReportPage(string Branch,string Period,DateOnly From,DateOnly To,
     OldBatteryReturnTotals Totals,IReadOnlyList<OldBatteryHistoryRow> Rows,int Page,bool HasNext,
-    bool IsArchive,bool HasArchive);
+    bool IsArchive,bool HasArchive,bool IsCashPurchase=false);
 
-public sealed record OldBatterySummary(OldBatteryReturnTotals Totals,bool IsArchive,string ScopeLabel);
+public sealed record OldBatterySummary(OldBatteryReturnTotals Totals,bool IsArchive,string ScopeLabel,bool IsCashPurchase=false);

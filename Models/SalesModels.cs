@@ -79,9 +79,11 @@ public class SaleInvoiceRow
     public bool Delivered { get; set; }
     public bool QuotationLinked { get; set; }
     public bool HasExchange { get; set; }
+    public bool ExchangeHeld { get; set; }
     public bool HasWarranty { get; set; }
     public bool AllowPaidInvoiceEditCancel { get; set; }
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCancel => !HasExchange && !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && (Paid==0 || AllowPaidInvoiceEditCancel);
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanReturnExchange => HasExchange && ExchangeHeld && !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && ReturnNumber is null;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCorrect => !HasWarranty && CanCancel && ReturnNumber is null && !QuotationLinked;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal NetTotal=>Total-ReturnedAmount;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal Due=>NetTotal-Paid;
@@ -247,8 +249,14 @@ public class ReturnTender
     public string PaymentCode {get;set;}="";
     public decimal Amount {get;set;}
 }
+public sealed class ExchangeCoreHandback
+{
+    public string Identity { get; set; }="";
+    public int Quantity { get; set; }
+    public int Status { get; set; }
+}
 public record ReturnEditor(SaleInvoiceRow Invoice,IReadOnlyList<ReturnableLine> Lines,IReadOnlyList<ReturnTender> Tenders,
-    IReadOnlyList<ReturnQuantity>? Selected=null,decimal Value=0m,decimal Refund=0m,Guid Token=default);
+    IReadOnlyList<ReturnQuantity>? Selected=null,decimal Value=0m,decimal Refund=0m,Guid Token=default,ExchangeCoreHandback? ExchangeCore=null);
 public static class ReturnAllocation
 {
     public static decimal Allocate(decimal amount,decimal quantity,decimal cumulative)
@@ -278,7 +286,7 @@ public class PostedReturn
     public string Note {get;set;}="";
     public DateTime PostedUtc {get;set;}
 }
-public record PostedReturnDetail(PostedReturn Header,IReadOnlyList<PostedReturnLine> Lines,IReadOnlyList<ReturnTender> Refunds);
+public record PostedReturnDetail(PostedReturn Header,IReadOnlyList<PostedReturnLine> Lines,IReadOnlyList<ReturnTender> Refunds, bool OldBatteryHandedBack=false);
 
 public record PosFilterOption(int Id,LookupKind Kind,string Name);
 

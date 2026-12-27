@@ -17,13 +17,14 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         await access.CanUseBranchAsync(BranchId);
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? q,int page=1,CancellationToken ct=default,int? invoiceId=null)
+    public async Task<IActionResult> Index(string? q,int page=1,CancellationToken ct=default,int? invoiceId=null,string source="pos")
     {
         if(!await Allowed(nameof(Index))) return Forbid();
         q=q?.Trim()??"";
-        if(!ModelState.IsValid||q.Length>150||invoiceId is <=0) return BadRequest();
+        if(!ModelState.IsValid||q.Length>150||invoiceId is <=0||source is not ("pos" or "cash")||(invoiceId.HasValue&&source!="pos")) return BadRequest();
         if(invoiceId.HasValue && !await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.SalesInvoices WHERE Id={invoiceId} AND BranchId={BranchId}").AnyAsync(ct))return NotFound();
-        var rows=OldBatteryHistory.PosExchanges(db,BranchId);
+        var cash=source=="cash";
+        var rows=cash?OldBatteryHistory.CashPurchases(db,BranchId):OldBatteryHistory.PosExchanges(db,BranchId);
         if(invoiceId.HasValue)rows=rows.Where(x=>x.InvoiceId==invoiceId);
         if(q.Length>0)rows=rows.Where(x=>x.Reference.Contains(q)||x.Identity.Contains(q));
         // Aggregate report data stays behind Reports.View even on the operational list.
@@ -32,7 +33,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         var result=await rows.OrderByDescending(x=>x.ReceivedUtc).ThenByDescending(x=>x.Id)
             .Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize+1).ToListAsync(ct);
         return View(new OldBatteryHistoryPage((await access.CurrentBranchAsync())!,q,page,result.Count>ListPaging.PageSize,
-            result.Take(ListPaging.PageSize).ToList(),totals,invoiceId));
+            result.Take(ListPaging.PageSize).ToList(),totals,invoiceId,cash));
     }
 
     // Keep existing bookmarks valid. There is no second create/post path for a POS exchange.
@@ -48,7 +49,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         int page=1,bool csv=false,bool pdf=false,string source="pos",CancellationToken ct=default)
     {
         if(!await Allowed(nameof(Report)))return Forbid();
-        if(period is not ("day" or "month" or "year" or "range") || source is not ("pos" or "archive") ||
+        if(period is not ("day" or "month" or "year" or "range") || source is not ("pos" or "cash" or "archive") ||
             (csv&&pdf)||!ModelState.IsValid)return BadRequest();
         var rights=await access.OldBatteryAsync();
         if((csv&&!rights.CanExport)||(pdf&&!rights.CanPrint))return Forbid();
@@ -63,8 +64,9 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         var end=to.Value.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
         var hasArchive=await OldBatteryHistory.HasArchiveAsync(db,BranchId,ct);
         var archive=source=="archive";
+        var cash=source=="cash";
         if(archive&&!hasArchive)return NotFound();
-        var rows=(archive?OldBatteryHistory.Archive(db,BranchId):OldBatteryHistory.PosExchanges(db,BranchId))
+        var rows=(archive?OldBatteryHistory.Archive(db,BranchId):cash?OldBatteryHistory.CashPurchases(db,BranchId):OldBatteryHistory.PosExchanges(db,BranchId))
             .Where(x=>x.ReceivedUtc>=start && x.ReceivedUtc<end);
         var ordered=rows.OrderByDescending(x=>x.ReceivedUtc).ThenByDescending(x=>x.Id);
         var branchName=(await access.CurrentBranchAsync())!;
@@ -78,15 +80,15 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
             {
                 var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
                 var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
-                return File(OldBatteryReportPdf.Render(export,from.Value,to.Value,archive,company,branch,User.Identity?.Name??""),"application/pdf");
+                return File(OldBatteryReportPdf.Render(export,from.Value,to.Value,archive,company,branch,User.Identity?.Name??"",cashPurchase:cash),"application/pdf");
             }
             var b=new StringBuilder();
             b.AppendLine(string.Join(",",new[]{UiText.Get("Branch"),UiText.Get("Date"),
-                archive?UiText.Pick("Receipt","الإيصال"):UiText.Pick("Invoice","الفاتورة"),
+                (archive||cash)?UiText.Pick("Receipt","الإيصال"):UiText.Pick("Invoice","الفاتورة"),
                 UiText.Pick("Old battery","البطارية القديمة"),UiText.Get("Quantity"),
                 UiText.Pick("Unit value (KD)","قيمة الوحدة (د.ك)"),UiText.Pick("Total value (KD)","إجمالي القيمة (د.ك)")}.Select(ReportCsv.Cell)));
             foreach(var row in export)b.AppendLine(string.Join(",",ReportCsv.Cell(branchName),ReportCsv.Cell(KuwaitTime.Format(row.ReceivedUtc)),
-                ReportCsv.Cell(row.Reference),ReportCsv.Cell(row.Identity),row.Quantity.ToString(CultureInfo.InvariantCulture),
+                ReportCsv.Cell(row.Reference),ReportCsv.Cell(row.Identity+(row.ReturnedToCustomer?UiText.Pick(" (returned to customer)"," (أعيدت للعميل)"):"")),row.Quantity.ToString(CultureInfo.InvariantCulture),
                 row.UnitPrice.ToString("0.000",CultureInfo.InvariantCulture),row.TotalPrice.ToString("0.000",CultureInfo.InvariantCulture)));
             return File(new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(b.ToString())).ToArray(),"text/csv","old-battery-returns.csv");
         }
@@ -94,6 +96,6 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         page=Math.Clamp(page,1,10000);
         var result=await ordered.Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize+1).ToListAsync(ct);
         return View(new OldBatteryReturnReportPage(branchName,period,from.Value,to.Value,totals,
-            result.Take(ListPaging.PageSize).ToList(),page,result.Count>ListPaging.PageSize,archive,hasArchive));
+            result.Take(ListPaging.PageSize).ToList(),page,result.Count>ListPaging.PageSize,archive,hasArchive,cash));
     }
 }

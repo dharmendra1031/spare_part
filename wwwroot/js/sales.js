@@ -150,6 +150,7 @@
         }
         if(!keepRate){rate.value=found.rate;delete row.dataset.negotiatedRate;}
         row.dataset.batteryEligible=String(wholeQty(row));
+        row.dataset.exchangeEligible=String(found.exchangeEligible===true && wholeQty(row));
         const battery=row.querySelector("[data-battery-line]");
         if(battery){
             delete battery.dataset.count;
@@ -170,18 +171,51 @@
     const exchangeEnabled=document.getElementById("pos-exchange-enabled"),exchangeFields=document.getElementById("pos-exchange-fields");
     const exchangeProduct=document.getElementById("pos-exchange-product"),exchangeRate=document.getElementById("pos-exchange-rate");
     const exchangeBrand=document.getElementById("pos-exchange-brand");
-    let exchangeChoices="";
+    let exchangeChoices="",purchaseBusy=false,wasBuying=false;
+    const payout=document.getElementById("pos-old-battery-payout"),payoutQty=document.getElementById("pos-old-battery-qty");
+    const payoutConfirm=document.getElementById("pos-old-battery-confirm"),payoutSave=document.getElementById("pos-old-battery-save");
+    const payoutToken=document.getElementById("pos-old-battery-token"),payoutTotal=document.getElementById("pos-old-battery-total");
+    const payoutMessage=document.getElementById("pos-old-battery-message"),payoutReceipt=document.getElementById("pos-old-battery-receipt");
+    function emptyCart(){return ![...lines.children].some(row=>Number(product(row).value)>0);}
+    function cashPurchaseValue(){
+        try{
+            const quantity=Number(payoutQty?.value),price=milli(exchangeRate?.value);
+            if(!Number.isInteger(quantity)||quantity<1||quantity>100||price<=0n||price>999999999999n)return null;
+            return {quantity,price,total:BigInt(quantity)*price};
+        }catch{return null;}
+    }
+    function syncCashPurchase(){
+        if(!payout)return false;
+        const active=exchangeEnabled.checked && emptyCart();
+        if(wasBuying&&!active){
+            payoutConfirm.checked=false;
+            if(!emptyCart() && exchangeEnabled.checked){
+                exchangeEnabled.checked=false;exchangeRate.value="";exchangeBrand.value="";
+                document.getElementById("pos-exchange-model").value="";
+            }
+        }
+        wasBuying=active;
+        payout.hidden=!active;
+        document.getElementById("pos-old-battery-qty-field").hidden=!active;
+        payoutQty.disabled=payoutConfirm.disabled=!active||purchaseBusy;
+        const value=active?cashPurchaseValue():null;
+        payoutTotal.textContent=value?format(value.total):"0.000";
+        payoutSave.disabled=!active||!value||!payoutConfirm.checked||purchaseBusy||pending>0||
+            missed.length>0||form.dataset.counterReady==="false"||payout.dataset.accounting!=="true";
+        return active;
+    }
     function syncExchange(){
         if(!exchangeFields)return null;
-        const eligible=[...lines.children].filter(row=>row.dataset.batteryEligible==="true" && Number(product(row).value)>0);
+        const eligible=[...lines.children].filter(row=>row.dataset.exchangeEligible==="true" && Number(product(row).value)>0);
         const panel=document.getElementById("pos-exchange-panel");
-        if(panel)panel.hidden=!eligible.length && !exchangeEnabled.checked;
+        if(panel)panel.hidden=false;
         const choice=document.getElementById("pos-exchange-choice");
-        if(choice)choice.hidden=eligible.length===1 && (!exchangeProduct.dataset.selected || exchangeProduct.dataset.selected===product(eligible[0]).value);
+        const buying=syncCashPurchase();
+        if(choice)choice.hidden=buying || eligible.length===1 && (!exchangeProduct.dataset.selected || exchangeProduct.dataset.selected===product(eligible[0]).value);
         exchangeFields.hidden=exchangeFields.disabled=!exchangeEnabled.checked;
         const exchangeSummary=document.getElementById("pos-exchange-summary");
-        if(exchangeSummary)exchangeSummary.hidden=!exchangeEnabled.checked;
-        if(!exchangeEnabled.checked)return null;
+        if(exchangeSummary)exchangeSummary.hidden=!exchangeEnabled.checked||buying;
+        if(!exchangeEnabled.checked||buying)return null;
         const signature=eligible.map(row=>product(row).value+":"+row.querySelector("[data-product-name]")?.textContent).join("|");
         if(signature!==exchangeChoices){
             const selected=exchangeProduct.value||exchangeProduct.dataset.selected;
@@ -201,7 +235,7 @@
         if(id)exchangeProduct.dataset.selected="";
         const brand=exchangeBrand?.value.trim()??"";
         let amount;
-        try{amount=milli(exchangeRate.value);}catch{return {id,valid:false,amount:0n};}
+        try{amount=exchangeRate.value.trim()===""?0n:milli(exchangeRate.value);}catch{return {id,valid:false,amount:0n};}
         return {id,valid:amount<=999999999999n&&brand.length<=80&&eligible.some(row=>product(row).value===id),amount};
     }
     function sync(){
@@ -356,7 +390,7 @@
             });
         }
         const counterUnavailable=form.dataset.counterReady==="false";
-        form.querySelectorAll("[data-sale-submit]").forEach(b=>b.disabled=counterUnavailable||!ok||pending>0||missed.length>0);
+        form.querySelectorAll("[data-sale-submit]").forEach(b=>b.disabled=purchaseBusy||counterUnavailable||!ok||pending>0||missed.length>0);
         if(add)add.disabled=lines.children.length>=100;
         for(const row of lines.children){
             const minus=row.querySelector('[data-qty-change="-1"]');
@@ -711,8 +745,39 @@
     review?.querySelector("button").addEventListener("click",()=>{
         missed.length=0;displayMisses();error.hidden=true;scan.focus();sync();
     });
+    payoutSave?.addEventListener("click",async()=>{
+        const value=cashPurchaseValue();
+        if(purchaseBusy||!value||!emptyCart()||!exchangeEnabled.checked||payoutSave.disabled)return;
+        const terminal=document.getElementById("terminal");
+        const data=new FormData();
+        data.append("__RequestVerificationToken",form.querySelector('[name="__RequestVerificationToken"]').value);
+        data.append("Token",payoutToken.value);data.append("BranchId",payout.dataset.branch);
+        data.append("TerminalId",terminal.value);data.append("Quantity",String(value.quantity));
+        data.append("UnitPrice",format(value.price));data.append("Brand",exchangeBrand.value.trim());
+        data.append("Model",document.getElementById("pos-exchange-model").value.trim());
+        data.append("Confirmed","true");
+        purchaseBusy=true;form.dataset.submitting="true";form.inert=true;payoutMessage.textContent="";payoutReceipt.hidden=true;
+        // Do not allow switching transaction mode or editing paid details during posting.
+        const fields=[exchangeEnabled,exchangeRate,exchangeBrand,document.getElementById("pos-exchange-model")];
+        fields.forEach(field=>field.disabled=true);sync();
+        try{
+            const response=await fetch(payout.dataset.url,{method:"POST",body:data,headers:{Accept:"application/json"},cache:"no-store"});
+            const result=await response.json();
+            if(!response.ok || !result.id || !result.nextToken)throw Error(result.message||payout.dataset.error);
+            payoutMessage.textContent=payout.dataset.saved+" "+result.number;
+            if(result.receiptUrl){payoutReceipt.href=result.receiptUrl;payoutReceipt.hidden=false;}
+            payoutToken.value=result.nextToken;
+            exchangeEnabled.checked=false;exchangeRate.value="";exchangeBrand.value="";
+            document.getElementById("pos-exchange-model").value="";
+            payoutQty.value="1";payoutConfirm.checked=false;
+        }catch(e){payoutMessage.textContent=payout.dataset.error;}
+        finally{
+            purchaseBusy=false;form.inert=false;delete form.dataset.submitting;
+            fields.forEach(field=>field.disabled=false);sync();
+        }
+    });
     form.addEventListener("submit",event=>{
-        if(scanning || missed.length || pending){
+        if(purchaseBusy || scanning || missed.length || pending){
             event.preventDefault();showError(missed[0]?.message||form.dataset.scanBusy);
         }
     });

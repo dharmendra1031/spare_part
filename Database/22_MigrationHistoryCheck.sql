@@ -122,7 +122,11 @@ INSERT @expected VALUES
 (117,N'20261225110000_QuotationCostFloor'),
 (118,N'20261225120000_DirectPurchaseCashSettlement'),
 (119,N'20261225130000_HistoricalVoucherSnapshots'),
-(120,N'20261226123000_StandaloneOldBatteryReturns');
+(120,N'20261226123000_StandaloneOldBatteryReturns'),
+(121,N'20261226170000_TransferDestinationAlerts'),
+(122,N'20261227102000_PosOldBatteryPurchase'),
+(123,N'20261227103000_PrintOldBatteryInvoice'),
+(124,N'20261227104000_ReturnOldBatteryExchange');
 IF OBJECT_ID(N'dbo.__EFMigrationsHistory',N'U') IS NULL
 BEGIN
  SELECT N'Missing migration history: schema review required' AS Diagnosis;

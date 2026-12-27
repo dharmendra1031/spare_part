@@ -32,16 +32,17 @@ public class OperationsController(AppDbContext db, AccessControl access) : Contr
         row.QuotationValidityDays = input.QuotationValidityDays;
         row.RequireCustomer = input.RequireCustomer;
         row.RequireCustomerMobile = input.RequireCustomerMobile;
-        var previous=new {row.CurrencyLabel,row.GroupDigits,row.ShowCustomerMobile,row.ShowArabicName,row.ShowVatDetails,row.InvoiceMessageEn,row.InvoiceMessageAr,row.AllowPaidInvoiceEditCancel};
+        var previous=new {row.CurrencyLabel,row.GroupDigits,row.ShowCustomerMobile,row.ShowArabicName,row.ShowVatDetails,row.ShowOldBatteryDetails,row.InvoiceMessageEn,row.InvoiceMessageAr,row.AllowPaidInvoiceEditCancel};
         row.AllowPaidInvoiceEditCancel=input.AllowPaidInvoiceEditCancel;
         row.CurrencyLabel=input.CurrencyLabel;
         row.GroupDigits=input.GroupDigits;
         row.ShowCustomerMobile=input.ShowCustomerMobile;
         row.ShowArabicName=input.ShowArabicName;
         row.ShowVatDetails=input.ShowVatDetails;
+        row.ShowOldBatteryDetails=input.ShowOldBatteryDetails;
         row.InvoiceMessageEn=input.InvoiceMessageEn?.Trim();
         row.InvoiceMessageAr=input.InvoiceMessageAr?.Trim();
-        return await SaveAsync("General settings saved", ct,System.Text.Json.JsonSerializer.Serialize(new {Previous=previous,Current=new {row.CurrencyLabel,row.GroupDigits,row.ShowCustomerMobile,row.ShowArabicName,row.ShowVatDetails,row.InvoiceMessageEn,row.InvoiceMessageAr,row.AllowPaidInvoiceEditCancel}}));
+        return await SaveAsync("General settings saved", ct,System.Text.Json.JsonSerializer.Serialize(new {Previous=previous,Current=new {row.CurrencyLabel,row.GroupDigits,row.ShowCustomerMobile,row.ShowArabicName,row.ShowVatDetails,row.ShowOldBatteryDetails,row.InvoiceMessageEn,row.InvoiceMessageAr,row.AllowPaidInvoiceEditCancel}}));
     }
 
     [HttpPost]

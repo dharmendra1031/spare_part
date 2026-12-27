@@ -1,26 +1,25 @@
 @model OldBatteryReturnReportPage
 @inject Garage_spare_parts.Data.AccessControl Access
 @{
-    ViewData["Title"]=Model.IsArchive?UiText.Pick("Archived Old Battery Receipts","إيصالات البطاريات القديمة المؤرشفة"):UiText.Pick("Old Battery Return Report","تقرير استلام البطاريات القديمة");
+    ViewData["Title"]=Model.IsCashPurchase?UiText.Pick("Old Battery Cash Purchase Report","تقرير شراء البطاريات القديمة نقداً"):Model.IsArchive?UiText.Pick("Archived Old Battery Receipts","إيصالات البطاريات القديمة المؤرشفة"):UiText.Pick("Old Battery Return Report","تقرير استلام البطاريات القديمة");
     ViewData["OldBatteryWorkspace"]=true;
+    ViewData["OldBatteryCashPurchase"]=Model.IsCashPurchase;
     var rights=await Access.OldBatteryAsync();
     var fromText=Model.From.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
     var toText=Model.To.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
-    var source=Model.IsArchive?"archive":"pos";
-    var summary=new OldBatterySummary(Model.Totals,Model.IsArchive,UiText.Pick("Selected period","الفترة المحددة"));
+    var source=Model.IsArchive?"archive":Model.IsCashPurchase?"cash":"pos";
+    var summary=new OldBatterySummary(Model.Totals,Model.IsArchive,UiText.Pick("Selected period","الفترة المحددة"),Model.IsCashPurchase);
 }
 <div class="ob-workspace">
     <header class="page-heading ob-heading">
         <div class="ob-title-block"><div class="ob-title-line"><h1>@ViewData["Title"]</h1></div><div class="ob-heading-meta"><span><strong>@UiText.Get("Branch"):</strong> @Model.Branch</span><span class="ob-meta-divider" aria-hidden="true"></span><bdi>@Model.From.ToString("dd-MM-yyyy") – @Model.To.ToString("dd-MM-yyyy")</bdi></div></div>
         <partial name="_OldBatteryActions" />
     </header>
-    @if(Model.HasArchive)
-    {
-        <div class="ob-archive"><span>@UiText.Pick("Source","المصدر"):</span>
-            <a class="ob-period-tab @(!Model.IsArchive?"is-current":null)" asp-route-source="pos" asp-route-period="@Model.Period" asp-route-from="@fromText" asp-route-to="@toText">@UiText.Pick("POS exchanges","استبدالات نقطة البيع")</a>
-            <a class="ob-period-tab @(Model.IsArchive?"is-current":null)" asp-route-source="archive" asp-route-period="@Model.Period" asp-route-from="@fromText" asp-route-to="@toText">@UiText.Pick("Archived receipts","الإيصالات المؤرشفة")</a>
+    <div class="ob-archive"><span>@UiText.Pick("Source","المصدر"):</span>
+            <a class="ob-period-tab @(!Model.IsArchive&&!Model.IsCashPurchase?"is-current":null)" asp-route-source="pos" asp-route-period="@Model.Period" asp-route-from="@fromText" asp-route-to="@toText">@UiText.Pick("POS exchanges","استبدالات نقطة البيع")</a>
+            <a class="ob-period-tab @(Model.IsCashPurchase?"is-current":null)" asp-route-source="cash" asp-route-period="@Model.Period" asp-route-from="@fromText" asp-route-to="@toText">@UiText.Pick("Cash purchases","الشراء النقدي")</a>
+            @if(Model.HasArchive){<a class="ob-period-tab @(Model.IsArchive?"is-current":null)" asp-route-source="archive" asp-route-period="@Model.Period" asp-route-from="@fromText" asp-route-to="@toText">@UiText.Pick("Archived receipts","الإيصالات المؤرشفة")</a>}
         </div>
-    }
     <section class="ob-card ob-report-filter" aria-label="@UiText.Pick("Report filters","مرشحات التقرير")">
         <div class="ob-period" aria-label="@UiText.Pick("Period","الفترة")">
             <a class="ob-period-tab @(Model.Period=="day"?"is-current":null)" aria-current="@(Model.Period=="day"?"page":null)" asp-route-period="day" asp-route-source="@source">@UiText.Pick("Today","اليوم")</a>

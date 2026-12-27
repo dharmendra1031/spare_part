@@ -8,7 +8,7 @@ public static class SalesReturnPdf
         return SeparatedReportPdf.Render(ReportLayout.SalesReturnA4,UiText.Pick("Sales return / refund","مرتجع مبيعات / رد مبلغ"),
             model.Header.Number+" | "+model.Header.InvoiceNumber+" | "+model.Header.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")+" | "+model.Header.CustomerName,
             UiText.Get("Total")+": "+model.Lines.Sum(x=>x.NetAmount+x.TaxAmount).ToString("N3")+" KD | "+UiText.Pick("Refund","المسترد")+": "+model.Refunds.Sum(x=>x.Amount).ToString("N3")+" KD",
-            model.Header.Note+" | "+string.Join(" | ",model.Refunds.Select(x=>x.PaymentCode+" "+x.Amount.ToString("N3")+" KD")),headers,
+            model.Header.Note+(model.OldBatteryHandedBack?" | "+UiText.Pick("Old battery handed back to customer","تم تسليم البطارية القديمة للعميل"):"")+" | "+string.Join(" | ",model.Refunds.Select(x=>x.PaymentCode+" "+x.Amount.ToString("N3")+" KD")),headers,
             
             model.Lines.Select(x=>new object?[]{x.ProductCode,x.ProductName,x.Quantity,x.Discount,x.NetAmount,x.TaxAmount,x.NetAmount+x.TaxAmount}),company,branch,printedBy);
     }

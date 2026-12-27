@@ -1293,7 +1293,7 @@ try {
     Console.WriteLine("NEGATIVE STOCK SQL PASS: OFF rejects atomically; ON oversell and repeat sale; signed branch lookup; return; transfer/damage/reversal/supplier guards; replenishment and unknown cost.");
     // Apply the real transfer alert migration only after pre-existing transfer history.
     await db.GetService<IMigrator>().MigrateAsync("20261226170000_TransferDestinationAlerts");
-    if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Transfer alert migration history incomplete.");
+    if(!known.TakeWhile(x=>string.CompareOrdinal(x,"20261226170000_TransferDestinationAlerts")<=0).SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Transfer alert migration history incomplete.");
     if(Id("SELECT COUNT(*) FROM dbo.TransferAlerts")!=0)throw new Exception("Historical transfers were backfilled.");
     var alertRecipient=new AppUser{UserName="alert-recipient",NormalizedUserName="ALERT-RECIPIENT",Name="Alert recipient",Mobile="50000001",RoleId=role.Id,LockoutEnabled=true};
     var alertUnselected=new AppUser{UserName="alert-unselected",NormalizedUserName="ALERT-UNSELECTED",Name="Unselected",Mobile="50000002",RoleId=role.Id,LockoutEnabled=true};
@@ -1354,6 +1354,91 @@ try {
     var wa=await queue.ClaimAsync(Guid.NewGuid(),false,true,default)??throw new Exception("WhatsApp not claimable.");
     if(await queue.MessageAsync(wa,default)!=null)throw new Exception("Stale recipient contact was accepted.");
     Console.WriteLine("TRANSFER ALERTS SQL PASS: post-commit outbox, eligible destination recipients, all three channels, duplicate/rejected transfer protection, claim isolation and changed-contact guard. No external sends.");
+    // New POS cash purchase and exchange migration: test only in isolated CI fixture.
+    await db.GetService<IMigrator>().MigrateAsync();
+    if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final old battery migration history incomplete.");
+    {
+        var payoutDate=Q(DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd"));
+        decimal PayoutOut(int branch)=>Convert.ToDecimal(Scalar($"SELECT OutAmount FROM dbo.CashDayTotals({branch},{payoutDate})"));
+        var cashBefore=PayoutOut(b1.Id);var otherBefore=PayoutOut(b2.Id);
+        var before=ObState();var expensesBefore=Id("SELECT COUNT(*) FROM dbo.Expenses");
+        var payoutToken=Token();
+        string Payout(string token,decimal price,int qty=1,int confirm=1)=>$"EXEC dbo.PostOldBatteryPurchase {Common},@TerminalId={terminal.Id},@Token={token},@Quantity={qty},@UnitPrice={price.ToString(System.Globalization.CultureInfo.InvariantCulture)},@Confirmed={confirm}";
+        RequireRejectWhole(Payout(Token(),0),53100);
+        RequireRejectWhole(Payout(Token(),3,0),53100);
+        RequireRejectWhole(Payout(Token(),3,1,0),53100);
+        RequireRejectWhole(Payout(Token(),3).Replace($"@BranchId={b1.Id}",$"@BranchId={b2.Id}"),53103);
+        var paid=Id(Payout(payoutToken,3,2));
+        if(Id(Payout(payoutToken,3,2))!=paid)throw new Exception("Idempotent cash receipt retry returned another ID.");
+        RequireRejectWhole(Payout(payoutToken,4,2),53104);
+        var row=await OldBatteryHistory.CashPurchases(db,b1.Id).SingleAsync(x=>x.Id==paid);
+        if(row.Reference!=OldBatteryHistory.PurchaseNumber(b1.Id,paid)||row.TotalPrice!=6||row.Quantity!=2||row.InvoiceId.HasValue||
+            await OldBatteryHistory.CashPurchases(db,b2.Id).AnyAsync(x=>x.Id==paid)||
+            PayoutOut(b1.Id)!=cashBefore+6||PayoutOut(b2.Id)!=otherBefore||
+            ObState()!=before||Id("SELECT COUNT(*) FROM dbo.Expenses")!=expensesBefore)
+            throw new Exception("Cash purchase did not record exactly one branch payout without sale, stock or expense writes.");
+        // The generic fixture category is not a battery. A PCS item is not enough.
+        RequireRejectWhole(PricePost(1,5,3,4,$",@ExchangeProductId={priceProduct.Id},@ExchangeBrandName=N'NOT BATTERY',@ExchangeCredit=1"),51712);
+        Console.WriteLine("POS CASH PURCHASE SQL PASS: cash out once, positive rate, token replay, branch guard, real battery category and no stock/invoice/expense writes.");
+    }
+
+
+    // Full POS exchange return with physical handback, actual original tender and atomic stock restoration.
+    {
+        var erCategory=await db.Lookups.FirstOrDefaultAsync(x=>x.Kind==LookupKind.ProductCategory&&x.Code=="BATTERY");
+        if(erCategory is null){erCategory=new LookupItem{Kind=LookupKind.ProductCategory,Code="BATTERY",Name="Battery"};db.Lookups.Add(erCategory);await db.SaveChangesAsync();}
+        var erProduct=new Product{Code="QA-ER",Barcode="88000000000015",Name="Exchange return fixture",CategoryId=erCategory.Id,UnitId=unit.Id,PurchasePrice=10,SellingPrice=15};
+        db.Products.Add(erProduct);await db.SaveChangesAsync();
+        Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Exchange return opening',@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=erProduct.Id,Quantity=3,CostAmount=30}})));
+        decimal ErBalance()=>Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={erProduct.Id}"));
+        string ErSale(decimal qty,decimal credit,decimal total)=>$"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=erProduct.Id,Quantity=qty,Rate=15,Discount=0,MasterRate=15}}))+$",@Payments={Pay(total)},@ConfirmedTotal={total},@Counter=1,@ExchangeProductId={erProduct.Id},@ExchangeCredit={credit}";
+        var erInvoice=Id(ErSale(2,3,27));
+        var erLineId=Id($"SELECT Id FROM dbo.SalesLines WHERE InvoiceId={erInvoice}");
+        var erCore=Id($"SELECT Id FROM dbo.BatteryCores WHERE RetailLineId={erLineId}");
+        var erSalesSeries=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=8");
+        string ErLines(int lineId,decimal qty)=>Q(JsonSerializer.Serialize(new[]{new{LineId=lineId,Quantity=qty}}));
+        string ErRefund(decimal value)=>Q(JsonSerializer.Serialize(new[]{new{PaymentTypeId=cash.Id,PaymentCode="CASH",Amount=value}}));
+        string ErPost(int inv,int line,decimal qty,decimal amount,decimal refund,bool handed,string token)=>$"EXEC dbo.PostSalesReturn {Common},@InvoiceId={inv},@Token={token},@Note=N'QA physical exchange handback',@ConfirmedRefund={refund},@ConfirmedReturnAmount={amount},@Confirmed=1,@Lines={ErLines(line,qty)},@Refunds={ErRefund(refund)},@OldBatteryHandedBack={(handed?1:0)}";
+        var erBefore=ObState();
+        if(ErBalance()!=1)throw new Exception("Exchange sale did not remove two new batteries.");
+        RequireRejectWhole(ErPost(erInvoice,erLineId,2,27,27,false,Token()),51910);
+        RequireRejectWhole(ErPost(erInvoice,erLineId,1,13.5m,13.5m,true,Token()),51910);
+        RequireRejectWhole(ErPost(erInvoice,erLineId,2,30,30,true,Token()),51907);
+        RequireRejectWhole(ErPost(erInvoice,erLineId,2,27,27,true,Token()).Replace($"@BranchId={b1.Id}",$"@BranchId={b2.Id}"),51906);
+        if(ObState()!=erBefore||Id($"SELECT Status FROM dbo.BatteryCores WHERE Id={erCore}")!=1||Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=8")!=erSalesSeries)
+            throw new Exception("Rejected old battery return changed stock, custody, refund or number.");
+        var erToken=Token();
+        var erDate=Q(DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd"));
+        decimal ErOut()=>Convert.ToDecimal(Scalar($"SELECT OutAmount FROM dbo.CashDayTotals({b1.Id},{erDate})"));
+        decimal ErOtherOut()=>Convert.ToDecimal(Scalar($"SELECT OutAmount FROM dbo.CashDayTotals({b2.Id},{erDate})"));
+        var erOutBefore=ErOut();var erOtherBefore=ErOtherOut();
+        Exec(ErPost(erInvoice,erLineId,2,27,27,true,erToken));
+        var erReturnId=Id($"SELECT Id FROM dbo.SalesReturns WHERE InvoiceId={erInvoice}");
+        if(ErBalance()!=3||Id($"SELECT COUNT(*) FROM dbo.SalesPayments WHERE InvoiceId={erInvoice} AND ReturnId={erReturnId} AND PaymentCode=N'CASH' AND Amount=27")!=1||
+           Id($"SELECT COUNT(*) FROM dbo.BatteryCores WHERE Id={erCore} AND Status=4 AND DisposedBy={user.Id} AND DisposedUtc IS NOT NULL")!=1||
+           Id($"SELECT COUNT(*) FROM dbo.AccessLog WHERE TargetId={erCore} AND TargetType=N'BatteryCore' AND Action=N'Old battery returned to customer'")!=1||
+           ErOut()!=erOutBefore+27||ErOtherOut()!=erOtherBefore)
+            throw new Exception("Exchange return did not restore original new-battery stock, refund 27 KD once, release the actual old battery or maintain branch cash isolation.");
+        RequireRejectWhole(ErPost(erInvoice,erLineId,2,27,27,true,erToken),51905);
+        RequireRejectWhole(ErPost(erInvoice,erLineId,2,27,27,true,Token()),51906);
+        // Tick-only exchange has zero price; full actual payment refunds and original custody releases.
+        var erZero=Id(ErSale(1,0,15));
+        var erZeroLine=Id($"SELECT Id FROM dbo.SalesLines WHERE InvoiceId={erZero}");
+        Exec(ErPost(erZero,erZeroLine,1,15,15,true,Token()));
+        if(ErBalance()!=3||Id($"SELECT COUNT(*) FROM dbo.BatteryCores WHERE RetailLineId={erZeroLine} AND Status=4")!=1||
+           Id($"SELECT COUNT(*) FROM dbo.SalesPayments WHERE InvoiceId={erZero} AND ReturnId IS NOT NULL AND Amount=15")!=1||
+           ErOut()!=erOutBefore+42)
+            throw new Exception("Tick-only exchange handback/refund or cash total is incorrect.");
+        // If a historical receipt was disposed/released, no new refund can be posted by this flow.
+        var erDisposed=Id(ErSale(1,1,14));
+        var erDisposedLine=Id($"SELECT Id FROM dbo.SalesLines WHERE InvoiceId={erDisposed}");
+        Exec($"UPDATE dbo.BatteryCores SET Status=2,DisposedBy={user.Id},DisposedUtc=SYSUTCDATETIME(),DispositionNote=N'Fixture disposed' WHERE RetailLineId={erDisposedLine}");
+        var erDisposedBefore=ObState();
+        RequireRejectWhole(ErPost(erDisposed,erDisposedLine,1,14,14,true,Token()),51910);
+        if(ObState()!=erDisposedBefore||ErOut()!=erOutBefore+42)throw new Exception("Unavailable old battery return changed accounts.");
+        Console.WriteLine("EXCHANGE RETURN SQL PASS: full actual 27 KD refund, physical handback, zero-credit sale, branch cash, stock, custody audit, partial/duplicate/unavailable rejection.");
+    }
+
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

@@ -65,6 +65,7 @@ jobs:
           node Tools/Test-ClientRegression.cjs
           node Tools/Test-Fils.js
           node Tools/Test-RetailSourceCleanup.cjs
+          node Tools/Test-ExchangeReturn.cjs
       - name: Save and print direct PDF regression
         run: node Tools/Test-PosSavePrint.cjs
       - name: Optional old brand migration contract

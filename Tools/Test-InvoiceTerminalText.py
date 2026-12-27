@@ -21,3 +21,27 @@ for path in files:
     assert bool(re.search(r"VAT\s*\(5\s*%\)",actual))==grouped, (path.name,actual)
     assert ("61.725" in actual), (path.name,actual)
     print("PASS static invoice settings",path.name)
+
+
+# The old battery is an internal receipt unless it has a value and branch print
+# settings permit showing it. Hidden priced exchanges must reconcile as ordinary discount.
+for language in ("en-KW", "ar-KW"):
+    for scenario, visible, discount, total in (
+        ("exchange", True, "2.000", "29.400"),
+        ("hidden-exchange", False, "7.000", "29.400"),
+        ("zero-exchange-yes", False, "2.000", "34.650"),
+        ("zero-exchange-no", False, "2.000", "34.650"),
+    ):
+        matches=[p for p in files if p.name == f"{language}-{scenario}-A4.pdf"]
+        assert len(matches)==1, (language, scenario)
+        path=matches[0]
+        actual=" ".join(" ".join(page.extract_text().split()) for page in PdfReader(path).pages)
+        assert ("OLD-MODEL-77" in actual)==visible, (path.name, actual)
+        assert bool(re.search(r"Old\s+Battery\s+Exchange",actual,re.I))==visible, (path.name,actual)
+        assert "35.000" in actual and total in actual, (path.name,actual)
+        assert re.search(r"KD\s*"+re.escape(discount)+r"\b",actual), (path.name,actual)
+        if visible:
+            assert re.search(r"KD\s*5\.000\b",actual), (path.name,actual)
+        else:
+            assert not re.search(r"KD\s*5\.000\b",actual), (path.name,actual)
+        print("PASS old-battery customer PDF visibility and reconciliation",path.name)

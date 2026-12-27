@@ -1,8 +1,12 @@
 @model ReturnEditor
-@{var popup=ViewData["PosPopupReturn"] is true;var culture=System.Globalization.CultureInfo.InvariantCulture;}
+@{var popup=ViewData["PosPopupReturn"] is true;var culture=System.Globalization.CultureInfo.InvariantCulture;var exchange=Model.Invoice.HasExchange;}
 <section data-pos-customer-popup-content class="pos-customer-popup-content">
-<h1>@(ViewData["FullReturnPreview"] is true?UiText.Pick("Full return / cancel remaining invoice","مرتجع كامل / إلغاء المتبقي من الفاتورة"):UiText.Pick("Sales return","مرتجع مبيعات")) — @Model.Invoice.Number</h1>
+<h1>@(exchange?UiText.Pick("Full exchange return","مرتجع الاستبدال الكامل"):ViewData["FullReturnPreview"] is true?UiText.Pick("Full return / cancel remaining invoice","مرتجع كامل / إلغاء المتبقي من الفاتورة"):UiText.Pick("Sales return","مرتجع مبيعات")) — @Model.Invoice.Number</h1>
 @if(ViewData["FullReturnPreview"] is true){<p class="notice">@UiText.Pick("This posts an audited return of all remaining items. It does not delete or overwrite the original invoice. Confirm the physical return and actual refund before posting.","يتم ترحيل مرتجع مدقق لكل الأصناف المتبقية دون حذف أو استبدال الفاتورة الأصلية. أكد استلام الأصناف ورد المبلغ فعلياً قبل الترحيل.")</p>}
+@if(exchange && Model.ExchangeCore is { } oldBattery)
+{
+    <p class="notice"><strong>@UiText.Pick("Old battery to hand back","البطارية القديمة المراد تسليمها"):</strong> @oldBattery.Identity · @oldBattery.Quantity @UiText.Pick("PCS","قطعة"). @UiText.Pick("Refund only the net amount actually paid. Return the received old battery physically to the customer; do not pay its exchange value again.","رد فقط صافي المبلغ المدفوع فعلياً. سلم البطارية القديمة المستلمة فعلياً للعميل؛ لا تدفع قيمتها مرة أخرى.")</p>
+}
 <p>@UiText.Pick("Remaining invoice value (KD)","قيمة الفاتورة المتبقية (د.ك)") @Model.Invoice.NetTotal.ToString("N3")</p>
 @if(Model.Selected is null){
 <form asp-action="PreviewReturn" method="post" class="form-panel" data-enter-next data-return-preview>
@@ -35,7 +39,7 @@
 }else{
 <form asp-action="ReturnSelected" method="post" class="form-panel" data-enter-next>
 <input type="hidden" name="id" value="@Model.Invoice.Id">@if(popup){<input type="hidden" name="posPopup" value="true">}<input type="hidden" name="token" value="@Model.Token">
-<input type="hidden" name="cancelInvoice" value="@(ViewData["FullReturnPreview"] is true?"true":"false")">
+<input type="hidden" name="cancelInvoice" value="@(!exchange && ViewData["FullReturnPreview"] is true?"true":"false")">
 <input type="hidden" name="confirmedReturnAmount" value="@Model.Value.ToString(culture)"><input type="hidden" name="confirmedRefund" value="@Model.Refund.ToString(culture)">
 <div class="table-scroll"><table class="data-table return-amount-table"><thead><tr><th>@UiText.Pick("Item / service","الصنف / الخدمة")</th><th>@UiText.Pick("Return quantity","كمية المرتجع")</th><th>@UiText.Pick("Rate (KD)","السعر (د.ك)")</th><th>@UiText.Pick("Return amount (KD)","مبلغ المرتجع (د.ك)")</th></tr></thead><tbody>
 @for(var i=0;i<Model.Selected.Count;i++)
@@ -54,8 +58,9 @@
 @for(var i=0;i<Model.Tenders.Count;i++){var tender=Model.Tenders[i];<div class="field"><label>@tender.PaymentCode — @UiText.Pick("Available","المتاح") @tender.Amount.ToString("N3") KD</label><input type="hidden" name="refunds[@i].PaymentTypeId" value="@tender.PaymentTypeId"><input type="hidden" name="refunds[@i].PaymentCode" value="@tender.PaymentCode"><input type="number" name="refunds[@i].Amount" min="0" max="@tender.Amount.ToString(culture)" step="0.001" value="@(ViewData["FullReturnPreview"] is true?tender.Amount.ToString(culture):Model.Tenders.Count==1?Model.Refund.ToString(culture):"0")" readonly="@(ViewData["FullReturnPreview"] is true)" required></div>}
 <div class="field"><label for="note">@UiText.Pick("Return reason","سبب المرتجع")</label><input name="note" id="note" maxlength="250" required></div>
 <label class="check-field"><input type="checkbox" name="confirmed" value="true" required>@(UiText.Pick("Items received and actual refunds confirmed; no external payment initiated.","تم استلام القطع وتأكيد رد المبالغ فعلياً؛ لا يتم تنفيذ دفع خارجي."))</label>
-<button class="button primary" type="submit">@(ViewData["FullReturnPreview"] is true?UiText.Pick("Confirm cancellation","تأكيد الإلغاء"):UiText.Pick("Post return","ترحيل المرتجع"))</button>
-@if(popup){<button type="button" class="button secondary" data-pos-return-recalculate>@UiText.Pick("Recalculate","إعادة الحساب")</button>}else{<a asp-action="PartialReturn" asp-route-id="@Model.Invoice.Id" class="button secondary">@UiText.Pick("Recalculate","إعادة الحساب")</a>}
+@if(exchange){<label class="check-field"><input type="checkbox" name="oldBatteryHandedBack" value="true" required>@UiText.Pick("I physically handed the old battery back to the customer.","سلمت البطارية القديمة فعلياً للعميل.")</label>}
+<button class="button primary" type="submit">@(exchange?UiText.Pick("Post full exchange return","ترحيل مرتجع الاستبدال الكامل"):ViewData["FullReturnPreview"] is true?UiText.Pick("Confirm cancellation","تأكيد الإلغاء"):UiText.Pick("Post return","ترحيل المرتجع"))</button>
+@if(popup){<button type="button" class="button secondary" data-pos-return-recalculate>@UiText.Pick("Recalculate","إعادة الحساب")</button>}else{<a asp-action="PartialReturn" asp-route-id="@Model.Invoice.Id" asp-route-full="@(exchange ? true : (bool?)null)" class="button secondary">@UiText.Pick("Recalculate","إعادة الحساب")</a>}
 </form>
 }
 @if(!popup){<a asp-action="Details" asp-route-id="@Model.Invoice.Id">@UiText.Get("Back")</a>}

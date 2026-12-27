@@ -59,6 +59,8 @@ on:
       - 'Views/Masters/Index.cshtml'
       - 'Migrations/20261226123000_StandaloneOldBatteryReturns.cs'
       - 'Migrations/20261226170000_TransferDestinationAlerts.cs'
+      - 'Migrations/20261227*.cs'
+      - 'Tools/Test-ExchangeReturn.cjs'
       - 'Data/TransferAlert*.cs'
       - 'Controllers/InventoryController.TransferAlerts.cs'
       - 'Controllers/BranchesController.cs'

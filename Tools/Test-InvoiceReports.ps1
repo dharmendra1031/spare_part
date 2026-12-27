@@ -101,12 +101,23 @@ foreach(var language in new[]{"en-KW","ar-KW"})
     if(document.PageCount!=1 || document.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-210)>0.5 || Math.Abs(p.Height.Millimeter-297)>0.5))
         throw new Exception("New/old battery invoice must fit portrait A4.");
     File.WriteAllBytes(Path.Combine(output,$"{language}-exchange-A4.pdf"),pdf);
-    // Physical old battery accepted at zero price must still be visible when its identity exists.
+    // Setting N hides the identity and exchange row without changing posted values.
+    var pricedHidden=SalesInvoicePdf.Render(new SaleDetail(invoice,new[]{line},new[]{new SalePaymentRow{PaymentCode="CASH",Amount=29.4m}}),
+        branch,"Test",new GeneralPreferences{ShowOldBatteryDetails=false});
+    File.WriteAllBytes(Path.Combine(output,$"{language}-hidden-exchange-A4.pdf"),pricedHidden);
+    if(line.ExchangeCredit!=5m || line.Discount!=7m || invoice.Total!=29.4m)
+        throw new Exception("Printing must not alter the stored exchange, discount or invoice total.");
+
+    // Tick-only receipts must never be exposed on the customer invoice, even with setting Y.
     line.ExchangeCredit=0m;line.Discount=2m;line.NetAmount=33m;line.TaxAmount=1.65m;
     invoice.Total=34.65m;invoice.Paid=34.65m;
-    var zeroPdf=SalesInvoicePdf.Render(new SaleDetail(invoice,new[]{line},new[]{new SalePaymentRow{PaymentCode="CASH",Amount=34.65m}}),branch,"Test");
-    File.WriteAllBytes(Path.Combine(output,$"{language}-zero-exchange-A4.pdf"),zeroPdf);
-    Console.WriteLine($"PASS {language} battery serial/warranty & exchange PDF scenarios");
+    foreach(var show in new[]{true,false})
+    {
+        var zeroPdf=SalesInvoicePdf.Render(new SaleDetail(invoice,new[]{line},new[]{new SalePaymentRow{PaymentCode="CASH",Amount=34.65m}}),
+            branch,"Test",new GeneralPreferences{ShowOldBatteryDetails=show});
+        File.WriteAllBytes(Path.Combine(output,$"{language}-zero-exchange-{(show?"yes":"no")}-A4.pdf"),zeroPdf);
+    }
+    Console.WriteLine($"PASS {language} battery serial/warranty & exchange PDF scenarios (priced and zero, Y/N)");
 }
 foreach(var language in new[]{"en-KW","ar-KW"})
 {
