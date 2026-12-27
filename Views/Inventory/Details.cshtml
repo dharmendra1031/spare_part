@@ -14,7 +14,7 @@
         }
     </div>
 </div>
-@if(stockError is not null){<p class="validation" role="alert">@stockError</p>}
+@if(stockError is not null){<p data-erp-feedback-source="error" hidden>@stockError</p>}
 <section class="form-panel">
     <div class="responsive-grid">
         <div><strong>@UiText.Get("Type")</strong><p>@StockText.Name(Model.Voucher.Kind)</p></div>

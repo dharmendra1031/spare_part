@@ -13,7 +13,7 @@
     var numbers=(Dictionary<StockKind,string>)ViewData["StockVoucherNumbers"]!;
 }
 <div class="page-heading"><h1 id="stock-page-title">@ViewData["Title"]</h1><a class="button secondary" asp-action="History" asp-route-kind="@Model.Kind" id="stock-history-link">@UiText.Pick("History","السجل")</a></div>
-<form asp-action="Create" method="post" class="form-panel voucher-item-workspace @(adjustment?"stock-adjustment-form":"")" data-enter-next id="stock-form" data-can-cost="@canViewCost.ToString().ToLowerInvariant()" data-can-price="@canPrice.ToString().ToLowerInvariant()" data-cost-url="@Url.Action("ItemCost","Inventory")" data-product-url="@Url.Action("ProductSearch","Inventory")" data-barcode-enabled="@barcodeEnabled.ToString().ToLowerInvariant()"
+<form asp-action="Create" method="post" class="form-panel voucher-item-workspace @(adjustment?"stock-adjustment-form":"")" data-enter-next id="stock-form" data-print-wait-url="@Url.Content("~/purchase-print-wait.html")" data-can-cost="@canViewCost.ToString().ToLowerInvariant()" data-can-price="@canPrice.ToString().ToLowerInvariant()" data-cost-url="@Url.Action("ItemCost","Inventory")" data-product-url="@Url.Action("ProductSearch","Inventory")" data-barcode-enabled="@barcodeEnabled.ToString().ToLowerInvariant()"
       data-negative-stock="@((ViewData["NegativeStock"] is true).ToString().ToLowerInvariant())" data-out-of-stock="@UiText.Pick("Out of stock","نفد المخزون")" data-stock-insufficient="@UiText.Pick("Insufficient available stock.","المخزون المتاح غير كافٍ")" data-item-error="@UiText.Pick("Product not found. Check the barcode or search again.","الصنف غير موجود. تحقق من الباركود أو أعد البحث.")"
       data-opening-exists="@UiText.Pick("Stock history exists. Use Stock In.","توجد حركة مخزون سابقة. استخدم إدخال المخزون.")"
       data-duplicate="@UiText.Pick("Product already added.","الصنف مضاف بالفعل.")"
@@ -39,6 +39,8 @@
         <div class="field"><label for="stock-voucher-number">@UiText.Pick("Trans No. (preview)","رقم المعاملة المتوقع")</label><input id="stock-voucher-number" value="@numbers.GetValueOrDefault(Model.Kind)" readonly dir="ltr" title="@UiText.Pick("Actual number is assigned on Save.","يخصص الرقم الفعلي عند الحفظ.")"></div>
         <div class="field"><label for="stock-voucher-date">@UiText.Pick("Trans Date","تاريخ المعاملة")</label><input id="stock-voucher-date" type="date" value="@(DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)).ToString("yyyy-MM-dd",culture))" readonly></div>
         <div id="stock-destination" hidden="@(Model.Kind!=StockKind.Transfer)"><partial name="_ReferenceField" model='new ReferenceField("DestinationId", "Branch", "StockBranch", Model.DestinationId, Model.Kind==StockKind.Transfer)' /></div>
+        <div class="field transaction-metric"><label for="stock-header-qty">@UiText.Pick("Total Qty","إجمالي الكمية")</label><input id="stock-header-qty" readonly value="0.000" dir="ltr"></div>
+        <div class="field transaction-metric" id="stock-header-cost-field" hidden="@(!canViewCost || Model.Kind is not (StockKind.Opening or StockKind.In or StockKind.AdjustmentIn))"><label for="stock-header-cost">@UiText.Pick("Known Total Cost (KD)","إجمالي التكلفة المعروفة (د.ك)")</label><input id="stock-header-cost" readonly value="0.000" dir="ltr"></div>
         <div class="field wide stock-note"><label asp-for="Note">@UiText.Pick("Reason / notes","السبب / الملاحظات") <span class="validation">*</span></label><input asp-for="Note" required maxlength="250"></div>
     </div>
 
@@ -97,7 +99,7 @@
             <span>@UiText.Pick("Total Qty","إجمالي الكمية"): <strong id="stock-total-qty" data-mixed="@UiText.Pick("Mixed units","وحدات مختلفة")">0.000</strong></span>
             <span id="stock-footer-cost" hidden="@(!canViewCost || Model.Kind is not (StockKind.Opening or StockKind.In or StockKind.AdjustmentIn))">@UiText.Pick("Total Cost (KD)","إجمالي التكلفة (د.ك)"): <strong id="stock-footer-cost-value">0.000</strong></span>
         </div>
-        <div class="form-actions"><button id="stock-post" class="button primary" type="submit" data-busy-text="@UiText.Pick("Posting…","جارٍ الترحيل…")">@UiText.Pick("Save / Post","حفظ / ترحيل")</button><a class="button secondary" asp-action="History" asp-route-kind="@Model.Kind" id="stock-cancel-link">@UiText.Get("Cancel")</a></div></div>
+        <div class="form-actions"><button id="stock-post" class="button primary" type="submit" data-busy-text="@UiText.Pick("Posting…","جارٍ الترحيل…")">@UiText.Get("Save")</button>@if(await StockAccess.CanAsync("Inventory","View") && await StockAccess.CanAsync("Inventory","Print")){<button class="button secondary" type="submit" name="print" value="true" >@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-action="History" asp-route-kind="@Model.Kind" id="stock-cancel-link">@UiText.Get("Cancel")</a></div></div>
     <dialog id="stock-adjustment-password-dialog" class="pos-payment-dialog" aria-labelledby="stock-adjustment-password-title">
         <div class="pos-dialog-heading"><h2 id="stock-adjustment-password-title">@UiText.Pick("Confirm stock adjustment","تأكيد تسوية المخزون")</h2></div>
         <div class="field">

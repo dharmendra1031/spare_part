@@ -22,7 +22,7 @@
         for(const [key,value] of [["net",net],["tax",tax],["total",net+tax],["sale",sale]]){
             form.querySelector(".direct-totals-footer [data-"+key+"]").textContent=valid?display(value):"—";
         }
-        form.querySelector("[data-return-net]").value=valid?display(net):"—";
+        form.querySelector("[data-return-net]").value=valid?display(net):"—";const credit=form.querySelector("[data-return-credit]");if(credit)credit.value=valid?display(net+tax):"—";
         form.querySelector("[data-return-sale]").value=valid?display(sale):"—";
         document.getElementById("ConfirmedTotal").value=valid?display(net+tax):"0.000";
         entry.querySelector("[data-entry-seq]").textContent=String(rows().length+1);

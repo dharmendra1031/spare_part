@@ -27,7 +27,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
     }
 
     [HttpPost]
-    public async Task<IActionResult> Invoice(PurchaseInvoiceInput input,CancellationToken ct)
+    public async Task<IActionResult> Invoice(PurchaseInvoiceInput input,CancellationToken ct,bool print=false)
     {
         var source=await Source(input.ReceiptId,ct);
         if(source==null) return NotFound();
@@ -38,7 +38,14 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
             input.ConfirmedTotal!=decimal.Round(input.ConfirmedTotal,3) || input.ConfirmedTotal!=lines.Sum(x=>x.Total))
             ModelState.AddModelError("",UiText.Pick("Check invoice reference, dates and the exact approved receipt total.","تحقق من مرجع الفاتورة والتواريخ وإجمالي الاستلام المعتمد."));
         if(!ModelState.IsValid) return View(new PurchaseInvoiceEditor(source,input,lines));
-        try {return RedirectToAction(nameof(Details),new{id=await posting.InvoiceAsync(BranchId,access.UserId!.Value,input,ct)});}
+        var canPrint=await access.CanAsync("Purchase","View") && await access.CanAsync("Purchase","Print");
+        if(print&&!canPrint)return Forbid();
+        try
+        {
+            var id=await posting.InvoiceAsync(BranchId,access.UserId!.Value,input,ct);
+            SavedDocumentNotice.Set(this,"PurchaseBilling",nameof(Details),id,input.Token,canPrint,print);
+            return RedirectToAction("Receipts","Purchase",new{uninvoiced=true});
+        }
         catch(SqlException e) when(Known(e))
         {
             ModelState.AddModelError("",Error(e.Number));
@@ -186,7 +193,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
     }
 
     [HttpPost]
-    public async Task<IActionResult> Pay(SupplierPaymentInput input,CancellationToken ct)
+    public async Task<IActionResult> Pay(SupplierPaymentInput input,CancellationToken ct,bool print=false)
     {
         var row=await Invoices().SingleOrDefaultAsync(x=>x.Id==input.InvoiceId,ct);
         if(row==null) return NotFound();
@@ -195,8 +202,11 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         if(!ModelState.IsValid) return View(new SupplierPaymentEditor(row,input));
         try
         {
-            await posting.PayAsync(BranchId,access.UserId!.Value,input,ct);
-            return RedirectToAction(nameof(Ledger),new{supplierId=row.SupplierId});
+            var canPrint=await access.CanAsync("SupplierAccounts","View") && await access.CanAsync("SupplierAccounts","Print");
+            if(print&&!canPrint)return Forbid();
+            var id=await posting.PayAsync(BranchId,access.UserId!.Value,input,ct);
+            SavedDocumentNotice.Set(this,"PurchaseBilling",nameof(PrintPayment),id,input.Token,canPrint,print,pdfQuery:false,scopeKey:"supplierId",scopeId:row.SupplierId);
+            return RedirectToAction(nameof(Payables),new{workflow="payment"});
         }
         catch(SqlException e) when(Known(e))
         {
@@ -253,7 +263,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         return await PurchaseReturnForm(invoice,new(){InvoiceId=id,Token=Guid.NewGuid(),Lines=lines.Select(x=>new ReceiptLineInput{OrderLineId=x.OrderLineId}).ToList()},lines,0m,0m,ct);
     }
     [HttpPost,ValidateAntiForgeryToken]
-    public async Task<IActionResult> PartialReturn(PurchaseReturnInput input,CancellationToken ct)
+    public async Task<IActionResult> PartialReturn(PurchaseReturnInput input,CancellationToken ct,bool print=false)
     {
         if(input.InvoiceId<=0 || input.Token==Guid.Empty || input.Lines.Count>100) return BadRequest();
         var invoice=await Invoices().SingleOrDefaultAsync(x=>x.Id==input.InvoiceId,ct);
@@ -288,7 +298,14 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
             }
         }
         else {input.RefundPaymentTypeId=null;input.RefundReference=null;}
-        try {var id=await posting.PartialReturnAsync(BranchId,access.UserId!.Value,input,ct);return RedirectToAction(nameof(ReturnDocument),new{id});}
+        var canPrint=await access.CanAsync("Purchase","View") && await access.CanAsync("Purchase","Print");
+        if(print&&!canPrint)return Forbid();
+        try
+        {
+            var id=await posting.PartialReturnAsync(BranchId,access.UserId!.Value,input,ct);
+            SavedDocumentNotice.Set(this,"PurchaseBilling",nameof(ReturnDocument),id,input.Token,canPrint,print);
+            return RedirectToAction(nameof(PurchaseReturn));
+        }
         catch(SqlException e) when(Known(e))
         {
             ModelState.AddModelError("",Error(e.Number));input.Confirmed=false;

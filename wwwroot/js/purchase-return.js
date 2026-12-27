@@ -37,7 +37,7 @@
         if(confirm&&previousRefund!==null&&(refund!==previousRefund||amountTotal!==previousTotal||!valid))confirm.checked=false;
         previousRefund=refund;previousTotal=amountTotal;
         total.textContent=valid?display(amountTotal):"—";
-        form.querySelector("[data-return-net]").value=valid?display(net):"—";
+        form.querySelector("[data-return-net]").value=valid?display(net):"—";const credit=form.querySelector("[data-return-credit]");if(credit)credit.value=valid?display(amountTotal-refund):"—";
         form.querySelector("[data-return-sale]").value=valid&&saleKnown?display(sale):"—";
         form.querySelector("[data-return-footer-net]").textContent=valid?display(net):"—";
         form.querySelector("[data-return-tax]").textContent=valid?display(tax):"—";
@@ -48,7 +48,7 @@
         refundPanel.querySelector("[data-refund-due]").value=display(refund);
         for(const field of [method,reference,confirm])if(field){field.disabled=refund===0n;field.required=refund>0n;}
         if(confirm&&refund===0n)confirm.checked=false;
-        save.disabled=refund>0n&&form.dataset.canRefund!=="true";
+        save.disabled=refund>0n&&form.dataset.canRefund!=="true";const print=form.querySelector("button[name=print]");if(print)print.disabled=save.disabled;
         return valid&&selected&&!save.disabled;
     }
     form.addEventListener("input",()=>{update();error.hidden=true;});

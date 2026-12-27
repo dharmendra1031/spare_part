@@ -57,11 +57,13 @@ public class ExpensesController(AppDbContext db,AccessControl access) : Controll
     public IActionResult Create()=>View(new ExpenseInput{Token=Guid.NewGuid(),ExpenseDate=Today});
 
     [HttpPost]
-    public async Task<IActionResult> Create(ExpenseInput input,CancellationToken ct)
+    public async Task<IActionResult> Create(ExpenseInput input,CancellationToken ct,bool print=false)
     {
         if(input.Token==Guid.Empty || input.ExpenseDate.Year<1900 || input.ExpenseDate>Today || input.Amount!=decimal.Round(input.Amount,3) || string.IsNullOrWhiteSpace(input.Note))
             ModelState.AddModelError("",UiText.Pick("Check date, amount and description.","تحقق من التاريخ والمبلغ والوصف."));
         if(!ModelState.IsValid) return View(input);
+        var canPrint=await access.CanAsync("Expenses","View") && await access.CanAsync("Expenses","Print");
+        if(print&&!canPrint)return Forbid();
         try
         {
             await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -70,7 +72,9 @@ public class ExpensesController(AppDbContext db,AccessControl access) : Controll
                 """,ct);
         }
         catch(SqlException e) when(Known(e)){ModelState.AddModelError("",Error(e.Number));return View(input);}
-        return RedirectToAction(nameof(Index),new{from=input.ExpenseDate,to=input.ExpenseDate});
+        var id=canPrint?await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.Expenses WHERE BranchId={BranchId} AND RequestToken={input.Token}").SingleAsync(ct):0;
+        SavedDocumentNotice.Set(this,"Expenses",nameof(Details),id,input.Token,canPrint,print);
+        return RedirectToAction(nameof(Create));
     }
 
     [HttpPost]

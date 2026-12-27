@@ -141,7 +141,7 @@ public partial class SalesController
         return File(CustomerStatementPdf.Render(model,company,branch,User.Identity?.Name??""),"application/pdf");
     }
 
-    [HttpPost]
+    [HttpGet,HttpPost]
     public async Task<IActionResult> PrintReceipt(int id,int customerId,CancellationToken ct)
     {
         if(!ModelState.IsValid || id<=0 || customerId<=0) return BadRequest();
@@ -212,7 +212,7 @@ public partial class SalesController
         return View(new SaleReceiptEditor(invoice,new SaleReceiptInput {InvoiceId=id,Token=Guid.NewGuid(),Amount=invoice.Due},await PaymentTypes(ct)));
     }
     [HttpPost]
-    public async Task<IActionResult> Receipt(SaleReceiptInput input,CancellationToken ct)
+    public async Task<IActionResult> Receipt(SaleReceiptInput input,CancellationToken ct,bool print=false)
     {
         var invoice=await Invoices().SingleOrDefaultAsync(x=>x.Id==input.InvoiceId && x.CustomerId!=null,ct);
         if(invoice==null || invoice.Returned) return NotFound();
@@ -221,8 +221,11 @@ public partial class SalesController
         {
             try
             {
-                await PostReceipt(input,null,ct);
-                return RedirectToAction(nameof(Ledger),new {customerId=invoice.CustomerId});
+                var canPrint=await access.CanAsync("CustomerAccounts","Print");
+                if(print&&!canPrint)return Forbid();
+                var id=await PostReceipt(input,null,ct);
+                SavedDocumentNotice.Set(this,"Sales",nameof(PrintReceipt),id,input.Token,canPrint,print,pdfQuery:false,scopeKey:"customerId",scopeId:invoice.CustomerId);
+                return RedirectToAction(nameof(Accounts));
             }
             catch(SqlException e) when(CorrectionError(e)){ModelState.AddModelError("",CorrectionMessage(e.Number));}
         }

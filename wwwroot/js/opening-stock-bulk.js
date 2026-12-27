@@ -50,8 +50,8 @@
     function totals(){
         let n=0,q=0n,c=0n,unknown=0;
         for(const r of edited){const v=parseRow(values(r));if(v.empty||v.error)continue;n++;q+=v.q;if(v.extended===null)unknown++;else c+=v.extended;}
-        setText("opening-entered-count",String(n));setText("opening-entered-qty",format(q));setText("opening-entered-cost",format(c));
-        setText("opening-unknown-cost",String(unknown));if(save)save.disabled=edited.size===0;
+        setText("opening-entered-count",String(n));setText("opening-entered-qty",format(q));setText("opening-entered-cost",format(c));setText("opening-header-qty",format(q));setText("opening-header-cost",format(c));
+        setText("opening-unknown-cost",String(unknown));if(save)save.disabled=edited.size===0;const print=document.getElementById("opening-bulk-print");if(print)print.disabled=edited.size===0;
     }
     for(const r of rows)mark(r);
     search.addEventListener("input",filter);brand.addEventListener("change",filter);status.addEventListener("change",filter);

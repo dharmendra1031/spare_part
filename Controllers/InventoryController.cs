@@ -168,7 +168,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
     }
 
     [HttpPost,RequestFormLimits(ValueCountLimit=OpeningStockWorkbook.FormValueLimit)]
-    public async Task<IActionResult> Create(StockInput input,CancellationToken ct,int? previewBranchId=null,[FromForm] string? adjustmentPassword=null)
+    public async Task<IActionResult> Create(StockInput input,CancellationToken ct,int? previewBranchId=null,[FromForm] string? adjustmentPassword=null,bool print=false)
     {
         if(previewBranchId.HasValue && (previewBranchId.Value!=BranchId || input.Kind!=StockKind.Opening))
             return Conflict(UiText.Pick("The branch or voucher type changed. Upload the workbook again.",
@@ -218,17 +218,20 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             else if(!(await users.ResetAccessFailedCountAsync(user)).Succeeded) return Forbid();
             if(!ModelState.IsValid) return await StockEditor(input,ct);
         }
+        var canPrint=await access.CanAsync("Inventory","View") && await access.CanAsync("Inventory","Print");
+        if(print && !canPrint)return Forbid();
         var changes=priceLines.Select(x=>new ReceivingPriceChange(x.ProductId,x.ExpectedSellingPrice!.Value,x.NewSellingPrice!.Value)).ToList();
         try
         {
             var id=await ReceivingPriceUpdates.PostAsync(db,access.UserId!.Value,"Opening stock",changes,
                 ()=>posting.PostAsync(BranchId,access.UserId!.Value,input,null,ct),ct,serializable:input.Kind==StockKind.Opening);
-            if(ViewData["BulkOpeningStock"] is true)
+            SavedDocumentNotice.Set(this,"Inventory",nameof(Print),id,input.Token,canPrint,print,pdfQuery:false);
+            if(ViewData["BulkOpeningStock"] is true || previewBranchId.HasValue && input.Kind==StockKind.Opening)
             {
                 TempData["Message"]=UiText.Pick("Opening stock posted. Posted items are now locked.","تم ترحيل الرصيد الافتتاحي. الأصناف المرحلة مقفلة الآن.");
                 return RedirectToAction(nameof(OpeningStockBulk));
             }
-            return RedirectToAction(nameof(Details),new {id});
+            return RedirectToAction(nameof(Create),new {kind=input.Kind});
         }
         catch(ReceivingPriceConflict) { ModelState.AddModelError("",UiText.Pick("Selling price changed. Reopen the voucher and check the current price; nothing was posted.","تغير سعر البيع. أعد فتح السند وتحقق من السعر الحالي؛ لم يتم الترحيل.")); return await StockEditor(input,ct); }
         catch(SqlException ex) when (Known(ex)) { ModelState.AddModelError("",Error(ex.Number)); return await StockEditor(input,ct); }
@@ -312,7 +315,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             await access.CanAsync("Inventory","Print"),branch,reverseLines,history));
     }
 
-    [HttpPost]
+    [HttpGet,HttpPost]
     public async Task<IActionResult> Print(int id,int? branch,CancellationToken ct)
     {
         if(!ModelState.IsValid) return BadRequest();

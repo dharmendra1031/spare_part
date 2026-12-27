@@ -59,11 +59,11 @@
     if(itemCount)itemCount.textContent=String(rows.size);
     if(totalQty){
       const items=[...rows.values()],units=new Set(items.map(x=>x.item.unit)),qtys=items.map(x=>milli(x.qty.value));
-      totalQty.textContent=units.size>1?totalQty.dataset.mixed:qtys.some(q=>q===null)?"—":fmt(qtys.reduce((a,b)=>a+b,0n));
+      totalQty.textContent=units.size>1?totalQty.dataset.mixed:qtys.some(q=>q===null)?"—":fmt(qtys.reduce((a,b)=>a+b,0n));const headerQty=get("transfer-header-qty");if(headerQty)headerQty.value=totalQty.textContent;
     }
     stockWarning.hidden=!insufficient;stockWarning.textContent=insufficient?form.dataset.insufficient:"";
     const ready=rows.size>0&&!scanning&&!insufficient&&valid&&(damage||!!get("transfer-destination")?.value);
-    get("transfer-save").disabled=!ready;
+    get("transfer-save").disabled=!ready;const print=form.querySelector("button[name=print]");if(print)print.disabled=!ready;
     get("transfer-entry-seq").textContent=String(rows.size+1);
     return ready;
   }

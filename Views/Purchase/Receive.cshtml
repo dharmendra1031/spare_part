@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=UiText.Pick("Receive goods","استلام البضاعة");var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;var inventory=(await Access.SettingsAsync())?.Inventory==true;var canPrice=await Access.CanAsync("Products","Edit");}
 <div class="page-heading"><h1>@ViewData["Title"] — @Model.Order.Number</h1><div class="transaction-actions"><a class="button secondary" asp-action="Receive" asp-route-id="0">@UiText.Pick("Pending orders","الأوامر بانتظار الاستلام")</a><a class="button secondary" asp-action="Details" asp-route-id="@Model.Order.Id">@UiText.Pick("Back to order","العودة إلى الطلب")</a></div></div>
-<form method="post" asp-action="Receive" class="form-panel" data-enter-next>
+<form method="post" asp-action="Receive" class="form-panel" data-enter-next data-print-wait-url="@Url.Content("~/purchase-print-wait.html")">
     <div asp-validation-summary="All" class="validation"></div>
     <input type="hidden" name="OrderId" value="@input.OrderId"><input type="hidden" name="Token" value="@input.Token">
     <p><strong>@UiText.Get("Supplier"):</strong> @Model.Order.SupplierName</p>
@@ -25,8 +25,8 @@
     </table></div>
     @if(canPrice){<p class="muted">@UiText.Pick("Leave new selling price blank to keep the current master price. Change it only for received products; purchase cost and supplier amounts are unaffected.","اترك سعر البيع الجديد فارغاً للإبقاء على سعر الصنف. غيّره للأصناف المستلمة فقط؛ لا تتغير تكلفة الشراء أو مبالغ المورد.")</p>}
     <p class="muted">@UiText.Pick("Post only actual received quantities. Posting cannot be edited; no supplier payable is created.","رحل الكميات المستلمة فعلياً فقط. لا يمكن تعديل الترحيل ولا يتم إنشاء مستحقات للمورد.")</p>
-    <div class="form-actions">
-        @if(Model.Rows.Count>0){<button class="button primary" type="submit">@UiText.Pick("Post receipt","ترحيل الاستلام")</button>}
+    <div class="form-actions transaction-save-footer">
+        @if(Model.Rows.Count>0){<button class="button primary" type="submit">@UiText.Get("Save")</button>@if(await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print")){<button class="button secondary" type="submit" name="print" value="true" >@UiText.Pick("Save & Print","حفظ وطباعة")</button>}}
         <a class="button secondary" asp-action="Receipts" asp-route-orderId="@Model.Order.Id">@UiText.Pick("Receipt history","سجل الاستلام")</a>
     </div>
 </form>

@@ -15,7 +15,7 @@
         @Html.EditorFor(x => x.Address, "MasterAddress")
         @await Html.PartialAsync("_LogoUpload", (UiText.Get("Company logo"), brand.HasLogo ? Url.Action("Logo", "Company") : Url.Content("~/images/erp-mark.svg"), brand.HasLogo))
     </div>
-    <div class="form-actions"><button type="submit" class="button primary">@UiText.Get("Save")</button></div>
+    <div class="form-actions transaction-save-footer"><button type="submit" class="button primary">@UiText.Get("Save")</button></div>
 </form>
 
 @section Scripts {

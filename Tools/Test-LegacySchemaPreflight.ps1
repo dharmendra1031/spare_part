@@ -1648,7 +1648,7 @@ try {
         BranchContext.Set(http.Session,adjustmentUser.Id,b1.Id);
         var access=new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions);
         if(!await access.CanAsync("Inventory","Post")||!await access.CanUseBranchAsync(b1.Id))throw new Exception("Adjustment fixture permissions.");
-        var controller=new InventoryController(db,access,new StockPosting(db),manager){ControllerContext=new ControllerContext{HttpContext=http}};
+        var controller=new InventoryController(db,access,new StockPosting(db),manager){ControllerContext=new ControllerContext{HttpContext=http},TempData=new TempDataDictionary(http,new PurchaseFixtureTempData())};
         return await controller.Create(new StockInput{Kind=kind,Token=token??Guid.NewGuid(),Note=reason,Lines=[new(){ProductId=product.Id,Quantity=1}]},default,adjustmentPassword:credential);
     }
     if(await Adjustment(StockKind.AdjustmentIn,adjustmentCredential) is not ViewResult)throw new Exception("Unconfigured password accepted.");
@@ -1721,7 +1721,7 @@ try {
             new Claim(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType,actor.SecurityStamp!)}, "fixture"));
         BranchContext.Set(http.Session,actor.Id,branch);
         var access=new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions);
-        return new InventoryController(db,access,new StockPosting(db),manager){ControllerContext=new ControllerContext{HttpContext=http}};
+        return new InventoryController(db,access,new StockPosting(db),manager){ControllerContext=new ControllerContext{HttpContext=http},TempData=new TempDataDictionary(http,new PurchaseFixtureTempData())};
     }
     JsonElement PickerJson(IActionResult result)=>result is JsonResult json?JsonSerializer.SerializeToElement(json.Value,new JsonSerializerOptions(JsonSerializerDefaults.Web)):throw new Exception("Expected picker JSON.");
     var firstPicker=Picker(pickerAdmin,b1.Id);
@@ -1757,8 +1757,9 @@ try {
     var damageDate=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
     StockInput DamageInput(Guid token,string? type="Cash")=>new(){Kind=StockKind.Damage,Token=token,Note="Fixture damage",
         ReferenceNumber="DMG-FIXTURE",ReferenceDate=damageDate,ReferenceInvoiceType=type,Lines=[new(){ProductId=pickerProduct.Id,Quantity=1}]};
-    var damageResult=await Picker(pickerAdmin,b1.Id).Create(DamageInput(damageToken),default);
-    if(damageResult is not RedirectToActionResult)throw new Exception("Damage voucher application save rejected valid stock.");
+    var damagePost=Picker(pickerAdmin,b1.Id);
+    var damageResult=await damagePost.Create(DamageInput(damageToken),default,print:true);
+    if(damageResult is not RedirectToActionResult damageRedirect||damageRedirect.ActionName!="Create"||!JsonSerializer.Deserialize<SavedDocumentNotice>((string)damagePost.TempData[SavedDocumentNotice.Key]!)!.AutoPrint)throw new Exception("Damage voucher application save rejected valid stock.");
     var damageId=Id($"SELECT Id FROM dbo.StockVouchers WHERE RequestToken={Q(damageToken.ToString())} AND Kind=6 AND BranchId={b1.Id}");
     if(damageId<=0||Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE Id={damageId} AND DamageReferenceNumber=N'DMG-FIXTURE' AND DamageReferenceDate={Q(damageDate.ToString("yyyy-MM-dd"))} AND DamageInvoiceType=N'Cash'")!=1||
        Id($"SELECT COUNT(*) FROM dbo.StockMovements WHERE VoucherId={damageId} AND BranchId={b1.Id} AND ProductId={pickerProduct.Id} AND Quantity=-1 AND CostAmount=-7")!=1||
@@ -1860,7 +1861,8 @@ try {
     srHttp.User=new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.NameIdentifier,pickerAdmin.Id.ToString()),
          new Claim(ClaimTypes.Name,pickerAdmin.UserName!),new Claim(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType,pickerAdmin.SecurityStamp!)},"fixture"));
     BranchContext.Set(srHttp.Session,pickerAdmin.Id,b2.Id);
-    PurchaseBillingController Sr()=>new(db,new AccessControl(db,new HttpContextAccessor{HttpContext=srHttp},identityOptions),new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=srHttp}};
+    PurchaseBillingController Sr()=>new(db,new AccessControl(db,new HttpContextAccessor{HttpContext=srHttp},identityOptions),new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=srHttp},TempData=new TempDataDictionary(srHttp,new PurchaseFixtureTempData())};
+    SavedDocumentNotice Recorded(Controller controller)=>JsonSerializer.Deserialize<SavedDocumentNotice>((string)controller.TempData[SavedDocumentNotice.Key]!)??throw new Exception("Missing saved document print reference.");
     var supplierReturnInput=new SupplierStockReturnInput{SupplierId=directSupplier.Id,SupplierStock=true,Token=Guid.NewGuid(),Note="Warranty supplier return",ConfirmedTotal=28,
         Lines=[new(){ProductId=noInvoiceProduct.Id,Quantity=1}]};
     var invoiceLookup=PickerJson(await Sr().ReturnInvoiceLookup(directSupplier.Id,"QA-DP-SAVE",ct:default)).GetProperty("items").EnumerateArray().Single();
@@ -1882,9 +1884,10 @@ try {
     var priorCash=Convert.ToDecimal(Scalar($"SELECT InAmount-OutAmount FROM dbo.CashDayTotals({b2.Id},{Q(date)})"));
     var priorSupplierInvoices=Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id}");
     var sr=Sr();
-    if(await sr.PurchaseReturn(supplierReturnInput,default) is not RedirectToActionResult result||result.ActionName!="ReturnDocument")
+    if(await sr.PurchaseReturn(supplierReturnInput,default) is not RedirectToActionResult result||result.ActionName!="PurchaseReturn")
         throw new Exception("Supplier stock return failed: "+string.Join("; ",sr.ModelState.Values.SelectMany(x=>x.Errors).Select(x=>x.ErrorMessage)));
-    var standaloneId=Convert.ToInt32(result.RouteValues!["id"]);
+    var standaloneId=Recorded(sr).Id;
+    if(Recorded(sr).ActionName!="ReturnDocument"||Recorded(sr).AutoPrint)throw new Exception("Return Save did not publish exact nonautomatic print reference.");
     var entryId=Id($"SELECT AccountEntryId FROM dbo.PurchaseReturns WHERE Id={standaloneId} AND InvoiceId IS NULL AND SupplierId={directSupplier.Id} AND BranchId={b2.Id}");
     if(Id($"SELECT COUNT(*) FROM dbo.PartyAccountEntries WHERE Id={entryId} AND SupplierId={directSupplier.Id} AND BranchId={b2.Id} AND Kind=2 AND Amount=-28 AND PaymentTypeId IS NULL")!=1||
        Id($"SELECT COUNT(*) FROM dbo.PurchaseReturnLines WHERE ReturnId={standaloneId} AND InvoiceId IS NULL AND ProductId={noInvoiceProduct.Id} AND Quantity=1 AND NetAmount=28 AND TaxAmount=0")!=1||
@@ -1910,8 +1913,9 @@ try {
         throw new Exception("Supplier stock return ignored actual supplier invoice rate.");
     var actualReturn=new SupplierStockReturnInput{SupplierId=directSupplier.Id,SupplierStock=true,Token=Guid.NewGuid(),Note="Historical rate warranty",ConfirmedTotal=5,
         Lines=[new(){ProductId=pickerProduct.Id,Quantity=1}]};
-    if(await Sr().PurchaseReturn(actualReturn,default) is not RedirectToActionResult actualRedirect||
-       Id($"SELECT COUNT(*) FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseReturns r ON r.Id=l.ReturnId WHERE r.Id={Convert.ToInt32(actualRedirect.RouteValues!["id"])} AND r.InvoiceId IS NULL AND l.CostSourceInvoiceId IS NOT NULL AND l.NetAmount=5")!=1)
+    var actualController=Sr();
+    if(await actualController.PurchaseReturn(actualReturn,default,print:true) is not RedirectToActionResult actualRedirect||actualRedirect.ActionName!="PurchaseReturn"||!Recorded(actualController).AutoPrint||
+       Id($"SELECT COUNT(*) FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseReturns r ON r.Id=l.ReturnId WHERE r.Id={Recorded(actualController).Id} AND r.InvoiceId IS NULL AND l.CostSourceInvoiceId IS NOT NULL AND l.NetAmount=5")!=1)
         throw new Exception("Supplier return did not preserve actual invoice rate source.");
     if(await Sr().Ledger(directSupplier.Id,ct:default) is not ViewResult ledgerView||ledgerView.Model is not SupplierLedgerPage supplierLedger||
        supplierLedger.Rows.Count(x=>x.EntryKind==4&&x.Id==standaloneId&&x.Credit==28)!=1)
@@ -1942,8 +1946,9 @@ try {
             linkedInput.Confirmed=true;
         }
         var balanceBefore=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b2.Id} AND ProductId={pickerProduct.Id}"));
-        if(await Sr().PartialReturn(linkedInput,default) is not RedirectToActionResult linkedSaved||
-           Id($"SELECT COUNT(*) FROM dbo.PurchaseReturns WHERE Id={Convert.ToInt32(linkedSaved.RouteValues!["id"])} AND InvoiceId={returnInvoice} AND RefundAmount={(paid?5:0)}")!=1||
+        var linkedPost=Sr();
+        if(await linkedPost.PartialReturn(linkedInput,default,print:paid) is not RedirectToActionResult linkedSaved||linkedSaved.ActionName!="PurchaseReturn"||Recorded(linkedPost).AutoPrint!=paid||
+           Id($"SELECT COUNT(*) FROM dbo.PurchaseReturns WHERE Id={Recorded(linkedPost).Id} AND InvoiceId={returnInvoice} AND RefundAmount={(paid?5:0)}")!=1||
            Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b2.Id} AND ProductId={pickerProduct.Id}"))!=balanceBefore-1)
             throw new Exception("Linked single-save return did not post exact stock and refund.");
         if(await Sr().PartialReturn(linkedInput,default) is not ViewResult||
@@ -1952,6 +1957,7 @@ try {
     }
     Console.WriteLine("LINKED SINGLE SAVE RETURN SQL PASS: credit without extra confirmation, locked totals, actual paid refund confirmation, stock and replay.");
     Console.WriteLine("SUPPLIER STOCK RETURN SQL PASS: no dummy invoice, stock carrying cost fallback, exact supplier credit, stock debit, no cash, no replay/oversell, protected credit and history.");
+    Console.WriteLine("STANDARD SAVE FLOW SQL PASS: fresh inventory/return entry, exact saved document ID, optional one-time print, unchanged stock/account posting.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

@@ -78,7 +78,7 @@ with sync_playwright() as p:
     print_js=(root/'wwwroot/js/direct-purchase-print.js').read_text(encoding='utf-8')
     token='9ac7483e-8868-4ce3-b7cd-22f4f24ae76b'
     def print_page(saved=False,failed=False,auto=False):
-        link=f'<a id="direct-purchase-print-link" data-auto-print="{str(auto).lower()}" href="/PurchaseBilling/Details/42?storeId=2&amp;pdf=true" target="_blank" rel="noopener">Print invoice</a>' if saved else ''
+        link=f'<a id="direct-purchase-print-link" data-print-token="{token}" data-auto-print="{str(auto).lower()}" href="/PurchaseBilling/Details/42?storeId=2&amp;pdf=true" target="_blank" rel="noopener">Print invoice</a>' if saved else ''
         error='<p id="validation">Save rejected</p>' if failed else ''
         entry_value='' if saved else 'SUP-REF'
         return f'<!doctype html><html><body>{link}{error}<form method="post" action="/Purchase/Direct" id="purchase-form" data-print-wait-url="/purchase-print-wait.html"><input type="hidden" name="Token" value="{token}"><input name="SupplierReference" value="{entry_value}" required><button type="submit">Save</button><button type="submit" name="print" value="true">Save &amp; Print</button></form><script>{print_js}</script></body></html>'

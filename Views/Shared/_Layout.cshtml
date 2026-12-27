@@ -1,5 +1,5 @@
 @inject Garage_spare_parts.Data.Branding Branding
-@{ var brand = await Branding.GetAsync(Context.RequestAborted); }
+@{ var brand = await Branding.GetAsync(Context.RequestAborted); var feedbackEnabled=!(ViewContext.RouteData.Values["controller"]?.ToString()=="Sales" && (ViewContext.RouteData.Values["action"]?.ToString() is "Create" or "CounterSetup")); }
 <!DOCTYPE html>
 <html lang="@(UiText.Arabic ? "ar" : "en")" dir="@(UiText.Arabic ? "rtl" : "ltr")">
 <head>
@@ -17,8 +17,9 @@
     <script src="~/js/list-paging.js" asp-append-version="true" defer></script>
     <script src="~/js/master-keyboard.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)
+    @if(feedbackEnabled){<link rel="stylesheet" href="~/css/save-feedback.css" asp-append-version="true"><script src="~/js/direct-purchase-print.js" asp-append-version="true" defer></script><script src="~/js/save-feedback.js" asp-append-version="true" defer></script><noscript><style>.erp-feedback-enabled .validation-summary-errors{display:block!important}[data-erp-feedback-source][hidden]{display:block!important}</style></noscript>}
 </head>
-<body>
+<body class="@(feedbackEnabled?"erp-feedback-enabled":null)">
     <div class="app">
         <partial name="_Sidebar" />
         <button class="nav-backdrop" id="nav-backdrop" type="button" tabindex="-1" aria-hidden="true" hidden></button>
@@ -27,7 +28,18 @@
             <main id="main-content" class="content" data-list-paging="@(ViewData["ListPages"] is int?"server":"")">
                 @if (TempData["Message"] is string message)
                 {
-                    <p class="notice" role="status">@UiText.Get(message)</p>
+                    if(feedbackEnabled){<p data-erp-feedback-source="success" hidden>@UiText.Get(message)</p>}else{<p class="notice" role="status">@UiText.Get(message)</p>}
+                }
+                @if(feedbackEnabled && TempData[Garage_spare_parts.Models.SavedDocumentNotice.Key] is string savedDocumentJson)
+                {
+                    var saved=System.Text.Json.JsonSerializer.Deserialize<Garage_spare_parts.Models.SavedDocumentNotice>(savedDocumentJson);
+                    if(saved is not null)
+                    {
+                        var route=new Microsoft.AspNetCore.Routing.RouteValueDictionary(new{id=saved.Id});
+                        if(saved.PdfQuery)route["pdf"]=true;
+                        if(saved.ScopeKey is not null && saved.ScopeId.HasValue)route[saved.ScopeKey]=saved.ScopeId.Value;
+                        <div data-erp-feedback-source="success" hidden><a data-transaction-print-link data-print-token="@saved.Token" data-auto-print="@saved.AutoPrint.ToString().ToLowerInvariant()" href="@Url.Action(saved.ActionName,saved.ControllerName,route)" target="_blank" rel="noopener">@UiText.Pick("Print saved document","طباعة المستند المحفوظ")</a></div>
+                    }
                 }
                 @RenderBody()
                 @if(ViewData["ListPages"] is int && !ViewData.ContainsKey("InlineListPager")){<partial name="_ListPager" />}
@@ -35,5 +47,6 @@
             <partial name="_Copyright" />
         </div>
     </div>
+    @if(feedbackEnabled){<partial name="_SaveFeedback" />}
 </body>
 </html>

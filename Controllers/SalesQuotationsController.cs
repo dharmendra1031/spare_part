@@ -66,7 +66,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
             Lines=detail.Lines.Select(x=>new SalesQuotationLineInput{ProductId=x.ProductId,Quantity=x.Quantity,Rate=x.Rate,Discount=x.Discount,TaxId=x.TaxId}).ToList()},ct);
     }
     [HttpPost]
-    public async Task<IActionResult> Edit(SalesQuotationInput input,CancellationToken ct)
+    public async Task<IActionResult> Edit(SalesQuotationInput input,CancellationToken ct,bool print=false)
     {
         var version=Decode(input.Version);
         if(input.Lines.Count>100) return BadRequest();
@@ -79,8 +79,11 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
         if(!ModelState.IsValid) return await EditView(input,ct);
         try
         {
+            var canPrint=await access.CanAsync("SalesQuotations","View") && await access.CanAsync("SalesQuotations","Print");
+            if(print&&!canPrint)return Forbid();
             var id=await Execute(input.Id,0,input.Token,version,input,null,ct);
-            return RedirectToAction(nameof(Details),new{id});
+            SavedDocumentNotice.Set(this,"SalesQuotations",nameof(Print),id,input.Token,canPrint,print,pdfQuery:false);
+            return RedirectToAction(nameof(Edit));
         }
         catch(SqlException ex) when(Known(ex)){ModelState.AddModelError("",Error(ex.Number));return await EditView(input,ct);}
     }

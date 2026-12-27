@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=Model.Invoice.Number;}
 <div class="page-heading"><h1>@UiText.Pick("Sales invoice","فاتورة مبيعات") @Model.Invoice.Number</h1><div class="form-actions"><a class="button secondary" asp-action="Index">@UiText.Pick("History","السجل")</a>@if((await Access.SettingsAsync())!.SpareParts && await Access.CanAsync("Sales","Add") && await Access.CanAsync("Sales","Post")){<a class="button primary" asp-action="Create">@UiText.Pick("New invoice","فاتورة جديدة")</a>}</div></div>
-@if(TempData["SalesError"] is string error){<p class="validation" role="alert">@error</p>}
+@if(TempData["SalesError"] is string error){<p data-erp-feedback-source="error" hidden>@error</p>}
 @if(Model.Invoice.HasExchange && (await Access.OldBatteryAsync()).CanViewHistory){<div class="form-actions"><a class="button secondary" asp-controller="OldBatteryReturns" asp-action="Index" asp-route-invoiceId="@Model.Invoice.Id">@UiText.Pick("Old battery exchange","استبدال البطارية القديمة")</a></div>}
 <section class="form-panel">
 <div class="responsive-grid"><div><strong>@UiText.Get("Date")</strong><p>@Model.Invoice.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</p></div><div><strong>@UiText.Get("Customer")</strong><p>@Model.Invoice.CustomerName @Model.Invoice.CustomerMobile</p></div><div><strong>@UiText.Pick("Cashier / terminal","أمين الصندوق / الجهاز")</strong><p>@Model.Invoice.Cashier / @Model.Invoice.Terminal</p></div></div>

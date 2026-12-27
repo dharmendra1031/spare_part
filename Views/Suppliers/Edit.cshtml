@@ -30,5 +30,5 @@
             <p class="muted" title="@UiText.Pick("Delete / restore permission required to change status.","صلاحية التعطيل والاستعادة مطلوبة لتغيير الحالة.")">@UiText.Get("Status"): @(Model.Active?UiText.Pick("Active","نشط"):UiText.Pick("Inactive","غير نشط"))</p>
         }
     </div>
-    <div class="form-actions"><button type="submit" class="button primary">@UiText.Get("Save")</button><a class="button secondary" asp-action="Index">@UiText.Get("Cancel")</a></div>
+    <div class="form-actions transaction-save-footer"><button type="submit" class="button primary">@UiText.Get("Save")</button><a class="button secondary" asp-action="Index">@UiText.Get("Cancel")</a></div>
 </form>

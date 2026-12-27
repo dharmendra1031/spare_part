@@ -31,6 +31,11 @@ on:
       - 'Tools/Test-StandardStockPopup.py'
       - 'Views/PurchaseBilling/**'
       - 'wwwroot/js/direct-purchase-lookup.js'
+      - 'wwwroot/js/save-feedback.js'
+      - 'wwwroot/css/save-feedback.css'
+      - 'Views/Shared/_SaveFeedback.cshtml'
+      - 'Views/Shared/_Layout.cshtml'
+      - 'Tools/Test-CommonSaveFeedback.py'
       - 'wwwroot/js/direct-purchase-print.js'
       - 'wwwroot/purchase-print-wait.html'
       - 'wwwroot/js/direct-purchase-totals.js'
@@ -84,6 +89,8 @@ jobs:
           python-version: '3.12'
       - name: Install browser test driver (use installed Edge)
         run: python -m pip install playwright
+      - name: Shared save feedback and exact print handoff
+        run: python Tools/Test-CommonSaveFeedback.py
       - name: Direct Purchase responsive layout
         run: python Tools/Test-DirectPurchaseLayout.py
       - name: Purchase return shared picker and credit form

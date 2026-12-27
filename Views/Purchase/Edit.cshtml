@@ -5,20 +5,20 @@ var order=!direct && Model.Kind==PurchaseKind.Order;
 var modern=direct||order;
 var submitAction=direct?"Direct":"Edit";
 var historyController=direct?"PurchaseBilling":"Purchase";
-var canPrint=direct && await Access.CanAsync("Purchase","Print");
+var canPrint=await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print");
 var savedId=ViewData["DirectPurchaseSavedId"] as int?;
 var savedNumber=ViewData["DirectPurchaseSavedNumber"] as string;
 var showPrint=canPrint && savedId.HasValue && ViewData["DirectPurchasePrint"] is true;
 
 ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):PurchaseText.Kind(Model.Kind);var settings=await Access.SettingsAsync();var vat=settings?.Vat==true;var barcodeEnabled=settings?.BarcodeScanning==true;var directTaxes=ViewData["DirectPurchaseTaxes"] as IReadOnlyList<LookupItem>;}
 <div class="page-heading direct-purchase-page-heading"><h1>@ViewData["Title"]</h1>
+<a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Pick("History","السجل")</a></div>
 @if(direct && savedId.HasValue){
-    <div class="notice direct-purchase-saved" role="status"><span>@UiText.Pick("Purchase saved:","تم حفظ الشراء:") <strong dir="ltr">@savedNumber</strong></span>
+    <div class="direct-purchase-saved" data-erp-feedback-source="success" hidden><span>@UiText.Pick("Purchase saved:","تم حفظ الشراء:") <strong dir="ltr">@savedNumber</strong></span>
         <a asp-controller="PurchaseBilling" asp-action="Details" asp-route-storeId="@Model.DirectStoreId" asp-route-id="@savedId">@UiText.Pick("View invoice","عرض الفاتورة")</a>
-        @if(canPrint){<a id="direct-purchase-print-link" data-auto-print="@showPrint.ToString().ToLowerInvariant()" target="_blank" rel="noopener" asp-controller="PurchaseBilling" asp-action="Details" asp-route-storeId="@Model.DirectStoreId" asp-route-id="@savedId" asp-route-pdf="true">@UiText.Pick("Print invoice","طباعة الفاتورة")</a>}
+        @if(canPrint){<a id="direct-purchase-print-link" data-print-token="@(ViewData["DirectPurchaseSavedToken"])" data-auto-print="@showPrint.ToString().ToLowerInvariant()" target="_blank" rel="noopener" asp-controller="PurchaseBilling" asp-action="Details" asp-route-storeId="@Model.DirectStoreId" asp-route-id="@savedId" asp-route-pdf="true">@UiText.Pick("Print invoice","طباعة الفاتورة")</a>}
     </div>
 }
-<a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Pick("History","السجل")</a></div>
 <form asp-action="@submitAction" method="post" class="form-panel @(modern?"direct-purchase-premium":"voucher-item-workspace")" data-enter-next id="purchase-form" data-print-wait-url="@Url.Content("~/purchase-print-wait.html")">
     <div asp-validation-summary="All" class="validation"></div>
     <input asp-for="Id" type="hidden"><input asp-for="Kind" type="hidden"><input asp-for="Token" type="hidden"><input asp-for="Version" type="hidden">
@@ -111,4 +111,4 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
 @if(modern){
 <partial name="_PurchaseLookupDialog" model='Url.Action(order?"OrderLookup":"DirectLookup","Purchase")!' />
 }
-@section Scripts { @if(modern){<link rel="stylesheet" href="~/css/direct-purchase-premium.css" asp-append-version="true">}else{<link rel="stylesheet" href="~/css/voucher-item-grid.css" asp-append-version="true">} <script src="~/js/purchase.js" asp-append-version="true" defer></script><script src="~/js/transaction-products.js" asp-append-version="true" defer></script>@if(modern){<script src="~/js/direct-purchase-lookup.js" asp-append-version="true" defer></script><script src="~/js/direct-purchase-totals.js" asp-append-version="true" defer></script>}@if(direct){<script src="~/js/direct-purchase-print.js" asp-append-version="true" defer></script>} }
+@section Scripts { @if(modern){<link rel="stylesheet" href="~/css/direct-purchase-premium.css" asp-append-version="true">}else{<link rel="stylesheet" href="~/css/voucher-item-grid.css" asp-append-version="true">} <script src="~/js/purchase.js" asp-append-version="true" defer></script><script src="~/js/transaction-products.js" asp-append-version="true" defer></script>@if(modern){<script src="~/js/direct-purchase-lookup.js" asp-append-version="true" defer></script><script src="~/js/direct-purchase-totals.js" asp-append-version="true" defer></script>} }

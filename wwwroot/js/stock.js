@@ -43,10 +43,13 @@
         const units=new Set(rows.map(r=>r.querySelector("[data-stock-unit]")?.textContent.trim()||""));
         const quantities=rows.map(r=>fils.bounded(fields(r).qty.value));
         qtyTotal.textContent=units.size>1?qtyTotal.dataset.mixed:quantities.some(v=>v===null)?"—":format(quantities.reduce((a,b)=>a+b,0n));
+        const headerQty=document.getElementById("stock-header-qty"),headerCost=document.getElementById("stock-header-cost"),headerCostField=document.getElementById("stock-header-cost-field");
+        if(headerQty)headerQty.value=qtyTotal.textContent;
         costBand.hidden=!costEditable();
+        if(headerCostField)headerCostField.hidden=!costEditable();
         if(costEditable()){
             const costs=rows.map(r=>fils.bounded(fields(r).total.value));
-            costTotal.textContent=costs.some(v=>v===null)?"—":format(costs.reduce((a,b)=>a+b,0n));
+            costTotal.textContent=costs.some(v=>v===null)?"—":format(costs.reduce((a,b)=>a+b,0n));if(headerCost)headerCost.value=costTotal.textContent;
         }
     }
     function updateAdjustment(row){
@@ -113,7 +116,7 @@
     });
     const passwordDialog=document.getElementById("stock-adjustment-password-dialog");
     const password=document.getElementById("stock-adjustment-password");
-    let adjustmentConfirmed=false;
+    let adjustmentConfirmed=false,adjustmentSubmitter=post;
     function clearAdjustmentPassword(){
         if(password){password.value="";password.disabled=true;}
     }
@@ -121,7 +124,7 @@
         if(!password.reportValidity())return;
         adjustmentConfirmed=true;
         passwordDialog.close();
-        form.requestSubmit(post);
+        form.requestSubmit(adjustmentSubmitter);
         adjustmentConfirmed=false;
         clearAdjustmentPassword();
     }
@@ -147,7 +150,7 @@
         if(adjustment() && passwordDialog && !adjustmentConfirmed){
             event.preventDefault();
             event.stopImmediatePropagation();
-            if(!passwordDialog.open){password.disabled=false;passwordDialog.showModal();password.focus();}
+            if(!passwordDialog.open){adjustmentSubmitter=event.submitter||post;password.disabled=false;passwordDialog.showModal();password.focus();}
         }
     },true);
     let previousInbound=costEditable(), previousKind=kind.value;

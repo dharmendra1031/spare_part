@@ -1,7 +1,8 @@
 @model SupplierPaymentEditor
+@inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=UiText.Pick("Supplier payment","دفعة المورد");var r=Model.Invoice;var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
 <div class="page-heading"><h1>@ViewData["Title"] — @r.Number</h1><a class="button secondary" asp-action="Payables">@UiText.Pick("Outstanding invoices","الفواتير المستحقة")</a></div>
-<form asp-action="Pay" method="post" class="form-panel" data-enter-next>
+<form asp-action="Pay" method="post" class="form-panel" data-enter-next data-print-wait-url="@Url.Content("~/purchase-print-wait.html")">
 <div asp-validation-summary="All" class="validation"></div>
 <input type="hidden" name="InvoiceId" value="@input.InvoiceId"><input type="hidden" name="Token" value="@input.Token">
 <p>@r.SupplierName · @UiText.Pick("Outstanding (KD)","المستحق (د.ك)"): <strong>@r.Outstanding.ToString("N3")</strong></p>
@@ -11,5 +12,5 @@
 <div class="field"><label for="Reference">@UiText.Pick("Payment reference","مرجع الدفع")</label><input id="Reference" name="Reference" maxlength="100" value="@input.Reference"></div>
 </div>
 <p class="muted">@UiText.Pick("Record a payment already made to this supplier. This does not initiate a bank transfer.","سجل دفعة تمت بالفعل للمورد. لا ينفذ هذا الإجراء تحويلاً بنكياً.")</p>
-<div class="form-actions"><button class="button primary" type="submit">@UiText.Pick("Post payment","ترحيل الدفعة")</button></div>
+<div class="form-actions transaction-save-footer"><button class="button primary" type="submit">@UiText.Get("Save")</button>@if(await Access.CanAsync("SupplierAccounts","View") && await Access.CanAsync("SupplierAccounts","Print")){<button class="button secondary" type="submit" name="print" value="true" >@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-action="Payables" asp-route-workflow="payment">@UiText.Get("Cancel")</a></div>
 </form>

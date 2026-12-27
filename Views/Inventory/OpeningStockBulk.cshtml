@@ -16,7 +16,7 @@
         @if(Model.CanPost){<a class="button secondary" asp-action="OpeningStockExcel">@UiText.Pick("Excel upload","رفع ملف إكسل")</a>}
     </div>
 </div>
-<form asp-action="OpeningStockBulk" method="post" class="form-panel opening-bulk" id="opening-bulk" data-keyboard-native novalidate
+<form asp-action="OpeningStockBulk" method="post" class="form-panel opening-bulk" id="opening-bulk" data-print-wait-url="@Url.Content("~/purchase-print-wait.html")" data-keyboard-native novalidate
       data-qty-error="@UiText.Pick("Enter a positive quantity; whole pieces only for PCS.","أدخل كمية موجبة؛ أعداد صحيحة للقطع.")"
       data-price-error="@UiText.Pick("Check the price (maximum three decimals).","تحقق من السعر (ثلاث منازل عشرية كحد أقصى).")"
       data-qty-required="@UiText.Pick("Enter a quantity before entering prices.","أدخل الكمية قبل الأسعار.")"
@@ -29,6 +29,8 @@
         <div class="field"><label for="opening-bulk-search">@UiText.Get("Search")</label><input id="opening-bulk-search" type="search" placeholder="@UiText.Pick("Barcode, brand or part number","باركود أو علامة أو رقم قطعة")" maxlength="150" /></div>
         <div class="field"><label for="opening-bulk-brand">@UiText.Pick("Brand","العلامة التجارية")</label><select id="opening-bulk-brand" data-native-select><option value="">@UiText.Pick("All brands","كل العلامات")</option>@foreach(var brand in brands){<option value="@brand">@brand</option>}</select></div>
         <div class="field"><label for="opening-bulk-status">@UiText.Get("Status")</label><select id="opening-bulk-status" data-native-select><option value="">@UiText.Pick("All","الكل")</option><option value="new">@UiText.Pick("Eligible","متاح")</option><option value="posted">@UiText.Pick("Posted","مرحل")</option><option value="locked">@UiText.Pick("Locked","مقفل")</option></select></div>
+        <div class="field transaction-metric"><label>@UiText.Pick("Total Qty","إجمالي الكمية")</label><output id="opening-header-qty">0</output></div>
+        @if(Model.CanViewCost){<div class="field transaction-metric"><label>@UiText.Pick("Known Total Cost (KD)","إجمالي التكلفة المعروفة (د.ك)")</label><output id="opening-header-cost">0.000</output></div>}
         <span class="muted" aria-live="polite"><span id="opening-bulk-count">@Model.Rows.Count</span> @UiText.Pick("items","أصناف")</span>
     </div>
     <p class="opening-bulk-hint muted">@UiText.Pick("Enter quantities for eligible items only. Blank selling price keeps the current price. Posted items are locked.","أدخل الكميات للأصناف المتاحة فقط. سعر البيع الفارغ لا يغير السعر الحالي. الأصناف المرحلة مقفلة.") @if(Model.CanViewCost){@UiText.Pick("Grey cost is the master reference only; leaving cost blank posts unknown cost.","التكلفة بالرمادي مرجع من بيانات الصنف فقط؛ ترك التكلفة فارغة يرحلها كتكلفة غير معروفة.")}</p>
@@ -58,12 +60,12 @@
     </div>
     @if(Model.CanPost)
     {
-        <div class="opening-bulk-footer">
+        <div class="opening-bulk-footer transaction-save-footer">
             <div class="opening-bulk-total" aria-live="polite"><strong>@UiText.Pick("New entries","إدخالات جديدة"): <span id="opening-entered-count">0</span></strong><strong>@UiText.Pick("Total Qty","إجمالي الكمية"): <span id="opening-entered-qty" dir="ltr">0</span></strong>
                 @if(Model.CanViewCost){<span>@UiText.Pick("Known Total Cost (KD)","إجمالي التكلفة المعروفة (د.ك)"): <strong id="opening-entered-cost" dir="ltr">0.000</strong></span><span class="muted">@UiText.Pick("Unknown cost rows","تكلفة غير معروفة"): <span id="opening-unknown-cost">0</span></span>}
             </div>
             <div class="opening-bulk-save"><div class="field"><label for="opening-note">@UiText.Pick("Notes","ملاحظات")</label><input id="opening-note" name="Note" required maxlength="250" value="@Model.Note" /></div>
-                <button type="submit" id="opening-bulk-save" class="button primary" disabled>@UiText.Get("Save")</button></div>
+                <button type="submit" id="opening-bulk-save" class="button primary" data-busy-text="@UiText.Pick("Saving…","جارٍ الحفظ…")" disabled>@UiText.Get("Save")</button>@if(await Access.CanAsync("Inventory","View") && await Access.CanAsync("Inventory","Print")){<button class="button secondary" type="submit" name="print" value="true" id="opening-bulk-print" disabled>@UiText.Pick("Save & Print","حفظ وطباعة")</button>}</div>
         </div>
     }
     <div id="opening-post-lines"></div>

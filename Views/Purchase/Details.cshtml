@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{var d=Model.Document;var version=Convert.ToBase64String(d.RowVersion);ViewData["Title"]=d.Number;}
 <div class="page-heading"><h1>@PurchaseText.Kind(d.Kind) — @d.Number</h1><a class="button secondary" asp-action="Index" asp-route-kind="@d.Kind">@UiText.Pick("History","السجل")</a></div>
-@if(TempData["PurchaseError"] is string error){<p class="validation" role="alert">@error</p>}
+@if(TempData["PurchaseError"] is string error){<p data-erp-feedback-source="error" hidden>@error</p>}
 <section class="form-panel">
     <div class="responsive-grid">
         <div><strong>@UiText.Get("Supplier")</strong><p>@d.SupplierName</p></div>

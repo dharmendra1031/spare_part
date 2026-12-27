@@ -1,7 +1,7 @@
 @model AdvancePage
 @{ViewData["Title"]=UiText.Pick("Advance allocation","تخصيص الدفعة المقدمة");var supplier=Model.Supplier.ToString().ToLowerInvariant();}
 <div class="page-heading"><h1>@ViewData["Title"] — @Model.PartyName</h1><a class="button secondary" asp-controller="PartyAccounts" asp-action="Index" asp-route-supplier="@Model.Supplier" asp-route-partyId="@Model.PartyId">@UiText.Pick("Account entries","قيود الحساب")</a></div>
-@if(TempData["AllocationError"] is string error){<p class="validation" role="alert">@error</p>}
+@if(TempData["AllocationError"] is string error){<p data-erp-feedback-source="error" hidden>@error</p>}
 <section class="form-panel"><p>@UiText.Pick("Allocate existing funds only. Reverse allocations before reversing advances or returning invoice items.","خصص الأموال الحالية فقط. اعكس التخصيص قبل عكس الدفعة أو إرجاع الأصناف.")</p>
 @if(Model.CanPost){
 <form asp-action="Post" method="post" data-enter-next><input type="hidden" name="supplier" value="@supplier"><input type="hidden" name="partyId" value="@Model.PartyId"><input type="hidden" name="token" value="@Guid.NewGuid()">

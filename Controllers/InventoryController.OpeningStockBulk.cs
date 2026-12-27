@@ -13,7 +13,7 @@ public partial class InventoryController
             Note=UiText.Pick("Opening stock entry","إدخال الرصيد الافتتاحي")},ct);
 
     [HttpPost,RequestFormLimits(ValueCountLimit=OpeningStockWorkbook.FormValueLimit)]
-    public async Task<IActionResult> OpeningStockBulk(StockInput input,int previewBranchId,CancellationToken ct)
+    public async Task<IActionResult> OpeningStockBulk(StockInput input,int previewBranchId,CancellationToken ct,bool print=false)
     {
         // Never allow a different voucher kind or a stale branch to use the bulk limit.
         if(previewBranchId<=0 || previewBranchId!=BranchId || input.Kind!=StockKind.Opening)
@@ -23,7 +23,7 @@ public partial class InventoryController
         if(input.Lines.Any(x=>x.CostAmount.HasValue))return BadRequest(); // Only the server calculates extended cost.
         if(input.Lines.Any(x=>x.UnitCost.HasValue) && !await access.CanViewCostAsync())return Forbid();
         ViewData["BulkOpeningStock"]=true;
-        return await Create(input,ct,previewBranchId);
+        return await Create(input,ct,previewBranchId,print:print);
     }
 
     private async Task<IActionResult> BulkOpeningStockEditor(StockInput input,CancellationToken ct)

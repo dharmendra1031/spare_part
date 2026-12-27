@@ -1,7 +1,7 @@
 @model PartyAccountPage
 @{ViewData["InlineListPager"]=true;var module=Model.Supplier?"SupplierAccounts":"CustomerAccounts";ViewData["Title"]=Model.Supplier?UiText.Pick("Supplier Balances & Adjustments","أرصدة وتسويات الموردين"):UiText.Pick("Customer Balances & Adjustments","أرصدة وتسويات العملاء");}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-controller="@(Model.Supplier?"PurchaseBilling":"Sales")" asp-action="Ledger" asp-route-supplierId="@(Model.Supplier?Model.PartyId:null)" asp-route-customerId="@(!Model.Supplier?Model.PartyId:null)">@UiText.Pick("Ledger","كشف الحساب")</a></div>
-@if(TempData["PartyError"] is string error){<p class="validation" role="alert">@error</p>}
+@if(TempData["PartyError"] is string error){<p data-erp-feedback-source="error" hidden>@error</p>}
 <section class="form-panel"><form method="get" data-enter-next><input type="hidden" name="supplier" value="@Model.Supplier.ToString().ToLowerInvariant()"><div class="form-grid"><partial name="_ReferenceField" model='new ReferenceField("partyId",Model.Supplier?"Supplier":"Customer",Model.Supplier?"AccountSupplier":"AccountCustomer",Model.PartyId,true)' /></div><button class="button secondary">@UiText.Get("Search")</button></form>
 @if(Model.PartyId.HasValue && Model.CanPost){
 <h2>@Model.PartyName</h2>

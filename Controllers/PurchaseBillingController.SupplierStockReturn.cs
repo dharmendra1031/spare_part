@@ -14,7 +14,7 @@ public partial class PurchaseBillingController
     public Task<IActionResult> PurchaseReturn(CancellationToken ct)=>SupplierStockForm(new(){Token=Guid.NewGuid()},ct);
 
     [HttpPost,ValidateAntiForgeryToken]
-    public async Task<IActionResult> PurchaseReturn(SupplierStockReturnInput input,CancellationToken ct)
+    public async Task<IActionResult> PurchaseReturn(SupplierStockReturnInput input,CancellationToken ct,bool print=false)
     {
         input.Reference=string.IsNullOrWhiteSpace(input.Reference)?null:input.Reference.Trim();
         if(input.SupplierId<=0 || input.Reference?.Length>100 || !await Db.Suppliers.AsNoTracking().AnyAsync(x=>x.Id==input.SupplierId&&x.Active,ct))
@@ -37,6 +37,8 @@ public partial class PurchaseBillingController
             return await SupplierStockForm(input,ct);
         }
         if(!await CanStockCreditAsync())return Forbid();
+        var canPrint=await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print");
+        if(print&&!canPrint)return Forbid();
         if(input.Token==Guid.Empty||string.IsNullOrWhiteSpace(input.Note)||input.Note.Length>250||input.Lines.Count is <1 or >100||
            input.Lines.Any(x=>x.ProductId<=0||x.Quantity<=0||x.Quantity>999999999999999.999m||x.Quantity!=decimal.Round(x.Quantity,3))||
            input.Lines.Select(x=>x.ProductId).Distinct().Count()!=input.Lines.Count||input.ConfirmedTotal<=0||input.ConfirmedTotal!=decimal.Round(input.ConfirmedTotal,3))
@@ -45,7 +47,8 @@ public partial class PurchaseBillingController
         try
         {
             var id=await Posting.SupplierStockReturnAsync(BranchId,Access.UserId!.Value,input,ct);
-            return RedirectToAction(nameof(ReturnDocument),new{id});
+            SavedDocumentNotice.Set(this,"PurchaseBilling",nameof(ReturnDocument),id,input.Token,canPrint,print);
+            return RedirectToAction(nameof(PurchaseReturn));
         }
         catch(SqlException ex) when(Known(ex))
         {

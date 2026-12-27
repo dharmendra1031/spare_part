@@ -1,0 +1,11 @@
+<dialog id="erp-save-feedback" class="erp-save-feedback" aria-labelledby="erp-feedback-title"
+        data-processing="@UiText.Pick("Processing…","جارٍ المعالجة…")"
+        data-success="@UiText.Pick("Saved successfully","تم الحفظ بنجاح")"
+        data-error="@UiText.Pick("Please check","يرجى التحقق")"
+        data-warning="@UiText.Pick("Attention","تنبيه")"
+        data-wait="@UiText.Pick("Please wait. Do not submit again.","يرجى الانتظار. لا ترسل مرة أخرى.")">
+    <div class="erp-feedback-icon" aria-hidden="true"></div>
+    <h2 id="erp-feedback-title"></h2>
+    <div class="erp-feedback-content" aria-live="polite"></div>
+    <button type="button" class="button primary erp-feedback-ok">@UiText.Pick("OK","موافق")</button>
+</dialog>

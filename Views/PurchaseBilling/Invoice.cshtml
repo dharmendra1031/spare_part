@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=UiText.Pick("Purchase invoice","فاتورة الشراء");var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-controller="Purchase" asp-action="ReceiptDetails" asp-route-id="@Model.Source.Id">@UiText.Pick("Back to receipt","العودة إلى الاستلام")</a></div>
-<form asp-action="Invoice" method="post" class="form-panel" data-enter-next>
+<form asp-action="Invoice" method="post" class="form-panel" data-enter-next data-print-wait-url="@Url.Content("~/purchase-print-wait.html")">
 <div asp-validation-summary="All" class="validation"></div>
 <input type="hidden" name="ReceiptId" value="@input.ReceiptId"><input type="hidden" name="Token" value="@input.Token">
 <p>@UiText.Get("Supplier"): <strong>@Model.Source.SupplierName</strong> · @UiText.Pick("GRN","الاستلام"): @Model.Source.ReceiptNumber · @UiText.Pick("PO","أمر الشراء"): @Model.Source.OrderNumber</p>
@@ -16,5 +16,5 @@
 <partial name="_Lines" model="Model.Lines" />
 <p class="muted">@UiText.Pick("This invoice uses approved PO amounts allocated to the entire receipt. Enter the actual supplier invoice total to confirm the match. No stock is posted again.","تستخدم الفاتورة مبالغ أمر الشراء المعتمد الموزعة على كامل الاستلام. أدخل إجمالي فاتورة المورد للتحقق من التطابق. لا يرحل المخزون مرة أخرى.")</p>
 <div class="field"><label for="ConfirmedTotal">@UiText.Pick("Actual supplier invoice total (KD)","إجمالي فاتورة المورد الفعلي (د.ك)")</label><input id="ConfirmedTotal" name="ConfirmedTotal" type="number" min="0" max="999999999999999.999" step="0.001" value="@(ViewData.ModelState.ContainsKey("ConfirmedTotal") ? input.ConfirmedTotal.ToString(culture) : "")" required></div>
-<div class="form-actions"><button type="submit" class="button primary">@UiText.Pick("Post invoice","ترحيل الفاتورة")</button></div>
+<div class="form-actions transaction-save-footer"><button type="submit" class="button primary">@UiText.Get("Save")</button>@if(await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print")){<button class="button secondary" type="submit" name="print" value="true" >@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-controller="Purchase" asp-action="Receipts" asp-route-uninvoiced="true">@UiText.Get("Cancel")</a></div>
 </form>

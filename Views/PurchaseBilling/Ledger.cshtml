@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["VisualCharts"]=true;ViewData["InlineListPager"]=true;ViewData["Title"]=UiText.Pick("Supplier ledger","كشف حساب المورد");}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="Payables">@UiText.Pick("Outstanding invoices","الفواتير المستحقة")</a></div>
-@if(TempData["BillingError"] is string error){<p class="validation" role="alert">@error</p>}
+@if(TempData["BillingError"] is string error){<p data-erp-feedback-source="error" hidden>@error</p>}
 <section class="form-panel report-flow">
 <a class="button secondary" asp-controller="PartyAccounts" asp-action="Index" asp-route-supplier="true" asp-route-partyId="@Model.SupplierId">@UiText.Pick("Opening / adjustment / advance","افتتاحي / تسوية / دفعة مقدمة")</a>
 <form method="get" asp-action="Ledger" class="report-filter-form"><div class="form-grid"><partial name="_ReferenceField" model='new ReferenceField("supplierId","Supplier","AccountSupplier",Model.SupplierId,true)' /></div>

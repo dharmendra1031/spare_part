@@ -1,15 +1,14 @@
 // Keep the original POST/redirect/GET. A waiting tab opens on the user gesture;
 // the fresh form sends the exact saved invoice URL through a one-time storage key.
 (() => {
-    const form=document.getElementById("purchase-form");
-    if(!form)return;
+    const forms=[...document.querySelectorAll("form[data-print-wait-url]")];
     const key="keifac.directPurchase.pendingPrint",prefix="keifac.directPurchase.printResult.";
     const validToken=t=>typeof t==="string"&&/^[0-9a-f-]{36}$/i.test(t);
-    const link=document.getElementById("direct-purchase-print-link");
+    const link=document.querySelector("[data-transaction-print-link],#direct-purchase-print-link");
     let pending=null;
     try{pending=sessionStorage.getItem(key);sessionStorage.removeItem(key);}catch{}
     const url=link?.dataset.autoPrint==="true"?new URL(link.href,location.href):null;
-    const safeUrl=url?.origin===location.origin?url.href:null;
+    const safeUrl=url?.origin===location.origin&&(!validToken(pending)||link.dataset.printToken?.toLowerCase()===pending.toLowerCase())?url.href:null;
     if(validToken(pending)){
         const resultKey=prefix+pending;
         try{
@@ -18,9 +17,9 @@
             setTimeout(()=>{try{localStorage.removeItem(resultKey);}catch{}},90000);
         }catch{} // The visible Print invoice link remains the fallback.
     }else if(safeUrl){
-        try{window.open(safeUrl,"_blank","noopener");}catch{}
+        try{if(!window.open(safeUrl,"_blank","noopener"))document.documentElement.dataset.printFallback="true";}catch{document.documentElement.dataset.printFallback="true";}
     }
-    form.addEventListener("submit",e=>{
+    for(const form of forms)form.addEventListener("submit",e=>{
         if(e.defaultPrevented||form.dataset.submitting||e.submitter?.name!=="print"||e.submitter.value!=="true")return;
         const token=form.querySelector('input[name="Token"]')?.value;
         if(!validToken(token))return;

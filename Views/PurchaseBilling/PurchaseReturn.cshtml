@@ -1,8 +1,9 @@
 @model SupplierStockReturnInput
+@inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=UiText.Pick("Purchase Return","مرتجع شراء");var canCredit=ViewData["CanStockCredit"] is true;var culture=System.Globalization.CultureInfo.InvariantCulture;
 var rows=ViewData["ReturnRows"] as IReadOnlyList<SupplierStockReturnRate>??[];var stock=Model.SupplierStock&&canCredit;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="PurchaseReturnHistory">@UiText.Pick("History","السجل")</a></div>
-<form asp-action="PurchaseReturn" method="post" class="form-panel direct-purchase-premium purchase-return-editor" id="purchase-form" data-enter-next
+<form asp-action="PurchaseReturn" method="post" class="form-panel direct-purchase-premium purchase-return-editor" id="purchase-form" data-enter-next data-print-wait-url="@Url.Content("~/purchase-print-wait.html")"
       data-product-url="@Url.Action("SupplierStockProducts")" data-no-supplier="@UiText.Pick("Select supplier first.","اختر المورد أولاً.")" data-missing-cost="@UiText.Pick("Actual cost is unavailable or the invoice reference does not match this item. Cannot post credit without actual cost.","التكلفة الفعلية غير متاحة أو مرجع الفاتورة لا يطابق الصنف.")"
       data-barcode-enabled="@((ViewData["ReturnBarcodeEnabled"] is true).ToString().ToLowerInvariant())" data-scan-pending="@UiText.Pick("Wait for barcode lookup.","انتظر البحث عن الباركود.")" data-return-qty="@UiText.Pick("Return Qty","كمية المرتجع")" data-remove="@UiText.Get("Remove")" data-duplicate="@UiText.Pick("Product already added.","الصنف مضاف بالفعل.")" data-invalid="@UiText.Pick("Check quantities and available stock.","تحقق من الكميات والمخزون المتاح.")">
     <div asp-validation-summary="All" class="validation"></div>
@@ -20,6 +21,7 @@ var rows=ViewData["ReturnRows"] as IReadOnlyList<SupplierStockReturnRate>??[];va
         <div class="field"><label>@UiText.Pick("Trans Date","تاريخ المعاملة")</label><input readonly dir="ltr" value="@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")"></div>
         <div class="field direct-purchase-metric"><label>@UiText.Pick("Net Cost (KD)","صافي التكلفة (د.ك)")</label><input readonly data-return-net dir="ltr" value="0.000"></div>
         <div class="field direct-purchase-metric"><label>@UiText.Pick("Net Sale (KD)","صافي البيع (د.ك)")</label><input readonly data-return-sale dir="ltr" value="0.000"></div>
+        <div class="field transaction-metric"><label>@UiText.Pick("Supplier Credit (KD)","رصيد المورد (د.ك)")</label><input readonly data-return-credit dir="ltr" value="0.000"></div>
         <div class="field wide direct-purchase-notes" data-stock-mode hidden="@(!stock)"><label asp-for="Note">@UiText.Pick("Reason","السبب") *</label><textarea asp-for="Note" maxlength="250" required="@stock"></textarea></div>
     </div>
     <div class="section-heading direct-purchase-products-heading"><h2>@UiText.Get("Products")</h2></div>
@@ -48,7 +50,7 @@ var rows=ViewData["ReturnRows"] as IReadOnlyList<SupplierStockReturnRate>??[];va
     <div class="purchase-footer-shell direct-purchase-footer">
         <div class="direct-totals-footer" aria-live="polite"><span>@UiText.Pick("Net Cost","صافي التكلفة"): <strong data-net>0.000</strong> KD</span><span>@UiText.Pick("VAT","الضريبة"): <strong data-tax>0.000</strong> KD</span><span>@UiText.Pick("Supplier Credit","رصيد المورد"): <strong data-total>0.000</strong> KD</span><span>@UiText.Pick("Net Sale","صافي البيع"): <strong data-sale>0.000</strong> KD</span></div>
         <input type="hidden" name="ConfirmedTotal" id="ConfirmedTotal" value="0.000"><p class="validation" data-stock-mode id="return-error" hidden></p>
-        <div class="form-actions"><button type="submit" id="return-load" class="button primary" hidden="@stock">@UiText.Pick("Load invoice","تحميل الفاتورة")</button><button type="submit" class="button primary" id="return-save" data-stock-mode hidden="@(!stock)">@UiText.Pick("Save return","حفظ المرتجع")</button><a class="button secondary" asp-action="PurchaseReturnHistory">@UiText.Get("Cancel")</a></div>
+        <div class="form-actions"><button type="submit" id="return-load" class="button primary" hidden="@stock">@UiText.Pick("Load invoice","تحميل الفاتورة")</button><button type="submit" class="button primary" id="return-save" data-stock-mode hidden="@(!stock)">@UiText.Get("Save")</button>@if(await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print")){<button class="button secondary" type="submit" name="print" value="true" data-stock-mode hidden="@(!stock)">@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-action="PurchaseReturnHistory">@UiText.Get("Cancel")</a></div>
     </div>
 </form>
 @{ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;ViewData["ReturnInvoiceLookupUrl"]=Url.Action("ReturnInvoiceLookup");}

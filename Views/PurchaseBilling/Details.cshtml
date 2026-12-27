@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{var r=Model.Invoice;ViewData["Title"]=r.Number;var crossStore=ViewData["CrossStore"] is true;var storeId=ViewData["DirectStoreId"] as int?;}
 <div class="page-heading"><h1>@UiText.Pick("Purchase invoice","فاتورة الشراء") — @r.Number</h1><a asp-action="Index" class="button secondary">@UiText.Pick("History","السجل")</a></div>
-@if(TempData["BillingError"] is string error){<p class="validation" role="alert">@error</p>}
+@if(TempData["BillingError"] is string error){<p data-erp-feedback-source="error" hidden>@error</p>}
 <section class="form-panel">
 <div class="responsive-grid">
 @if(ViewData["InvoiceStore"] is string invoiceStore){<div><strong>@UiText.Pick("Store","المخزن")</strong><p>@invoiceStore</p></div>}

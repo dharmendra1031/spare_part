@@ -1,7 +1,8 @@
 @model SaleReceiptEditor
+@inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=UiText.Pick("Receive payment","قبض دفعة");var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
 <div class="page-heading"><h1>@ViewData["Title"] — @Model.Invoice.Number</h1><a asp-action="Accounts" class="button secondary">@UiText.Get("Back")</a></div>
-<form asp-action="Receipt" method="post" class="form-panel" data-enter-next>
+<form asp-action="Receipt" method="post" class="form-panel" data-enter-next data-print-wait-url="@Url.Content("~/purchase-print-wait.html")">
 <div asp-validation-summary="All" class="validation"></div>
 <input type="hidden" name="InvoiceId" value="@input.InvoiceId"><input type="hidden" name="Token" value="@input.Token">
 <p>@Model.Invoice.CustomerName — @UiText.Pick("Due (KD)","المتبقي (د.ك)") @Model.Invoice.Due.ToString("N3")</p>
@@ -11,5 +12,5 @@
 <div class="field"><label for="receipt-ref">@UiText.Pick("Payment reference","مرجع الدفعة")</label><input name="Reference" id="receipt-ref" value="@input.Reference" maxlength="100"></div>
 </div>
 <p class="muted">@UiText.Pick("Record actual funds received. No external payment is initiated.","سجل المبلغ المقبوض فعلياً. لا يتم تنفيذ دفع خارجي.")</p>
-<div class="form-actions"><button type="submit" class="button primary">@UiText.Pick("Post receipt","ترحيل القبض")</button><a asp-action="Accounts" class="button secondary">@UiText.Get("Cancel")</a></div>
+<div class="form-actions transaction-save-footer"><button type="submit" class="button primary">@UiText.Get("Save")</button>@if(await Access.CanAsync("CustomerAccounts","Print")){<button class="button secondary" type="submit" name="print" value="true" >@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a asp-action="Accounts" class="button secondary">@UiText.Get("Cancel")</a></div>
 </form>

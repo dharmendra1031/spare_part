@@ -1,7 +1,8 @@
 @model PurchaseReturnEditor
+@inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=UiText.Pick("Purchase Return","مرتجع شراء");var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="PurchaseReturnHistory">@UiText.Pick("History","السجل")</a></div>
-<form asp-action="PartialReturn" method="post" class="form-panel direct-purchase-premium purchase-return-editor" data-enter-next id="linked-return-form"
+<form asp-action="PartialReturn" method="post" class="form-panel direct-purchase-premium purchase-return-editor" data-enter-next id="linked-return-form" data-print-wait-url="@Url.Content("~/purchase-print-wait.html")"
       data-invoice-paid="@Model.Invoice.Paid.ToString(culture)" data-invoice-total="@Model.Invoice.Total.ToString(culture)" data-invoice-returned="@Model.Invoice.Returned.ToString(culture)"
       data-can-refund="@Model.CanRefund.ToString().ToLowerInvariant()" data-invalid="@UiText.Pick("Enter valid return quantities.","أدخل كميات مرتجع صحيحة.")">
 <div asp-validation-summary="All" class="validation"></div>
@@ -19,6 +20,7 @@
     <div class="field"><label>@UiText.Pick("Trans Date","تاريخ المعاملة")</label><input readonly dir="ltr" value="@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")"></div>
     <div class="field direct-purchase-metric"><label>@UiText.Pick("Net Cost (KD)","صافي التكلفة (د.ك)")</label><input readonly dir="ltr" data-return-net value="0.000"></div>
     <div class="field direct-purchase-metric"><label>@UiText.Pick("Net Sale (KD)","صافي البيع (د.ك)")</label><input readonly dir="ltr" data-return-sale value="0.000"></div>
+    <div class="field transaction-metric"><label>@UiText.Pick("Supplier Credit (KD)","رصيد المورد (د.ك)")</label><input readonly data-return-credit dir="ltr" value="0.000"></div>
     <div class="field wide direct-purchase-notes"><label for="Note">@UiText.Pick("Reason","السبب") *</label><textarea id="Note" name="Note" maxlength="250" required>@input.Note</textarea></div>
 </div>
 <div class="section-heading direct-purchase-products-heading"><h2>@UiText.Get("Products")</h2></div>
@@ -58,7 +60,7 @@
     </div>
     <p class="validation" data-linked-return-error hidden></p>
     <div class="form-actions">
-        <button type="submit" id="linked-return-save" class="button primary" data-busy-text="@UiText.Pick("Saving…","جارٍ الحفظ…")">@UiText.Pick("Save return","حفظ المرتجع")</button>
+        <button type="submit" id="linked-return-save" class="button primary" data-busy-text="@UiText.Pick("Saving…","جارٍ الحفظ…")">@UiText.Get("Save")</button>@if(await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print")){<button class="button secondary" type="submit" name="print" value="true" >@UiText.Pick("Save & Print","حفظ وطباعة")</button>}
         <a class="button secondary" asp-action="PurchaseReturn">@UiText.Get("Cancel")</a>
     </div>
 </div>
