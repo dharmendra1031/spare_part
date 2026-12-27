@@ -49,10 +49,19 @@ with sync_playwright() as p:
     page.goto(url+"/entry")
     baseline=page.locator("h1").bounding_box()["y"]
     page.fill("#reason","valid")
-    release.clear();page.locator("#save").click(no_wait_after=True)
-    page.wait_for_selector('#erp-save-feedback[data-kind="processing"][open]')
-    assert page.locator("#save").is_disabled()
-    release.set();page.wait_for_url("**/entry?state=success&auto=0")
+    # Playwright selectors auto-wait on a pending navigation. Observe the actual
+    # dialog synchronously after the application's submit handlers, persist only
+    # the boolean evidence, then check it after the real HTTP response/redirect.
+    page.evaluate("""() => document.addEventListener('submit', e => {
+        const dlg=document.getElementById('erp-save-feedback');
+        sessionStorage.setItem('fixtureProcessing', JSON.stringify({
+          open:dlg.open, state:dlg.dataset.kind, disabled:document.getElementById('save').disabled,
+          visible:getComputedStyle(dlg).display!=='none', prevented:e.defaultPrevented
+        }));
+    })""")
+    release.set();page.locator("#save").click()
+    page.wait_for_url("**/entry?state=success&auto=0")
+    assert page.evaluate("JSON.parse(sessionStorage.getItem('fixtureProcessing'))")=={"open":True,"state":"processing","disabled":True,"visible":True,"prevented":False}
     page.wait_for_selector('#erp-save-feedback[data-kind="success"][open]')
     assert page.locator("h1").bounding_box()["y"]==baseline and page.locator("#reason").input_value()==""
     assert len(posted)==1 and "print" not in posted[0]
