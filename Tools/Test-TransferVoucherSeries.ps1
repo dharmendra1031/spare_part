@@ -133,17 +133,20 @@ END
  Execute(damageMigration.UpOperations.OfType<SqlOperation>().Single().Sql);
  Equal("SELECT COUNT(*) FROM dbo.StockVouchers WHERE DamageReferenceNumber IS NOT NULL OR DamageReferenceDate IS NOT NULL OR DamageInvoiceType IS NOT NULL","0");
  Execute("ALTER TABLE dbo.StockVouchers ADD RequestToken uniqueidentifier NULL;");
+ // Rename the already-tested small series procedure, then expose a fixture
+ // with the exact production core argument/output contract for the app damage call.
+ Execute("EXEC sys.sp_rename N'dbo.PostStockVoucherCore',N'PostStockVoucherSeriesFixture',N'OBJECT';");
  Execute("""
-CREATE PROCEDURE dbo.PostStockVoucher @BranchId int,@UserId int,@DestinationId int=NULL,@Kind int,@Token uniqueidentifier,@OriginalId int=NULL,@Note nvarchar(250),@Lines nvarchar(max)
+CREATE PROCEDURE dbo.PostStockVoucherCore @BranchId int,@UserId int,@DestinationId int=NULL,@Kind int,@Token uniqueidentifier,@OriginalId int=NULL,@Note nvarchar(250),@Lines nvarchar(max),@VoucherId int OUTPUT
 AS
 BEGIN
  SET NOCOUNT ON;
+ IF @@TRANCOUNT=0 THROW 51000,'Stock core requires a caller transaction.',1;
  IF EXISTS(SELECT 1 FROM dbo.StockVouchers WHERE RequestToken=@Token) THROW 51005,'Duplicate request',1;
  DECLARE @quantity decimal(18,3)=(SELECT SUM(Quantity) FROM OPENJSON(@Lines) WITH(Quantity decimal(18,3)));
- EXEC dbo.PostStockVoucherCore @BranchId,@DestinationId,@Kind,@UserId,@quantity;
- DECLARE @id int=(SELECT MAX(Id) FROM dbo.StockVouchers WHERE BranchId=@BranchId AND Kind=@Kind);
- UPDATE dbo.StockVouchers SET RequestToken=@Token WHERE Id=@id;
- SELECT @id;
+ EXEC dbo.PostStockVoucherSeriesFixture @BranchId,@DestinationId,@Kind,@UserId,@quantity;
+ SET @VoucherId=(SELECT MAX(Id) FROM dbo.StockVouchers WHERE BranchId=@BranchId AND Kind=@Kind);
+ UPDATE dbo.StockVouchers SET RequestToken=@Token WHERE Id=@VoucherId;
 END
 """);
  var fixtureBuilder=new SqlConnectionStringBuilder(builder.ConnectionString){InitialCatalog=database};
