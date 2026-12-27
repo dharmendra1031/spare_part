@@ -2,42 +2,61 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{
     ViewData["Title"]=Model.Title;
+    ViewData["InlineListPager"]=true;
     var from=Model.From.ToString("yyyy-MM-dd");var to=Model.To.ToString("yyyy-MM-dd");
     var serial=(Model.Page-1)*Garage_spare_parts.Data.ListPaging.PageSize;
+    var count=ViewData["ListCount"] is int records?records:Model.Rows.Count;
+    var canPrint=await Access.CanAsync("Reports","Print");
 }
 <div class="page-heading"><h1>@Model.Title</h1></div>
-<section class="form-panel report-flow">
-    <form method="get" asp-action="SalesDetail" class="report-filter-form" data-enter-next>
-        <div class="form-grid">
-            <div class="field"><label for="report"> @UiText.Pick("Report","التقرير")</label><select id="report" name="withExpenses">
-                <option value="false" selected="@(!Model.WithExpenses)">@UiText.Pick("Sales Report","تقرير المبيعات")</option>
-                @if(await Access.CanAsync("Expenses","View")){<option value="true" selected="@Model.WithExpenses">@UiText.Pick("Sales with Expenses","المبيعات مع المصروفات")</option>}
-            </select></div>
-            <div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@from" required></div>
-            <div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@to" required></div>
-        </div>
-        <div class="form-actions">
+<section class="form-panel sales-detail-report">
+    <form method="get" asp-action="SalesDetail" class="sales-detail-filters" data-enter-next>
+        <div class="field sales-report-kind"><label for="report">@UiText.Pick("Report","التقرير")</label><select id="report" name="withExpenses">
+            <option value="false" selected="@(!Model.WithExpenses)">@UiText.Pick("Sales Report","تقرير المبيعات")</option>
+            @if(await Access.CanAsync("Expenses","View")){<option value="true" selected="@Model.WithExpenses">@UiText.Pick("Sales with Expenses","المبيعات مع المصروفات")</option>}
+        </select></div>
+        <div class="field sales-report-date"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@from" required></div>
+        <div class="field sales-report-date"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@to" required></div>
+        <div class="sales-report-actions">
             <button type="submit" class="button primary">@UiText.Get("Search")</button>
-            @if(await Access.CanAsync("Reports","Print")){<button type="submit" name="pdf" value="true" formtarget="_blank" class="button secondary">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}
+            @if(canPrint){<button type="submit" name="pdf" value="true" formtarget="_blank" class="button secondary">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}
         </div>
     </form>
-    <div class="table-scroll">
-        <table class="data-table">
-            <thead><tr><th>#</th><th>@UiText.Pick("Invoice no.","رقم الفاتورة")</th><th>@UiText.Pick("Brand","العلامة")</th><th>@UiText.Pick("Part no.","رقم القطعة")</th><th>@UiText.Pick("Qty","الكمية")</th><th>Cash</th><th>KNET</th><th>@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th><th>@UiText.Pick("Old battery","بطارية قديمة")</th></tr></thead>
+    <div class="sales-detail-meta"><span>@UiText.Pick("Records","السجلات"): <strong>@count</strong></span><span><bdi>@Model.From.ToString("dd-MM-yyyy")@(Model.From==Model.To?"":" – "+Model.To.ToString("dd-MM-yyyy"))</bdi></span></div>
+    <div class="table-scroll sales-detail-scroll">
+        <table class="data-table sales-detail-table">
+            <colgroup><col class="sales-col-serial"><col class="sales-col-invoice"><col class="sales-col-date"><col class="sales-col-brand"><col class="sales-col-part"><col class="sales-col-qty"><col class="sales-col-cash"><col class="sales-col-knet"><col class="sales-col-total"><col class="sales-col-old"></colgroup>
+            <thead><tr><th>#</th><th>@UiText.Pick("Invoice no.","رقم الفاتورة")</th><th>@UiText.Pick("Date","التاريخ")</th><th>@UiText.Pick("Brand","العلامة")</th><th>@UiText.Pick("Part no.","رقم القطعة")</th><th class="amount-cell">@UiText.Pick("Qty","الكمية")</th><th class="amount-cell">Cash</th><th class="amount-cell">KNET</th><th class="amount-cell">@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th><th>@UiText.Pick("Old","قديمة")</th></tr></thead>
             <tbody>
             @foreach(var r in Model.Rows)
             {
-                <tr><td>@(++serial)</td><td><a asp-controller="Sales" asp-action="Details" asp-route-id="@r.InvoiceId"><bdi>@r.Reference</bdi></a>@if(Model.From!=Model.To){<small class="muted">@KuwaitTime.Format(r.PostedUtc)</small>}</td><td>@r.Brand</td><td>@r.PartNumber</td>
-                    <td><bdi>@r.Quantity.ToString("0.###") @r.UnitCode</bdi></td><td><bdi>@(r.Cash?.ToString("N3"))</bdi></td><td><bdi>@(r.Knet?.ToString("N3"))</bdi></td><td><bdi>@r.Total.ToString("N3")</bdi></td><td>@(r.OldBattery?UiText.Pick("Old","قديمة"):"")</td></tr>
+                <tr class="@(r.IsReturn?"sales-return-row":null)">
+                    <td>@(++serial)</td>
+                    <td><a asp-controller="Sales" asp-action="Details" asp-route-id="@r.InvoiceId"><bdi>@r.Reference</bdi></a></td>
+                    <td class="sales-date-cell"><bdi>@r.PostedUtc.AddHours(3).ToString("dd-MM-yyyy")</bdi></td>
+                    <td>@r.Brand</td><td>@r.PartNumber</td>
+                    <td class="amount-cell"><bdi>@r.Quantity.ToString("0.###") @r.UnitCode</bdi></td>
+                    <td class="amount-cell"><bdi>@(r.Cash?.ToString("N3"))</bdi></td>
+                    <td class="amount-cell"><bdi>@(r.Knet?.ToString("N3"))</bdi></td>
+                    <td class="amount-cell sales-line-total"><bdi>@r.Total.ToString("N3")</bdi></td>
+                    <td class="sales-old-cell">@if(r.OldBattery){<span class="sales-old-mark">@UiText.Pick("Old","قديمة")</span>}</td>
+                </tr>
             }
-            @if(Model.Rows.Count==0){<tr><td colspan="9">@UiText.Get("No records found.")</td></tr>}
+            @if(Model.Rows.Count==0){<tr><td colspan="10" class="sales-empty">@UiText.Get("No records found.")</td></tr>}
             </tbody>
             <tfoot>
-                <tr><th colspan="5">@UiText.Pick("Subtotal (full period)","المجموع للفترة")</th><th>@Model.Totals.Cash.ToString("N3")</th><th>@Model.Totals.Knet.ToString("N3")</th><th>@Model.Totals.Sales.ToString("N3")</th><th></th></tr>
-                @if(Model.WithExpenses){<tr><th colspan="7">@UiText.Pick("Less: expenses","ناقص: المصروفات")</th><th>@Model.Expenses.ToString("N3")</th><th></th></tr><tr><th colspan="7">@UiText.Pick("Sales after expenses","المبيعات بعد المصروفات")</th><th>@Model.SalesAfterExpenses.ToString("N3")</th><th></th></tr>}
+                <tr class="@(Model.WithExpenses?"sales-subtotal":"sales-final")"><th colspan="6">@UiText.Pick("Subtotal (full period)","المجموع للفترة")</th><th class="amount-cell">@Model.Totals.Cash.ToString("N3")</th><th class="amount-cell">@Model.Totals.Knet.ToString("N3")</th><th class="amount-cell">@Model.Totals.Sales.ToString("N3")</th><th></th></tr>
+                @if(Model.WithExpenses)
+                {
+                    <tr class="sales-deduction"><th colspan="8">@UiText.Pick("Less: expenses","ناقص: المصروفات")</th><th class="amount-cell">@Model.Expenses.ToString("N3")</th><th></th></tr>
+                    <tr class="sales-final"><th colspan="8">@UiText.Pick("Sales after expenses","المبيعات بعد المصروفات")</th><th class="amount-cell">@Model.SalesAfterExpenses.ToString("N3")</th><th></th></tr>
+                }
             </tfoot>
         </table>
     </div>
-    <p class="muted">@UiText.Pick("Cash/KNET shown once per invoice or return; later receipts and other tenders are excluded. Returns use their posting date and negative amounts. Brand uses the current product master. Sales after expenses is not profit.","النقد وكي نت مرة لكل فاتورة أو مرتجع؛ لا تشمل الدفعات اللاحقة وطرق الدفع الأخرى. المرتجعات سالبة في تاريخ ترحيلها. العلامة من بيانات الصنف الحالية. المبيعات بعد المصروفات ليست ربحاً.")</p>
-    @if(Model.Page>1||Model.HasNext){<div class="pager">@if(Model.Page>1){<a class="button secondary" asp-route-from="@from" asp-route-to="@to" asp-route-withExpenses="@Model.WithExpenses" asp-route-page="@(Model.Page-1)">@UiText.Get("Previous")</a>}@if(Model.HasNext){<a class="button secondary" asp-route-from="@from" asp-route-to="@to" asp-route-withExpenses="@Model.WithExpenses" asp-route-page="@(Model.Page+1)">@UiText.Get("Next")</a>}</div>}
+    @if(Model.Page>1||Model.HasNext){<partial name="_ListPager" />}
+    <details class="report-info">
+        <summary>@UiText.Pick("Report information","معلومات التقرير")</summary>
+        <p class="muted">@UiText.Pick("Cash/KNET shown once per invoice or return; later receipts and other tenders are excluded. Returns use their posting date and negative amounts. Brand uses the current product master. Sales after expenses is not profit.","النقد وكي نت مرة لكل فاتورة أو مرتجع؛ لا تشمل الدفعات اللاحقة وطرق الدفع الأخرى. المرتجعات سالبة في تاريخ ترحيلها. العلامة من بيانات الصنف الحالية. المبيعات بعد المصروفات ليست ربحاً.")</p>
+    </details>
 </section>

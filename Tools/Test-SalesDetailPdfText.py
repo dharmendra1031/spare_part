@@ -11,9 +11,10 @@ sale=report("sales-detail")
 expense=report("sales-expenses")
 empty=report("sales-empty-expenses")
 for txt in (sale,expense):
-    for marker in ("INV-2-000123","GALES","N100","DIN55","7.000","15.000","22.000","Subtotal"):
+    for marker in ("INV-2-000123","GALES","N100","DIN55","7.000","15.000","22.000","Subtotal","Date","Sample Branch Address","12345678","test@example.com"):
         assert marker in txt,(marker,txt)
     assert "Old" in txt,txt
+    assert txt.count("26-12-2026")>=3,("Separate date cells",txt)
 for marker in ("Less: expenses","Sales after expenses","3.000","19.000"):
     assert marker in expense,(marker,expense)
 assert "Sales after expenses" not in sale,sale

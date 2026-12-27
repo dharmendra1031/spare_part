@@ -8,6 +8,7 @@
             <xs:sequence>
               <xs:element name="Serial" type="xs:int" />
               <xs:element name="Reference" type="xs:string" />
+              <xs:element name="DocumentDate" type="xs:dateTime" />
               <xs:element name="Brand" type="xs:string" />
               <xs:element name="PartNumber" type="xs:string" />
               <xs:element name="Quantity" type="xs:string" />

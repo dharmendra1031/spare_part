@@ -1226,3 +1226,33 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .pos-popup-receipt-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
 #sales-form .pos-history-return-enabled{grid-template-columns:minmax(0,2fr) repeat(5,minmax(0,1fr)) minmax(4rem,.8fr)}
 #sales-form .pos-return-item{padding:.2rem .35rem;font-size:.75rem;min-height:1.65rem}
+
+/* Sales detail: compact, scoped register; no global table or pager changes. */
+.sales-detail-report{padding:14px;display:grid;gap:10px}
+.sales-detail-filters{display:flex;flex-wrap:wrap;align-items:end;gap:8px 10px;margin:0}
+.sales-detail-filters .field{margin:0;min-inline-size:0}
+.sales-report-kind{flex:0 1 15rem;min-inline-size:min(100%,12rem)}
+.sales-report-date{flex:0 1 10rem;min-inline-size:min(100%,9rem)}
+.sales-report-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sales-detail-filters .field label{font-size:.75rem}
+.sales-detail-filters :is(input,select,.button){min-block-size:34px;font-size:.8rem}
+.sales-detail-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.75rem;color:var(--muted);padding-inline:2px}
+.sales-detail-scroll{border:1px solid #dce5ed;border-radius:8px;overflow:auto}
+.sales-detail-table{table-layout:fixed;min-inline-size:64rem;border:0;font-size:.8rem}
+.sales-detail-table :is(th,td){padding:.48rem .55rem;vertical-align:middle;border-color:#dce5ed;overflow-wrap:anywhere}
+.sales-detail-table thead th{background:#17354d;color:white;font-weight:700;white-space:normal}
+.sales-detail-table tbody tr:nth-child(even){background:#f6f9fb}
+.sales-detail-table .sales-date-cell{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:center}
+.sales-detail-table thead th:nth-child(3),.sales-detail-table thead th:first-child,.sales-detail-table td:first-child,.sales-detail-table .sales-old-cell,.sales-detail-table thead th:last-child{text-align:center}
+.sales-detail-table .amount-cell{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sales-detail-table .sales-line-total{font-weight:700;color:#17354d}
+.sales-detail-table .sales-return-row .amount-cell{color:#a52e36}
+.sales-detail-table .sales-old-mark{font-weight:700;color:#17634b}
+.sales-detail-table .sales-empty{text-align:center;color:var(--muted);padding:1.5rem}
+.sales-detail-table .sales-subtotal th{background:#eaf1f7;color:#17354d}
+.sales-detail-table .sales-deduction th{background:#fff5e3;color:#875516}
+.sales-detail-table .sales-final th{background:#17354d;color:white}
+.sales-detail-table tfoot th{white-space:normal;border-inline:0}
+.sales-detail-report .report-info{font-size:.75rem;margin:0}
+.sales-detail-report .report-info p{margin:.35rem 0 0}
+.sales-col-serial{width:3%}.sales-col-invoice{width:18%}.sales-col-date{width:10%}.sales-col-brand{width:9%}.sales-col-part{width:20%}.sales-col-qty{width:7%}.sales-col-cash,.sales-col-knet{width:8%}.sales-col-total{width:10%}.sales-col-old{width:7%}

@@ -12,8 +12,8 @@ using System.Globalization;
 using Garage_spare_parts.Data;
 using Garage_spare_parts.Models;
 using PdfSharp.Pdf.IO;
-var branch=new Branch{Code="2",Name="Sample branch",ArabicName="فرع الاختبار"};
-var company=new CompanyProfile{Name="Sample automotive company",ArabicName="شركة اختبار السيارات"};
+var branch=new Branch{Code="2",Name="Sample branch",ArabicName="فرع الاختبار",Address="Sample Branch Address",Phone="12345678"};
+var company=new CompanyProfile{Name="Sample automotive company",ArabicName="شركة اختبار السيارات",Email="test@example.com"};
 var date=new DateOnly(2026,12,26);
 SalesDetailReportRow Row(int i)=>new(){DocumentId=i,Reference="INV-2-000123",PostedUtc=new DateTime(2026,12,26,6,0,0,DateTimeKind.Utc),Brand="GALES",PartNumber=i==1?"N100":"DIN55",UnitCode="PCS",Quantity=1,Cash=i==1?7:null,Knet=i==1?15:null,Total=i==1?10:12,OldBattery=i==2};
 void Render(string name,IReadOnlyList<SalesDetailReportRow> rows,bool expenses,bool multi=false)
