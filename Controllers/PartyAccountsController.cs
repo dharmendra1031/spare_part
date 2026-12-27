@@ -16,7 +16,7 @@ public sealed class PartyAccountsController(AppDbContext db,AccessControl access
    :db.Customers.AsNoTracking().Where(x=>x.Id==partyId).Select(x=>x.Code+" — "+x.Name).SingleOrDefaultAsync(ct);
  private IQueryable<PartyAccountRow> Entries(bool supplier,int partyId)=>db.Database.SqlQuery<PartyAccountRow>($"""
  SELECT e.Id,e.Kind,e.Amount,e.OpeningId,e.PaymentCode,e.Note,e.OriginalId,e.PostedUtc,CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.PartyAccountEntries r WHERE r.OriginalId=e.Id) THEN 1 ELSE 0 END) Reversed
- FROM dbo.PartyAccountEntries e WHERE e.BranchId={BranchId} AND (({supplier}=1 AND e.SupplierId={partyId}) OR ({supplier}=0 AND e.CustomerId={partyId}))
+ FROM dbo.PartyAccountEntries e WHERE NOT EXISTS(SELECT 1 FROM dbo.PurchaseReturns r WHERE r.AccountEntryId=e.Id) AND e.BranchId={BranchId} AND (({supplier}=1 AND e.SupplierId={partyId}) OR ({supplier}=0 AND e.CustomerId={partyId}))
  """);
  [HttpGet]
  public async Task<IActionResult> Index(bool supplier,int? partyId,int page=1,CancellationToken ct=default)

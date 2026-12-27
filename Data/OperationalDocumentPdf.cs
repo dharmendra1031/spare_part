@@ -56,8 +56,8 @@ public static class OperationalDocumentPdf
     {
         var r=model.Return;
         return SeparatedReportPdf.Render(ReportLayout.PurchaseReturnA4,T("Purchase return","مرتجع شراء")+" — "+r.Number,
-            r.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")+" | "+model.Invoice.SupplierName+" | "+model.Invoice.Number,
-            string.Join(" | ",A("Net","الصافي",model.Lines.Sum(x=>x.NetAmount)),A("VAT","الضريبة",model.Lines.Sum(x=>x.TaxAmount)),A("Total","الإجمالي",r.Total),A("Refund received","المبلغ المسترد",r.RefundAmount)),
+            r.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")+" | "+model.DisplaySupplier+" | "+model.DisplayInvoice,
+            string.Join(" | ",A("Net","الصافي",model.Lines.Sum(x=>x.NetAmount)),A("VAT","الضريبة",model.Lines.Sum(x=>x.TaxAmount)),A("Total","الإجمالي",r.Total),r.InvoiceId.HasValue?A("Refund received","المبلغ المسترد",r.RefundAmount):A("Supplier credit","رصيد المورد",r.Total)),
             r.Note+" | "+r.RefundMethod+" | "+r.RefundReference,
             MoneyHeaders(T("Net (KD)","الصافي (د.ك)"),T("VAT (KD)","الضريبة (د.ك)")),
             

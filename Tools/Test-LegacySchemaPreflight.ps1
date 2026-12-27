@@ -1809,11 +1809,87 @@ try {
             throw new Exception("Duplicate purchase accepted or redirected as success.");
         if(Id($"SELECT COUNT(*) FROM dbo.SupplierPayments WHERE BranchId={b2.Id} AND InvoiceId={id}")!=(print?1:0))
             throw new Exception("Direct Purchase cash/credit posting changed.");
+        // The redesigned linked return reads historical source, preserves exact amounts and review.
+        var prHttp=new DefaultHttpContext{Session=new AdjustmentFixtureSession()};
+        prHttp.User=new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.NameIdentifier,pickerAdmin.Id.ToString()),
+            new Claim(ClaimTypes.Name,pickerAdmin.UserName!),new Claim(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType,pickerAdmin.SecurityStamp!)},"fixture"));
+        BranchContext.Set(prHttp.Session,pickerAdmin.Id,b2.Id);
+        var prAccess=new AccessControl(db,new HttpContextAccessor{HttpContext=prHttp},identityOptions);
+        var pr=new PurchaseBillingController(db,prAccess,new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=prHttp}};
+        if(await pr.PartialReturn(id,default) is not ViewResult prView ||prView.Model is not PurchaseReturnEditor editor ||
+            editor.Lines.Count!=1||editor.Lines[0].Brand!=pickerBrand.Name||editor.Lines[0].Barcode!=pickerProduct.Barcode||
+            editor.Lines[0].UnitName!=unit.Name||editor.Lines[0].CostPrice!=5||editor.Lines[0].SalePrice!=9||
+            editor.Lines[0].Remaining!=1||(string)pr.ViewData["ReturnSupplierCode"]! !=directSupplier.Code)
+            throw new Exception("Linked purchase return historical brand, barcode, unit, rate or header missing.");
+        editor.Input.Note="Fixture linked return review";editor.Input.Lines.Single().Quantity=1;
+        if(await pr.PartialReturn(editor.Input,true,default) is not ViewResult prReview||prReview.Model is not PurchaseReturnEditor reviewed||
+           !reviewed.Review||reviewed.ReturnTotal!=5||reviewed.RequiredRefund!=(print?5:0))
+            throw new Exception("Linked return review amount or refund changed.");
+
     }
     if(Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={pickerProduct.Id}"))!=0||
        Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b2.Id} AND ProductId={pickerProduct.Id}"))!=7)
         throw new Exception("Direct Purchase fresh flow changed branch stock.");
+    Console.WriteLine("LINKED PURCHASE RETURN UI SQL PASS: invoice snapshot, current branch stock, supplier/header and confirmed cash/credit review.");
     Console.WriteLine("DIRECT PURCHASE APPLICATION SQL PASS: Save/Credit, Save & Print/Cash, fresh entry, exact posted invoice, one-time print, replay and cross-store stock.");
+    // Supplier Stock checkbox: no original invoice, actual stock carrying cost, automatic supplier credit.
+    var noInvoiceProduct=new Product{Code="QA-SUP-STOCK",Barcode="990012345699",Name="Supplier stock test",BrandId=pickerBrand.Id,CategoryId=category.Id,UnitId=unit.Id,PurchasePrice=1,SellingPrice=35};
+    db.Products.Add(noInvoiceProduct);await db.SaveChangesAsync();
+    var noInvoiceOpening=Q(JsonSerializer.Serialize(new[]{new{ProductId=noInvoiceProduct.Id,Quantity=2,CostAmount=56}}));
+    Exec($"EXEC dbo.PostStockVoucher @BranchId={b2.Id},@UserId={pickerAdmin.Id},@Kind=1,@Token={Token()},@Note=N'Supplier stock fixture',@Lines={noInvoiceOpening}");
+    var srHttp=new DefaultHttpContext{Session=new AdjustmentFixtureSession()};
+    srHttp.User=new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.NameIdentifier,pickerAdmin.Id.ToString()),
+         new Claim(ClaimTypes.Name,pickerAdmin.UserName!),new Claim(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType,pickerAdmin.SecurityStamp!)},"fixture"));
+    BranchContext.Set(srHttp.Session,pickerAdmin.Id,b2.Id);
+    var srAccess=new AccessControl(db,new HttpContextAccessor{HttpContext=srHttp},identityOptions);
+    PurchaseBillingController Sr()=>new(db,srAccess,new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=srHttp}};
+    var supplierReturnInput=new SupplierStockReturnInput{SupplierId=directSupplier.Id,SupplierStock=true,Token=Guid.NewGuid(),Note="Warranty supplier return",ConfirmedTotal=28,
+        Lines=[new(){ProductId=noInvoiceProduct.Id,Quantity=1}]};
+    var returnLookup=await Sr().SupplierStockProducts(directSupplier.Id,null,"QA-SUP-STOCK",ct:default);
+    var lookupItem=PickerJson(returnLookup).GetProperty("items").EnumerateArray().Single();
+    if(lookupItem.GetProperty("cost").GetString()!="28.000000000"||lookupItem.GetProperty("stock").GetString()!="2.000")
+        throw new Exception("Supplier stock return did not use actual carrying cost.");
+    var priorCash=Convert.ToDecimal(Scalar($"SELECT InAmount-OutAmount FROM dbo.CashDayTotals({b2.Id},{Q(date)})"));
+    var priorSupplierInvoices=Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id}");
+    var sr=Sr();
+    if(await sr.PurchaseReturn(supplierReturnInput,default) is not RedirectToActionResult result||result.ActionName!="ReturnDocument")
+        throw new Exception("Supplier stock return failed: "+string.Join("; ",sr.ModelState.Values.SelectMany(x=>x.Errors).Select(x=>x.ErrorMessage)));
+    var standaloneId=Convert.ToInt32(result.RouteValues!["id"]);
+    var entryId=Id($"SELECT AccountEntryId FROM dbo.PurchaseReturns WHERE Id={standaloneId} AND InvoiceId IS NULL AND SupplierId={directSupplier.Id} AND BranchId={b2.Id}");
+    if(Id($"SELECT COUNT(*) FROM dbo.PartyAccountEntries WHERE Id={entryId} AND SupplierId={directSupplier.Id} AND BranchId={b2.Id} AND Kind=2 AND Amount=-28 AND PaymentTypeId IS NULL")!=1||
+       Id($"SELECT COUNT(*) FROM dbo.PurchaseReturnLines WHERE ReturnId={standaloneId} AND InvoiceId IS NULL AND ProductId={noInvoiceProduct.Id} AND Quantity=1 AND NetAmount=28 AND TaxAmount=0")!=1||
+       Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b2.Id} AND ProductId={noInvoiceProduct.Id}"))!=1||
+       Convert.ToDecimal(Scalar($"SELECT CostValue FROM dbo.StockBalances WHERE BranchId={b2.Id} AND ProductId={noInvoiceProduct.Id}"))!=28||
+       Convert.ToDecimal(Scalar($"SELECT InAmount-OutAmount FROM dbo.CashDayTotals({b2.Id},{Q(date)})"))!=priorCash||
+       Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id}")!=priorSupplierInvoices)
+        throw new Exception("Supplier return credit, stock, value, cash or invoice isolation incorrect.");
+    if(await Sr().ReturnDocument(standaloneId,ct:default) is not ViewResult srDoc||srDoc.Model is not PurchaseReturnDocument standalone||
+       standalone.Invoice!=null||standalone.Return.Total!=28||standalone.Lines.Single().Quantity!=1)
+        throw new Exception("Supplier stock return history document incorrect.");
+    if(await Sr().PurchaseReturn(supplierReturnInput,default) is not ViewResult)throw new Exception("Duplicate supplier stock return accepted.");
+    supplierReturnInput.Token=Guid.NewGuid();supplierReturnInput.Lines[0].Quantity=2;supplierReturnInput.ConfirmedTotal=56;
+    var oldSupplierNegative=Id("SELECT CONVERT(int,NegativeStock) FROM dbo.ModuleSettings WHERE Id=1");
+    Exec("UPDATE dbo.ModuleSettings SET NegativeStock=1 WHERE Id=1");
+    if(await Sr().PurchaseReturn(supplierReturnInput,default) is not ViewResult||
+       Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b2.Id} AND ProductId={noInvoiceProduct.Id}"))!=1)
+        throw new Exception("Supplier stock return allowed insufficient stock.");
+    Exec($"UPDATE dbo.ModuleSettings SET NegativeStock={oldSupplierNegative} WHERE Id=1");
+    RequireRejectWhole($"EXEC dbo.PostPartyAccountEntry @BranchId={b2.Id},@UserId={pickerAdmin.Id},@Supplier=1,@PartyId={directSupplier.Id},@Kind=0,@Amount=0,@Note=N'Invalid separate return credit reversal',@Token={Token()},@OriginalId={entryId}",52804);
+    var actualRateResult=PickerJson(await Sr().SupplierStockProducts(directSupplier.Id,null,"QA-PICKER-ITEM",ct:default)).GetProperty("items").EnumerateArray().Single();
+    if(actualRateResult.GetProperty("cost").GetString()!="5.000000000"||actualRateResult.GetProperty("source").ValueKind!=JsonValueKind.String)
+        throw new Exception("Supplier stock return ignored actual supplier invoice rate.");
+    var actualReturn=new SupplierStockReturnInput{SupplierId=directSupplier.Id,SupplierStock=true,Token=Guid.NewGuid(),Note="Historical rate warranty",ConfirmedTotal=5,
+        Lines=[new(){ProductId=pickerProduct.Id,Quantity=1}]};
+    if(await Sr().PurchaseReturn(actualReturn,default) is not RedirectToActionResult actualRedirect||
+       Id($"SELECT COUNT(*) FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseReturns r ON r.Id=l.ReturnId WHERE r.Id={Convert.ToInt32(actualRedirect.RouteValues!["id"])} AND r.InvoiceId IS NULL AND l.CostSourceInvoiceId IS NOT NULL AND l.NetAmount=5")!=1)
+        throw new Exception("Supplier return did not preserve actual invoice rate source.");
+    if(await Sr().Ledger(directSupplier.Id,ct:default) is not ViewResult ledgerView||ledgerView.Model is not SupplierLedgerPage supplierLedger||
+       supplierLedger.Rows.Count(x=>x.EntryKind==4&&x.Id==standaloneId&&x.Credit==28)!=1)
+        throw new Exception("Supplier account credit omitted or duplicated.");
+    if(await Sr().PurchaseReturnHistory(ct:default) is not ViewResult registerView||registerView.Model is not IReadOnlyList<PurchaseReturnRegisterRow> register||
+       !register.Any(x=>x.Id==standaloneId&&x.SupplierStock&&x.Total==28))
+        throw new Exception("Supplier stock return missing from unified return history.");
+    Console.WriteLine("SUPPLIER STOCK RETURN SQL PASS: no dummy invoice, stock carrying cost fallback, exact supplier credit, stock debit, no cash, no replay/oversell, protected credit and history.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

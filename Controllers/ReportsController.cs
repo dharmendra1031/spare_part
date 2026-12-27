@@ -157,7 +157,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
                        WHERE i.PostedUtc>={start} AND i.PostedUtc<{end} GROUP BY i.Id,i.BranchId
                        UNION ALL
                        SELECT r.BranchId,CONVERT(decimal(28,3),0),SUM(CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount))
-                       FROM dbo.PurchaseReturns r JOIN dbo.PurchaseInvoices i ON i.Id=r.InvoiceId AND i.BranchId=r.BranchId JOIN dbo.PurchaseReturnLines l ON l.ReturnId=r.Id
+                       FROM dbo.PurchaseReturns r JOIN dbo.PurchaseReturnLines l ON l.ReturnId=r.Id
                        WHERE r.PostedUtc>={start} AND r.PostedUtc<{end} GROUP BY r.Id,r.BranchId
                     ) x ON x.BranchId=b.Id
                     WHERE b.Active=1 AND ({admin}=1 OR EXISTS(SELECT 1 FROM dbo.UserBranches u WHERE u.UserId={userId} AND u.BranchId=b.Id))
@@ -212,10 +212,10 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
                     WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
                     GROUP BY i.Id,i.SupplierId
                     UNION ALL
-                    SELECT i.SupplierId,CONVERT(decimal(28,3),0),SUM(CONVERT(decimal(28,3),CASE WHEN {taxOnly}=1 THEN l.TaxAmount ELSE l.NetAmount+l.TaxAmount END))
-                    FROM dbo.PurchaseReturns r JOIN dbo.PurchaseInvoices i ON i.Id=r.InvoiceId JOIN dbo.PurchaseReturnLines l ON l.ReturnId=r.Id
+                    SELECT COALESCE(r.SupplierId,i.SupplierId) SupplierId,CONVERT(decimal(28,3),0),SUM(CONVERT(decimal(28,3),CASE WHEN {taxOnly}=1 THEN l.TaxAmount ELSE l.NetAmount+l.TaxAmount END))
+                    FROM dbo.PurchaseReturns r LEFT JOIN dbo.PurchaseInvoices i ON i.Id=r.InvoiceId JOIN dbo.PurchaseReturnLines l ON l.ReturnId=r.Id
                     WHERE r.BranchId={branch} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
-                    GROUP BY r.Id,i.SupplierId
+                    GROUP BY r.Id,COALESCE(r.SupplierId,i.SupplierId)
                 ) x JOIN dbo.Suppliers s ON s.Id=x.SupplierId GROUP BY s.Id,s.Code,s.Name
                 """);
         }
@@ -230,11 +230,11 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
                 CONVERT(decimal(28,3),SUM(x.Amount)) GrossAmount,
                 CONVERT(decimal(28,3),0) ReversalAmount,CONVERT(decimal(28,3),SUM(x.Amount)) NetAmount
                 FROM (
-                    SELECT i.SupplierId,SUM(CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)) Amount
-                    FROM dbo.PurchaseReturns r JOIN dbo.PurchaseInvoices i ON i.Id=r.InvoiceId
+                    SELECT COALESCE(r.SupplierId,i.SupplierId) SupplierId,SUM(CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount)) Amount
+                    FROM dbo.PurchaseReturns r LEFT JOIN dbo.PurchaseInvoices i ON i.Id=r.InvoiceId
                     JOIN dbo.PurchaseReturnLines l ON l.ReturnId=r.Id
-                    WHERE r.BranchId={branch} AND i.BranchId={branch} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
-                    GROUP BY r.Id,i.SupplierId
+                    WHERE r.BranchId={branch} AND (r.InvoiceId IS NULL OR i.BranchId={branch}) AND r.PostedUtc>={start} AND r.PostedUtc<{end}
+                    GROUP BY r.Id,COALESCE(r.SupplierId,i.SupplierId)
                 ) x JOIN dbo.Suppliers s ON s.Id=x.SupplierId GROUP BY s.Id,s.Code,s.Name
                 """);
         }
@@ -265,7 +265,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
                 CONVERT(decimal(28,3),SUM(CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount))) NetAmount
                 FROM dbo.SalesReturns r JOIN dbo.SalesInvoices i ON i.Id=r.InvoiceId
                 JOIN dbo.SalesReturnLines l ON l.ReturnId=r.Id JOIN dbo.Products p ON p.Id=l.ProductId
-                WHERE r.BranchId={branch} AND i.BranchId={branch} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
+                WHERE r.BranchId={branch} AND (r.InvoiceId IS NULL OR i.BranchId={branch}) AND r.PostedUtc>={start} AND r.PostedUtc<{end}
                 GROUP BY p.Id,p.Code,p.Name,p.ArabicName
                 """);
         }

@@ -59,6 +59,12 @@ public class PurchasePosting(AppDbContext db)
             Amount("@ConfirmedTotal",input.ConfirmedTotal),Amount("@RefundAmount",input.RefundAmount),
             Parameter("@RefundPaymentTypeId",SqlDbType.Int,input.RefundPaymentTypeId),Parameter("@RefundReference",SqlDbType.NVarChar,input.RefundReference?.Trim(),100));
 
+    public Task<int> SupplierStockReturnAsync(int branchId,int userId,SupplierStockReturnInput input,CancellationToken ct)=>
+        ExecuteAsync("dbo.PostSupplierStockPurchaseReturn",ct,Parameter("@BranchId",SqlDbType.Int,branchId),Parameter("@UserId",SqlDbType.Int,userId),
+            Parameter("@SupplierId",SqlDbType.Int,input.SupplierId),Parameter("@Reference",SqlDbType.NVarChar,input.Reference?.Trim(),100),
+            Parameter("@Token",SqlDbType.UniqueIdentifier,input.Token),Parameter("@Note",SqlDbType.NVarChar,input.Note?.Trim(),250),
+            Parameter("@Lines",SqlDbType.NVarChar,JsonSerializer.Serialize(input.Lines),-1),Amount("@ConfirmedTotal",input.ConfirmedTotal));
+
     public Task<int> ReversePaymentAsync(int branchId,int userId,int paymentId,Guid token,string note,CancellationToken ct)=>
         ExecuteAsync("dbo.PostSupplierPayment",ct,
             Parameter("@BranchId",SqlDbType.Int,branchId),Parameter("@UserId",SqlDbType.Int,userId),

@@ -15,7 +15,7 @@ globalThis.createInventoryItemPicker=({url,describe,choose,onClose})=>{
         stop();const ctrl=new AbortController();request=ctrl;const seq=version;
         clear();message(dialog.dataset.loading);
         try{
-            const endpoint=new URL(url,location.origin);
+            const endpoint=new URL(typeof url==="function"?url():url,location.origin);
             endpoint.searchParams.set("q",query.value.trim());endpoint.searchParams.set("page",String(p));
             if(brand?.value)endpoint.searchParams.set("brandId",brand.value);
             const response=await fetch(endpoint,{signal:ctrl.signal,headers:{Accept:"application/json"},cache:"no-store"});

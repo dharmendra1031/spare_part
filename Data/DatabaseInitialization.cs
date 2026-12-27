@@ -262,7 +262,8 @@ internal static class DatabaseInitialization
                     ("20261227102000_PosOldBatteryPurchase", ["OldBatteryPurchases", "PostOldBatteryPurchase"]),
                     ("20261227103000_PrintOldBatteryInvoice", ["GeneralPreferences.ShowOldBatteryDetails"]),
                     ("20261227123000_UnifyOldBatteryRegister", ["BatteryCores.CashReceiptNo", "BatteryCores.CashTerminalId", "BatteryCores.CashUnitPrice", "BatteryCores.CashBrand", "BatteryCores.CashModel", "BatteryCores.TransactionType", "SeqOldBatteryCashReceipt"]),
-                    ("20261227150000_UserStockAdjustmentPassword", ["Users.AdjustmentPasswordHash"])
+                    ("20261227150000_UserStockAdjustmentPassword", ["Users.AdjustmentPasswordHash"]),
+                    ("20261227165000_SupplierStockPurchaseReturn", ["PurchaseReturns.SupplierId", "PurchaseReturns.AccountEntryId", "PurchaseReturnLines.LineId", "PurchaseReturnLines.ProductId", "PurchaseReturnLines.CostSourceInvoiceId", "SupplierStockReturnRates", "PostSupplierStockPurchaseReturn"])
                 };
                 var checks = conflicts.Where(x => pending.Contains(x.Migration))
                     .SelectMany(x => x.Names.Select(name => new { x.Migration, Name = name }))

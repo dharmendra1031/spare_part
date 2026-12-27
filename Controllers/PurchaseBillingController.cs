@@ -8,8 +8,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Garage_spare_parts.Controllers;
 
 [Authorize]
-public class PurchaseBillingController(AppDbContext db,AccessControl access,PurchasePosting posting) : Controller
+public partial class PurchaseBillingController(AppDbContext db,AccessControl access,PurchasePosting posting) : Controller
 {
+    private AppDbContext Db=>db;
+    private AccessControl Access=>access;
+    private PurchasePosting Posting=>posting;
     private int BranchId=>HttpContext.Session.GetInt32("BranchId")!.Value;
 
     private static DateOnly Today=>DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
@@ -203,19 +206,39 @@ public class PurchaseBillingController(AppDbContext db,AccessControl access,Purc
     }
 
     private IQueryable<PurchaseReturnHeader> ReturnHeaders(int invoiceId)=>db.Database.SqlQuery<PurchaseReturnHeader>($"""
-        SELECT r.Id,r.InvoiceId,r.Number,r.Note,r.PostedUtc,r.StockVoucherId,r.RefundAmount,r.RefundReference,t.Name RefundMethod,
+        SELECT r.Id,r.InvoiceId,r.SupplierId,r.SupplierReference,r.Number,r.Note,r.PostedUtc,r.StockVoucherId,r.RefundAmount,r.RefundReference,t.Name RefundMethod,
         CONVERT(decimal(18,3),(SELECT SUM(l.NetAmount+l.TaxAmount) FROM dbo.PurchaseReturnLines l WHERE l.ReturnId=r.Id)) Total
         FROM dbo.PurchaseReturns r LEFT JOIN dbo.Lookups t ON t.Id=r.RefundPaymentTypeId WHERE r.BranchId={BranchId} AND ({invoiceId}=0 OR r.InvoiceId={invoiceId})
         """);
     private Task<List<PurchaseReturnSource>> ReturnSources(int id,CancellationToken ct)=>db.Database.SqlQuery<PurchaseReturnSource>($"""
         SELECT l.OrderLineId,p.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.ProductName) ELSE p.ProductName END ProductName,p.UnitCode,
+        COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(l.PrintBrandArabic,N'') END,NULLIF(l.PrintBrand,N''),b.Name,N'') Brand,
+        COALESCE(l.PrintBarcode,N'') Barcode,COALESCE(NULLIF(u.Name,N''),p.UnitCode) UnitName,
+        CONVERT(decimal(18,3),COALESCE(sb.Quantity,0)) StockQty,p.Rate CostPrice,l.PrintSellingPrice SalePrice,
         rl.Quantity,l.NetAmount,l.TaxAmount,CONVERT(decimal(18,3),COALESCE(x.Qty,0)) ReturnedQty,
         CONVERT(decimal(18,3),COALESCE(x.Net,0)) ReturnedNet,CONVERT(decimal(18,3),COALESCE(x.Tax,0)) ReturnedTax
         FROM dbo.PurchaseInvoices i JOIN dbo.PurchaseInvoiceLines l ON l.InvoiceId=i.Id JOIN dbo.PurchaseLines p ON p.Id=l.OrderLineId
         JOIN dbo.PurchaseReceiptLines rl ON rl.ReceiptId=i.ReceiptId AND rl.OrderLineId=l.OrderLineId
+        LEFT JOIN dbo.Products product ON product.Id=p.ProductId
+        LEFT JOIN dbo.Lookups b ON b.Id=product.BrandId
+        LEFT JOIN dbo.Lookups u ON u.Id=p.UnitId
+        LEFT JOIN dbo.StockBalances sb ON sb.ProductId=p.ProductId AND sb.BranchId=i.BranchId
         OUTER APPLY(SELECT SUM(z.Quantity) Qty,SUM(z.NetAmount) Net,SUM(z.TaxAmount) Tax FROM dbo.PurchaseReturnLines z WHERE z.InvoiceId=i.Id AND z.OrderLineId=l.OrderLineId) x
         WHERE i.BranchId={BranchId} AND i.Id={id}
         """).OrderBy(x=>x.OrderLineId).ToListAsync(ct);
+    private async Task<IActionResult> PurchaseReturnForm(PurchaseReturnEditor model,CancellationToken ct)
+    {
+        var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+        var supplier=await db.Suppliers.AsNoTracking().SingleAsync(x=>x.Id==model.Invoice.SupplierId,ct);
+        var series=await db.DocumentSeries.AsNoTracking().SingleOrDefaultAsync(x=>x.BranchId==BranchId && x.Kind==DocumentKind.PurchaseReturn,ct);
+        ViewData["ReturnStoreCode"]=branch.Code;
+        ViewData["ReturnStoreName"]=UiText.Arabic && !string.IsNullOrWhiteSpace(branch.ArabicName)?branch.ArabicName:branch.Name;
+        ViewData["ReturnSupplierCode"]=supplier.Code;
+        ViewData["ReturnSupplierName"]=UiText.Arabic && !string.IsNullOrWhiteSpace(supplier.ArabicName)?supplier.ArabicName:supplier.Name;
+        ViewData["ReturnSupplierMobile"]=supplier.Mobile;
+        ViewData["ReturnNumber"]=series is {NextNumber:>0 and <999999999}?series.Prefix+series.NextNumber.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(series.Digits,'0'):null;
+        return View("PartialReturn",model);
+    }
     [HttpGet]
     public async Task<IActionResult> PartialReturn(int id,CancellationToken ct)
     {
@@ -224,7 +247,7 @@ public class PurchaseBillingController(AppDbContext db,AccessControl access,Purc
         if(invoice is null) return NotFound();
         if(invoice.AdvanceAllocated>0) return Conflict(UiText.Pick("Reverse allocations first.","اعكس التخصيص أولاً."));
         var lines=await ReturnSources(id,ct);
-        return View(new PurchaseReturnEditor(invoice,new(){InvoiceId=id,Token=Guid.NewGuid(),Lines=lines.Select(x=>new ReceiptLineInput{OrderLineId=x.OrderLineId}).ToList()},lines,false,0m,0m,[]));
+        return await PurchaseReturnForm(new PurchaseReturnEditor(invoice,new(){InvoiceId=id,Token=Guid.NewGuid(),Lines=lines.Select(x=>new ReceiptLineInput{OrderLineId=x.OrderLineId}).ToList()},lines,false,0m,0m,[]),ct);
     }
     [HttpPost]
     public async Task<IActionResult> PartialReturn(PurchaseReturnInput input,bool review,CancellationToken ct)
@@ -238,7 +261,7 @@ public class PurchaseBillingController(AppDbContext db,AccessControl access,Purc
         if(input.Lines.Any(x=>x.Quantity<0 || x.Quantity!=decimal.Round(x.Quantity,3)) || selected.Count==0 || selected.Select(x=>x.OrderLineId).Distinct().Count()!=selected.Count ||
             selected.Any(x=>!lines.Any(l=>l.OrderLineId==x.OrderLineId && l.Remaining>=x.Quantity)))
             ModelState.AddModelError("",UiText.Pick("Check remaining return quantities.","تحقق من كميات المرتجع المتبقية."));
-        if(!ModelState.IsValid) return View(new PurchaseReturnEditor(invoice,input,lines,false,0m,0m,[]));
+        if(!ModelState.IsValid) return await PurchaseReturnForm(new PurchaseReturnEditor(invoice,input,lines,false,0m,0m,[]),ct);
         var amount=selected.Sum(x=>lines.Single(l=>l.OrderLineId==x.OrderLineId).AmountFor(x.Quantity));
         var refund=Math.Max(0m,invoice.Paid-(invoice.Total-invoice.Returned-amount));
         var payments=refund>0?await db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.PaymentType && x.Active && x.Code!="CREDIT").OrderBy(x=>x.Code).ToListAsync(ct):new List<LookupItem>();
@@ -246,13 +269,13 @@ public class PurchaseBillingController(AppDbContext db,AccessControl access,Purc
         {
             input.ConfirmedTotal=amount;input.RefundAmount=refund;input.Confirmed=false;
             if(refund>0 && !await access.CanAsync("SupplierAccounts","Post")) return Forbid();
-            return View(new PurchaseReturnEditor(invoice,input,lines,true,amount,refund,payments));
+            return await PurchaseReturnForm(new PurchaseReturnEditor(invoice,input,lines,true,amount,refund,payments),ct);
         }
         if(!input.Confirmed || input.ConfirmedTotal!=amount || input.RefundAmount!=refund ||
            (refund>0 && (!await access.CanAsync("SupplierAccounts","Post") || !payments.Any(x=>x.Id==input.RefundPaymentTypeId) || string.IsNullOrWhiteSpace(input.RefundReference))))
             return BadRequest(UiText.Pick("Review the current return total and confirm any actual supplier refund.","راجع إجمالي المرتجع وأكد المبلغ المسترد الفعلي من المورد."));
         try {var id=await posting.PartialReturnAsync(BranchId,access.UserId!.Value,input,ct);return RedirectToAction(nameof(ReturnDocument),new{id});}
-        catch(SqlException e) when(Known(e)){ModelState.AddModelError("",Error(e.Number));return View(new PurchaseReturnEditor(invoice,input,lines,false,amount,refund,payments));}
+        catch(SqlException e) when(Known(e)){ModelState.AddModelError("",Error(e.Number));return await PurchaseReturnForm(new PurchaseReturnEditor(invoice,input,lines,false,amount,refund,payments),ct);}
     }
     [HttpGet]
     public async Task<IActionResult> ReturnDocument(int id,bool pdf=false,CancellationToken ct=default)
@@ -261,12 +284,18 @@ public class PurchaseBillingController(AppDbContext db,AccessControl access,Purc
         if(pdf && !await access.CanAsync("Purchase","Print")) return Forbid();
         var header=await ReturnHeaders(0).SingleOrDefaultAsync(x=>x.Id==id,ct);
         if(header is null) return NotFound();
-        var invoice=await Invoices().SingleAsync(x=>x.Id==header.InvoiceId,ct);
+        var invoice=header.InvoiceId.HasValue?await Invoices().SingleAsync(x=>x.Id==header.InvoiceId,ct):null;
+        var supplier=header.SupplierId.HasValue?await db.Suppliers.AsNoTracking().Where(x=>x.Id==header.SupplierId).Select(x=>x.Name).SingleAsync(ct):null;
         var lines=await db.Database.SqlQuery<PurchaseInvoiceLine>($"""
-            SELECT p.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.ProductName) ELSE p.ProductName END ProductName,p.UnitCode,l.Quantity,l.NetAmount,l.TaxAmount
-            FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseLines p ON p.Id=l.OrderLineId WHERE l.ReturnId={id}
+            SELECT p.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.ProductName) ELSE p.ProductName END ProductName,COALESCE(u.Name,p.UnitCode) UnitCode,l.Quantity,l.NetAmount,l.TaxAmount
+            FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseLines p ON p.Id=l.OrderLineId LEFT JOIN dbo.Lookups u ON u.Id=p.UnitId WHERE l.ReturnId={id}
+            UNION ALL
+            SELECT COALESCE(m.PrintItemCode,N''),CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(m.PrintArabicPartNumber,N''),m.PrintPartNumber,N'') ELSE COALESCE(m.PrintPartNumber,N'') END,
+                   COALESCE(u.Name,m.PrintUnitCode,N''),l.Quantity,l.NetAmount,l.TaxAmount
+            FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseReturns r ON r.Id=l.ReturnId
+            JOIN dbo.StockMovements m ON m.VoucherId=r.StockVoucherId AND m.ProductId=l.ProductId AND m.BranchId=r.BranchId LEFT JOIN dbo.Lookups u ON u.Id=m.UnitId WHERE l.ReturnId={id}
             """).OrderBy(x=>x.ProductCode).ToListAsync(ct);
-        var model=new PurchaseReturnDocument(invoice,header,lines);
+        var model=new PurchaseReturnDocument(invoice,header,lines,supplier);
         if(!pdf) return View(model);
         Response.Headers.CacheControl="no-store";
         return await OperationalDocumentPdf.ExportAsync(db,BranchId,access.UserId,User.Identity?.Name??"","PurchaseReturn",id,
@@ -352,11 +381,11 @@ public class PurchaseBillingController(AppDbContext db,AccessControl access,Purc
                 FROM dbo.PurchaseReturns r JOIN dbo.PurchaseInvoices i ON i.Id=r.InvoiceId JOIN dbo.Lookups t ON t.Id=r.RefundPaymentTypeId
                 WHERE r.BranchId={BranchId} AND i.BranchId={BranchId} AND r.RefundAmount>0 AND ({supplierId}=0 OR i.SupplierId={supplierId})
                 UNION ALL
-                SELECT e.Id,e.SupplierId,CASE WHEN e.Kind=1 THEN 6 WHEN e.Kind=2 THEN 7 WHEN e.Kind=4 THEN CASE WHEN e.OriginalId IS NULL THEN 10 ELSE 11 END WHEN e.OriginalId IS NULL THEN 8 ELSE 9 END,
-                  CONCAT(N'AE-',e.Id),N'',e.Note,e.PaymentCode,e.PostedUtc,
+                SELECT COALESCE(pr.Id,e.Id) Id,e.SupplierId,CASE WHEN pr.Id IS NOT NULL THEN 4 WHEN e.Kind=1 THEN 6 WHEN e.Kind=2 THEN 7 WHEN e.Kind=4 THEN CASE WHEN e.OriginalId IS NULL THEN 10 ELSE 11 END WHEN e.OriginalId IS NULL THEN 8 ELSE 9 END,
+                  COALESCE(pr.Number,CONCAT(N'AE-',e.Id)),COALESCE(pr.SupplierReference,N''),e.Note,e.PaymentCode,e.PostedUtc,
                   CASE WHEN e.Amount>0 THEN e.Amount ELSE CONVERT(decimal(18,3),0) END,
                   CASE WHEN e.Amount<0 THEN -e.Amount ELSE CONVERT(decimal(18,3),0) END,CONVERT(bit,0)
-                FROM dbo.PartyAccountEntries e WHERE e.BranchId={BranchId} AND e.SupplierId IS NOT NULL AND ({supplierId}=0 OR e.SupplierId={supplierId})
+                FROM dbo.PartyAccountEntries e LEFT JOIN dbo.PurchaseReturns pr ON pr.AccountEntryId=e.Id WHERE e.BranchId={BranchId} AND e.SupplierId IS NOT NULL AND ({supplierId}=0 OR e.SupplierId={supplierId})
             ) e
             """);
     
@@ -469,6 +498,11 @@ public class PurchaseBillingController(AppDbContext db,AccessControl access,Purc
                 WHERE ret.BranchId={BranchId} AND i.BranchId={BranchId} AND gr.BranchId={BranchId}
                   AND i.SupplierId={supplierId.Value} AND ret.StockVoucherId IS NOT NULL
                   AND gr.InventoryEnabled=1 AND gr.StockVoucherId IS NOT NULL
+                  AND ret.PostedUtc>={start} AND ret.PostedUtc<{end}
+                UNION ALL
+                SELECT rl.ProductId,u.Code,CONVERT(decimal(18,3),0),rl.Quantity
+                FROM dbo.PurchaseReturns ret JOIN dbo.PurchaseReturnLines rl ON rl.ReturnId=ret.Id JOIN dbo.Lookups u ON u.Id=rl.UnitId
+                WHERE ret.BranchId={BranchId} AND ret.SupplierId={supplierId.Value} AND ret.InvoiceId IS NULL AND ret.StockVoucherId IS NOT NULL
                   AND ret.PostedUtc>={start} AND ret.PostedUtc<{end}
             ) x JOIN dbo.Products p ON p.Id=x.ProductId
             GROUP BY x.ProductId,p.Code,p.Name,p.ArabicName,x.UnitCode

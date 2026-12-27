@@ -278,6 +278,10 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
     public Task<IActionResult> OrderLookup(string kind,string? q,int page=1,CancellationToken ct=default)=>PurchaseLookup(kind,q,page,false,ct);
 
+    [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
+    public Task<IActionResult> ReturnLookup(string kind,string? q,int page=1,CancellationToken ct=default)=>
+        kind=="supplier"?PurchaseLookup(kind,q,page,false,ct):Task.FromResult<IActionResult>(BadRequest());
+
     private async Task<IActionResult> PurchaseLookup(string kind,string? q,int page,bool direct,CancellationToken ct)
     {
         q=q?.Trim()??"";

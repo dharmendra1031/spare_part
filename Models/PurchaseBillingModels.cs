@@ -171,7 +171,9 @@ public sealed record SupplierActivityPage(string Kind,int? SupplierId,DateOnly F
 public sealed class PurchaseReturnHeader
 {
     public int Id {get;set;}
-    public int InvoiceId {get;set;}
+    public int? InvoiceId {get;set;}
+    public int? SupplierId {get;set;}
+    public string? SupplierReference {get;set;}
     public string Number {get;set;}="";
     public string Note {get;set;}="";
     public DateTime PostedUtc {get;set;}
@@ -187,6 +189,12 @@ public sealed class PurchaseReturnSource
     public string ProductCode {get;set;}="";
     public string ProductName {get;set;}="";
     public string UnitCode {get;set;}="";
+    public string Brand {get;set;}="";
+    public string Barcode {get;set;}="";
+    public string UnitName {get;set;}="";
+    public decimal StockQty {get;set;}
+    public decimal CostPrice {get;set;}
+    public decimal? SalePrice {get;set;}
     public decimal Quantity {get;set;}
     public decimal ReturnedQty {get;set;}
     public decimal NetAmount {get;set;}
@@ -211,4 +219,52 @@ public sealed class PurchaseReturnInput
     public List<ReceiptLineInput> Lines {get;set;}=[];
 }
 public sealed record PurchaseReturnEditor(PurchaseInvoiceRow Invoice,PurchaseReturnInput Input,IReadOnlyList<PurchaseReturnSource> Lines,bool Review,decimal ReturnTotal,decimal RequiredRefund,IReadOnlyList<LookupItem> PaymentTypes);
-public sealed record PurchaseReturnDocument(PurchaseInvoiceRow Invoice,PurchaseReturnHeader Return,IReadOnlyList<PurchaseInvoiceLine> Lines);
+public sealed record PurchaseReturnDocument(PurchaseInvoiceRow? Invoice,PurchaseReturnHeader Return,IReadOnlyList<PurchaseInvoiceLine> Lines,string? SupplierName=null)
+{
+    public string DisplaySupplier=>Invoice?.SupplierName??SupplierName??"";
+    public string DisplayInvoice=>Invoice?.Number??Return.SupplierReference??"";
+}
+public sealed class SupplierStockReturnInput
+{
+    public int SupplierId {get;set;}
+    [StringLength(100)] public string? Reference {get;set;}
+    public bool SupplierStock {get;set;}
+    public Guid Token {get;set;}
+    [StringLength(250)] public string? Note {get;set;}
+    public decimal ConfirmedTotal {get;set;}
+    public List<SupplierStockReturnLine> Lines {get;set;}=[];
+}
+public sealed class SupplierStockReturnLine
+{
+    public int ProductId {get;set;}
+    public decimal Quantity {get;set;}
+}
+public sealed class SupplierStockReturnRate
+{
+    public int ProductId {get;set;}
+    public int UnitId {get;set;}
+    public int? BrandId {get;set;}
+    public string ProductCode {get;set;}="";
+    public string ProductName {get;set;}="";
+    public string? ArabicName {get;set;}
+    public string? Barcode {get;set;}
+    public string Brand {get;set;}="";
+    public string? BrandArabic {get;set;}
+    public string UnitName {get;set;}="";
+    public string UnitCode {get;set;}="";
+    public decimal SalePrice {get;set;}
+    public decimal StockQty {get;set;}
+    public decimal? CostRate {get;set;}
+    public decimal TaxRate {get;set;}
+    public string? SourceInvoice {get;set;}
+}
+public sealed class PurchaseReturnRegisterRow
+{
+    public int Id {get;set;}
+    public string Number {get;set;}="";
+    public string SupplierName {get;set;}="";
+    public string? InvoiceNumber {get;set;}
+    public DateTime PostedUtc {get;set;}
+    public decimal Total {get;set;}
+    public bool SupplierStock {get;set;}
+}

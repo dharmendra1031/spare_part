@@ -156,6 +156,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
                 "Index" or "Details" or "Receipts" or "ReceiptDetails" or "PriceComparison" => await access.CanAsync("Purchase", "View"),
                 "Direct" or "DirectLookup" => await CanDirectPurchaseAsync(access),
                 "OrderLookup" => await access.CanAsync("Purchase","Add") || await access.CanAsync("Purchase","Edit"),
+                "ReturnLookup" => await access.CanAsync("Purchase","View") && await access.CanAsync("Purchase","Post") && await access.CanAsync("Purchase","Reverse"),
                 "Receive" => await access.CanAsync("Purchase", "Receive"),
                 "Edit" => await access.CanAsync("Purchase", input is PurchaseInput purchase ? purchase.Id == 0 ? "Add" : "Edit" : id == 0 ? "Add" : "Edit"),
                 "Approve" => await access.CanAsync("Purchase", "Approve"),
@@ -165,7 +166,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
         else if (controller == "PurchaseBilling")
             allowed = action switch
             {
-                "Index" or "Details" => await access.CanAsync("Purchase","View"),
+                "Index" or "Details" or "PurchaseReturnHistory" => await access.CanAsync("Purchase","View"),
                 "Invoice" => await access.CanAsync("Purchase","Post"),
                 "Payables" or "Ledger" or "Aging" => await access.CanAsync("SupplierAccounts","View"),
                 "Statement" or "BalanceSummary" => await access.CanAsync("SupplierAccounts","View") && await access.CanAsync("Reports","View"),
@@ -173,7 +174,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
                 "Pay" => await access.CanAsync("SupplierAccounts","Post"),
                 "PrintPayment" => await access.CanAsync("SupplierAccounts","View") && await access.CanAsync("SupplierAccounts","Print"),
                 "ReturnDocument" => await access.CanAsync("Purchase","View"),
-                "PartialReturn" or "ReturnInvoice" => await access.CanAsync("Purchase","Post") && await access.CanAsync("Purchase","Reverse"),
+                "PartialReturn" or "ReturnInvoice" or "PurchaseReturn" or "SupplierStockProducts" => await access.CanAsync("Purchase","View") && await access.CanAsync("Purchase","Post") && await access.CanAsync("Purchase","Reverse"),
                 "ReversePayment" => await access.CanAsync("SupplierAccounts","Post") && await access.CanAsync("SupplierAccounts","Reverse"),
                 _ => false
             };

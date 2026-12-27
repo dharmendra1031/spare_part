@@ -93,3 +93,19 @@ body:has(#purchase-form.direct-purchase-premium) .footer{display:none}
  .direct-purchase-page-heading .direct-purchase-saved{padding:.2rem .35rem;gap:.2rem .4rem;font-size:.72rem}
  .direct-purchase-footer .direct-purchase-hint{display:none} /* The payment field already explains cash vs credit. */
 }
+
+/* Purchase Return shares transaction header, section bar and footer with Direct Purchase. */
+.purchase-return-editor{display:flex;flex-direction:column;gap:.65rem;padding:0;border:0;background:#fff}
+.purchase-return-editor .direct-purchase-notes{grid-column:1/-1}
+.purchase-return-editor .purchase-return-grid{max-height:45vh;min-height:6rem;overflow:auto}
+.purchase-return-grid table{min-width:75rem;margin:0;font-size:.8rem}
+.purchase-return-grid th{position:sticky;top:0;background:#eaf0f6;color:var(--dp-navy);z-index:1;white-space:normal}
+.purchase-return-grid td,.purchase-return-grid th{padding:.35rem .45rem}
+.purchase-return-grid td input:not([type=hidden]){min-width:5rem;width:100%;padding:.3rem .4rem}
+.purchase-return-grid td:nth-child(n+5){text-align:center;font-variant-numeric:tabular-nums}
+.purchase-return-editor .return-confirmation{font-size:.85rem}
+.purchase-return-editor .return-refund{gap:.5rem}
+.purchase-return-editor .direct-purchase-products-heading .item-picker input{background:white;color:var(--dp-navy);min-height:1.85rem}
+.purchase-return-editor .direct-purchase-products-heading .item-picker{max-width:min(24rem,65%);}
+.purchase-return-editor .return-stock-check{display:flex;align-items:center;gap:.4rem;min-height:2rem;}
+.purchase-return-editor [hidden]{display:none!important}

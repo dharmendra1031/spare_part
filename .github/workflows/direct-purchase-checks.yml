@@ -6,10 +6,13 @@ on:
       - 'wwwroot/js/fils.js'
       - '.github/workflows/direct-purchase-checks.yml'
       - 'Controllers/PurchaseController.cs'
-      - 'Controllers/PurchaseBillingController.cs'
+      - 'Controllers/PurchaseBillingController*.cs'
       - 'Data/PermissionFilter.cs'
       - 'Models/PurchaseModels.cs'
       - 'Views/Purchase/**'
+      - 'Views/Shared/_PurchaseLookupDialog.cshtml'
+      - 'wwwroot/js/supplier-stock-return.js'
+      - 'Tools/Test-SupplierStockReturn.cjs'
       - 'Views/SalesQuotations/**'
       - 'Views/Shared/_TransactionProductDialog.cshtml'
       - 'Views/Inventory/Create.cshtml'
@@ -58,6 +61,8 @@ jobs:
         run: node Tools/Test-DirectPurchaseLookup.cjs
       - name: Exact automatic purchase totals
         run: node Tools/Test-DirectPurchaseTotals.cjs
+      - name: Supplier stock return calculation and form contract
+        run: node Tools/Test-SupplierStockReturn.cjs
       - name: Purchase barcode regression
         run: node Tools/Test-PurchaseScan.cjs
       - name: Quotation totals regression

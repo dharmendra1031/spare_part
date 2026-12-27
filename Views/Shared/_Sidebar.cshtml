@@ -105,7 +105,7 @@
             <a class="nav-link" asp-controller="Purchase" asp-action="Index" asp-route-kind="Order">@UiText.Pick("Purchase Order", "أوامر الشراء")</a>
             <a class="nav-link" asp-controller="Purchase" asp-action="Receipts">@UiText.Pick("Goods Receipt", "سندات استلام البضائع")</a>
             <a class="nav-link" asp-controller="PurchaseBilling" asp-action="Index">@UiText.Pick("Purchase Invoice","فواتير الشراء")</a>
-            @if(await Access.CanAsync("Purchase","Post") && await Access.CanAsync("Purchase","Reverse")){<a class="nav-link" asp-controller="PurchaseBilling" asp-action="Index" asp-route-workflow="return">@UiText.Pick("Purchase Return","مرتجع شراء — اختر الفاتورة")</a>}
+            @if(await Access.CanAsync("Purchase","Post") && await Access.CanAsync("Purchase","Reverse")){<a class="nav-link" asp-controller="PurchaseBilling" asp-action="PurchaseReturn">@UiText.Pick("Purchase Return","مرتجع شراء")</a>}
             @if(await Access.CanAsync("SupplierAccounts","View") && await Access.CanAsync("SupplierAccounts","Post")){<a class="nav-link" asp-controller="PurchaseBilling" asp-action="Payables" asp-route-workflow="payment">@UiText.Pick("Supplier Payment","دفعة المورد")</a>}
             @if(await Access.CanAsync("Reports","View")){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="purchase">@UiText.Pick("Purchase Reports","تقارير الشراء")</a><a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="purchase-return">@UiText.Pick("Purchase Return Report","تقرير مرتجع الشراء")</a>}
         }

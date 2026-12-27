@@ -19,6 +19,7 @@
             field("direct-supplier-code").value=row.code??"";
             field("direct-supplier-name").value=row.name??"";
             field("direct-supplier-mobile").value=row.mobile??"";
+            field("SupplierId").dispatchEvent?.(new Event("change",{bubbles:true}));
         }
         dialog.close();
     }
