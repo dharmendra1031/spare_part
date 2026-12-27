@@ -5,8 +5,19 @@ var order=!direct && Model.Kind==PurchaseKind.Order;
 var modern=direct||order;
 var submitAction=direct?"Direct":"Edit";
 var historyController=direct?"PurchaseBilling":"Purchase";
+var canPrint=direct && await Access.CanAsync("Purchase","Print");
+var savedId=ViewData["DirectPurchaseSavedId"] as int?;
+var savedNumber=ViewData["DirectPurchaseSavedNumber"] as string;
+var showPrint=canPrint && savedId.HasValue && ViewData["DirectPurchasePrint"] is true;
+
 ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):PurchaseText.Kind(Model.Kind);var settings=await Access.SettingsAsync();var vat=settings?.Vat==true;var barcodeEnabled=settings?.BarcodeScanning==true;var directTaxes=ViewData["DirectPurchaseTaxes"] as IReadOnlyList<LookupItem>;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Pick("History","السجل")</a></div>
+@if(direct && savedId.HasValue){
+    <div class="notice direct-purchase-saved" role="status"><span>@UiText.Pick("Purchase saved:","تم حفظ الشراء:") <strong dir="ltr">@savedNumber</strong></span>
+        <a asp-controller="PurchaseBilling" asp-action="Details" asp-route-storeId="@Model.DirectStoreId" asp-route-id="@savedId">@UiText.Pick("View invoice","عرض الفاتورة")</a>
+        @if(canPrint){<a target="_blank" rel="noopener" asp-controller="PurchaseBilling" asp-action="Details" asp-route-storeId="@Model.DirectStoreId" asp-route-id="@savedId" asp-route-pdf="true">@UiText.Pick("Print invoice","طباعة الفاتورة")</a>}
+    </div>
+}
 <form asp-action="@submitAction" method="post" class="form-panel @(modern?"direct-purchase-premium":"voucher-item-workspace")" data-enter-next id="purchase-form">
     <div asp-validation-summary="All" class="validation"></div>
     <input asp-for="Id" type="hidden"><input asp-for="Kind" type="hidden"><input asp-for="Token" type="hidden"><input asp-for="Version" type="hidden">
@@ -89,9 +100,9 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
     }
     <p class="validation" data-product-grid-error role="alert" hidden></p>
     @if(direct){
-        <p class="direct-purchase-hint">@UiText.Pick("Saving receives all items and posts the supplier invoice. Record payment separately.","يتم استلام جميع الأصناف وترحيل فاتورة المورد عند الحفظ. سجّل الدفع بشكل منفصل.")</p>
+        <p class="direct-purchase-hint">@UiText.Pick("Saving updates stock and posts the invoice. Cash is paid; credit stays outstanding.","يتم تحديث المخزون وترحيل الفاتورة عند الحفظ. النقدي مدفوع والآجل مستحق.")</p>
     }
-    <div class="form-actions"><button class="button primary" type="submit" data-busy-text="@UiText.Pick("Saving…","جارٍ الحفظ…")">@(direct?UiText.Pick("Save purchase","حفظ الشراء"):UiText.Pick("Save draft","حفظ مسودة"))</button><a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Get("Cancel")</a></div>
+    <div class="form-actions"><button class="button primary" type="submit" data-busy-text="@UiText.Pick("Saving…","جارٍ الحفظ…")">@(direct?UiText.Pick("Save","حفظ"):UiText.Pick("Save draft","حفظ مسودة"))</button>@if(canPrint){<button class="button secondary" type="submit" name="print" value="true">@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Get("Cancel")</a></div>
     </div>
 </form>
 @{ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;}
@@ -110,5 +121,15 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
   <div class="table-scroll stock-dialog-results"><table class="data-table"><thead><tr><th>@UiText.Get("Code")</th><th>@UiText.Get("Name")</th><th data-direct-mobile-head>@UiText.Pick("Mobile No.","الجوال")</th></tr></thead><tbody data-direct-results></tbody></table></div>
   <div class="pager"><button type="button" class="button secondary" data-direct-prev disabled>@UiText.Pick("Previous","السابق")</button><span data-direct-page>1</span><button type="button" class="button secondary" data-direct-next disabled>@UiText.Pick("Next","التالي")</button></div>
 </dialog>
+}
+@if(showPrint){
+    <dialog class="direct-purchase-preview" id="direct-purchase-preview" aria-labelledby="direct-preview-title">
+        <div class="stock-dialog-heading"><h2 id="direct-preview-title">@UiText.Pick("Purchase invoice","فاتورة الشراء") — <bdi>@savedNumber</bdi></h2>
+            <form method="dialog"><button class="button secondary" type="submit">@UiText.Get("Close")</button></form>
+        </div>
+        <iframe title="@UiText.Pick("Purchase invoice PDF","PDF فاتورة الشراء")" src="@Url.Action("Details","PurchaseBilling",new {id=savedId,storeId=Model.DirectStoreId,pdf=true})"></iframe>
+        <a target="_blank" rel="noopener" asp-controller="PurchaseBilling" asp-action="Details" asp-route-storeId="@Model.DirectStoreId" asp-route-id="@savedId" asp-route-pdf="true">@UiText.Pick("Open PDF in new tab","فتح PDF في علامة تبويب جديدة")</a>
+    </dialog>
+    <script>document.getElementById('direct-purchase-preview').showModal();</script>
 }
 @section Scripts { @if(modern){<link rel="stylesheet" href="~/css/direct-purchase-premium.css" asp-append-version="true">}else{<link rel="stylesheet" href="~/css/voucher-item-grid.css" asp-append-version="true">} <script src="~/js/purchase.js" asp-append-version="true" defer></script><script src="~/js/transaction-products.js" asp-append-version="true" defer></script>@if(modern){<script src="~/js/direct-purchase-lookup.js" asp-append-version="true" defer></script><script src="~/js/direct-purchase-totals.js" asp-append-version="true" defer></script>} }

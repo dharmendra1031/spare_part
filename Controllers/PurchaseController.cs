@@ -143,17 +143,37 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
     }
 
     [HttpGet]
-    public Task<IActionResult> Direct(CancellationToken ct)=>DirectForm(new PurchaseInput {
-        Kind=PurchaseKind.Order,Token=Guid.NewGuid(),DocumentDate=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)),DirectStoreId=BranchId,PaymentTerms="Credit"
-    },ct);
+    public async Task<IActionResult> Direct(CancellationToken ct,int? storeId=null)
+    {
+        if(!ModelState.IsValid || storeId is <=0) return BadRequest();
+        var selectedStore=storeId??BranchId;
+        var result=await DirectForm(new PurchaseInput {
+            Kind=PurchaseKind.Order,Token=Guid.NewGuid(),DocumentDate=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)),DirectStoreId=selectedStore,PaymentTerms="Credit"
+        },ct);
+        if(result is ViewResult)
+        {
+            var savedStore=TempData["DirectPurchaseSavedStore"] as int?;
+            var savedId=TempData["DirectPurchaseSavedId"] as int?;
+            var number=TempData["DirectPurchaseSavedNumber"] as string;
+            var print=TempData["DirectPurchasePrint"] is true;
+            if(savedStore==selectedStore && savedId.HasValue && number!=null)
+            {
+                ViewData["DirectPurchaseSavedId"]=savedId.Value;
+                ViewData["DirectPurchaseSavedNumber"]=number;
+                ViewData["DirectPurchasePrint"]=print && await access.CanAsync("Purchase","Print");
+            }
+        }
+        return result;
+    }
 
     [HttpPost,ValidateAntiForgeryToken]
-    public async Task<IActionResult> Direct(PurchaseInput input,CancellationToken ct)
+    public async Task<IActionResult> Direct(PurchaseInput input,CancellationToken ct,bool print=false)
     {
         if(input.Id!=0 || input.Kind!=PurchaseKind.Order || input.Lines.Count>100 || input.Version!=null)
             return BadRequest();
         var storeId=input.DirectStoreId??BranchId;
         if(!await access.CanUseBranchAsync(storeId))return Forbid();
+        if(print && !await access.CanAsync("Purchase","Print"))return Forbid();
         input.DirectStoreId=storeId; // explicit target; never change workspace/POS session
         // Cash is settled in the same SQL transaction; credit remains outstanding.
         input.PaymentTerms=string.IsNullOrWhiteSpace(input.PaymentTerms)?"Credit":input.PaymentTerms.Trim();
@@ -221,8 +241,15 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
                 ReceiptId=receiptId,Token=Guid.NewGuid(),SupplierReference=reference,
                 InvoiceDate=input.DocumentDate,DueDate=input.DirectDueDate,ConfirmedTotal=total
             },ct);
+            var number=await db.Database.SqlQuery<string>($"""
+                SELECT Number AS [Value] FROM dbo.PurchaseInvoices WHERE Id={invoiceId} AND BranchId={storeId}
+                """).SingleAsync(ct);
             await tx.CommitAsync(ct);
-            return RedirectToAction("Details","PurchaseBilling",new {id=invoiceId,storeId});
+            TempData["DirectPurchaseSavedStore"]=storeId;
+            TempData["DirectPurchaseSavedId"]=invoiceId;
+            TempData["DirectPurchaseSavedNumber"]=number;
+            TempData["DirectPurchasePrint"]=print;
+            return RedirectToAction(nameof(Direct),new {storeId});
         }
         catch(SqlException ex) when(Known(ex) || ex.Number is >=51300 and <=51311 or >=51400 and <=51413 or >=51000 and <=51012)
         {

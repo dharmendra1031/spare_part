@@ -6,7 +6,7 @@ css=(root/'wwwroot/css/site.css').read_text(encoding='utf-8')+'\n'+(root/'wwwroo
 view=(root/'Views/Purchase/Edit.cshtml').read_text(encoding='utf-8')
 for token in ('direct-purchase-premium','direct-purchase-header','direct-purchase-metric','direct-purchase-notes','direct-purchase-products-heading','direct-purchase-footer','purchase-lines','purchase-entry','data-direct-footer-cost','data-direct-footer-tax','data-direct-footer-total','data-direct-footer-sale'):
     assert token in view,token
-def page(rtl,vat,rows,order=False):
+def page(rtl,vat,rows,order=False,saved=False):
     fields=['Store Code','Store Name','Supplier Code','Supplier Name','Mobile No.','Supplier Invoice No.','Date','Trans No. (preview)','Trans Date','Due date (optional)','Supplier Invoice Total incl. tax (KD)','Supplier Terms','Net Cost (KD)','Net Sale (KD)']
     if order: fields=['Store Code','Store Name','Supplier Code','Supplier Name','Mobile No.','Supplier Reference','PO Date','PO Number (preview)','Order Total (KD)','Payment Terms','Net Cost (KD)','Net Sale (KD)']
     metric_start=len(fields)-2
@@ -26,10 +26,12 @@ def page(rtl,vat,rows,order=False):
             else: a.append(f'<span{cl}>{"—" if entry else "5.000"}</span>')
         return ''.join(a)
     title='Purchase Order' if order else 'Direct Purchase'
+    success='<div class="notice direct-purchase-saved" role="status"><span>Purchase saved: <strong>PUR-INV-1-000001</strong></span><a href="#details">View invoice</a><a href="#print">Print invoice</a></div>' if saved else ''
+    print_button='' if order else '<button class="button secondary" type="submit" name="print" value="true">Save &amp; Print</button>'
     return f'''<!doctype html><html dir="{"rtl" if rtl else "ltr"}"><head><style>{css}</style></head><body>
      <div class="app"><aside class="sidebar"><div class="brand">Keifac Retail</div><a class="nav-link active">{title}</a></aside>
      <div class="workspace"><header class="topbar"><button class="menu-toggle">☰</button><span class="topbar-title">Workspace / {title}</span><span class="topbar-tag">MANAGE1</span></header>
-     <main class="content" id="main-content"><div class="page-heading"><h1>{title}</h1><button class="button secondary">History</button></div>
+     <main class="content" id="main-content"><div class="page-heading"><h1>{title}</h1><button class="button secondary">History</button></div>{success}
      <form class="form-panel direct-purchase-premium" id="purchase-form"><div class="form-grid direct-purchase-header">{field}</div>
      <div class="section-heading direct-purchase-products-heading"><h2>Products</h2><button type="button" class="button secondary">+ New Product</button></div>
      <div class="transaction-item-grid direct-purchase-grid {"has-item-tax" if vat else ""}">
@@ -38,7 +40,7 @@ def page(rtl,vat,rows,order=False):
        <span>Net Cost: <strong data-direct-footer-cost>0.000</strong> KD</span><span>VAT: <strong data-direct-footer-tax>0.000</strong> KD</span>
        <span>Supplier Invoice Total: <strong data-direct-footer-total>0.000</strong> KD</span><span>Net Sale: <strong data-direct-footer-sale>0.000</strong> KD</span></div>
        {"" if order else '<p class="direct-purchase-hint">Saving receives all items and posts the supplier invoice. Record payment separately.</p>'}
-       <div class="form-actions"><button class="button primary" type="submit">{"Save draft" if order else "Save purchase"}</button><a class="button secondary">Cancel</a></div>
+       <div class="form-actions"><button class="button primary" type="submit">{"Save draft" if order else "Save"}</button>{print_button}<a class="button secondary">Cancel</a></div>
      </div></form></main><footer class="footer">© Copyright</footer></div></div></body></html>'''
 with sync_playwright() as p:
     browser=p.chromium.launch(channel='msedge',headless=True)
@@ -47,7 +49,7 @@ with sync_playwright() as p:
             for vat in [False,True]:
                 for order in [False,True]:
                     pg=browser.new_page(viewport={'width':w,'height':h})
-                    pg.set_content(page(rtl,vat,24,order))
+                    pg.set_content(page(rtl,vat,24,order,saved=not order))
                     a=pg.evaluate("""() => {
                       const box=s=>document.querySelector(s).getBoundingClientRect();
                       const doc=document.documentElement,items=document.querySelector('.transaction-item-grid'),header=box('.direct-purchase-header'),heading=box('.direct-purchase-products-heading'),grid=box('.transaction-item-grid'),footer=box('.direct-purchase-footer'),save=box('.form-actions .primary');
@@ -64,6 +66,25 @@ with sync_playwright() as p:
                         pg.locator('#purchase-entry').scroll_into_view_if_needed()
                         box=pg.locator('.form-actions .primary').bounding_box()
                         assert box and box['y']>=0 and box['y']+box['height']<=h+1,(w,h,rtl,vat,box)
+                    if not order:
+                        b=pg.locator('button[name=print]').bounding_box()
+                        assert b and b['width']>0 and b['x']>=0 and b['x']+b['width']<=w+1 and b['y']+b['height']<=h+1,(w,h,rtl,vat,b)
                     print(f'PASS {"PO" if order else "DP"} {w}x{h} {"RTL" if rtl else "LTR"} VAT={vat}: header aligned, item scroll, action accessible')
                     pg.close()
+    # Production dialog markup and immediate showModal contract; PDF is tested by the RDLC workflow.
+    assert "document.getElementById('direct-purchase-preview').showModal()" in view
+    assert 'name="print" value="true"' in view
+    pview=browser.new_page(viewport={'width':390,'height':844})
+    pview.set_content(page(False,False,0,saved=True))
+    pview.evaluate("""() => {
+        document.body.insertAdjacentHTML('beforeend','<dialog id="direct-purchase-preview" class="direct-purchase-preview"><div class="stock-dialog-heading"><h2>Purchase invoice</h2><form method="dialog"><button>Close</button></form></div><iframe title="Purchase invoice PDF" src="about:blank"></iframe><a href="#print">Open PDF</a></dialog>');
+        document.getElementById('direct-purchase-preview').showModal();
+    }""")
+    assert pview.locator('#direct-purchase-preview').evaluate('(d)=>d.matches(":modal")')
+    assert pview.locator('#direct-purchase-preview iframe').bounding_box()['height']>400
+    pview.get_by_role('button',name='Close').click()
+    assert not pview.locator('#direct-purchase-preview').evaluate('(d)=>d.open')
+    assert pview.locator('#purchase-form').is_visible()
+    print('PASS Direct Purchase print preview opens and closes to fresh entry')
+    pview.close()
     browser.close()

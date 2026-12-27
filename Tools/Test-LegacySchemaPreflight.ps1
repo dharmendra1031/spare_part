@@ -25,6 +25,7 @@ using Garage_spare_parts.Controllers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -1763,6 +1764,56 @@ try {
         throw new Exception("Damage voucher with optional references blank was not posted correctly.");
     Console.WriteLine("DAMAGE VOUCHER APPLICATION SQL PASS: positive stock Save, carrying cost, optional references, duplicate token, branch isolation and rollback on metadata failure.");
 
+    // Direct Purchase actual post/redirect/get, with cross-store posting and one-time print.
+    var dpProvider=new PurchaseFixtureTempData();
+    var dpSession=new AdjustmentFixtureSession();
+    BranchContext.Set(dpSession,pickerAdmin.Id,b1.Id);
+    PurchaseController Dp()
+    {
+        var http=new DefaultHttpContext{Session=dpSession};
+        http.User=new ClaimsPrincipal(new ClaimsIdentity(new[]{
+            new Claim(ClaimTypes.NameIdentifier,pickerAdmin.Id.ToString()),new Claim(ClaimTypes.Name,pickerAdmin.UserName!),
+            new Claim(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType,pickerAdmin.SecurityStamp!)}, "fixture"));
+        var ac=new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions);
+        return new PurchaseController(db,ac,new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=http},
+            TempData=new TempDataDictionary(http,dpProvider)};
+    }
+    PurchaseInput DpInput(string reference,string terms)=>new(){Kind=PurchaseKind.Order,Token=Guid.NewGuid(),DirectStoreId=b2.Id,
+        SupplierId=directSupplier.Id,SupplierReference=reference,DocumentDate=damageDate,DirectTotal=5,PaymentTerms=terms,
+        Lines=[new(){ProductId=pickerProduct.Id,Quantity=1,Rate=5}]};
+    foreach(var print in new[]{false,true})
+    {
+        var reference=print?"QA-DP-PRINT":"QA-DP-SAVE";
+        var input=DpInput(reference,print?"Cash":"Credit");
+        var post=Dp();
+        var response=await post.Direct(input,default,print);
+        if(response is not RedirectToActionResult rd || rd.ActionName!="Direct" || Convert.ToInt32(rd.RouteValues!["storeId"])!=b2.Id)
+            throw new Exception("Direct Purchase did not return to a fresh entry: "+string.Join("; ",post.ModelState.Values.SelectMany(x=>x.Errors).Select(x=>x.ErrorMessage)));
+        var id=Id($"SELECT Id FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id} AND SupplierId={directSupplier.Id} AND SupplierReference={Q(reference)}");
+        if(post.TempData["DirectPurchaseSavedId"] is not int saved || saved!=id || (bool)post.TempData["DirectPurchasePrint"]! !=print)
+            throw new Exception("Direct Purchase receipt/print signal invalid.");
+        // Reading TempData marks values for removal; keep through this simulated redirect.
+        post.TempData.Keep();post.TempData.Save();
+        var get=Dp();
+        if(await get.Direct(default,b2.Id) is not ViewResult fresh || fresh.Model is not PurchaseInput model ||
+           model.Token==Guid.Empty||model.Token==input.Token||model.Lines.Count!=0||model.SupplierId!=0||
+           !string.IsNullOrEmpty(model.SupplierReference)||model.DirectStoreId!=b2.Id||
+           (int)get.ViewData["DirectPurchaseSavedId"]! !=id||(bool)get.ViewData["DirectPurchasePrint"]! !=print)
+            throw new Exception("Direct Purchase fresh form or print preview invalid.");
+        get.TempData.Save();
+        var refresh=Dp();
+        if(await refresh.Direct(default,b2.Id) is not ViewResult || refresh.ViewData.ContainsKey("DirectPurchaseSavedId"))
+            throw new Exception("Refresh repeated the saved/print notice.");
+        var dupe=Dp();
+        if(await dupe.Direct(input,default,print) is not ViewResult ||Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id} AND SupplierId={directSupplier.Id} AND SupplierReference={Q(reference)}")!=1)
+            throw new Exception("Duplicate purchase accepted or redirected as success.");
+        if(Id($"SELECT COUNT(*) FROM dbo.SupplierPayments WHERE BranchId={b2.Id} AND InvoiceId={id}")!=(print?1:0))
+            throw new Exception("Direct Purchase cash/credit posting changed.");
+    }
+    if(Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={pickerProduct.Id}"))!=0||
+       Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b2.Id} AND ProductId={pickerProduct.Id}"))!=7)
+        throw new Exception("Direct Purchase fresh flow changed branch stock.");
+    Console.WriteLine("DIRECT PURCHASE APPLICATION SQL PASS: Save/Credit, Save & Print/Cash, fresh entry, exact posted invoice, one-time print, replay and cross-store stock.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 
@@ -1783,6 +1834,12 @@ try {
     await drop.ExecuteNonQueryAsync();
 }
 
+sealed class PurchaseFixtureTempData : ITempDataProvider
+{
+    Dictionary<string,object> values=new();
+    public IDictionary<string,object> LoadTempData(HttpContext context){var old=values;values=new();return old;}
+    public void SaveTempData(HttpContext context,IDictionary<string,object> data)=>values=new(data);
+}
 sealed class AdjustmentFixtureSession : ISession
 {
     readonly Dictionary<string,byte[]> data=new();
