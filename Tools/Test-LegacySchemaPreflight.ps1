@@ -1361,7 +1361,36 @@ try {
     if(await queue.MessageAsync(wa,default)!=null)throw new Exception("Stale recipient contact was accepted.");
     Console.WriteLine("TRANSFER ALERTS SQL PASS: post-commit outbox, eligible destination recipients, all three channels, duplicate/rejected transfer protection, claim isolation and changed-contact guard. No external sends.");
     // New POS cash purchase and exchange migration: test only in isolated CI fixture.
+    await db.GetService<IMigrator>().MigrateAsync("20261227103000_PrintOldBatteryInvoice");
+    // Reproduce a pending Windows/SSMS database with mixed CRLF, indentation and punctuation spacing.
+    // First alter a business predicate (not formatting) and prove the migration still fails closed.
+    var existingReturn=Convert.ToString(Scalar("SELECT OBJECT_DEFINITION(OBJECT_ID(N'dbo.PostSalesReturn',N'P'))"))!
+        .Replace("\r\n","\n").Replace("\r","\n");
+    existingReturn=System.Text.RegularExpressions.Regex.Replace(existingReturn,
+        @"^\s*(CREATE(\s+OR\s+ALTER)?|ALTER)\s+PROCEDURE\s+dbo\.PostSalesReturn",
+        "ALTER PROCEDURE dbo.PostSalesReturn",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    const string expectedExchangePredicate="WHERE l.InvoiceId=@InvoiceId AND c.RequestToken=(SELECT RequestToken FROM dbo.SalesInvoices WHERE Id=@InvoiceId))";
+    var changedReturn=existingReturn.Replace(expectedExchangePredicate,
+        expectedExchangePredicate.Replace("l.InvoiceId=@InvoiceId","l.InvoiceId<>@InvoiceId"));
+    if(changedReturn==existingReturn)throw new Exception("Missing exchange guard fixture.");
+    Exec(changedReturn);
+    try{
+        await db.GetService<IMigrator>().MigrateAsync("20261227104000_ReturnOldBatteryExchange");
+        throw new Exception("Exchange migration accepted changed business predicate.");
+    }catch(SqlException ex) when(ex.Number==51906 && ex.State==12){}
+    if(Id("SELECT COUNT(*) FROM dbo.__EFMigrationsHistory WHERE MigrationId=N'20261227104000_ReturnOldBatteryExchange'")!=0 ||
+       Id("SELECT COUNT(*) FROM sys.parameters WHERE object_id=OBJECT_ID(N'dbo.PostSalesReturn') AND name=N'@OldBatteryHandedBack'")!=0)
+        throw new Exception("Rejected exchange migration partially applied.");
+    var formattedReturn=existingReturn.Replace("@CancelInvoice bit=0,@Correction bit=0",
+        "@CancelInvoice bit = 0, \r\n\t@Correction bit=0")
+        .Replace(expectedExchangePredicate,expectedExchangePredicate[..^1]+"\r\n\t)")
+        .Replace("IF @CancelInvoice=1\n INSERT dbo.AccessLog","IF @CancelInvoice = 1\r\n\tINSERT dbo.AccessLog");
+    if(formattedReturn==existingReturn || !formattedReturn.Contains("bit = 0, \r\n\t@Correction") ||
+        !formattedReturn.Contains("Id=@InvoiceId)\r\n\t)") || !formattedReturn.Contains("IF @CancelInvoice = 1\r\n\tINSERT"))
+        throw new Exception("Incomplete Windows return formatting fixture.");
+    Exec(formattedReturn);
     await db.GetService<IMigrator>().MigrateAsync();
+    Console.WriteLine("WINDOWS EXCHANGE RETURN MIGRATION PASS: mixed CRLF and whitespace accepted, changed business predicate rejected without partial migration.");
     if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final old battery migration history incomplete.");
     // Verify the real forward migration, then exercise current EF writes and branch isolation.
     if(Id($"SELECT COUNT(*) FROM dbo.GeneralPreferences WHERE BranchId IN({b1.Id},{b2.Id},{newBranch.Id}) AND ShowOldBatteryDetails=1")!=3)
