@@ -71,20 +71,50 @@ with sync_playwright() as p:
                         assert b and b['width']>0 and b['x']>=0 and b['x']+b['width']<=w+1 and b['y']+b['height']<=h+1,(w,h,rtl,vat,b)
                     print(f'PASS {"PO" if order else "DP"} {w}x{h} {"RTL" if rtl else "LTR"} VAT={vat}: header aligned, item scroll, action accessible')
                     pg.close()
-    # Production dialog markup and immediate showModal contract; PDF is tested by the RDLC workflow.
-    assert "document.getElementById('direct-purchase-preview').showModal()" in view
+    # Exercise PRG and the real new-tab script. A synthetic PDF route stands in for
+    # the separately tested RDLC renderer; no database writes occur in this fixture.
+    assert 'id="direct-purchase-print-link"' in view and 'direct-purchase-preview' not in view
     assert 'name="print" value="true"' in view
-    pview=browser.new_page(viewport={'width':390,'height':844})
-    pview.set_content(page(False,False,0,saved=True))
-    pview.evaluate("""() => {
-        document.body.insertAdjacentHTML('beforeend','<dialog id="direct-purchase-preview" class="direct-purchase-preview"><div class="stock-dialog-heading"><h2>Purchase invoice</h2><form method="dialog"><button>Close</button></form></div><iframe title="Purchase invoice PDF" src="about:blank"></iframe><a href="#print">Open PDF</a></dialog>');
-        document.getElementById('direct-purchase-preview').showModal();
-    }""")
-    assert pview.locator('#direct-purchase-preview').evaluate('(d)=>d.matches(":modal")')
-    assert pview.locator('#direct-purchase-preview iframe').bounding_box()['height']>400
-    pview.get_by_role('button',name='Close').click()
-    assert not pview.locator('#direct-purchase-preview').evaluate('(d)=>d.open')
-    assert pview.locator('#purchase-form').is_visible()
-    print('PASS Direct Purchase print preview opens and closes to fresh entry')
-    pview.close()
+    print_js=(root/'wwwroot/js/direct-purchase-print.js').read_text(encoding='utf-8')
+    token='9ac7483e-8868-4ce3-b7cd-22f4f24ae76b'
+    def print_page(saved=False,failed=False,auto=False):
+        link=f'<a id="direct-purchase-print-link" data-auto-print="{str(auto).lower()}" href="/PurchaseBilling/Details/42?storeId=2&amp;pdf=true" target="_blank" rel="noopener">Print invoice</a>' if saved else ''
+        error='<p id="validation">Save rejected</p>' if failed else ''
+        entry_value='' if saved else 'SUP-REF'
+        return f'<!doctype html><html><body>{link}{error}<form method="post" action="/Purchase/Direct" id="purchase-form" data-print-pending="Preparing"><input type="hidden" name="Token" value="{token}"><input name="SupplierReference" value="{entry_value}" required><button type="submit">Save</button><button type="submit" name="print" value="true">Save &amp; Print</button></form><script>{print_js}</script></body></html>'
+    ctx=browser.new_context()
+    state={'fail':False,'auto':False,'posts':0}
+    def print_route(r):
+        if '/PurchaseBilling/Details/42' in r.request.url:
+            r.fulfill(content_type='text/html',body='<h1>Exact posted purchase invoice 42</h1>')
+        elif r.request.method=='POST':
+            state['posts']+=1
+            if state['fail']:r.fulfill(content_type='text/html',body=print_page(failed=True))
+            else:
+                state['auto']='print=true' in (r.request.post_data or '')
+                r.fulfill(status=303,headers={'Location':'/Purchase/Direct?saved=1'},body='')
+        else:r.fulfill(content_type='text/html',body=print_page(saved='saved=1' in r.request.url,auto=state['auto']))
+    ctx.route('http://purchase-print.test/**',print_route)
+    pg=ctx.new_page();pg.goto('http://purchase-print.test/Purchase/Direct')
+    with pg.expect_popup() as popup_info:
+        pg.get_by_role('button',name='Save & Print').click()
+    pdf=popup_info.value
+    pdf.wait_for_url('**/PurchaseBilling/Details/42?storeId=2&pdf=true')
+    assert pg.locator('input[name=SupplierReference]').input_value()==''
+    assert pg.locator('dialog').count()==0 and state['posts']==1
+    assert pdf.get_by_role('heading',name='Exact posted purchase invoice 42').is_visible()
+    pdf.close()
+    pg.goto('http://purchase-print.test/Purchase/Direct');state['fail']=True
+    with pg.expect_popup() as rejected_info:
+        pg.get_by_role('button',name='Save & Print').click()
+    rejected=rejected_info.value
+    if not rejected.is_closed():rejected.wait_for_event('close')
+    assert pg.locator('#validation').is_visible()
+    assert len(ctx.pages)==1 and state['posts']==2
+    state['fail']=False;pg.goto('http://purchase-print.test/Purchase/Direct')
+    pg.get_by_role('button',name='Save',exact=True).click()
+    pg.wait_for_url('**/Purchase/Direct?saved=1')
+    assert len(ctx.pages)==1 and state['posts']==3 and pg.locator('input[name=SupplierReference]').input_value()==''
+    print('PASS Direct Purchase print: exact invoice in new tab; fresh original entry; failed post closes blank tab; Save does not print')
+    ctx.close()
     browser.close()

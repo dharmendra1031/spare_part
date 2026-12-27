@@ -78,14 +78,9 @@ body:has(#purchase-form.direct-purchase-premium) .footer{display:none}
 
 #transaction-product-dialog .purchase-out-of-stock{color:#991b1b;background:#fee2e2;font-weight:700}
 
-/* One-time success and print preview; the fresh entry remains underneath. */
+/* One-time success on the fresh direct purchase entry. */
 .direct-purchase-saved{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem .8rem;margin:0;padding:.35rem .65rem;font-size:.83rem;min-width:0}
 .direct-purchase-saved a{font-weight:700;color:inherit}
-.direct-purchase-preview{width:min(900px,94vw);height:90dvh;max-height:90dvh;border:1px solid var(--dp-border);border-radius:10px;padding:.75rem;color:var(--dp-navy)}
-.direct-purchase-preview[open]{display:flex;flex-direction:column;gap:.5rem}
-.direct-purchase-preview::backdrop{background:#101f3299}
-.direct-purchase-preview iframe{width:100%;flex:1;min-height:0;border:1px solid var(--dp-border);border-radius:5px}
-.direct-purchase-preview .stock-dialog-heading h2{font-size:1rem}
 @media(max-width:400px){.direct-purchase-footer .form-actions{gap:.25rem}.direct-purchase-footer .form-actions .button{padding-inline:.4rem;font-size:.78rem}}
 
 @media(min-width:901px) and (max-height:650px){

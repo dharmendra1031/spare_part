@@ -1844,9 +1844,9 @@ try {
     PurchaseBillingController Sr()=>new(db,new AccessControl(db,new HttpContextAccessor{HttpContext=srHttp},identityOptions),new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=srHttp}};
     var supplierReturnInput=new SupplierStockReturnInput{SupplierId=directSupplier.Id,SupplierStock=true,Token=Guid.NewGuid(),Note="Warranty supplier return",ConfirmedTotal=28,
         Lines=[new(){ProductId=noInvoiceProduct.Id,Quantity=1}]};
-    var invoiceLookup=PickerJson(await Sr().ReturnInvoiceLookup(directSupplier.Id,"QA-DP-CREDIT",ct:default)).GetProperty("items").EnumerateArray().Single();
-    if(invoiceLookup.GetProperty("name").GetString()!="QA-DP-CREDIT")throw new Exception("Purchase return invoice selection is not supplier/branch scoped.");
-    if(PickerJson(await Sr().ReturnInvoiceLookup(supplier.Id,"QA-DP-CREDIT",ct:default)).GetProperty("items").GetArrayLength()!=0)
+    var invoiceLookup=PickerJson(await Sr().ReturnInvoiceLookup(directSupplier.Id,"QA-DP-SAVE",ct:default)).GetProperty("items").EnumerateArray().Single();
+    if(invoiceLookup.GetProperty("name").GetString()!="QA-DP-SAVE")throw new Exception("Purchase return invoice selection is not supplier/branch scoped.");
+    if(PickerJson(await Sr().ReturnInvoiceLookup(supplier.Id,"QA-DP-SAVE",ct:default)).GetProperty("items").GetArrayLength()!=0)
         throw new Exception("Unrelated supplier invoice was exposed.");
     noInvoiceProduct.OemNumber="RETURN-OEM-QA";await db.SaveChangesAsync();
     if(PickerJson(await Sr().SupplierStockProducts(directSupplier.Id,null,"RETURN-OEM-QA",ct:default)).GetProperty("items").GetArrayLength()!=1)

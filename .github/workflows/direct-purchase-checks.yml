@@ -30,6 +30,7 @@ on:
       - 'Tools/Test-StandardStockPopup.py'
       - 'Views/PurchaseBilling/**'
       - 'wwwroot/js/direct-purchase-lookup.js'
+      - 'wwwroot/js/direct-purchase-print.js'
       - 'wwwroot/js/direct-purchase-totals.js'
       - 'Controllers/ReferencesController.cs'
       - 'Tools/Test-DirectPurchaseTotals.cjs'

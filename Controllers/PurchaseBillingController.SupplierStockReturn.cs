@@ -23,7 +23,9 @@ public partial class PurchaseBillingController
         {
             if(input.Reference is null)ModelState.AddModelError(nameof(input.Reference),UiText.Pick("Purchase invoice number is required.","رقم فاتورة الشراء مطلوب."));
             if(!ModelState.IsValid)return await SupplierStockForm(input,ct);
-            var matches=await Invoices().Where(x=>x.SupplierId==input.SupplierId&&(x.Number==input.Reference||x.SupplierReference==input.Reference)).OrderByDescending(x=>x.Id).Take(2).ToListAsync(ct);
+            var candidates=Invoices().Where(x=>x.SupplierId==input.SupplierId);
+            var matches=await candidates.Where(x=>x.Number==input.Reference).Take(2).ToListAsync(ct);
+            if(matches.Count==0)matches=await candidates.Where(x=>x.SupplierReference==input.Reference).OrderByDescending(x=>x.Id).Take(2).ToListAsync(ct);
             if(matches.Count==1)
             {
                 var invoice=matches[0];
