@@ -20,3 +20,10 @@ assert "Sales after expenses" not in sale,sale
 assert "Less: expenses" not in sale,sale
 assert "-3.000" in empty and "Sales after expenses" in empty,empty
 print("PASS actual sales detail PDFs: subtotal, expense subtraction, empty-sale period and two document modes.")
+
+multi=list(root.rglob("en-KW-sales-multipage.pdf"))
+assert len(multi)==1,multi
+pages=[" ".join(p.extract_text().split()) for p in PdfReader(multi[0]).pages]
+summary=[p for p in pages if "Sales after expenses" in p]
+assert len(summary)==1 and "Subtotal" in summary[0] and "Less: expenses" in summary[0], pages
+print("PASS multipage subtotal, expenses and final total remain together.")
