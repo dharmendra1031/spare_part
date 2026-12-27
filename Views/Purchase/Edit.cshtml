@@ -19,7 +19,7 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
     </div>
 }
 <a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Pick("History","السجل")</a></div>
-<form asp-action="@submitAction" method="post" class="form-panel @(modern?"direct-purchase-premium":"voucher-item-workspace")" data-enter-next id="purchase-form" data-print-pending="@UiText.Pick("Preparing purchase invoice…","جارٍ تجهيز فاتورة الشراء…")">
+<form asp-action="@submitAction" method="post" class="form-panel @(modern?"direct-purchase-premium":"voucher-item-workspace")" data-enter-next id="purchase-form" data-print-wait-url="@Url.Content("~/purchase-print-wait.html")">
     <div asp-validation-summary="All" class="validation"></div>
     <input asp-for="Id" type="hidden"><input asp-for="Kind" type="hidden"><input asp-for="Token" type="hidden"><input asp-for="Version" type="hidden">
     <div class="form-grid @(modern?"direct-purchase-header":"")">

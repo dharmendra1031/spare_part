@@ -31,6 +31,7 @@ on:
       - 'Views/PurchaseBilling/**'
       - 'wwwroot/js/direct-purchase-lookup.js'
       - 'wwwroot/js/direct-purchase-print.js'
+      - 'wwwroot/purchase-print-wait.html'
       - 'wwwroot/js/direct-purchase-totals.js'
       - 'Controllers/ReferencesController.cs'
       - 'Tools/Test-DirectPurchaseTotals.cjs'

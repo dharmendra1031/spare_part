@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preparing purchase invoice</title>
+<style>body{font:16px system-ui,sans-serif;background:#f1f5f9;color:#18334c;display:grid;place-items:center;min-height:100vh;margin:0}main{background:white;border:1px solid #d9e2eb;border-radius:10px;padding:24px 32px;max-width:min(28rem,85vw);text-align:center}h1{font-size:18px;margin:0 0 8px}p{font-size:14px;margin:0;color:#53667a}</style>
+</head>
+<body><main><h1 id="title">Preparing purchase invoice…</h1><p id="hint">The saved invoice will open automatically.</p></main>
+<script>
+(() => {
+    const params=new URLSearchParams(location.search);
+    const token=params.get("token"),ar=params.get("lang")==="ar";
+    const title=document.getElementById("title"),hint=document.getElementById("hint");
+    document.documentElement.lang=ar?"ar":"en";
+    document.documentElement.dir=ar?"rtl":"ltr";
+    if(ar){document.title=title.textContent="جارٍ تجهيز فاتورة الشراء…";hint.textContent="ستفتح الفاتورة المحفوظة تلقائياً.";}
+    const fallback=()=>{title.textContent=ar?"تحقق من الشراء":"Check the purchase";hint.textContent=ar?"أغلق علامة التبويب وتحقق من سجل المشتريات.":"Close this tab and check Purchase History before retrying.";};
+    if(!token||!/^[0-9a-f-]{36}$/i.test(token)){fallback();return;}
+    const key="keifac.directPurchase.printResult."+token;
+    function receive(value){
+        if(!value)return;
+        try{
+            const result=JSON.parse(value);
+            localStorage.removeItem(key);
+            if(!result.url){window.close();fallback();return;}
+            const u=new URL(result.url,location.href);
+            if(u.origin!==location.origin||!/(^|\/)PurchaseBilling\/Details(?:\/\d+)?$/i.test(u.pathname)||u.searchParams.get("pdf")?.toLowerCase()!=="true"){fallback();return;}
+            window.opener=null;
+            location.replace(u.href);
+        }catch{fallback();}
+    }
+    try{
+        window.addEventListener("storage",e=>{if(e.key===key)receive(e.newValue);});
+        receive(localStorage.getItem(key));
+    }catch{fallback();}
+    setTimeout(fallback,90000);
+})();
+</script>
+</body>
+</html>

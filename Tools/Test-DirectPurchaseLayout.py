@@ -81,11 +81,13 @@ with sync_playwright() as p:
         link=f'<a id="direct-purchase-print-link" data-auto-print="{str(auto).lower()}" href="/PurchaseBilling/Details/42?storeId=2&amp;pdf=true" target="_blank" rel="noopener">Print invoice</a>' if saved else ''
         error='<p id="validation">Save rejected</p>' if failed else ''
         entry_value='' if saved else 'SUP-REF'
-        return f'<!doctype html><html><body>{link}{error}<form method="post" action="/Purchase/Direct" id="purchase-form" data-print-pending="Preparing"><input type="hidden" name="Token" value="{token}"><input name="SupplierReference" value="{entry_value}" required><button type="submit">Save</button><button type="submit" name="print" value="true">Save &amp; Print</button></form><script>{print_js}</script></body></html>'
+        return f'<!doctype html><html><body>{link}{error}<form method="post" action="/Purchase/Direct" id="purchase-form" data-print-wait-url="/purchase-print-wait.html"><input type="hidden" name="Token" value="{token}"><input name="SupplierReference" value="{entry_value}" required><button type="submit">Save</button><button type="submit" name="print" value="true">Save &amp; Print</button></form><script>{print_js}</script></body></html>'
     ctx=browser.new_context()
     state={'fail':False,'auto':False,'posts':0}
     def print_route(r):
-        if '/PurchaseBilling/Details/42' in r.request.url:
+        if '/purchase-print-wait.html' in r.request.url:
+            r.fulfill(content_type='text/html',body=(root/'wwwroot/purchase-print-wait.html').read_text(encoding='utf-8'))
+        elif '/PurchaseBilling/Details/42' in r.request.url:
             r.fulfill(content_type='text/html',body='<h1>Exact posted purchase invoice 42</h1>')
         elif r.request.method=='POST':
             state['posts']+=1
@@ -99,7 +101,9 @@ with sync_playwright() as p:
     with pg.expect_popup() as popup_info:
         pg.get_by_role('button',name='Save & Print').click()
     pdf=popup_info.value
-    pdf.wait_for_url('**/PurchaseBilling/Details/42?storeId=2&pdf=true')
+    pg.wait_for_url(lambda url: '/Purchase/Direct?saved=1' in url)
+    assert pg.locator('#direct-purchase-print-link').get_attribute('data-auto-print')=='true'
+    pdf.wait_for_url(lambda url: '/PurchaseBilling/Details/42' in url and 'pdf=true' in url)
     assert pg.locator('input[name=SupplierReference]').input_value()==''
     assert pg.locator('dialog').count()==0 and state['posts']==1
     assert pdf.get_by_role('heading',name='Exact posted purchase invoice 42').is_visible()
@@ -113,7 +117,7 @@ with sync_playwright() as p:
     assert len(ctx.pages)==1 and state['posts']==2
     state['fail']=False;pg.goto('http://purchase-print.test/Purchase/Direct')
     pg.get_by_role('button',name='Save',exact=True).click()
-    pg.wait_for_url('**/Purchase/Direct?saved=1')
+    pg.wait_for_url(lambda url: '/Purchase/Direct?saved=1' in url)
     assert len(ctx.pages)==1 and state['posts']==3 and pg.locator('input[name=SupplierReference]').input_value()==''
     print('PASS Direct Purchase print: exact invoice in new tab; fresh original entry; failed post closes blank tab; Save does not print')
     ctx.close()
