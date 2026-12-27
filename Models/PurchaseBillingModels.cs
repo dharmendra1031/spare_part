@@ -193,6 +193,7 @@ public sealed class PurchaseReturnSource
     public string Barcode {get;set;}="";
     public string UnitName {get;set;}="";
     public decimal StockQty {get;set;}
+    public bool InventoryEnabled {get;set;}
     public decimal CostPrice {get;set;}
     public decimal? SalePrice {get;set;}
     public decimal Quantity {get;set;}
@@ -202,6 +203,7 @@ public sealed class PurchaseReturnSource
     public decimal ReturnedNet {get;set;}
     public decimal ReturnedTax {get;set;}
     public decimal Remaining=>Quantity-ReturnedQty;
+    [NotMapped] public decimal MaxReturnQty=>InventoryEnabled?Math.Max(0m,Math.Min(Remaining,StockQty)):Math.Max(0m,Remaining);
     public decimal AmountFor(decimal quantity)=>
         decimal.Round(NetAmount*(ReturnedQty+quantity)/Quantity,3,MidpointRounding.AwayFromZero)-ReturnedNet+
         decimal.Round(TaxAmount*(ReturnedQty+quantity)/Quantity,3,MidpointRounding.AwayFromZero)-ReturnedTax;
@@ -218,7 +220,7 @@ public sealed class PurchaseReturnInput
     [StringLength(100)] public string? RefundReference {get;set;}
     public List<ReceiptLineInput> Lines {get;set;}=[];
 }
-public sealed record PurchaseReturnEditor(PurchaseInvoiceRow Invoice,PurchaseReturnInput Input,IReadOnlyList<PurchaseReturnSource> Lines,bool Review,decimal ReturnTotal,decimal RequiredRefund,IReadOnlyList<LookupItem> PaymentTypes);
+public sealed record PurchaseReturnEditor(PurchaseInvoiceRow Invoice,PurchaseReturnInput Input,IReadOnlyList<PurchaseReturnSource> Lines,decimal ReturnTotal,decimal RequiredRefund,bool CanRefund,IReadOnlyList<LookupItem> PaymentTypes);
 public sealed record PurchaseReturnDocument(PurchaseInvoiceRow? Invoice,PurchaseReturnHeader Return,IReadOnlyList<PurchaseInvoiceLine> Lines,string? SupplierName=null)
 {
     public string DisplaySupplier=>Invoice?.SupplierName??SupplierName??"";

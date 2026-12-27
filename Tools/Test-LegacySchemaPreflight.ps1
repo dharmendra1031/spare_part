@@ -1821,16 +1821,14 @@ try {
             editor.Lines[0].UnitName!=unit.Name||editor.Lines[0].CostPrice!=5||editor.Lines[0].SalePrice!=9||
             editor.Lines[0].Remaining!=1||(string)pr.ViewData["ReturnSupplierCode"]! !=directSupplier.Code)
             throw new Exception("Linked purchase return historical brand, barcode, unit, rate or header missing.");
-        editor.Input.Note="Fixture linked return review";editor.Input.Lines.Single().Quantity=1;
-        if(await pr.PartialReturn(editor.Input,true,default) is not ViewResult prReview||prReview.Model is not PurchaseReturnEditor reviewed||
-           !reviewed.Review||reviewed.ReturnTotal!=5||reviewed.RequiredRefund!=(print?5:0))
-            throw new Exception("Linked return review amount or refund changed.");
+        if(!editor.CanRefund||editor.PaymentTypes.Any(x=>x.Id==cash.Id)!=print||editor.RequiredRefund!=0)
+            throw new Exception("Linked return inline refund options did not match paid/credit invoice.");
 
     }
     if(Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={pickerProduct.Id}"))!=0||
        Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b2.Id} AND ProductId={pickerProduct.Id}"))!=7)
         throw new Exception("Direct Purchase fresh flow changed branch stock.");
-    Console.WriteLine("LINKED PURCHASE RETURN UI SQL PASS: invoice snapshot, current branch stock, supplier/header and confirmed cash/credit review.");
+    Console.WriteLine("LINKED PURCHASE RETURN UI SQL PASS: invoice snapshot, current branch stock, supplier/header and inline cash/credit refund options.");
     Console.WriteLine("DIRECT PURCHASE APPLICATION SQL PASS: Save/Credit, Save & Print/Cash, fresh entry, exact posted invoice, one-time print, replay and cross-store stock.");
     // Supplier Stock checkbox: no original invoice, actual stock carrying cost, automatic supplier credit.
     var noInvoiceProduct=new Product{Code="QA-SUP-STOCK",Barcode="990012345699",Name="Supplier stock test",BrandId=pickerBrand.Id,CategoryId=category.Id,UnitId=unit.Id,PurchasePrice=1,SellingPrice=35};
@@ -1900,6 +1898,38 @@ try {
     if(await Sr().PurchaseReturnHistory(ct:default) is not ViewResult registerView||registerView.Model is not IReadOnlyList<PurchaseReturnRegisterRow> register||
        !register.Any(x=>x.Id==standaloneId&&x.SupplierStock&&x.Total==28))
         throw new Exception("Supplier stock return missing from unified return history.");
+    // Linked purchase return posts on one Save; require an actual refund only if due.
+    foreach(var paid in new[]{false,true})
+    {
+        var invoiceReference=paid?"QA-DP-PRINT":"QA-DP-SAVE";
+        var returnInvoice=Id($"SELECT Id FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id} AND SupplierId={directSupplier.Id} AND SupplierReference={Q(invoiceReference)}");
+        var linkedController=Sr();
+        if(await linkedController.PartialReturn(returnInvoice,default) is not ViewResult linkedView||linkedView.Model is not PurchaseReturnEditor linkedForm)
+            throw new Exception("Linked return form not found.");
+        var linkedInput=linkedForm.Input;
+        linkedInput.Note="One save linked return";linkedInput.Lines.Single().Quantity=1;
+        linkedInput.ConfirmedTotal=6;linkedInput.RefundAmount=paid?5:0;
+        if(await Sr().PartialReturn(linkedInput,default) is not ViewResult staleView||staleView.Model is not PurchaseReturnEditor staleForm||
+           staleForm.ReturnTotal!=5||staleForm.RequiredRefund!=(paid?5:0))
+            throw new Exception("Linked return accepted a changed amount.");
+        linkedInput.ConfirmedTotal=5;
+        if(paid)
+        {
+            linkedInput.RefundPaymentTypeId=cash.Id;linkedInput.RefundReference="ACTUAL-REFUND-5";
+            if(await Sr().PartialReturn(linkedInput,default) is not ViewResult missingRefund||missingRefund.Model is not PurchaseReturnEditor missingRefundForm||missingRefundForm.RequiredRefund!=5)
+                throw new Exception("Paid invoice return accepted without actual refund confirmation.");
+            linkedInput.Confirmed=true;
+        }
+        var balanceBefore=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b2.Id} AND ProductId={pickerProduct.Id}"));
+        if(await Sr().PartialReturn(linkedInput,default) is not RedirectToActionResult linkedSaved||
+           Id($"SELECT COUNT(*) FROM dbo.PurchaseReturns WHERE Id={Convert.ToInt32(linkedSaved.RouteValues!["id"])} AND InvoiceId={returnInvoice} AND RefundAmount={(paid?5:0)}")!=1||
+           Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b2.Id} AND ProductId={pickerProduct.Id}"))!=balanceBefore-1)
+            throw new Exception("Linked single-save return did not post exact stock and refund.");
+        if(await Sr().PartialReturn(linkedInput,default) is not ViewResult||
+           Id($"SELECT COUNT(*) FROM dbo.PurchaseReturns WHERE InvoiceId={returnInvoice}")!=1)
+            throw new Exception("Linked single-save return replay allowed.");
+    }
+    Console.WriteLine("LINKED SINGLE SAVE RETURN SQL PASS: credit without extra confirmation, locked totals, actual paid refund confirmation, stock and replay.");
     Console.WriteLine("SUPPLIER STOCK RETURN SQL PASS: no dummy invoice, stock carrying cost fallback, exact supplier credit, stock debit, no cash, no replay/oversell, protected credit and history.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 

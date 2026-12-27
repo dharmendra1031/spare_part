@@ -29,3 +29,16 @@ assert.match(sql,/PostStockVoucherCore.*@ReturnId=@id/);
 assert.doesNotMatch(sql,/INSERT dbo.PurchaseInvoices/);
 assert.match(sql,/Purchase return credit cannot be reversed separately from stock/);
 console.log("PASS supplier stock return precise cost and VAT, common picker, linked invoice review, transaction and credit contracts");
+
+const linkedMath=src("wwwroot/js/purchase-return.js");
+const a=linkedMath.indexOf("    const units="),b=linkedMath.indexOf("    const invoicePaid=");
+const calculation=vm.runInNewContext(linkedMath.slice(a,b)+"\n({units,display,amount,due})");
+assert.equal(calculation.display(calculation.due(0n,28000n,0n,28000n)),"0.000");
+assert.equal(calculation.display(calculation.due(28000n,28000n,0n,28000n)),"28.000");
+assert.equal(calculation.display(calculation.due(18000n,28000n,0n,15000n)),"5.000");
+assert.equal(calculation.display(calculation.due(18000n,28000n,0n,5000n)),"0.000");
+const allocation=calculation.amount({quantity:"3.000",returned:"1.000",net:"1.000",tax:"0.050",returnedNet:"0.333",returnedTax:"0.017"},1000n);
+assert.equal(calculation.display(allocation[0]+allocation[1]),"0.350");
+assert.doesNotMatch(linked,/name="review"/);
+assert.match(linked,/id="linked-return-save"/);
+console.log("PASS linked return single-save: exact cumulative amount, credit/partial/paid refund rules");

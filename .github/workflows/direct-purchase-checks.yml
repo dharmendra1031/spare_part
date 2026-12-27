@@ -12,6 +12,7 @@ on:
       - 'Views/Purchase/**'
       - 'Views/Shared/_PurchaseLookupDialog.cshtml'
       - 'wwwroot/js/supplier-stock-return.js'
+      - 'wwwroot/js/purchase-return.js'
       - 'Tools/Test-SupplierStockReturn.cjs'
       - 'Tools/Test-SupplierStockReturnLayout.py'
       - 'Views/SalesQuotations/**'

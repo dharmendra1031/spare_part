@@ -84,20 +84,33 @@ with sync_playwright() as p:
         return f'<!doctype html><html><body>{link}{error}<form method="post" action="/Purchase/Direct" id="purchase-form" data-print-wait-url="/purchase-print-wait.html"><input type="hidden" name="Token" value="{token}"><input name="SupplierReference" value="{entry_value}" required><button type="submit">Save</button><button type="submit" name="print" value="true">Save &amp; Print</button></form><script>{print_js}</script></body></html>'
     ctx=browser.new_context()
     state={'fail':False,'auto':False,'posts':0}
-    def print_route(r):
-        if '/purchase-print-wait.html' in r.request.url:
-            r.fulfill(content_type='text/html',body=(root/'wwwroot/purchase-print-wait.html').read_text(encoding='utf-8'))
-        elif '/PurchaseBilling/Details/42' in r.request.url:
-            r.fulfill(content_type='text/html',body='<h1>Exact posted purchase invoice 42</h1>')
-        elif r.request.method=='POST':
+    # Real loopback HTTP PRG: intercepted redirects can bypass Playwright's mock
+    # route and never deliver the fresh GET. Exercise actual browser redirects.
+    from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+    from threading import Thread
+    class PrintFixture(BaseHTTPRequestHandler):
+        def html(self,body):
+            data=body.encode('utf-8')
+            self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8')
+            self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
+        def do_GET(self):
+            if self.path.startswith('/purchase-print-wait.html'):
+                self.html((root/'wwwroot/purchase-print-wait.html').read_text(encoding='utf-8'))
+            elif self.path.startswith('/PurchaseBilling/Details/42'):
+                self.html('<h1>Exact posted purchase invoice 42</h1>')
+            else:self.html(print_page(saved='saved=1' in self.path,auto=state['auto']))
+        def do_POST(self):
+            body=self.rfile.read(int(self.headers.get('Content-Length','0'))).decode('utf-8')
             state['posts']+=1
-            if state['fail']:r.fulfill(content_type='text/html',body=print_page(failed=True))
+            if state['fail']:self.html(print_page(failed=True))
             else:
-                state['auto']='print=true' in (r.request.post_data or '')
-                r.fulfill(status=303,headers={'Location':'/Purchase/Direct?saved=1'},body='')
-        else:r.fulfill(content_type='text/html',body=print_page(saved='saved=1' in r.request.url,auto=state['auto']))
-    ctx.route('http://purchase-print.test/**',print_route)
-    pg=ctx.new_page();pg.goto('http://purchase-print.test/Purchase/Direct')
+                state['auto']='print=true' in body
+                self.send_response(303);self.send_header('Location','/Purchase/Direct?saved=1');self.send_header('Content-Length','0');self.end_headers()
+        def log_message(self,*args):pass
+    server=ThreadingHTTPServer(('127.0.0.1',0),PrintFixture)
+    Thread(target=server.serve_forever,daemon=True).start()
+    purchase_url=f'http://127.0.0.1:{server.server_port}/Purchase/Direct'
+    pg=ctx.new_page();pg.goto(purchase_url)
     with pg.expect_popup() as popup_info:
         pg.get_by_role('button',name='Save & Print').click()
     pdf=popup_info.value
@@ -108,17 +121,21 @@ with sync_playwright() as p:
     assert pg.locator('dialog').count()==0 and state['posts']==1
     assert pdf.get_by_role('heading',name='Exact posted purchase invoice 42').is_visible()
     pdf.close()
-    pg.goto('http://purchase-print.test/Purchase/Direct');state['fail']=True
+    pg.goto(purchase_url);state['fail']=True
     with pg.expect_popup() as rejected_info:
         pg.get_by_role('button',name='Save & Print').click()
     rejected=rejected_info.value
-    if not rejected.is_closed():rejected.wait_for_event('close')
+    for _ in range(60):
+        if rejected.is_closed():break
+        pg.wait_for_timeout(50)
+    assert rejected.is_closed(),'Rejected save left its print tab open'
     assert pg.locator('#validation').is_visible()
     assert len(ctx.pages)==1 and state['posts']==2
-    state['fail']=False;pg.goto('http://purchase-print.test/Purchase/Direct')
+    state['fail']=False;pg.goto(purchase_url)
     pg.get_by_role('button',name='Save',exact=True).click()
     pg.wait_for_url(lambda url: '/Purchase/Direct?saved=1' in url)
     assert len(ctx.pages)==1 and state['posts']==3 and pg.locator('input[name=SupplierReference]').input_value()==''
     print('PASS Direct Purchase print: exact invoice in new tab; fresh original entry; failed post closes blank tab; Save does not print')
     ctx.close()
+    server.shutdown();server.server_close()
     browser.close()

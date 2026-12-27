@@ -112,4 +112,44 @@ with sync_playwright() as p:
             assert not errors,errors
             print(f'PASS supplier stock return {w}x{h} {"RTL" if rtl else "LTR"}: supplier popup, brand, optional invoice, inline row, precise 28 credit, stock limit, linked reset')
             pg.close()
+    # Linked return uses a single form; paid transactions expose required refund inline.
+    linked_js=(root/'wwwroot/js/purchase-return.js').read_text(encoding='utf-8')
+    for paid in (0,56000):
+        pg=browser.new_page(viewport={'width':1366,'height':768})
+        paid_kd=f'{paid/1000:.3f}'
+        pg.set_content(f"""<form id="linked-return-form" data-invoice-paid="{paid_kd}" data-invoice-total="56.000" data-invoice-returned="0.000" data-can-refund="true" data-invalid="Check quantities">
+        <div data-return-line data-quantity="2.000" data-returned="0.000" data-net="56.000" data-tax="0.000" data-returned-net="0.000" data-returned-tax="0.000" data-sale="35.000">
+        <input type="number" name="qty" min="0" max="2" step="1" value="0"><output></output></div>
+        <input data-return-net><input data-return-sale><span data-return-footer-net></span><span data-return-tax></span><span data-return-footer-sale></span><span data-return-total></span>
+        <input type="hidden" id="linked-return-total" name="ConfirmedTotal"><input type="hidden" id="linked-refund-amount" name="RefundAmount">
+        <section id="linked-refund" hidden><input data-refund-due readonly><select id="RefundPaymentTypeId" name="RefundPaymentTypeId"><option value="">Select</option><option value="1">Cash</option></select>
+        <input id="RefundReference" name="RefundReference"><label><input id="ConfirmRefund" name="Confirmed" type="checkbox" value="true">Actual refund received</label></section>
+        <button id="linked-return-save" type="submit">Save return</button><p data-linked-return-error hidden></p></form>
+        <script>{linked_js}
+        window.submissions=[];document.getElementById('linked-return-form').addEventListener('submit',e=>{{e.preventDefault();window.submissions.push(Object.fromEntries(new FormData(e.target)));}});
+        </script>""")
+        pg.locator('input[name=qty]').fill('1')
+        assert pg.locator('#linked-return-total').input_value()=='28.000'
+        if not paid:
+            assert not pg.locator('#linked-refund').is_visible()
+            pg.locator('#linked-return-save').click()
+            assert pg.evaluate('window.submissions[0].RefundAmount')=='0.000'
+            assert not pg.evaluate("'Confirmed' in window.submissions[0]")
+        else:
+            assert pg.locator('#linked-refund').is_visible()
+            assert pg.locator('#linked-refund-amount').input_value()=='28.000'
+            pg.locator('#linked-return-save').click()
+            assert pg.evaluate('window.submissions.length')==0
+            pg.locator('#RefundPaymentTypeId').select_option('1')
+            pg.locator('#RefundReference').fill('ACTUAL-28')
+            pg.locator('#ConfirmRefund').check()
+            pg.locator('input[name=qty]').fill('2')
+            assert not pg.locator('#ConfirmRefund').is_checked()
+            pg.locator('input[name=qty]').fill('1')
+            pg.locator('#ConfirmRefund').check()
+            pg.locator('#linked-return-save').click()
+            assert pg.evaluate('window.submissions[0].RefundAmount')=='28.000'
+            assert pg.evaluate('window.submissions[0].Confirmed')=='true'
+        print(f'PASS linked purchase return single Save: {"paid with inline confirmed refund" if paid else "credit without review or refund"}')
+        pg.close()
     browser.close()

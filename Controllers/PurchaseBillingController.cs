@@ -214,11 +214,12 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         SELECT l.OrderLineId,p.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.ProductName) ELSE p.ProductName END ProductName,p.UnitCode,
         COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(l.PrintBrandArabic,N'') END,NULLIF(l.PrintBrand,N''),b.Name,N'') Brand,
         COALESCE(l.PrintBarcode,N'') Barcode,COALESCE(NULLIF(u.Name,N''),p.UnitCode) UnitName,
-        CONVERT(decimal(18,3),COALESCE(sb.Quantity,0)) StockQty,p.Rate CostPrice,l.PrintSellingPrice SalePrice,
+        CONVERT(decimal(18,3),COALESCE(sb.Quantity,0)) StockQty,gr.InventoryEnabled,p.Rate CostPrice,l.PrintSellingPrice SalePrice,
         rl.Quantity,l.NetAmount,l.TaxAmount,CONVERT(decimal(18,3),COALESCE(x.Qty,0)) ReturnedQty,
         CONVERT(decimal(18,3),COALESCE(x.Net,0)) ReturnedNet,CONVERT(decimal(18,3),COALESCE(x.Tax,0)) ReturnedTax
         FROM dbo.PurchaseInvoices i JOIN dbo.PurchaseInvoiceLines l ON l.InvoiceId=i.Id JOIN dbo.PurchaseLines p ON p.Id=l.OrderLineId
         JOIN dbo.PurchaseReceiptLines rl ON rl.ReceiptId=i.ReceiptId AND rl.OrderLineId=l.OrderLineId
+        JOIN dbo.PurchaseReceipts gr ON gr.Id=i.ReceiptId
         LEFT JOIN dbo.Products product ON product.Id=p.ProductId
         LEFT JOIN dbo.Lookups b ON b.Id=product.BrandId
         LEFT JOIN dbo.Lookups u ON u.Id=p.UnitId
@@ -226,10 +227,10 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         OUTER APPLY(SELECT SUM(z.Quantity) Qty,SUM(z.NetAmount) Net,SUM(z.TaxAmount) Tax FROM dbo.PurchaseReturnLines z WHERE z.InvoiceId=i.Id AND z.OrderLineId=l.OrderLineId) x
         WHERE i.BranchId={BranchId} AND i.Id={id}
         """).OrderBy(x=>x.OrderLineId).ToListAsync(ct);
-    private async Task<IActionResult> PurchaseReturnForm(PurchaseReturnEditor model,CancellationToken ct)
+    private async Task<IActionResult> PurchaseReturnForm(PurchaseInvoiceRow invoice,PurchaseReturnInput input,IReadOnlyList<PurchaseReturnSource> lines,decimal amount,decimal refund,CancellationToken ct)
     {
         var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
-        var supplier=await db.Suppliers.AsNoTracking().SingleAsync(x=>x.Id==model.Invoice.SupplierId,ct);
+        var supplier=await db.Suppliers.AsNoTracking().SingleAsync(x=>x.Id==invoice.SupplierId,ct);
         var series=await db.DocumentSeries.AsNoTracking().SingleOrDefaultAsync(x=>x.BranchId==BranchId && x.Kind==DocumentKind.PurchaseReturn,ct);
         ViewData["ReturnStoreCode"]=branch.Code;
         ViewData["ReturnStoreName"]=UiText.Arabic && !string.IsNullOrWhiteSpace(branch.ArabicName)?branch.ArabicName:branch.Name;
@@ -237,7 +238,9 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         ViewData["ReturnSupplierName"]=UiText.Arabic && !string.IsNullOrWhiteSpace(supplier.ArabicName)?supplier.ArabicName:supplier.Name;
         ViewData["ReturnSupplierMobile"]=supplier.Mobile;
         ViewData["ReturnNumber"]=series is {NextNumber:>0 and <999999999}?series.Prefix+series.NextNumber.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(series.Digits,'0'):null;
-        return View("PartialReturn",model);
+        var canRefund=await access.CanAsync("SupplierAccounts","View") && await access.CanAsync("SupplierAccounts","Post");
+        var payments=invoice.Paid>0 && canRefund?await db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.PaymentType && x.Active && x.Code!="CREDIT").OrderBy(x=>x.Code).ToListAsync(ct):new List<LookupItem>();
+        return View("PartialReturn",new PurchaseReturnEditor(invoice,input,lines,amount,refund,canRefund,payments));
     }
     [HttpGet]
     public async Task<IActionResult> PartialReturn(int id,CancellationToken ct)
@@ -247,10 +250,10 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         if(invoice is null) return NotFound();
         if(invoice.AdvanceAllocated>0) return Conflict(UiText.Pick("Reverse allocations first.","اعكس التخصيص أولاً."));
         var lines=await ReturnSources(id,ct);
-        return await PurchaseReturnForm(new PurchaseReturnEditor(invoice,new(){InvoiceId=id,Token=Guid.NewGuid(),Lines=lines.Select(x=>new ReceiptLineInput{OrderLineId=x.OrderLineId}).ToList()},lines,false,0m,0m,[]),ct);
+        return await PurchaseReturnForm(invoice,new(){InvoiceId=id,Token=Guid.NewGuid(),Lines=lines.Select(x=>new ReceiptLineInput{OrderLineId=x.OrderLineId}).ToList()},lines,0m,0m,ct);
     }
-    [HttpPost]
-    public async Task<IActionResult> PartialReturn(PurchaseReturnInput input,bool review,CancellationToken ct)
+    [HttpPost,ValidateAntiForgeryToken]
+    public async Task<IActionResult> PartialReturn(PurchaseReturnInput input,CancellationToken ct)
     {
         if(input.InvoiceId<=0 || input.Token==Guid.Empty || input.Lines.Count>100) return BadRequest();
         var invoice=await Invoices().SingleOrDefaultAsync(x=>x.Id==input.InvoiceId,ct);
@@ -259,23 +262,41 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         var lines=await ReturnSources(input.InvoiceId,ct);
         var selected=input.Lines.Where(x=>x.Quantity>0).ToList();
         if(input.Lines.Any(x=>x.Quantity<0 || x.Quantity!=decimal.Round(x.Quantity,3)) || selected.Count==0 || selected.Select(x=>x.OrderLineId).Distinct().Count()!=selected.Count ||
-            selected.Any(x=>!lines.Any(l=>l.OrderLineId==x.OrderLineId && l.Remaining>=x.Quantity)))
-            ModelState.AddModelError("",UiText.Pick("Check remaining return quantities.","تحقق من كميات المرتجع المتبقية."));
-        if(!ModelState.IsValid) return await PurchaseReturnForm(new PurchaseReturnEditor(invoice,input,lines,false,0m,0m,[]),ct);
+            selected.Any(x=>!lines.Any(l=>l.OrderLineId==x.OrderLineId && l.MaxReturnQty>=x.Quantity)))
+            ModelState.AddModelError("",UiText.Pick("Check remaining return quantities and available stock.","تحقق من كميات المرتجع المتبقية."));
+        if(string.IsNullOrWhiteSpace(input.Note)||input.Note.Length>250)
+            ModelState.AddModelError(nameof(input.Note),UiText.Pick("Enter the return reason.","أدخل سبب المرتجع."));
+        if(!ModelState.IsValid){input.Confirmed=false;return await PurchaseReturnForm(invoice,input,lines,0m,0m,ct);}
         var amount=selected.Sum(x=>lines.Single(l=>l.OrderLineId==x.OrderLineId).AmountFor(x.Quantity));
         var refund=Math.Max(0m,invoice.Paid-(invoice.Total-invoice.Returned-amount));
-        var payments=refund>0?await db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.PaymentType && x.Active && x.Code!="CREDIT").OrderBy(x=>x.Code).ToListAsync(ct):new List<LookupItem>();
-        if(review)
+        if(input.ConfirmedTotal!=amount || input.RefundAmount!=refund)
         {
-            input.ConfirmedTotal=amount;input.RefundAmount=refund;input.Confirmed=false;
-            if(refund>0 && !await access.CanAsync("SupplierAccounts","Post")) return Forbid();
-            return await PurchaseReturnForm(new PurchaseReturnEditor(invoice,input,lines,true,amount,refund,payments),ct);
+            // Re-evaluate on the same form if quantities or payments changed concurrently.
+            ModelState.AddModelError("",UiText.Pick("Return total changed. Check the updated amount and save again.","تغير إجمالي المرتجع. تحقق من المبلغ المحدث وأعد الحفظ."));
+            input.Confirmed=false;
+            return await PurchaseReturnForm(invoice,input,lines,amount,refund,ct);
         }
-        if(!input.Confirmed || input.ConfirmedTotal!=amount || input.RefundAmount!=refund ||
-           (refund>0 && (!await access.CanAsync("SupplierAccounts","Post") || !payments.Any(x=>x.Id==input.RefundPaymentTypeId) || string.IsNullOrWhiteSpace(input.RefundReference))))
-            return BadRequest(UiText.Pick("Review the current return total and confirm any actual supplier refund.","راجع إجمالي المرتجع وأكد المبلغ المسترد الفعلي من المورد."));
+        if(refund>0)
+        {
+            if(!await access.CanAsync("SupplierAccounts","View") || !await access.CanAsync("SupplierAccounts","Post"))return Forbid();
+            if(!input.Confirmed || string.IsNullOrWhiteSpace(input.RefundReference) ||
+               !await db.Lookups.AsNoTracking().AnyAsync(x=>x.Id==input.RefundPaymentTypeId && x.Kind==LookupKind.PaymentType && x.Active && x.Code!="CREDIT",ct))
+            {
+                ModelState.AddModelError("",UiText.Pick("Confirm the actual supplier refund and enter its method and reference.","أكد استلام المبلغ المسترد وأدخل طريقة ومرجع الاسترداد."));
+                input.Confirmed=false;
+                return await PurchaseReturnForm(invoice,input,lines,amount,refund,ct);
+            }
+        }
+        else {input.RefundPaymentTypeId=null;input.RefundReference=null;}
         try {var id=await posting.PartialReturnAsync(BranchId,access.UserId!.Value,input,ct);return RedirectToAction(nameof(ReturnDocument),new{id});}
-        catch(SqlException e) when(Known(e)){ModelState.AddModelError("",Error(e.Number));return await PurchaseReturnForm(new PurchaseReturnEditor(invoice,input,lines,false,amount,refund,payments),ct);}
+        catch(SqlException e) when(Known(e))
+        {
+            ModelState.AddModelError("",Error(e.Number));input.Confirmed=false;
+            // Refresh posted quantities and payments; the stored procedure remains the authority.
+            var current=await Invoices().SingleOrDefaultAsync(x=>x.Id==input.InvoiceId,ct);
+            if(current is null)return NotFound();
+            return await PurchaseReturnForm(current,input,await ReturnSources(input.InvoiceId,ct),0m,0m,ct);
+        }
     }
     [HttpGet]
     public async Task<IActionResult> ReturnDocument(int id,bool pdf=false,CancellationToken ct=default)
