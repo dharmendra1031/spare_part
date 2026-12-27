@@ -1558,6 +1558,37 @@ try {
         var erDisposedBefore=ObState();
         RequireRejectWhole(ErPost(erDisposed,erDisposedLine,1,14,14,true,Token()),51910);
         if(ObState()!=erDisposedBefore||ErOut()!=erOutBefore+42)throw new Exception("Unavailable old battery return changed accounts.");
+        // Point 2: a genuine two-line split tender sale with a zero-priced old battery.
+        var reportKnet=await db.Lookups.FirstOrDefaultAsync(x=>x.Kind==LookupKind.PaymentType&&x.Code=="KNET");
+        if(reportKnet is null){reportKnet=new LookupItem{Kind=LookupKind.PaymentType,Code="KNET",Name="KNET"};db.Lookups.Add(reportKnet);await db.SaveChangesAsync();}
+        Exec($"UPDATE dbo.Lookups SET Active=1 WHERE Id={reportKnet.Id}; UPDATE dbo.ModuleSettings SET SplitPayment=1 WHERE Id=1;");
+        var reportBrand=new LookupItem{Kind=LookupKind.Brand,Code="QA-SR-BRAND",Name="QA Report Brand"};
+        db.Lookups.Add(reportBrand);await db.SaveChangesAsync();
+        var reportProductA=new Product{Code="QA-SR-A",Barcode="88000000000021",Name="QA Part A",CategoryId=erCategory.Id,BrandId=reportBrand.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=10};
+        var reportProductB=new Product{Code="QA-SR-B",Barcode="88000000000022",Name="QA Part B",CategoryId=erCategory.Id,BrandId=reportBrand.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=12};
+        db.Products.AddRange(reportProductA,reportProductB);await db.SaveChangesAsync();
+        var reportOpening=Q(JsonSerializer.Serialize(new[]{new{ProductId=reportProductA.Id,Quantity=2,CostAmount=10},new{ProductId=reportProductB.Id,Quantity=2,CostAmount=10}}));
+        Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'QA sales report opening',@Lines={reportOpening}");
+        var reportSaleLines=Q(JsonSerializer.Serialize(new[]{new{ProductId=reportProductA.Id,Quantity=1,Rate=10,Discount=0,MasterRate=10},new{ProductId=reportProductB.Id,Quantity=1,Rate=12,Discount=0,MasterRate=12}}));
+        var reportPayments=Q(JsonSerializer.Serialize(new[]{new{PaymentTypeId=cash.Id,Amount=7m,CashReceived=(decimal?)7m},new{PaymentTypeId=reportKnet.Id,Amount=15m,CashReceived=(decimal?)null}}));
+        var detailInvoice=Id($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={reportSaleLines},@Payments={reportPayments},@ConfirmedTotal=22,@Counter=1,@ExchangeProductId={reportProductB.Id},@ExchangeCredit=0");
+        var detailDate=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+        var detailQuery=SalesDetailReport.Rows(db,b1.Id,detailDate,detailDate);
+        var detailItems=await detailQuery.Where(x=>x.InvoiceId==detailInvoice).OrderBy(x=>x.LineId).ToListAsync();
+        var detailTotals=await SalesDetailReport.TotalsAsync(detailQuery.Where(x=>x.InvoiceId==detailInvoice));
+        if(detailItems.Count!=2||detailItems.Count(x=>x.Cash.HasValue)!=1||detailItems.Count(x=>x.Knet.HasValue)!=1||
+           detailTotals.Cash!=7||detailTotals.Knet!=15||detailTotals.Sales!=22||
+           detailItems.Single(x=>x.PartNumber=="QA Part A").OldBattery||!detailItems.Single(x=>x.PartNumber=="QA Part B").OldBattery||
+           detailItems.Any(x=>x.Brand!="QA Report Brand")||await SalesDetailReport.Rows(db,b2.Id,detailDate,detailDate).AnyAsync(x=>x.InvoiceId==detailInvoice))
+            throw new Exception("Sales report split payments, brand/part, tick-only old battery or branch scope incorrect.");
+        var detailReturn=await detailQuery.Where(x=>x.InvoiceId==erInvoice).OrderBy(x=>x.IsReturn).ToListAsync();
+        if(detailReturn.Count!=2||!detailReturn[0].OldBattery||detailReturn[0].Total!=27||detailReturn[1].OldBattery||detailReturn[1].Total!=-27||detailReturn[1].Cash!=-27)
+            throw new Exception("Sales report incorrectly nets actual exchange return.");
+        var detailExpenses=await SalesDetailReport.ExpensesAsync(db,b1.Id,detailDate,detailDate);
+        var expectedExpenses=Convert.ToDecimal(Scalar($"SELECT COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0) FROM dbo.Expenses WHERE BranchId={b1.Id} AND ExpenseDate={Q(detailDate.ToString("yyyy-MM-dd"))}"));
+        if(detailExpenses!=expectedExpenses||new SalesDetailReportPage(detailDate,detailDate,true,1,false,detailItems,detailTotals,detailExpenses).SalesAfterExpenses!=22-detailExpenses)
+            throw new Exception("Sales with expenses subtotal mismatch.");
+        Console.WriteLine("SALES DETAIL REPORT SQL PASS: multi-line split cash/KNET once, tick-only OLD mark, return negative, branch scope, signed expenses.");
         Console.WriteLine("EXCHANGE RETURN SQL PASS: full actual 27 KD refund, physical handback, zero-credit sale, branch cash, stock, custody audit, partial/duplicate/unavailable rejection.");
     }
 

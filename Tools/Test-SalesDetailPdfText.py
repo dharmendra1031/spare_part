@@ -1,0 +1,22 @@
+"""Validate the fixed sales versus sales-with-expenses PDF, including zero sales."""
+import os
+from pathlib import Path
+from pypdf import PdfReader
+root=Path(os.environ["RUNNER_TEMP"])/"old-battery-rdlc"
+def report(name):
+    matches=list(root.rglob(f"en-KW-{name}.pdf"))
+    assert len(matches)==1,matches
+    return " ".join(" ".join(p.extract_text() for p in PdfReader(matches[0]).pages).split())
+sale=report("sales-detail")
+expense=report("sales-expenses")
+empty=report("sales-empty-expenses")
+for txt in (sale,expense):
+    for marker in ("INV-2-000123","GALES","N100","DIN55","7.000","15.000","22.000","Subtotal"):
+        assert marker in txt,(marker,txt)
+    assert "Old" in txt,txt
+for marker in ("Less: expenses","Sales after expenses","3.000","19.000"):
+    assert marker in expense,(marker,expense)
+assert "Sales after expenses" not in sale,sale
+assert "Less: expenses" not in sale,sale
+assert "-3.000" in empty and "Sales after expenses" in empty,empty
+print("PASS actual sales detail PDFs: subtotal, expense subtraction, empty-sale period and two document modes.")

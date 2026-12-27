@@ -3,6 +3,9 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Data/SalesDetailReport*.cs'
+      - 'Models/SalesDetailReportModels.cs'
+      - 'Controllers/ReportsController.cs'
       - 'Data/FixedRdlc.cs'
       - '.github/workflows/legacy-schema-preflight.yml'
       - 'Database/34_LegacyCleanupPreflight.sql'

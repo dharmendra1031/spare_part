@@ -1,0 +1,41 @@
+<?xml version='1.0' encoding='utf-8'?>
+<xs:schema xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema" id="SalesDetailDataSet">
+  <xs:element name="SalesDetailDataSet" msdata:IsDataSet="true">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="SalesDetailRows">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Serial" type="xs:int" />
+              <xs:element name="Reference" type="xs:string" />
+              <xs:element name="Brand" type="xs:string" />
+              <xs:element name="PartNumber" type="xs:string" />
+              <xs:element name="Quantity" type="xs:string" />
+              <xs:element name="Cash" type="xs:decimal" minOccurs="0" />
+              <xs:element name="Knet" type="xs:decimal" minOccurs="0" />
+              <xs:element name="Total" type="xs:decimal" />
+              <xs:element name="OldBattery" type="xs:string" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="SalesDetailHeader">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Logo" type="xs:base64Binary" minOccurs="0" />
+              <xs:element name="CompanyText" type="xs:string" />
+              <xs:element name="Contact" type="xs:string" />
+              <xs:element name="BranchText" type="xs:string" />
+              <xs:element name="PeriodFrom" type="xs:dateTime" />
+              <xs:element name="PeriodTo" type="xs:dateTime" />
+              <xs:element name="CashTotal" type="xs:decimal" />
+              <xs:element name="KnetTotal" type="xs:decimal" />
+              <xs:element name="SalesTotal" type="xs:decimal" />
+              <xs:element name="Expenses" type="xs:decimal" />
+              <xs:element name="AfterExpenses" type="xs:decimal" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:choice>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

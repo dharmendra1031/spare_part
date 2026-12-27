@@ -1,0 +1,66 @@
+using Garage_spare_parts.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Garage_spare_parts.Data;
+
+// Read-only posted sales register. Tenders are document-level, not product-level:
+// print them once per sale or return, never repeat them across multiple item lines.
+public static class SalesDetailReport
+{
+    public static IQueryable<SalesDetailReportRow> Rows(AppDbContext db,int branchId,DateOnly from,DateOnly to)
+    {
+        var start=from.ToDateTime(TimeOnly.MinValue).AddHours(-3);
+        var end=to.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
+        return db.Database.SqlQuery<SalesDetailReportRow>($"""
+            SELECT d.DocumentId,d.LineId,d.InvoiceId,d.IsReturn,d.Reference,d.PostedUtc,
+                COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(b.ArabicName,N'') END,b.Name,N'') Brand,
+                d.PartNumber,CASE WHEN UPPER(TRIM(u.Name)) IN(N'PCS',N'PIECE',N'PIECES') OR UPPER(TRIM(d.UnitCode)) IN(N'PCS',N'PIECE',N'PIECES') THEN N'PCS' ELSE COALESCE(u.Name,d.UnitCode) END UnitCode,d.Quantity,
+                CONVERT(decimal(28,3),CASE WHEN d.LineNo=1 THEN COALESCE(t.Cash,0) END) Cash,
+                CONVERT(decimal(28,3),CASE WHEN d.LineNo=1 THEN COALESCE(t.Knet,0) END) Knet,
+                d.Total,d.OldBattery
+            FROM (
+                SELECT i.Id DocumentId,l.Id LineId,i.Id InvoiceId,CONVERT(bit,0) IsReturn,i.Number Reference,i.PostedUtc,
+                    l.ProductId,l.UnitId,l.ProductName PartNumber,l.UnitCode,l.Quantity,
+                    CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount) Total,
+                    CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c
+                        WHERE c.RetailLineId=l.Id AND c.BranchId=i.BranchId AND c.RequestToken=i.RequestToken) THEN 1 ELSE 0 END) OldBattery,
+                    ROW_NUMBER() OVER(PARTITION BY i.Id ORDER BY l.Id) LineNo
+                FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
+                WHERE i.BranchId={branchId} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
+                UNION ALL
+                SELECT r.Id,l.Id,i.Id,CONVERT(bit,1),CONCAT(i.Number,N' / ',r.Number),r.PostedUtc,
+                    l.ProductId,l.UnitId,l.ProductName,l.UnitCode,-rl.Quantity,
+                    -CONVERT(decimal(28,3),rl.NetAmount+rl.TaxAmount),CONVERT(bit,0),
+                    ROW_NUMBER() OVER(PARTITION BY r.Id ORDER BY l.Id)
+                FROM dbo.SalesReturns r JOIN dbo.SalesInvoices i ON i.Id=r.InvoiceId AND i.BranchId=r.BranchId
+                JOIN dbo.SalesReturnLines rl ON rl.ReturnId=r.Id AND rl.InvoiceId=i.Id
+                JOIN dbo.SalesLines l ON l.InvoiceId=i.Id AND l.Id=rl.LineId
+                WHERE r.BranchId={branchId} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
+            ) d
+            LEFT JOIN dbo.Products p ON p.Id=d.ProductId
+            LEFT JOIN dbo.Lookups b ON b.Id=p.BrandId AND b.Kind=7
+            LEFT JOIN dbo.Lookups u ON u.Id=d.UnitId AND u.Kind=5
+            OUTER APPLY(
+                SELECT SUM(CASE WHEN sp.PaymentCode=N'CASH' THEN CONVERT(decimal(28,3),sp.Amount) ELSE 0 END)*CASE WHEN d.IsReturn=1 THEN -1 ELSE 1 END Cash,
+                       SUM(CASE WHEN sp.PaymentCode=N'KNET' THEN CONVERT(decimal(28,3),sp.Amount) ELSE 0 END)*CASE WHEN d.IsReturn=1 THEN -1 ELSE 1 END Knet
+                FROM dbo.SalesPayments sp
+                WHERE d.LineNo=1 AND sp.InvoiceId=d.InvoiceId AND
+                  ((d.IsReturn=0 AND sp.ReturnId IS NULL AND sp.OriginalId IS NULL AND sp.ReceiptNumber IS NULL) OR
+                   (d.IsReturn=1 AND sp.ReturnId=d.DocumentId))
+            ) t
+            """);
+    }
+
+    public static async Task<SalesDetailTotals> TotalsAsync(IQueryable<SalesDetailReportRow> rows,CancellationToken ct=default)
+        => await rows.GroupBy(_=>1).Select(g=>new SalesDetailTotals
+        {
+            Cash=g.Sum(x=>x.Cash??0m),Knet=g.Sum(x=>x.Knet??0m),Sales=g.Sum(x=>x.Total)
+        }).SingleOrDefaultAsync(ct)??new();
+
+    public static Task<decimal> ExpensesAsync(AppDbContext db,int branchId,DateOnly from,DateOnly to,CancellationToken ct=default)
+        => db.Database.SqlQuery<decimal>($"""
+            SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0)) AS [Value]
+            FROM dbo.Expenses WHERE BranchId={branchId} AND ExpenseDate>={from.ToDateTime(TimeOnly.MinValue)}
+                AND ExpenseDate<{to.AddDays(1).ToDateTime(TimeOnly.MinValue)}
+            """).SingleAsync(ct);
+}

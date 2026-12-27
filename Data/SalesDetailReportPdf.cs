@@ -1,0 +1,46 @@
+using System.Data;
+using Garage_spare_parts.Models;
+using Microsoft.Reporting.NETCore;
+
+namespace Garage_spare_parts.Data;
+
+public static class SalesDetailReportPdf
+{
+    public static byte[] Render(SalesDetailReportPage page,CompanyProfile? company,Branch branch,string printedBy)
+    {
+        if(page.Page!=1 || page.HasNext || page.Rows.Count>1000)throw new ArgumentException("Complete report required.");
+        const string prefix="Garage_spare_parts.Reports.SalesDetail";
+        var assembly=typeof(SalesDetailReportPdf).Assembly;
+        using var layout=assembly.GetManifestResourceStream(prefix+"A4.rdlc")??throw new InvalidOperationException("Sales detail RDLC missing.");
+        using var schema=assembly.GetManifestResourceStream(prefix+"DataSet.xsd")??throw new InvalidOperationException("Sales detail dataset missing.");
+        using var data=new DataSet();
+        data.ReadXmlSchema(schema);
+        var rows=data.Tables["SalesDetailRows"]!;
+        var serial=0;
+        foreach(var r in page.Rows)
+            rows.Rows.Add(++serial,r.Reference+"\n"+r.PostedUtc.AddHours(3).ToString("dd-MM-yyyy"),r.Brand,r.PartNumber,
+                r.Quantity.ToString("0.###")+" "+r.UnitCode,(object?)r.Cash??DBNull.Value,(object?)r.Knet??DBNull.Value,r.Total,r.OldBattery?UiText.Pick("Old","قديمة"):"");
+        var names=new[]{company?.ArabicName,company?.Name}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
+        var companyText=names.Length>0?string.Join("\n",names):branch.Name;
+        var branchName=(UiText.Arabic?branch.ArabicName:branch.Name)??branch.Name;
+        var contact=string.Join(" · ",new[]{company?.Address,company?.Phone,company?.Email}.Where(x=>!string.IsNullOrWhiteSpace(x)));
+        data.Tables["SalesDetailHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value,companyText,contact,
+            branch.Code+" — "+branchName,page.From.ToDateTime(TimeOnly.MinValue),page.To.ToDateTime(TimeOnly.MinValue),
+            page.Totals.Cash,page.Totals.Knet,page.Totals.Sales,page.Expenses,page.SalesAfterExpenses);
+        using var report=FixedRdlc.Bind(layout,data);
+        string T(string en,string ar)=>UiText.Pick(en,ar);
+        report.SetParameters([
+            new("Title",page.Title),new("NoRows",UiText.Get("No records found.")),new("Direction",UiText.Arabic?"RTL":"LTR"),
+            new("PrintInfo",T("Printed by","طبع بواسطة")+": "+printedBy+" | "+DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")),
+            new("BranchLabel",T("Branch","الفرع")),new("PeriodLabel",T("Period","الفترة")),
+            new("Scope",T("Cash/KNET once per document; other tenders/later receipts excluded. Returns negative. Brand from current master.","النقد وكي نت مرة لكل مستند؛ لا تشمل الدفعات اللاحقة والطرق الأخرى. المرتجعات سالبة. العلامة من بيانات الصنف الحالية.")),
+            new("WithExpenses",page.WithExpenses?"true":"false"),new("SubtotalLabel",T("Subtotal (KD)","المجموع (د.ك)")),
+            new("ExpensesLabel",T("Less: expenses","ناقص: المصروفات")),new("AfterExpensesLabel",T("Sales after expenses","المبيعات بعد المصروفات")),
+            new("SerialHeader","#"),new("ReferenceHeader",T("Invoice no.","رقم الفاتورة")),new("BrandHeader",T("Brand","العلامة")),
+            new("PartNumberHeader",T("Part no.","رقم القطعة")),new("QuantityHeader",T("Qty","الكمية")),
+            new("CashHeader","Cash"),new("KnetHeader","KNET"),new("TotalHeader",T("Total (KD)","الإجمالي (د.ك)")),
+            new("OldBatteryHeader",T("Old battery","بطارية قديمة"))
+        ]);
+        return report.Render("PDF");
+    }
+}

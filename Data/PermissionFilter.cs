@@ -191,7 +191,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
         else if (controller == "ItemPrinting")
             allowed = action == "Index" && await access.CanViewCostAsync() && await access.CanAsync("Products","View") && await access.CanAsync("Reports","View");
         else if (controller == "Reports")
-            allowed = (action is "Index" or "ProductMovement") && await access.CanAsync("Reports","View");
+            allowed = (action is "Index" or "ProductMovement" or "SalesDetail") && await access.CanAsync("Reports","View");
         else if (controller == "Expenses")
             allowed = action switch
             {
