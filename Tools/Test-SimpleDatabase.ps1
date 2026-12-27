@@ -57,8 +57,12 @@ var cashReportSql=db.GetService<IMigrator>().GenerateScript("20261209213000_Sale
 foreach(var marker in new[]{"CREATE VIEW dbo.CustomerCashMovements","CREATE VIEW dbo.SupplierCashMovements","e.Kind IN(3,4)"})if(!cashReportSql.Contains(marker))throw new Exception("Missing cash reporting contract: "+marker);
 if(cashReportSql.Contains("AdvanceAllocations"))throw new Exception("Allocations must not count as new cash.");
 var user=db.Model.FindEntityType(typeof(AppUser))!;
-var expected=new[]{"Id","RoleId","UserName","NormalizedUserName","PasswordHash","SecurityStamp","ConcurrencyStamp","LockoutEnd","LockoutEnabled","AccessFailedCount","Name","ArabicName","Mobile","CivilId","Address"};
+var expected=new[]{"Id","RoleId","UserName","NormalizedUserName","PasswordHash","AdjustmentPasswordHash","SecurityStamp","ConcurrencyStamp","LockoutEnd","LockoutEnabled","AccessFailedCount","Name","ArabicName","Mobile","CivilId","Address"};
 if(!user.GetProperties().Select(p=>p.Name).OrderBy(x=>x).SequenceEqual(expected.OrderBy(x=>x))) throw new Exception("Unexpected Users mapping.");
+var adjustmentHash=user.FindProperty(nameof(AppUser.AdjustmentPasswordHash));
+if(adjustmentHash is null || !adjustmentHash.IsNullable || adjustmentHash.GetMaxLength()!=256)throw new Exception("Adjustment credential must be one nullable length-limited hash.");
+var adjustmentMigration=db.GetService<IMigrator>().GenerateScript("20261227123000_UnifyOldBatteryRegister","20261227150000_UserStockAdjustmentPassword",MigrationsSqlGenerationOptions.Idempotent);
+if(!adjustmentMigration.Contains("AdjustmentPasswordHash")||!adjustmentMigration.Contains("nvarchar(256)")||adjustmentMigration.Contains("DROP TABLE"))throw new Exception("Missing non-destructive stock adjustment credential migration.");
 var migrationChain=db.Database.GetMigrations().ToArray();
 if(migrationChain.Length<106 || migrationChain.Distinct().Count()!=migrationChain.Length ||
    !migrationChain.SequenceEqual(migrationChain.OrderBy(x=>x,StringComparer.Ordinal)) ||
