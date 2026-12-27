@@ -2,16 +2,14 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["VisualCharts"]=true;var kind=Model.Filter?.Kind; var stockOut=kind==StockKind.Out;var transfer=kind==StockKind.Transfer;ViewData["Title"]=kind.HasValue?StockText.Name(kind.Value):UiText.Pick("Stock Transactions","حركات المخزون");ViewData["InlineListPager"]=true;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1>
-@if(transfer)
-{
     <div class="transaction-actions">
-        <a class="button secondary" asp-action="Index" asp-route-branch="@Model.Filter?.Branch">@UiText.Pick("Current stock","المخزون الحالي")</a>
-        <a class="button secondary" asp-action="Ledger" asp-route-kind="@StockKind.Transfer" asp-route-branch="@Model.Filter?.Branch">@UiText.Pick("Transfer ledger","حركات التحويل")</a>
-        @if(await Access.CanAsync("Inventory","Add") && await Access.CanAsync("Inventory","Post"))
-        {<a class="button primary" asp-action="Create" asp-route-kind="@StockKind.Transfer">@UiText.Pick("New transfer (active branch)","تحويل جديد (الفرع النشط)")</a>}
+        @if(transfer)
+        {<a class="button secondary" asp-action="Ledger" asp-route-kind="@StockKind.Transfer" asp-route-branch="@Model.Filter?.Branch">@UiText.Pick("Transfer ledger","حركات التحويل")</a>}
+        @if(kind!=StockKind.Reversal && await Access.CanAsync("Inventory","Add") && await Access.CanAsync("Inventory","Post"))
+        {
+            <a class="button primary" asp-action="Create" asp-route-kind="@kind">@(transfer?UiText.Pick("New transfer (active branch)","تحويل جديد (الفرع النشط)"):kind.HasValue?UiText.Pick("New","جديد")+" — "+StockText.Name(kind.Value):UiText.Pick("New stock voucher","سند مخزون جديد"))</a>
+        }
     </div>
-}
-else{<partial name="_Navigation" />}
 </div>
 @if(transfer)
 {

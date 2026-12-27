@@ -28,5 +28,8 @@ assert.match(view,/@if\(canPrint\)\{<td><form asp-action="Print" method="post"/)
 assert.match(view,/name="branch" value="@Model.Filter\?\.Branch"/);
 assert.match(view,/row.StatusLabel/);
 assert.match(read('Views/Inventory/History.cshtml'),/New transfer \(active branch\)/);
-assert.match(read('Views/Inventory/Details.cshtml'),/asp-action="History" asp-route-kind="@StockKind.Transfer" asp-route-branch="@Model.Branch"/);
+assert.match(read('Views/Inventory/Details.cshtml'),/asp-action="History" asp-route-kind="@Model.Voucher.Kind" asp-route-branch="@Model.Branch"/);
+assert.match(read('Views/Inventory/Details.cshtml'),/@if\(Model.CanPrint\)/);
+for(const file of ['Create','Details','History','Index','Ledger'])assert.doesNotMatch(read('Views/Inventory/'+file+'.cshtml'),/_Navigation/);
+assert.doesNotMatch(read('Views/Inventory/Transfer.cshtml'),/History \/ Print/);
 console.log('PASS transfer history type, branch, direction, reversal status, navigation, and print permission contracts');

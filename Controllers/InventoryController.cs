@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Garage_spare_parts.Controllers;
 
 [Authorize]
-public partial class InventoryController(AppDbContext db, AccessControl access, StockPosting posting) : Controller
+public partial class InventoryController(AppDbContext db, AccessControl access, StockPosting posting, UserManager<AppUser> users) : Controller
 {
     private AppDbContext Db => db;
     private int BranchId => HttpContext.Session.GetInt32("BranchId")!.Value;
@@ -168,7 +168,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
     }
 
     [HttpPost,RequestFormLimits(ValueCountLimit=OpeningStockWorkbook.FormValueLimit)]
-    public async Task<IActionResult> Create(StockInput input,CancellationToken ct,[FromServices] UserManager<AppUser> users,int? previewBranchId=null,[FromForm] string? adjustmentPassword=null)
+    public async Task<IActionResult> Create(StockInput input,CancellationToken ct,int? previewBranchId=null,[FromForm] string? adjustmentPassword=null)
     {
         if(previewBranchId.HasValue && (previewBranchId.Value!=BranchId || input.Kind!=StockKind.Opening))
             return Conflict(UiText.Pick("The branch or voucher type changed. Upload the workbook again.",

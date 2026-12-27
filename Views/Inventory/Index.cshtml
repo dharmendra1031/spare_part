@@ -1,6 +1,6 @@
 @model StockPage<StockBalanceRow>
 @{ViewData["VisualCharts"]=true;ViewData["InlineListPager"]=true;ViewData["Title"]=Model.Filter?.Status switch {"low"=>UiText.Pick("Low Stock Alert","تنبيه انخفاض المخزون"),"out"=>UiText.Pick("Out of Stock","نفاد المخزون"),"over"=>UiText.Pick("Above Maximum Stock","مخزون فوق الحد الأقصى"),_=>UiText.Pick("Current stock","المخزون الحالي")};}
-<div class="page-heading"><h1>@ViewData["Title"]</h1><partial name="_Navigation" /></div>
+<div class="page-heading"><h1>@ViewData["Title"]</h1></div>
 <section class="form-panel report-flow">
     <partial name="_Filters" model="Model.Pager" />
     <div class="table-scroll"><table class="data-table">

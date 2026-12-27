@@ -1647,8 +1647,8 @@ try {
         BranchContext.Set(http.Session,adjustmentUser.Id,b1.Id);
         var access=new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions);
         if(!await access.CanAsync("Inventory","Post")||!await access.CanUseBranchAsync(b1.Id))throw new Exception("Adjustment fixture permissions.");
-        var controller=new InventoryController(db,access,new StockPosting(db)){ControllerContext=new ControllerContext{HttpContext=http}};
-        return await controller.Create(new StockInput{Kind=kind,Token=token??Guid.NewGuid(),Note=reason,Lines=[new(){ProductId=product.Id,Quantity=1}]},default,manager,adjustmentPassword:credential);
+        var controller=new InventoryController(db,access,new StockPosting(db),manager){ControllerContext=new ControllerContext{HttpContext=http}};
+        return await controller.Create(new StockInput{Kind=kind,Token=token??Guid.NewGuid(),Note=reason,Lines=[new(){ProductId=product.Id,Quantity=1}]},default,adjustmentPassword:credential);
     }
     if(await Adjustment(StockKind.AdjustmentIn,adjustmentCredential) is not ViewResult)throw new Exception("Unconfigured password accepted.");
     adjustmentUser.AdjustmentPasswordHash=manager.PasswordHasher.HashPassword(adjustmentUser,adjustmentCredential);

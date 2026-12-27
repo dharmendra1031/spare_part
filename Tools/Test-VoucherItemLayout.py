@@ -51,7 +51,7 @@ with sync_playwright() as p:
                 for selector in ['.form-grid','.voucher-products-heading','.voucher-product-grid','.voucher-item-footer']:
                     box=page.locator(selector).bounding_box()
                     assert abs(box['width']-form['width'])<=3,(width,height,mode,rtl,selector,box,form)
-                if stock and width>=901:
+                if mode.startswith("stock") and width>=901:
                     boxes=page.locator('.stock-voucher-header>.field').evaluate_all('els=>els.map(e=>({x:e.offsetLeft,y:e.offsetTop,w:e.offsetWidth}))')
                     assert boxes[1]['w']>boxes[0]['w'] and boxes[-1]['w']>boxes[1]['w'],(width,height,mode,rtl,boxes)
                 if mode.startswith('sales-quote') and width>=901:
