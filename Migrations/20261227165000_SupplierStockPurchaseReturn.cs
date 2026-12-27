@@ -17,10 +17,13 @@ DROP INDEX UX_PurchaseReturns_IdInvoice ON dbo.PurchaseReturns;
 DROP INDEX IX_PurchaseReturns_Invoice ON dbo.PurchaseReturns;
 DECLARE @fk sysname=(SELECT name FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.PurchaseReturns') AND referenced_object_id=OBJECT_ID(N'dbo.PurchaseInvoices'));
 IF @fk IS NULL THROW 51511,'Existing purchase return invoice FK not found.',1;
-EXEC(N'ALTER TABLE dbo.PurchaseReturns DROP CONSTRAINT '+QUOTENAME(@fk));
+DECLARE @dropSql nvarchar(max)=N'ALTER TABLE dbo.PurchaseReturns DROP CONSTRAINT '+QUOTENAME(@fk);
+EXEC sys.sp_executesql @dropSql;
 ALTER TABLE dbo.PurchaseReturns ALTER COLUMN InvoiceId int NULL;
 ALTER TABLE dbo.PurchaseReturns ADD CONSTRAINT FK_PurchaseReturns_Invoice FOREIGN KEY(InvoiceId) REFERENCES dbo.PurchaseInvoices(Id);
 ALTER TABLE dbo.PurchaseReturns ADD SupplierId int NULL REFERENCES dbo.Suppliers(Id),SupplierReference nvarchar(100) NULL,AccountEntryId int NULL REFERENCES dbo.PartyAccountEntries(Id);
+""");
+        migrationBuilder.Sql("""
 ALTER TABLE dbo.PurchaseReturns ADD CONSTRAINT CK_PurchaseReturns_Source CHECK(
  (InvoiceId IS NOT NULL AND SupplierId IS NULL AND SupplierReference IS NULL AND AccountEntryId IS NULL)
  OR (InvoiceId IS NULL AND SupplierId IS NOT NULL AND AccountEntryId IS NOT NULL AND RefundAmount=0));
@@ -30,6 +33,8 @@ CREATE UNIQUE INDEX UX_PurchaseReturns_AccountEntry ON dbo.PurchaseReturns(Accou
 ALTER TABLE dbo.PurchaseReturnLines ALTER COLUMN InvoiceId int NULL;
 ALTER TABLE dbo.PurchaseReturnLines ALTER COLUMN OrderLineId int NULL;
 ALTER TABLE dbo.PurchaseReturnLines ADD LineId bigint IDENTITY NOT NULL,ProductId int NULL REFERENCES dbo.Products(Id),UnitId int NULL REFERENCES dbo.Lookups(Id),CostSourceInvoiceId int NULL REFERENCES dbo.PurchaseInvoices(Id);
+""");
+        migrationBuilder.Sql("""
 ALTER TABLE dbo.PurchaseReturnLines ADD CONSTRAINT PK_PurchaseReturnLines PRIMARY KEY(LineId),
  CONSTRAINT FK_PurchaseReturnLines_Header FOREIGN KEY(ReturnId) REFERENCES dbo.PurchaseReturns(Id),
  CONSTRAINT FK_PurchaseReturnLines_Return FOREIGN KEY(ReturnId,InvoiceId) REFERENCES dbo.PurchaseReturns(Id,InvoiceId),
