@@ -60,6 +60,9 @@ public class UsersController(AppDbContext db, UserManager<AppUser> users, RoleMa
             ModelState.AddModelError(nameof(input.RoleId), UiText.Get("Select a non-administrator role."));
         if (creating && string.IsNullOrWhiteSpace(input.Password))
             ModelState.AddModelError(nameof(input.Password), UiText.Get("Enter a password for the new account."));
+        if ((input.ClearAdjustmentPassword && !string.IsNullOrEmpty(input.AdjustmentPassword)) ||
+            (input.AdjustmentPassword != null && string.IsNullOrWhiteSpace(input.AdjustmentPassword)))
+            ModelState.AddModelError(nameof(input.AdjustmentPassword), UiText.Pick("Enter a new adjustment password or remove the existing one, not both.", "أدخل كلمة مرور تسوية جديدة أو أزل الحالية، وليس كليهما."));
         var branchId = input.BranchId.GetValueOrDefault();
         var form = await Request.ReadFormAsync(ct);
         if (form[nameof(input.BranchId)].Count != 1 || branchId <= 0 ||
@@ -107,6 +110,10 @@ public class UsersController(AppDbContext db, UserManager<AppUser> users, RoleMa
         user.LockoutEnabled = true;
         if (!input.Active) user.LockoutEnd = DateTimeOffset.MaxValue;
         else if (user.LockoutEnd == DateTimeOffset.MaxValue) user.LockoutEnd = null;
+        var adjustmentChanged = input.ClearAdjustmentPassword ? user.AdjustmentPasswordHash != null : !string.IsNullOrEmpty(input.AdjustmentPassword);
+        if (input.ClearAdjustmentPassword) user.AdjustmentPasswordHash = null;
+        else if (!string.IsNullOrEmpty(input.AdjustmentPassword))
+            user.AdjustmentPasswordHash = users.PasswordHasher.HashPassword(user, input.AdjustmentPassword);
         var result = creating ? await users.CreateAsync(user, input.Password!) : await users.UpdateAsync(user);
         if (!Check(result)) return await EditView(input, ct);
         if (!creating && !string.IsNullOrWhiteSpace(input.Password))
@@ -123,7 +130,7 @@ public class UsersController(AppDbContext db, UserManager<AppUser> users, RoleMa
             ActorId = access.UserId, TargetId = user.Id, TargetType = "User", Action = creating ? "User created" : "User updated",
             Details = System.Text.Json.JsonSerializer.Serialize(new { oldName, input.UserName, oldActive, input.Active,
                 OldRoles = priorRoles, Role = role.Name, OldBranches = priorBranches.Select(x => x.BranchId),
-                Branches = new[] { branchId }, ProfileChanged = profileChanged, PasswordReset = !creating && !string.IsNullOrWhiteSpace(input.Password) }),
+                Branches = new[] { branchId }, ProfileChanged = profileChanged, PasswordReset = !creating && !string.IsNullOrWhiteSpace(input.Password), AdjustmentPasswordChanged = adjustmentChanged }),
             ChangedUtc = DateTime.UtcNow
         });
         await db.SaveChangesAsync(ct);
@@ -134,6 +141,12 @@ public class UsersController(AppDbContext db, UserManager<AppUser> users, RoleMa
 
     private async Task<IActionResult> EditView(UserInput input, CancellationToken ct)
     {
+        // Never return a password or hash to the browser, including after validation errors.
+        input.AdjustmentPassword = null;
+        if (ModelState.ContainsKey(nameof(input.AdjustmentPassword)))
+            ModelState.SetModelValue(nameof(input.AdjustmentPassword), null, null);
+        ViewData["AdjustmentPasswordConfigured"] = input.Id > 0 && await db.Users.AsNoTracking()
+            .AnyAsync(x => x.Id == input.Id && x.AdjustmentPasswordHash != null, ct);
         ViewData["Roles"] = new SelectList(await db.Roles.AsNoTracking().Where(x => x.Name != "Admin")
             .OrderBy(x => x.Name).ToListAsync(ct), "Id", "Name");
         ViewData["Branches"] = await db.Branches.AsNoTracking().Where(x => x.Active).OrderBy(x => x.Code).ToListAsync(ct);

@@ -128,7 +128,8 @@ INSERT @expected VALUES
 (123,N'20261227103000_PrintOldBatteryInvoice'),
 (124,N'20261227104000_ReturnOldBatteryExchange'),
 (125,N'20261227110000_PosOldBatteryLink'),
-(126,N'20261227123000_UnifyOldBatteryRegister');
+(126,N'20261227123000_UnifyOldBatteryRegister'),
+(127,N'20261227150000_UserStockAdjustmentPassword');
 IF OBJECT_ID(N'dbo.__EFMigrationsHistory',N'U') IS NULL
 BEGIN
  SELECT N'Missing migration history: schema review required' AS Diagnosis;

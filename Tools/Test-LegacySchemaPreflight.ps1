@@ -20,6 +20,14 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using System.Net;
+using System.Security.Claims;
+using Garage_spare_parts.Controllers;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 var config = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("LEGACY_TEST_SQL") ?? throw new Exception("Missing disposable SQL connection."));
 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" || config.DataSource != "localhost,1433" || config.InitialCatalog != "master")
     throw new Exception("Only a disposable GitHub Actions SQL service is allowed.");
@@ -59,7 +67,21 @@ try {
     var role=await db.Roles.SingleOrDefaultAsync(x=>x.NormalizedName=="ADMIN");
     if(role is null){role=new Microsoft.AspNetCore.Identity.IdentityRole<int>("Admin"){NormalizedName="ADMIN"};db.Roles.Add(role);await db.SaveChangesAsync();}
     var user=new AppUser{UserName="legacy-fixture",NormalizedUserName="LEGACY-FIXTURE",RoleId=role.Id,LockoutEnabled=true};
-    db.Users.Add(user);
+    // These fixtures are inserted into historical schemas before the new nullable credential column exists.
+    void InsertHistoricalUser(AppUser fixture)
+    {
+        using var command=new SqlCommand("""
+            INSERT dbo.Users(UserName,NormalizedUserName,RoleId,LockoutEnabled,AccessFailedCount,Name,Mobile)
+            OUTPUT INSERTED.UserId VALUES(@name,@normalized,@role,1,0,@display,@mobile)
+            """,sqlConnection);
+        command.Parameters.AddWithValue("@name",fixture.UserName!);
+        command.Parameters.AddWithValue("@normalized",fixture.NormalizedUserName!);
+        command.Parameters.AddWithValue("@role",fixture.RoleId);
+        command.Parameters.AddWithValue("@display",(object?)fixture.Name??DBNull.Value);
+        command.Parameters.AddWithValue("@mobile",(object?)fixture.Mobile??DBNull.Value);
+        fixture.Id=Convert.ToInt32(command.ExecuteScalar());
+    }
+    InsertHistoricalUser(user);
     var b1=new Branch{Code="91",Name="Fixture 1"}; var b2=new Branch{Code="92",Name="Fixture 2"};
     db.Branches.AddRange(b1,b2);
     var settings=await db.BusinessSettings.SingleOrDefaultAsync();
@@ -1305,7 +1327,7 @@ try {
     var alertUnselected=new AppUser{UserName="alert-unselected",NormalizedUserName="ALERT-UNSELECTED",Name="Unselected",Mobile="50000002",RoleId=role.Id,LockoutEnabled=true};
     var alertOther=new AppUser{UserName="alert-other",NormalizedUserName="ALERT-OTHER",Name="Other branch",Mobile="50000003",RoleId=role.Id,LockoutEnabled=true};
     var alertInAppOnly=new AppUser{UserName="alert-inapp",NormalizedUserName="ALERT-INAPP",Name="ERP only",Mobile="50000005",RoleId=role.Id,LockoutEnabled=true};
-    db.Users.AddRange(alertRecipient,alertUnselected,alertOther,alertInAppOnly);await db.SaveChangesAsync();
+    foreach(var fixture in new[]{alertRecipient,alertUnselected,alertOther,alertInAppOnly})InsertHistoricalUser(fixture);
     db.UserBranches.AddRange(new UserBranch{UserId=alertRecipient.Id,BranchId=b2.Id},new UserBranch{UserId=alertUnselected.Id,BranchId=b2.Id},new UserBranch{UserId=alertOther.Id,BranchId=b1.Id},new UserBranch{UserId=alertInAppOnly.Id,BranchId=b2.Id});await db.SaveChangesAsync();
     await using(var tx=await db.Database.BeginTransactionAsync()){
         await TransferAlertContacts.SaveAsync(db,b2.Id,new[]{new TransferAlertRecipientInput{UserId=alertRecipient.Id,InApp=true,Email="fixture@example.invalid",WhatsAppEnabled=true},
@@ -1596,6 +1618,66 @@ try {
         Console.WriteLine("EXCHANGE RETURN SQL PASS: full actual 27 KD refund, physical handback, zero-credit sale, branch cash, stock, custody audit, partial/duplicate/unavailable rejection.");
     }
 
+    // Actual production controller + Identity + stock procedure, with an assigned branch and a fresh user.
+    if(Id("SELECT COUNT(*) FROM dbo.Users WHERE AdjustmentPasswordHash IS NOT NULL")!=0)
+        throw new Exception("Existing user credentials changed during adjustment migration.");
+    var adjustmentRole=new IdentityRole<int>("Adjustment fixture"){NormalizedName="ADJUSTMENT FIXTURE"};
+    db.Roles.Add(adjustmentRole);await db.SaveChangesAsync();
+    await RolePermissionStore.ReplaceAsync(db,adjustmentRole.Id,new[]{"Inventory.View","Inventory.Add","Inventory.Post"},default);
+    await db.SaveChangesAsync();
+    using var services=new ServiceCollection().BuildServiceProvider();
+    var identityOptions=Options.Create(new IdentityOptions());
+    var errors=new IdentityErrorDescriber();
+    using var manager=new UserManager<AppUser>(new DirectRoleUserStore(db,errors),identityOptions,new PasswordHasher<AppUser>(),
+        new IUserValidator<AppUser>[] {new UserValidator<AppUser>()},new IPasswordValidator<AppUser>[] {new PasswordValidator<AppUser>()},
+        new UpperInvariantLookupNormalizer(),errors,services,NullLogger<UserManager<AppUser>>.Instance);
+    var adjustmentUser=new AppUser{UserName="adjustment-fixture",RoleId=adjustmentRole.Id,LockoutEnabled=true};
+    const string loginCredential="FixtureLogin!234",adjustmentCredential="FixtureAdjustment!567";
+    if(!(await manager.CreateAsync(adjustmentUser,loginCredential)).Succeeded)throw new Exception("Adjustment fixture user creation.");
+    db.UserBranches.Add(new UserBranch{UserId=adjustmentUser.Id,BranchId=b1.Id});await db.SaveChangesAsync();
+    var beforeAdjust=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={product.Id}"));
+    var beforeCount=Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE BranchId={b1.Id}");
+    async Task<IActionResult> Adjustment(StockKind kind,string? credential,string reason="Fixture adjustment",Guid? token=null)
+    {
+        var http=new DefaultHttpContext{Session=new AdjustmentFixtureSession()};
+        http.User=new ClaimsPrincipal(new ClaimsIdentity(new[]{
+            new Claim(ClaimTypes.NameIdentifier,adjustmentUser.Id.ToString()),
+            new Claim(ClaimTypes.Name,adjustmentUser.UserName!),
+            new Claim(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType,adjustmentUser.SecurityStamp!)}, "fixture"));
+        BranchContext.Set(http.Session,adjustmentUser.Id,b1.Id);
+        var access=new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions);
+        if(!await access.CanAsync("Inventory","Post")||!await access.CanUseBranchAsync(b1.Id))throw new Exception("Adjustment fixture permissions.");
+        var controller=new InventoryController(db,access,new StockPosting(db)){ControllerContext=new ControllerContext{HttpContext=http}};
+        return await controller.Create(new StockInput{Kind=kind,Token=token??Guid.NewGuid(),Note=reason,Lines=[new(){ProductId=product.Id,Quantity=1}]},default,manager,adjustmentPassword:credential);
+    }
+    if(await Adjustment(StockKind.AdjustmentIn,adjustmentCredential) is not ViewResult)throw new Exception("Unconfigured password accepted.");
+    adjustmentUser.AdjustmentPasswordHash=manager.PasswordHasher.HashPassword(adjustmentUser,adjustmentCredential);
+    if(!(await manager.UpdateAsync(adjustmentUser)).Succeeded)throw new Exception("Set adjustment credential.");
+    if(adjustmentUser.AdjustmentPasswordHash==adjustmentCredential || (await db.Users.AsNoTracking().SingleAsync(x=>x.Id==adjustmentUser.Id)).AdjustmentPasswordHash!=adjustmentUser.AdjustmentPasswordHash)
+        throw new Exception("Adjustment credential was not stored as a hash.");
+    if(await Adjustment(StockKind.AdjustmentIn,null) is not ViewResult ||
+       await Adjustment(StockKind.AdjustmentOut,loginCredential) is not ViewResult ||
+       await Adjustment(StockKind.AdjustmentIn,adjustmentCredential,"   ") is not ViewResult)
+        throw new Exception("Missing/wrong password or blank reason accepted.");
+    Balance(b1.Id,beforeAdjust);
+    if(Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE BranchId={b1.Id}")!=beforeCount)throw new Exception("Rejected adjustment created a voucher.");
+    var adjustmentToken=Guid.NewGuid();
+    if(await Adjustment(StockKind.AdjustmentIn,adjustmentCredential,token:adjustmentToken) is not RedirectToActionResult)
+        throw new Exception("Valid increase did not post.");
+    Balance(b1.Id,beforeAdjust+1);
+    if(await Adjustment(StockKind.AdjustmentIn,adjustmentCredential,token:adjustmentToken) is not ViewResult)
+        throw new Exception("Duplicate adjustment token was not rejected.");
+    Balance(b1.Id,beforeAdjust+1);
+    if(await Adjustment(StockKind.AdjustmentOut,adjustmentCredential) is not RedirectToActionResult)
+        throw new Exception("Valid decrease did not post.");
+    Balance(b1.Id,beforeAdjust);
+    adjustmentUser.AdjustmentPasswordHash=null;
+    if(!(await manager.UpdateAsync(adjustmentUser)).Succeeded||await Adjustment(StockKind.AdjustmentIn,adjustmentCredential) is not ViewResult)
+        throw new Exception("Revoked adjustment password accepted.");
+    Balance(b1.Id,beforeAdjust);
+    if(Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE BranchId={b1.Id}")!=beforeCount+2)
+        throw new Exception("Adjustment token or denial created extra vouchers.");
+    Console.WriteLine("STOCK ADJUSTMENT PASS: actual controller and SQL; assigned hash, missing/wrong/login password, blank reason, increase/decrease, replay and revoked credential.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 
@@ -1614,6 +1696,20 @@ try {
 } finally {
     using var drop=new SqlCommand($"ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}];",master);
     await drop.ExecuteNonQueryAsync();
+}
+
+sealed class AdjustmentFixtureSession : ISession
+{
+    readonly Dictionary<string,byte[]> data=new();
+    public bool IsAvailable=>true;
+    public string Id=>"adjustment-fixture";
+    public IEnumerable<string> Keys=>data.Keys;
+    public void Clear()=>data.Clear();
+    public Task CommitAsync(CancellationToken cancellationToken=default)=>Task.CompletedTask;
+    public Task LoadAsync(CancellationToken cancellationToken=default)=>Task.CompletedTask;
+    public void Remove(string key)=>data.Remove(key);
+    public void Set(string key,byte[] value)=>data[key]=value;
+    public bool TryGetValue(string key,out byte[]? value)=>data.TryGetValue(key,out value);
 }
 
 sealed class FakeTransferHttp : HttpMessageHandler,IHttpClientFactory

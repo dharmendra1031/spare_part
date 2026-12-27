@@ -2,11 +2,11 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parent.parent
-html='''<form id="stock-form" data-product-url="/products" data-cost-url="/item" data-barcode-enabled="true" data-negative-stock="false" data-show-picker-cost="true" data-out-of-stock="Out of stock" data-item-error="Lookup error" data-busy="Busy" data-empty="Choose product" data-cost-invalid="Invalid" data-limit="Limit" data-duplicate="Duplicate">
-<select name="Kind"><option value="3" selected>Out</option><option value="2">In</option><option value="6">Damage</option></select>
-<div id="stock-destination"><select></select></div><div id="stock-error"></div>
-<div id="stock-entry-table"><div id="stock-lines"></div><div id="stock-next-seq"></div><input id="stock-barcode"><button type="button" id="stock-search-open">Search</button></div><button id="stock-post">Post</button>
-<template id="stock-template"><div data-stock-line><input type="hidden" data-stock-product><span data-stock-seq></span><span data-stock-barcode></span><span data-stock-code></span><span data-product-label></span><span data-stock-unit></span><span data-stock-before></span><span data-stock-after></span><input data-stock-qty><div data-stock-cost><input data-unit-cost></div><span data-cost-message></span><div data-stock-total><input data-line-total></div><input data-selling-price><input data-expected-price><button type="button" data-stock-remove>Remove</button></div></template></form>
+html='''<form method="post" id="stock-form" data-product-url="/products" data-cost-url="/item" data-barcode-enabled="true" data-negative-stock="false" data-show-picker-cost="true" data-out-of-stock="Out of stock" data-item-error="Lookup error" data-busy="Busy" data-empty="Choose product" data-cost-invalid="Invalid" data-limit="Limit" data-duplicate="Duplicate">
+<select name="Kind"><option value="3" selected data-number="OUT-1-000001">Out</option><option value="2" data-number="REC-1-000001">In</option><option value="6">Damage</option><option value="4" data-number="ADJ-IN-1-000001">Increase</option><option value="5" data-number="ADJ-OUT-1-000001">Decrease</option></select>
+<input id="stock-voucher-number" readonly><input name="Note" required value="Fixture correction"><div id="stock-destination"><select></select></div><div id="stock-error"></div>
+<div id="stock-entry-table"><div id="stock-lines"></div><div id="stock-next-seq"></div><input id="stock-barcode"><button type="button" id="stock-search-open">Search</button></div><span id="stock-item-count"></span><span id="stock-total-qty" data-mixed="Mixed units"></span><span id="stock-footer-cost"><strong id="stock-footer-cost-value"></strong></span><button id="stock-post">Post</button>
+<template id="stock-template"><div data-stock-line><input type="hidden" data-stock-product><span data-stock-seq></span><span data-stock-barcode></span><span data-stock-code></span><span data-product-label></span><span data-stock-unit></span><span data-stock-before></span><span data-stock-after></span><input data-stock-qty><div data-stock-cost><input data-unit-cost></div><span data-cost-message></span><div data-stock-total><input data-line-total></div><input data-selling-price><input data-expected-price><button type="button" data-stock-remove>Remove</button></div></template><dialog id="stock-adjustment-password-dialog"><input type="password" id="stock-adjustment-password" name="adjustmentPassword" maxlength="128" required disabled><button type="button" id="stock-adjustment-confirm">Confirm</button><button type="button" id="stock-adjustment-cancel">Cancel</button></dialog></form>
 <dialog id="stock-product-dialog" data-loading="Loading" data-empty="Empty" data-error="Error"><input id="stock-search-query"><button id="stock-search-close">Close</button><button id="stock-search-go">Search</button><span id="stock-search-status"></span><table><tbody id="stock-search-results"></tbody></table><button id="stock-search-prev">Previous</button><span id="stock-search-page"></span><button id="stock-search-next">Next</button></dialog>'''
 mock="""() => {const rows=[{id:1,code:'A',barcode:'111',brand:'Brand A',name:'Zero item',unit:'PCS',currentQuantity:'0.000',unitCost:'4.000',salePrice:'6.000',text:'Zero item'},{id:2,code:'B',barcode:'222',brand:'Brand B',name:'Available item',unit:'PCS',currentQuantity:'5.000',unitCost:'5.000',salePrice:'7.000',text:'Available item'}];window.itemCalls=0;window.fetch=async(url)=>{const u=new URL(url,location.href);if(u.pathname==='/products')return {ok:true,json:async()=>({items:rows,hasMore:false})};window.itemCalls++;const item=rows.find(x=>String(x.id)===u.searchParams.get('id')||x.barcode===u.searchParams.get('barcode'));return item?{ok:true,json:async()=>item}:{ok:false,status:404}};}"""
 with sync_playwright() as p:
@@ -39,5 +39,37 @@ with sync_playwright() as p:
     page.wait_for_selector('#stock-lines > div')
     assert page.locator('[data-stock-product]').input_value()=='1'
     assert page.locator('[data-unit-cost]').input_value()=='4.000'
+    assert page.locator('#stock-item-count').inner_text()=='1' and page.locator('#stock-total-qty').inner_text()=='1.000'
+    assert page.locator('#stock-footer-cost-value').inner_text()=='4.000'
+    assert page.locator('#stock-voucher-number').input_value()=='REC-1-000001'
+    assert page.locator('[data-product-label]').inner_text()=='Zero item'
+    assert page.locator('[data-stock-code]').inner_text()=='A'
+    page.evaluate("""() => { window.posts=[]; document.querySelector('#stock-form').addEventListener('submit',e=>{e.preventDefault();window.posts.push(Object.fromEntries(new FormData(e.target)));}); }""")
+    page.select_option('[name=Kind]','4')
+    assert page.locator('[data-stock-code]').inner_text()=='Brand A'
+    assert page.locator('#stock-voucher-number').input_value()=='ADJ-IN-1-000001'
+    page.click('#stock-post')
+    assert page.locator('#stock-adjustment-password-dialog').is_visible() and page.evaluate('posts.length')==0
+    page.click('#stock-adjustment-confirm')
+    assert page.locator('#stock-adjustment-password-dialog').is_visible() and page.evaluate('posts.length')==0
+    page.fill('#stock-adjustment-password','FixtureOnly!123')
+    page.click('#stock-adjustment-cancel')
+    page.wait_for_function("document.querySelector('#stock-adjustment-password').disabled")
+    assert page.locator('#stock-adjustment-password').input_value()=='' and page.evaluate('posts.length')==0
+    page.click('#stock-post');page.fill('#stock-adjustment-password','FixtureOnly!123');page.press('#stock-adjustment-password','Enter')
+    assert page.evaluate("posts.length===1 && posts[0].adjustmentPassword==='FixtureOnly!123' && posts[0].Kind==='4'")
+    page.evaluate("document.querySelector('#stock-form').dataset.negativeStock='true'")
+    page.select_option('[name=Kind]','5')
+    assert page.locator('#stock-voucher-number').input_value()=='ADJ-OUT-1-000001' and not page.locator('#stock-footer-cost').is_visible()
+    page.click('#stock-post')
+    assert page.locator('#stock-adjustment-password-dialog').is_visible()
+    page.fill('#stock-adjustment-password','FixtureOnly!123');page.click('#stock-adjustment-confirm')
+    assert page.evaluate("posts.length===2 && posts[1].adjustmentPassword==='FixtureOnly!123' && posts[1].Kind==='5'")
+    page.select_option('[name=Kind]','2')
+    assert page.locator('[data-stock-code]').inner_text()=='A'
+    page.wait_for_function("!document.querySelector('[data-unit-cost]').disabled && document.querySelector('[data-unit-cost]').value==='4.000'")
+    page.click('#stock-post')
+    assert page.evaluate("posts.length===3 && !('adjustmentPassword' in posts[2])")
+    print('PASS adjustment confirm/cancel, blank, keyboard, both kinds, brand label and no password for ordinary receipt.')
     print('PASS outbound zero blocked via click and scan, available item one-click adds; inbound zero adds with verified lookup.')
     browser.close()

@@ -1,6 +1,7 @@
 using Garage_spare_parts.Data;
 using Garage_spare_parts.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -70,11 +71,31 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         ViewData["CanEditSellingPrice"]=await access.CanAsync("Products","Edit");
         var ids=input.Lines.Select(x=>x.ProductId).Distinct().ToArray();
         var arabic=UiText.Arabic;
+        var store=await db.Branches.AsNoTracking().Where(x=>x.Id==BranchId && x.Active)
+            .Select(x=>new{x.Code,x.Name,x.ArabicName}).SingleOrDefaultAsync(ct);
+        if(store==null)return Forbid();
+        ViewData["StockStoreCode"]=store.Code;
+        ViewData["StockStoreName"]=arabic&&!string.IsNullOrWhiteSpace(store.ArabicName)?store.ArabicName:store.Name;
+        var kinds=new Dictionary<StockKind,DocumentKind>
+        {
+            [StockKind.Opening]=DocumentKind.StockOpening,[StockKind.In]=DocumentKind.StockReceiving,
+            [StockKind.Out]=DocumentKind.Stock,[StockKind.AdjustmentIn]=DocumentKind.StockAdjustmentIn,
+            [StockKind.AdjustmentOut]=DocumentKind.StockAdjustmentOut
+        };
+        var seriesKinds=kinds.Values.ToArray();
+        var series=await db.DocumentSeries.AsNoTracking().Where(x=>x.BranchId==BranchId&&seriesKinds.Contains(x.Kind))
+            .ToDictionaryAsync(x=>x.Kind,ct);
+        ViewData["StockVoucherNumbers"]=kinds.ToDictionary(x=>x.Key,x=>
+            series.GetValueOrDefault(x.Value) is {NextNumber:>0 and <999999999} row
+                ? row.Prefix+row.NextNumber.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(row.Digits,'0')
+                : UiText.Pick("Not configured","غير مهيأ"));
         ViewData["StockProducts"]=await db.Database.SqlQuery<StockProductOption>($"""
             SELECT p.Id,p.Code,COALESCE(p.Barcode,N'') Barcode,
                 CASE WHEN {arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,
+                COALESCE(CASE WHEN {arabic}=1 THEN COALESCE(NULLIF(brand.ArabicName,N''),brand.Name) ELSE brand.Name END,N'') Brand,
                 u.Name Unit,p.PurchasePrice,p.SellingPrice,COALESCE(b.Quantity,CONVERT(decimal(18,3),0)) CurrentQuantity
             FROM dbo.Products p JOIN dbo.Lookups u ON p.UnitId=u.Id
+            LEFT JOIN dbo.Lookups brand ON brand.Id=p.BrandId AND brand.Kind=7
             LEFT JOIN dbo.StockBalances b ON b.ProductId=p.Id AND b.BranchId={BranchId}
             """).Where(p=>ids.Contains(p.Id)).ToDictionaryAsync(x=>x.Id,ct);
         return View("Create",input);
@@ -124,8 +145,10 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         var canViewCost=await access.CanViewCostAsync();
         var items=await (from p in db.Products.AsNoTracking()
             join u in db.Lookups.AsNoTracking() on p.UnitId equals u.Id
+            join b in db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Brand) on p.BrandId equals (int?)b.Id into brands
+            from brand in brands.DefaultIfEmpty()
             where p.Active && (id.HasValue?p.Id==id.Value:p.Barcode==barcode)
-            select new {p.Id,p.Code,Barcode=p.Barcode??"",Name=arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name,Unit=u.Name,PurchasePrice=canViewCost?p.PurchasePrice:0m,p.SellingPrice})
+            select new {p.Id,p.Code,Barcode=p.Barcode??"",Brand=brand==null?"":arabic&&brand.ArabicName!=null&&brand.ArabicName!=""?brand.ArabicName:brand.Name,Name=arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name,Unit=u.Name,PurchasePrice=canViewCost?p.PurchasePrice:0m,p.SellingPrice})
             .Take(2).ToListAsync(ct);
         if(items.Count!=1)return NotFound();
         var item=items[0];
@@ -137,7 +160,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         var currentQuantity=await db.Database.SqlQuery<decimal>($"""
             SELECT COALESCE((SELECT Quantity FROM dbo.StockBalances WHERE BranchId={BranchId} AND ProductId={item.Id}),CONVERT(decimal(18,3),0)) AS [Value]
             """).SingleAsync(ct);
-        return Json(new {id=item.Id,item.Code,item.Barcode,item.Name,item.Unit,
+        return Json(new {id=item.Id,item.Code,item.Barcode,item.Brand,item.Name,item.Unit,
             currentQuantity=currentQuantity.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),
             text=item.Code+" - "+item.Name+" ("+item.Unit+")",
             unitCost=canViewCost?item.PurchasePrice.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture):null,
@@ -145,7 +168,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
     }
 
     [HttpPost,RequestFormLimits(ValueCountLimit=OpeningStockWorkbook.FormValueLimit)]
-    public async Task<IActionResult> Create(StockInput input,CancellationToken ct,int? previewBranchId=null)
+    public async Task<IActionResult> Create(StockInput input,CancellationToken ct,[FromServices] UserManager<AppUser> users,int? previewBranchId=null,[FromForm] string? adjustmentPassword=null)
     {
         if(previewBranchId.HasValue && (previewBranchId.Value!=BranchId || input.Kind!=StockKind.Opening))
             return Conflict(UiText.Pick("The branch or voucher type changed. Upload the workbook again.",
@@ -163,6 +186,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             if(line.UnitCost.HasValue && (!inbound || !line.CalculateCostAmount()))
                 ModelState.AddModelError("",UiText.Pick("Invalid unit cost or calculated total cost.","تكلفة الوحدة أو الإجمالي المحسوب غير صالح."));
         }
+        if(string.IsNullOrWhiteSpace(input.Note)) ModelState.AddModelError(nameof(input.Note),UiText.Pick("Reason is required.","السبب مطلوب."));
         if(!Enum.IsDefined(input.Kind) || input.Kind==StockKind.Reversal || input.Token==Guid.Empty || input.Lines.Count<1 ||
            input.Lines.Any(x=>x.ProductId<=0 || x.Quantity<=0 || x.Quantity!=decimal.Round(x.Quantity,3) || (x.CostAmount.HasValue && (x.CostAmount.Value<0 || x.CostAmount.Value!=decimal.Round(x.CostAmount.Value,3) || input.Kind is not (StockKind.Opening or StockKind.In or StockKind.AdjustmentIn)))) ||
            input.Lines.Select(x=>x.ProductId).Distinct().Count()!=input.Lines.Count ||
@@ -174,6 +198,25 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         if(priceLines.Any(x=>!ReceivingPriceUpdates.Valid(x.NewSellingPrice,x.ExpectedSellingPrice)))
             ModelState.AddModelError("",UiText.Pick("Enter a positive selling price with up to three decimals.","أدخل سعر بيع موجباً بثلاث منازل عشرية كحد أقصى."));
         if(!ModelState.IsValid) return await StockEditor(input,ct);
+        if(input.Kind is StockKind.AdjustmentIn or StockKind.AdjustmentOut)
+        {
+            var user=await users.FindByIdAsync(access.UserId!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if(user==null || await users.IsLockedOutAsync(user)) return Forbid();
+            // Super Admin is not editable in User Master: confirm their own login password.
+            // All other users must have a separate credential assigned by Super Admin.
+            var hash=await access.IsAdminAsync()? user.PasswordHash : user.AdjustmentPasswordHash;
+            if(string.IsNullOrEmpty(hash))
+                ModelState.AddModelError("",UiText.Pick("Ask Super Admin to configure your stock adjustment password.","اطلب من المسؤول تعيين كلمة مرور تسوية المخزون."));
+            else if(string.IsNullOrWhiteSpace(adjustmentPassword) || adjustmentPassword.Length>128)
+                ModelState.AddModelError("",UiText.Pick("Enter the stock adjustment password.","أدخل كلمة مرور تسوية المخزون."));
+            else if(users.PasswordHasher.VerifyHashedPassword(user,hash,adjustmentPassword)==PasswordVerificationResult.Failed)
+            {
+                await users.AccessFailedAsync(user);
+                ModelState.AddModelError("",UiText.Pick("Incorrect stock adjustment password. No stock was posted.","كلمة مرور التسوية غير صحيحة. لم يتم ترحيل المخزون."));
+            }
+            else if(!(await users.ResetAccessFailedCountAsync(user)).Succeeded) return Forbid();
+            if(!ModelState.IsValid) return await StockEditor(input,ct);
+        }
         var changes=priceLines.Select(x=>new ReceivingPriceChange(x.ProductId,x.ExpectedSellingPrice!.Value,x.NewSellingPrice!.Value)).ToList();
         try
         {

@@ -34,6 +34,21 @@
     const format=fils.format;
     const fields=row=>({product:row.querySelector("[data-stock-product]"),qty:row.querySelector("[data-stock-qty]"),cost:row.querySelector("[data-unit-cost]"),total:row.querySelector("[data-line-total]"),message:row.querySelector("[data-cost-message]")});
     function state(row){if(!rowState.has(row))rowState.set(row,{seq:0,pending:false});return rowState.get(row);}
+    function updateFooter(){
+        const count=document.getElementById("stock-item-count"),qtyTotal=document.getElementById("stock-total-qty");
+        const costTotal=document.getElementById("stock-footer-cost-value"),costBand=document.getElementById("stock-footer-cost");
+        if(!count||!qtyTotal||!costBand||!costTotal)return;
+        const rows=[...lines.children];
+        count.textContent=String(rows.length);
+        const units=new Set(rows.map(r=>r.querySelector("[data-stock-unit]")?.textContent.trim()||""));
+        const quantities=rows.map(r=>fils.bounded(fields(r).qty.value));
+        qtyTotal.textContent=units.size>1?qtyTotal.dataset.mixed:quantities.some(v=>v===null)?"—":format(quantities.reduce((a,b)=>a+b,0n));
+        costBand.hidden=!costEditable();
+        if(costEditable()){
+            const costs=rows.map(r=>fils.bounded(fields(r).total.value));
+            costTotal.textContent=costs.some(v=>v===null)?"—":format(costs.reduce((a,b)=>a+b,0n));
+        }
+    }
     function updateAdjustment(row){
         const before=row.querySelector("[data-stock-before]"),after=row.querySelector("[data-stock-after]"),qty=fields(row).qty;
         if(!before||!after||!qty)return;
@@ -86,7 +101,7 @@
         }catch{
             if(s.seq===seq)message.textContent=form.dataset.costError;
         }finally{
-            if(s.seq===seq){s.pending=false;calculate(row);}
+            if(s.seq===seq){s.pending=false;calculate(row);updateFooter();}
         }
     }
     lines.addEventListener("input",event=>{
@@ -94,8 +109,31 @@
         if(!row)return;
         const f=fields(row);
         if(event.target===f.cost){const s=state(row);s.seq++;s.pending=false;f.message.textContent="";}
-        if(event.target===f.cost||event.target===f.qty)calculate(row);
+        if(event.target===f.cost||event.target===f.qty){calculate(row);updateFooter();}
     });
+    const passwordDialog=document.getElementById("stock-adjustment-password-dialog");
+    const password=document.getElementById("stock-adjustment-password");
+    let adjustmentConfirmed=false;
+    function clearAdjustmentPassword(){
+        if(password){password.value="";password.disabled=true;}
+    }
+    function confirmAdjustment(){
+        if(!password.reportValidity())return;
+        adjustmentConfirmed=true;
+        passwordDialog.close();
+        form.requestSubmit(post);
+        adjustmentConfirmed=false;
+        clearAdjustmentPassword();
+    }
+    if(passwordDialog){
+        document.getElementById("stock-adjustment-confirm").addEventListener("click",confirmAdjustment);
+        document.getElementById("stock-adjustment-cancel").addEventListener("click",()=>passwordDialog.close());
+        passwordDialog.addEventListener("close",()=>{if(!adjustmentConfirmed)clearAdjustmentPassword();});
+        password.addEventListener("keydown",event=>{
+            if(event.key==="Enter"&&!event.isComposing){event.preventDefault();if(!event.repeat)confirmAdjustment();}
+        });
+        window.addEventListener("pageshow",()=>{clearAdjustmentPassword();if(passwordDialog.open)passwordDialog.close();});
+    }
     form.addEventListener("submit",event=>{
         if(adding||!lines.children.length){event.preventDefault();event.stopImmediatePropagation();showError(adding?form.dataset.busy:form.dataset.empty);return;}
         if([...lines.children].some(row=>state(row).pending||!calculate(row))){
@@ -104,6 +142,12 @@
             const row=[...lines.children].find(r=>state(r).pending||!calculate(r));
             const f=fields(row);
             if(f.message)f.message.textContent=state(row).pending?form.dataset.costLoading:form.dataset.costInvalid;
+            return;
+        }
+        if(adjustment() && passwordDialog && !adjustmentConfirmed){
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if(!passwordDialog.open){password.disabled=false;passwordDialog.showModal();password.focus();}
         }
     },true);
     let previousInbound=costEditable(), previousKind=kind.value;
@@ -115,6 +159,14 @@
             return;
         }
         previousKind=kind.value;
+        const number=document.getElementById("stock-voucher-number"),title=document.getElementById("stock-page-title");
+        const option=kind.selectedOptions?.[0];
+        if(number&&option)number.value=option.dataset.number||"";
+        if(title&&option)title.textContent=option.dataset.title||title.textContent;
+        for(const id of ["stock-history-link","stock-cancel-link"]){
+            const link=document.getElementById(id);
+            if(link){const url=new URL(link.href);url.searchParams.set("kind",kind.value);link.href=url.toString();}
+        }
         const transfer = kind.value === "7";
         destination.hidden = !transfer;
         branch.disabled = !transfer;
@@ -132,9 +184,12 @@
         for(const row of lines.children){
             if(!increasing){const s=state(row);s.seq++;s.pending=false;const f=fields(row);if(f.message)f.message.textContent="";}
             else if(!previousInbound)loadCost(row);
+            const identity=row.querySelector("[data-stock-code]");
+            if(identity)identity.textContent=(adjustment()?identity.dataset.brand:identity.dataset.code)||"—";
             syncPrice(row);calculate(row);
         }
         previousInbound=increasing;
+        updateFooter();
         if (!transfer) {
             branch.value = "";
             window.jQuery?.(branch).trigger("change.select2");
@@ -147,6 +202,7 @@
         if(scan)scan.disabled=adding||lines.children.length>=100;
         [...lines.children].forEach((row,i)=>{const seq=row.querySelector("[data-stock-seq]");if(seq)seq.textContent=String(i+1);});
         const nextSeq=document.getElementById("stock-next-seq");if(nextSeq)nextSeq.textContent=String(lines.children.length+1);
+        updateFooter();
         kind.disabled=adding;
         window.jQuery?.(kind).trigger("change.select2");
     }
@@ -184,6 +240,8 @@
                 const f=fields(row);f.product.value=id;
                 if(typeof item.currentQuantity==="string")row.dataset.beforeQty=item.currentQuantity;
                 row.querySelector("[data-product-label]").textContent=item.name||item.text;
+                const identity=row.querySelector("[data-stock-code]");
+                if(identity){identity.dataset.brand=item.brand||"";identity.dataset.code=item.code||"";}
                 for(const [selector,value] of [["[data-stock-barcode]",item.barcode],["[data-stock-code]",item.code],["[data-stock-unit]",item.unit]]){
                     const cell=row.querySelector(selector);if(cell)cell.textContent=value??"";
                 }
@@ -227,7 +285,7 @@
             searchPage=page;searchHasMore=result.hasMore===true;searchPageLabel.textContent=String(page);
             result.items.forEach((item,i)=>{
                 const row=document.createElement("tr");row.dataset.productId=String(item.id);
-                const values=[(page-1)*40+i+1,item.barcode,item.brand||item.code,item.name,item.unit];
+                const values=[(page-1)*40+i+1,item.barcode,item.brand||"—",item.name,item.unit];
                 const showCost=form.dataset.showPickerCost==="true";if(showCost)values.push(item.unitCost??"—");values.push(item.currentQuantity??"—",item.salePrice??"—");
                 const out=unavailable(item),blocked=out&&checkOutgoingStock();
                 if(blocked){row.dataset.stockBlocked="true";row.setAttribute("aria-disabled","true");}

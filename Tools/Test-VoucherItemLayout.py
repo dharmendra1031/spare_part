@@ -24,14 +24,15 @@ def fixture(mode,rtl):
     if mode=='stock-in':cols.insert(-1,'Sale price')
     if mode=='stock-adjustment':cols.insert(5,'Before');cols.insert(7,'After')
     if taxes:cols.insert(-2,'VAT')
-    fields=['Type','Reason','Reference'] if stock else ['Customer / Supplier','Date','Valid until','Quotation discount','Notes','Terms and conditions']
-    header=''.join('<div class="field'+(' quotation-wide-field' if mode.startswith('sales-quote') and v in ('Notes','Terms and conditions') else '')+'"><label>'+v+'</label>'+('<textarea>Sample</textarea>' if v in ('Notes','Terms and conditions') else '<input value="Sample">')+'</div>' for v in fields)
+    fields=['Store Code','Store Name','Type','Trans No.','Trans Date','Reason'] if stock else ['Customer / Supplier','Date','Valid until','Quotation discount','Notes','Terms and conditions']
+    header=''.join('<div class="field'+(' stock-store-name' if stock and v=='Store Name' else ' stock-note' if stock and v=='Reason' else '')+(' quotation-wide-field' if mode.startswith('sales-quote') and v in ('Notes','Terms and conditions') else '')+'"><label>'+v+'</label>'+('<textarea>Sample</textarea>' if v in ('Notes','Terms and conditions') else '<input value="Sample">')+'</div>' for v in fields)
+    headerclass=" stock-voucher-header" if stock else ""
     workspace_class=' transaction-workspace' if mode.startswith('sales-quote') else ''
     cells=''.join('<span>'+v+'</span>' for v in cols)
     sample=''.join('<span>'+('Invoice Item' if i==3 else '1')+'</span>' for i in range(len(cols)))
     picker='<span>1</span><div class="item-picker"><input placeholder="Barcode / search"><button type="button">🔍</button></div>'+''.join('<span></span>' for _ in range(len(cols)-2))
     return f'''<!doctype html><html dir="{"rtl" if rtl else "ltr"}"><head><style>{css}</style></head><body><div class="app"><aside class="sidebar"><div class="brand">Retail</div></aside><div class="workspace"><header class="topbar">Workspace</header><main class="content"><div class="page-heading"><h1>{mode}</h1><button>History</button></div>
-    <form id="{fid}" class="form-panel voucher-item-workspace{workspace_class}"><div class="form-grid">{header}</div><div class="section-heading voucher-products-heading"><h2>Products</h2><button class="button secondary" type="button">+ New product (new tab)</button></div>
+    <form id="{fid}" class="form-panel voucher-item-workspace{workspace_class}"><div class="form-grid{headerclass}">{header}</div><div class="section-heading voucher-products-heading"><h2>Products</h2><button class="button secondary" type="button">+ New product (new tab)</button></div>
     <div class="{grid} voucher-product-grid"><div class="{row} {head}">{cells}</div><div id="rows"></div><div id="{entry}" class="{row}">{picker}</div></div>
     <div class="voucher-item-footer"><div class="voucher-footer-totals">Net: 0.000 KD</div><div class="form-actions"><button class="button primary" type="submit">Save</button><button type="button">Cancel</button></div></div></form></main></div></div></body></html>''',f'<div class="{row}">{sample}</div>'
 with sync_playwright() as p:
@@ -50,6 +51,9 @@ with sync_playwright() as p:
                 for selector in ['.form-grid','.voucher-products-heading','.voucher-product-grid','.voucher-item-footer']:
                     box=page.locator(selector).bounding_box()
                     assert abs(box['width']-form['width'])<=3,(width,height,mode,rtl,selector,box,form)
+                if stock and width>=901:
+                    boxes=page.locator('.stock-voucher-header>.field').evaluate_all('els=>els.map(e=>({x:e.offsetLeft,y:e.offsetTop,w:e.offsetWidth}))')
+                    assert boxes[1]['w']>boxes[0]['w'] and boxes[-1]['w']>boxes[1]['w'],(width,height,mode,rtl,boxes)
                 if mode.startswith('sales-quote') and width>=901:
                     boxes=page.locator('.form-grid>.field').evaluate_all('els=>els.map(e=>({x:e.offsetLeft,y:e.offsetTop,w:e.offsetWidth}))')
                     assert len(set(v['y'] for v in boxes[:4]))==1,(width,height,mode,rtl,boxes)
