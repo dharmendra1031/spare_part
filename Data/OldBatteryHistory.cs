@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Garage_spare_parts.Data;
 
 // The POS transaction already records the received old battery and invoice exchange credit.
-// The invoice request token distinguishes a priced POS exchange from later physical custody entries.
+// The invoice request token distinguishes a POS exchange from later physical custody entries.
 public static class OldBatteryHistory
 {
     public static IQueryable<OldBatteryHistoryRow> PosExchanges(AppDbContext db,int branchId) =>
@@ -39,12 +39,8 @@ public static class OldBatteryHistory
             FROM dbo.OldBatteryPurchases p WHERE p.BranchId={branchId}
             """);
 
-    public static async Task<bool> HasArchiveAsync(AppDbContext db,int branchId,CancellationToken ct)
-    {
-        var exists=await db.Database.SqlQueryRaw<bool>(
-            "SELECT CONVERT(bit,CASE WHEN OBJECT_ID(N'dbo.StandaloneOldBatteryReturns',N'U') IS NOT NULL THEN 1 ELSE 0 END) AS [Value]").SingleAsync(ct);
-        return exists && await Archive(db,branchId).AnyAsync(ct);
-    }
+    public static Task<bool> HasArchiveAsync(AppDbContext db,int branchId,CancellationToken ct) =>
+        Archive(db,branchId).AnyAsync(ct);
 
     public static async Task<OldBatteryReturnTotals> TotalsAsync(IQueryable<OldBatteryHistoryRow> rows,CancellationToken ct=default) =>
         await rows.GroupBy(_=>1).Select(g=>new OldBatteryReturnTotals

@@ -170,9 +170,8 @@
     const exchangeEnabled=document.getElementById("pos-exchange-enabled"),exchangeFields=document.getElementById("pos-exchange-fields");
     const exchangeProduct=document.getElementById("pos-exchange-product"),exchangeRate=document.getElementById("pos-exchange-rate");
     const exchangeBrand=document.getElementById("pos-exchange-brand");
-    let purchaseBusy=false,wasBuying=false;
+    let wasBuying=false;
     const payout=document.getElementById("pos-exchange-panel");
-    const payoutToken=document.getElementById("pos-old-battery-token");
     const payoutMessage=document.getElementById("pos-old-battery-message"),payoutReceipt=document.getElementById("pos-old-battery-receipt");
     const modeLabels=["pos-checkout-title","sale-total-label","sale-save","sale-save-print"]
         .map(id=>document.getElementById(id)).filter(el=>el?.dataset?.purchaseLabel)
@@ -185,7 +184,7 @@
         }catch{return null;}
     }
     function canBuy(){
-        return wasBuying && cashPurchaseValue()!==null && !purchaseBusy && pending===0 &&
+        return wasBuying && cashPurchaseValue()!==null && !form.dataset.submitting && pending===0 &&
             missed.length===0 && form.dataset.counterReady!=="false" && payout.dataset.accounting==="true";
     }
     function syncCashPurchase(){
@@ -375,7 +374,7 @@
             });
         }
         const counterUnavailable=form.dataset.counterReady==="false";
-        form.querySelectorAll("[data-sale-submit]").forEach(b=>b.disabled=wasBuying?!canBuy():purchaseBusy||counterUnavailable||!ok||pending>0||missed.length>0);
+        form.querySelectorAll("[data-sale-submit]").forEach(b=>b.disabled=wasBuying?!canBuy():!!form.dataset.submitting||counterUnavailable||!ok||pending>0||missed.length>0);
         if(add)add.disabled=lines.children.length>=100;
         for(const row of lines.children){
             const minus=row.querySelector('[data-qty-change="-1"]');
@@ -728,62 +727,8 @@
     review?.querySelector("button").addEventListener("click",()=>{
         missed.length=0;displayMisses();error.hidden=true;scan.focus();sync();
     });
-    async function postCashPurchase(printRequested){
-        const value=cashPurchaseValue();
-        if(!canBuy()||value===null||!emptyCart()||!exchangeEnabled.checked)return;
-        const terminal=document.getElementById("terminal");
-        // Reserve the print tab within the explicit operator click before awaiting SQL.
-        // A blocked popup never affects the payout or causes a second post.
-        let popup=null;
-        if(printRequested&&payout.dataset.print==="true"){
-            try{popup=window.open("","_blank");if(popup)popup.opener=null;}catch{}
-        }
-        const data=new FormData();
-        data.append("__RequestVerificationToken",form.querySelector('[name="__RequestVerificationToken"]').value);
-        data.append("Token",payoutToken.value);data.append("BranchId",payout.dataset.branch);
-        data.append("TerminalId",terminal.value);data.append("Quantity","1");
-        data.append("UnitPrice",format(value));data.append("Brand",exchangeBrand.value.trim());
-        data.append("Model",document.getElementById("pos-exchange-model").value.trim());
-        data.append("Confirmed","true");
-        purchaseBusy=true;form.dataset.submitting="true";form.inert=true;payoutMessage.textContent="";payoutReceipt.hidden=true;
-        // Do not allow switching transaction mode or editing paid details during posting.
-        const fields=[exchangeEnabled,exchangeRate,exchangeBrand,document.getElementById("pos-exchange-model")];
-        fields.forEach(field=>field.disabled=true);sync();
-        try{
-            const response=await fetch(payout.dataset.url,{method:"POST",body:data,headers:{Accept:"application/json"},cache:"no-store"});
-            const result=await response.json();
-            if(!response.ok || !result.id || !result.nextToken)throw Error(result.message||payout.dataset.error);
-            payoutMessage.textContent=payout.dataset.saved+" "+result.number;
-            payoutToken.value=result.nextToken;
-            // Printing is post-commit: a bad URL or blocked popup cannot make a
-            // successful purchase look unposted or trigger another payout.
-            try{
-                if(result.receiptUrl){
-                    const url=new URL(result.receiptUrl,location.origin);
-                    if(url.origin===location.origin){
-                        payoutReceipt.href=url.href;payoutReceipt.hidden=false;
-                        if(popup&&!popup.closed){popup.location.replace(url.href);popup=null;}
-                    }
-                }
-            }catch{}
-            exchangeEnabled.checked=false;exchangeRate.value="";exchangeBrand.value="";
-            document.getElementById("pos-exchange-model").value="";
-        }catch(e){payoutMessage.textContent=payout.dataset.error;}
-        finally{
-            try{if(popup&&!popup.closed)popup.close();}catch{}
-            purchaseBusy=false;form.inert=false;delete form.dataset.submitting;
-            fields.forEach(field=>field.disabled=false);sync();
-        }
-    }
     form.addEventListener("submit",event=>{
-        if(wasBuying){
-            // Both ordinary footer buttons keep their original location. In cash
-            // purchase mode they post the receipt, not an empty sales invoice.
-            event.preventDefault();
-            if(!event.submitter?.disabled)return postCashPurchase(event.submitter?.name==="print"&&event.submitter.value==="true");
-            return;
-        }
-        if(purchaseBusy || scanning || missed.length || pending){
+        if(form.dataset.submitting || scanning || missed.length || pending || (wasBuying&&!canBuy())){
             event.preventDefault();showError(missed[0]?.message||form.dataset.scanBusy);
         }
     });

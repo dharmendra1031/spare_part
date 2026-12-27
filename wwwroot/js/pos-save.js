@@ -1,4 +1,4 @@
-// Save once, retain the cart on failure, and open the confirmed invoice in a separate tab.
+// One POS submit handler for sales and standalone old-battery cash receipts.
 (() => {
     function initializePosSave(){
     const form=document.getElementById("sales-form");
@@ -45,9 +45,23 @@
         if(form.dataset.submitting||form.dataset.historyBound==="true")return;
         const submitter=event.submitter;
         if(submitter?.disabled)return;
-        const payload=new FormData(form);
-        if(submitter?.name)payload.set(submitter.name,submitter.value);
+        const buying=form.dataset.oldBatteryBuying==="true";
         const buttons=[...form.querySelectorAll("[data-sale-submit]")], prior=buttons.map(b=>b.disabled);
+        if(buying&&buttons.every(b=>b.disabled))return;
+        const panel=buying?document.getElementById("pos-exchange-panel"):null;
+        const payload=buying?new FormData():new FormData(form);
+        if(buying){
+            // The server owns quantity=1 and confirmed cash posting. Only
+            // actual operator data and the independent receipt token are sent.
+            for(const [name,value] of [
+                ["__RequestVerificationToken",form.querySelector('[name="__RequestVerificationToken"]').value],
+                ["Token",document.getElementById("pos-old-battery-token").value],
+                ["BranchId",panel.dataset.branch],["TerminalId",document.getElementById("terminal").value],
+                ["UnitPrice",document.getElementById("sale-total").value],
+                ["Brand",document.getElementById("pos-exchange-brand").value.trim()],
+                ["Model",document.getElementById("pos-exchange-model").value.trim()]
+            ])payload.set(name,value);
+        }else if(submitter?.name)payload.set(submitter.name,submitter.value);
         let popup=null;
         const printRequested=submitter?.name==="print" && submitter.value==="true";
         if(printRequested){
@@ -57,11 +71,34 @@
         buttons.forEach(b=>b.disabled=true);error.hidden=true;
         let saved=false;
         try{
-            const response=await fetch(form.action,{method:"POST",body:payload,headers:{"X-Pos-Submit":"1",Accept:"application/json"},cache:"no-store"});
+            const response=await fetch(buying?panel.dataset.url:form.action,{method:"POST",body:payload,headers:{"X-Pos-Submit":"1",Accept:"application/json"},cache:"no-store"});
             if(response.redirected||!response.headers.get("content-type")?.includes("application/json"))throw Error("unexpected response");
             const result=await response.json();
-            if(!response.ok){show(Array.isArray(result.errors)&&result.errors.length?result.errors.join(" "):form.dataset.saveError);return;}
-            if(!Number.isInteger(result.id)||result.id<=0||!result.invoiceUrl||!result.nextUrl)throw Error("missing invoice");
+            if(!response.ok){show(buying?result.message||panel.dataset.error:Array.isArray(result.errors)&&result.errors.length?result.errors.join(" "):form.dataset.saveError);return;}
+            if(!Number.isInteger(result.id)||result.id<=0)throw Error("missing document");
+            if(buying){
+                if(typeof result.nextToken!=="string"||!result.nextToken||!result.number)throw Error("missing receipt");
+                saved=true;
+                document.getElementById("pos-old-battery-token").value=result.nextToken;
+                document.getElementById("pos-old-battery-message").textContent=panel.dataset.saved+" "+result.number;
+                const link=document.getElementById("pos-old-battery-receipt");
+                link.hidden=true;
+                // Receipt printing is post-commit, never a repeat payout.
+                try{
+                    if(result.receiptUrl){
+                        const url=new URL(result.receiptUrl,location.href);
+                        if(url.origin===location.origin){
+                            link.href=url.href;link.hidden=false;
+                            if(popup&&!popup.closed){popup.location.replace(url.href);popup=null;}
+                        }
+                    }
+                }catch{}
+                document.getElementById("pos-exchange-enabled").checked=false;
+                for(const id of ["pos-exchange-rate","pos-exchange-brand","pos-exchange-model"])
+                    document.getElementById(id).value="";
+                return;
+            }
+            if(!result.invoiceUrl||!result.nextUrl)throw Error("missing invoice");
             const invoice=new URL(result.invoiceUrl,location.href),next=new URL(result.nextUrl,location.href);
             if(invoice.origin!==location.origin||next.origin!==location.origin)throw Error("invalid destination");
             saved=true;
@@ -88,12 +125,13 @@
             }
             try{if(await nextCounter(next,result.id))return;}catch{/* committed; recover through GET only */}
             location.replace(next.href);
-        }catch{show(form.dataset.saveError);}
+        }catch{show(buying?panel.dataset.error:form.dataset.saveError);}
         finally{
-            if(!saved){
+            if(!saved||buying){
                 try{if(popup&&!popup.closed)popup.close();}catch{}
                 delete form.dataset.submitting;form.inert=false;
                 buttons.forEach((b,i)=>b.disabled=prior[i]);
+                if(buying)form.dispatchEvent(new Event("input"));
             }
         }
     });

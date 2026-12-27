@@ -11,6 +11,7 @@ public static class OldBatteryReportPdf
         CompanyProfile? company,Branch branch,string printedBy,bool cashPurchase=false,bool receipt=false)
     {
         if(rows.Count>1000)throw new ArgumentException("A bounded complete report is required.");
+        if(receipt && (!cashPurchase || archive || rows.Count!=1))throw new ArgumentException("An individual cash purchase receipt requires one purchase.");
         const string prefix="Garage_spare_parts.Reports.";
         var assembly=typeof(OldBatteryReportPdf).Assembly;
         using var layout=assembly.GetManifestResourceStream(prefix+"OldBatteryReturnA4.rdlc")
@@ -25,7 +26,9 @@ public static class OldBatteryReportPdf
         string T(string en,string ar)=>UiText.Pick(en,ar);
         var companyNames=new[]{company?.ArabicName,company?.Name}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
         var companyText=companyNames.Length>0?string.Join("\n",companyNames):branch.Name;
-        var branchName=(UiText.Arabic?branch.ArabicName:branch.Name)??branch.Name;
+        var branchName=receipt
+            ?string.Join(" / ",new[]{branch.Name,branch.ArabicName}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct())
+            :(UiText.Arabic?branch.ArabicName:branch.Name)??branch.Name;
         var contact=string.Join(" · ",new[]{company?.Address,company?.Phone,company?.Email}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         data.Tables["OldBatteryHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value,
             companyText,contact,branch.Code+" — "+branchName,from.ToDateTime(TimeOnly.MinValue),to.ToDateTime(TimeOnly.MinValue),
@@ -33,6 +36,7 @@ public static class OldBatteryReportPdf
         using var report=FixedRdlc.Bind(layout,data);
         report.SetParameters([
             new ReportParameter("Title",receipt?"OLD BATTERY CASH PURCHASE RECEIPT / إيصال شراء بطارية قديمة نقداً":cashPurchase?"OLD BATTERY CASH PURCHASE REPORT / تقرير شراء البطاريات القديمة نقداً":archive?"ARCHIVED OLD BATTERY RECEIPTS / إيصالات البطاريات القديمة المؤرشفة":"OLD BATTERY RETURN REPORT / تقرير استلام البطاريات القديمة"),
+            new("ReceiptMode",receipt?"true":"false"),
             new("BranchLabel",T("Branch","الفرع")),
             new("PeriodLabel",T("Period","الفترة")),
             new("ReceiptCountLabel",T("Receipts","الإيصالات")),
@@ -47,7 +51,7 @@ public static class OldBatteryReportPdf
             new("BatteryHeader",T("Old battery brand / model","علامة / طراز البطارية القديمة")),
             new("QuantityHeader",T("Qty","الكمية")),
             new("UnitValueHeader",T("Unit (KD)","الوحدة (د.ك)")),
-            new("TotalValueHeader",T("Total (KD)","الإجمالي (د.ك)"))
+            new("TotalValueHeader",receipt?T("Paid (KD)","المدفوع (د.ك)"):T("Total (KD)","الإجمالي (د.ك)"))
         ]);
         return report.Render("PDF");
     }

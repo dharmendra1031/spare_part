@@ -38,6 +38,10 @@ for(const name of ["CompanyText","BranchText","PeriodFrom","PeriodTo","ReceiptCo
 }
 assert.ok(index.includes("ob-list-toolbar")&&!index.includes('class="ob-context"'));
 assert.ok(rdlc.includes('Textbox Name="ReceiptMetric"')&&rdlc.includes('Textbox Name="ValueMetric"'));
+assert.ok(rdlc.includes('<ReportParameter Name="ReceiptMode"><DataType>Boolean</DataType>'));
+assert.ok(/<Rectangle Name="ReportMetrics">[\s\S]*?Textbox Name="ReportScope"[\s\S]*?<Visibility><Hidden>=Parameters!ReceiptMode.Value<\/Hidden><\/Visibility><Style \/><\/Rectangle>/.test(rdlc));
+assert.ok(rdlc.includes('=IIF(Parameters!ReceiptMode.Value, Parameters!PrintInfo.Value, Parameters!PeriodLabel.Value'));
+assert.ok(renderer.includes('new("ReceiptMode",receipt?"true":"false")')&&renderer.includes('receipt?T("Paid (KD)"'));
 const custody=read("Controllers/BatteryCoresController.cs");
 const sales=read("Views/Sales/Create.cshtml");
 assert.ok(custody.includes('RedirectToAction("Index","OldBatteryReturns"')&&!custody.includes("[HttpPost")&&!custody.includes("RecordRetailBatteryCore"));
@@ -52,5 +56,10 @@ assert.ok(sales.includes('name="OldBatteryBrandName"'));
 assert.ok(!sales.includes('id="pos-exchange-choice"')&&sales.includes('type="hidden" id="pos-exchange-product"'));
 assert.ok(sales.includes('id="pos-exchange-panel"')&&sales.includes('id="sale-save"')&&sales.includes('id="sale-save-print"'));
 assert.ok(!sales.includes('id="pos-old-battery-save"')&&!sales.includes('id="pos-old-battery-qty"')&&!sales.includes('class="pos-old-battery-payout"'));
-assert.ok(read("wwwroot/js/sales.js").includes('event.preventDefault();')&&read("wwwroot/js/sales.js").includes('return postCashPurchase(event.submitter'));
+assert.ok(read("wwwroot/js/sales.js").includes('event.preventDefault();')&&!read("wwwroot/js/sales.js").includes("async function postCashPurchase"));
+assert.ok(read("wwwroot/js/pos-save.js").includes("buying?panel.dataset.url:form.action"));
+const purchase=read("Controllers/SalesController.OldBattery.cs");
+assert.ok(purchase.includes('Param("@Quantity",SqlDbType.Int,1)')&&purchase.includes('Param("@Confirmed",SqlDbType.Bit,true)'));
+assert.ok(!purchase.includes("public int Quantity")&&!purchase.includes("public bool Confirmed"));
+assert.ok(!source.includes("OBJECT_ID(N'dbo.StandaloneOldBatteryReturns'"));
 console.log("PASS: posted POS exchange source, compact toolbar, fixed typed RDLC rows and header metrics.");

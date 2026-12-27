@@ -13,9 +13,9 @@ public partial class SalesController
     [HttpPost]
     public async Task<IActionResult> BuyOldBattery(OldBatteryPurchaseInput input,CancellationToken ct)
     {
-        if(!ModelState.IsValid || input.Token==Guid.Empty || input.BranchId!=BranchId || !input.Confirmed ||
+        if(!ModelState.IsValid || input.Token==Guid.Empty || input.BranchId!=BranchId ||
             input.UnitPrice<=0 || input.UnitPrice!=decimal.Round(input.UnitPrice,3))
-            return BadRequest(new {message=UiText.Pick("Check branch, quantity, positive price and actual cash paid.","تحقق من الفرع والكمية والسعر والنقد المدفوع فعلياً.")});
+            return BadRequest(new {message=UiText.Pick("Check branch and positive old battery price.","تحقق من الفرع وسعر البطارية القديمة.")});
         if((await access.SettingsAsync()) is not {Accounting:true,Sales:true,SpareParts:true} ||
             !await access.CanUseBranchAsync(BranchId))return Forbid();
         try
@@ -23,9 +23,9 @@ public partial class SalesController
             var id=await ExecuteAsync("dbo.PostOldBatteryPurchase",ct,
                 Param("@BranchId",SqlDbType.Int,BranchId),Param("@UserId",SqlDbType.Int,access.UserId!.Value),
                 Param("@TerminalId",SqlDbType.Int,input.TerminalId),Param("@Token",SqlDbType.UniqueIdentifier,input.Token),
-                Param("@Quantity",SqlDbType.Int,input.Quantity),Amount("@UnitPrice",input.UnitPrice),
+                Param("@Quantity",SqlDbType.Int,1),Amount("@UnitPrice",input.UnitPrice),
                 Param("@Brand",SqlDbType.NVarChar,input.Brand?.Trim(),80),Param("@Model",SqlDbType.NVarChar,input.Model?.Trim(),80),
-                Param("@Confirmed",SqlDbType.Bit,input.Confirmed));
+                Param("@Confirmed",SqlDbType.Bit,true));
             var print=await access.CanAsync("Sales","Print");
             return Json(new {id,number=OldBatteryHistory.PurchaseNumber(BranchId,id),
                 nextToken=Guid.NewGuid(),receiptUrl=print?Url.Action(nameof(OldBatteryPurchaseReceipt),new{id}):null});
@@ -54,9 +54,7 @@ public sealed class OldBatteryPurchaseInput
     public Guid Token {get;set;}
     [Range(1,int.MaxValue)] public int BranchId {get;set;}
     [Range(1,int.MaxValue)] public int TerminalId {get;set;}
-    [Range(1,100)] public int Quantity {get;set;}
     [Range(typeof(decimal),"0.001","999999999.999")] public decimal UnitPrice {get;set;}
     [StringLength(80)] public string? Brand {get;set;}
     [StringLength(80)] public string? Model {get;set;}
-    public bool Confirmed {get;set;}
 }

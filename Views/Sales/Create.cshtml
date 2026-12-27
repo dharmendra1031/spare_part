@@ -210,7 +210,7 @@
     {
         <section id="pos-exchange-panel" class="pos-exchange" aria-labelledby="pos-exchange-title"
                      data-url="@Url.Action("BuyOldBattery")" data-branch="@(Context.Session.GetInt32("BranchId"))"
-                     data-accounting="@Model.Settings.Accounting.ToString().ToLowerInvariant()" data-print="@canPrint.ToString().ToLowerInvariant()"
+                     data-accounting="@Model.Settings.Accounting.ToString().ToLowerInvariant()"
                      data-error="@UiText.Pick("Payout not confirmed. Check history; do not pay twice. Retry the same details.","لم يتم تأكيد الدفع. تحقق من السجل ولا تدفع مرتين. أعد المحاولة بنفس البيانات.")"
                      data-saved="@UiText.Pick("Cash purchase saved:","تم حفظ الشراء النقدي:")"
                      data-unavailable="@UiText.Pick("Enable Accounting to record cash purchases.","فعّل المحاسبة لتسجيل الشراء النقدي.")">

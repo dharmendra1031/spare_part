@@ -39,6 +39,12 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     var bought=Row(4);bought.InvoiceId=null;bought.Reference="OB-2-000004";bought.Quantity=2;bought.TotalPrice=5;
     Render(lang+"-cash-purchase",new[]{bought},cash:true,receipt:true);
     Render(lang+"-cash-report",new[]{bought},cash:true);
+    try
+    {
+        OldBatteryReportPdf.Render([bought,bought],from,to,false,company,branch,"Sample operator",cashPurchase:true,receipt:true);
+        throw new Exception("Individual receipt unexpectedly accepted multiple purchases.");
+    }
+    catch(ArgumentException) { }
 }
 '@ | Set-Content (Join-Path $temp 'Program.cs') -Encoding UTF8
 & dotnet run --project (Join-Path $temp 'OldBatteryRender.csproj') -c Release -- $temp

@@ -23,7 +23,7 @@ async function run(source) {
         const otherTender={value:"0"},tenders=otherPayment?[tender,otherTender]:[tender];
         const methods=tenders.map((_,i)=>({dataset:{payMethod:String(i),cashMethod:String(i===0)},pressed:false,setAttribute(k,v){if(k==="aria-pressed")this.pressed=v==="true";}}));
         const form={dataset:{defaultCash:String(defaultCash),posMode:mode,barcodeNotFound:"Barcode not found.",priceError:"Selling price is not configured.",barcodeEnabled:"true",stockCheck:String(stockCheck),stockTracked:String(stockTracked),itemUrl:"/Sales/Item",error:"Invalid",scanBusy:"Wait for the current barcode lookup, then try again.",stockError:"Insufficient stock balance.",credit:"true",split:"true",invalid:"Invalid"},
-            querySelectorAll:key=>key==="[data-tender]"?tenders:key==="[data-sale-submit]"?[submit,printSubmit]:[submit],querySelector:()=>customer,addEventListener(n,fn){handlers[n]=fn;}};
+            querySelectorAll:key=>key==="[data-tender]"?tenders:key==="[data-sale-submit]"?[submit,printSubmit]:[submit],querySelector:()=>customer,dispatchEvent(e){return handlers[e.type]?.({target:this});},addEventListener(n,fn){const previous=handlers[n];handlers[n]=n==="submit"&&previous?(event)=>{previous(event);return fn(event);}:fn;}};
         const els={"sales-form":form,"sale-lines":lines,"sale-template":{},"sale-add":{addEventListener(){},click(){focus.push("add")}},"sale-error":error,
             "sale-total":{},"sale-paid":{},"sale-due":{},"sale-status":{},"sale-catalog-search":scan,"sale-catalog-retry":button,"sale-subtotal":{},"sale-discount-total":{},"sale-taxable":{},"sale-vat":{},"sale-save":submit,"sale-save-print":printSubmit};
         // Actual POS now scans on catalogue search Enter. Mock catalogue requests separately.
@@ -74,10 +74,11 @@ async function run(source) {
         }
         const doc={getElementById:id=>els[id]??null,activeElement:scan,createElement:tag=>tag==="button"?input():{}};
         scan.focus=()=>focus.push("barcode");
-        const printTabs=[]; const window={open(){const tab={closed:false,location:{replace(url){tab.url=url;}},close(){this.closed=true;}};printTabs.push(tab);return tab;},jQuery:node=>({on(name,...args){if(node===customer)customer[name]=args.at(-1);else if(node.dataset?.filter||node.dataset?.dialogFilter)node[name]=args.at(-1);},trigger(name){if(node===customer)customer[name]?.();}}),focusNext:(field,open,direction)=>moves.push(direction)};
+        const printTabs=[]; const window={fetch,FormData,open(){const tab={closed:false,location:{replace(url){tab.url=url;}},close(){this.closed=true;}};printTabs.push(tab);return tab;},jQuery:node=>({on(name,...args){if(node===customer)customer[name]=args.at(-1);else if(node.dataset?.filter||node.dataset?.dialogFilter)node[name]=args.at(-1);},trigger(name){if(node===customer)customer[name]?.();}}),focusNext:(field,open,direction)=>moves.push(direction)};
         const Option=function(text,value){this.value=value;};
         const RequestUrl=function(path){this.path=path;this.origin="http://localhost";this.searchParams=new Map();Object.defineProperty(this,"href",{get:()=>path+"?"+[...this.searchParams].map(([k,v])=>k+"="+v).join("&")});};
-        new Function("document","window","fetch","location","URL","Option","AbortController","clearTimeout","setTimeout",source)(doc,window,fetch,{origin:"http://localhost"},RequestUrl,Option,class{constructor(){this.signal={}}abort(){}},()=>{},inline?fn=>fn():()=>{});
+        new Function("document","window","fetch","location","URL","Option","AbortController","clearTimeout","setTimeout",source)(doc,window,fetch,{origin:"http://localhost",href:"http://localhost/Sales/Create"},RequestUrl,Option,class{constructor(){this.signal={}}abort(){}},()=>{},inline?fn=>fn():()=>{});
+        new Function("document","window","fetch","location","URL","FormData",posSaveSource)(doc,window,fetch,{origin:"http://localhost",href:"http://localhost/Sales/Create"},RequestUrl,FormData);
         const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
         return {post:(print)=>{const e={submitter:print?printSubmit:submit,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}};return {event:e,posting:handlers.submit(e)};},payoutRequests,printTabs,label,methods,otherTender,warrantyMonths,installationDate,method:i=>handlers.click({target:{closest:k=>k==="[data-pay-method]"?methods[i]:null}}),cash:()=>handlers.click({target:{closest:k=>k==="[data-pay-method]"?methods[0]:null}}),scan,button,error,select,qty,battery,rate,discount,tax,els,focus,moves,form,customer,tender,requests,submit,flush,get catalogRequests(){return catalogRequests;},accountRequests,catalogQueries,accountLink, adjust:n=>lineHandlers.click({target:{closest:k=>k==="[data-qty-change]"?{dataset:{qtyChange:String(n)},closest:()=>row}:null}}), sync:()=>handlers.input(),rateInput:()=>handlers.input({target:{matches:k=>k==="[data-rate]",closest:k=>k==="[data-sale-line]"?row:null}}),rateCommit:()=>handlers.change({target:{matches:k=>k==="[data-rate]",closest:k=>k==="[data-sale-line]"?row:null}}),discountInput:()=>handlers.input({target:{matches:k=>k==="[data-discount]",closest:k=>k==="[data-sale-line]"?row:null}}),credit:()=>handlers.click({target:{closest:key=>key==="[data-credit-choice]"?{}:null}}),
             key:(key,props={})=>{const e={key,prevented:false,preventDefault(){this.prevented=true;},stopPropagation(){},...props};handlers.keydown(e);return e.prevented;},
@@ -151,9 +152,9 @@ async function run(source) {
             e["pos-exchange-rate"].value="3.000";s.sync();
             eq(e["sale-total"].value,"3.000");eq(button.disabled,false);eq(s.submit.disabled,false);
             const first=s.post(true);s.post(true);eq(first.event.defaultPrevented,true);eq(s.payoutRequests.length,1);
-            eq(s.payoutRequests[0].data.get("Token"),"same-token");eq(s.payoutRequests[0].data.get("Quantity"),"1");
+            eq(s.payoutRequests[0].data.get("Token"),"same-token");eq(s.payoutRequests[0].data.get("Quantity"),null);eq(s.payoutRequests[0].data.get("Confirmed"),null);
             eq(s.payoutRequests[0].data.get("UnitPrice"),"3.000");eq(s.submit.disabled,true);
-            s.payoutRequests[0].resolve({ok:true,json:async()=>({id:1,number:"OB-2-000001",nextToken:"next-token",receiptUrl:"/Sales/OldBatteryPurchaseReceipt/1"})});
+            s.payoutRequests[0].resolve({ok:true,redirected:false,headers:{get:()=>"application/json"},json:async()=>({id:1,number:"OB-2-000001",nextToken:"next-token",receiptUrl:"/Sales/OldBatteryPurchaseReceipt/1"})});
             await first.posting;
             eq(e["pos-old-battery-token"].value,"next-token");eq(e["pos-old-battery-receipt"].hidden,false);
             eq(s.printTabs.length,1);eq(s.printTabs[0].url,"/Sales/OldBatteryPurchaseReceipt/1?");
@@ -164,9 +165,22 @@ async function run(source) {
             const s=setup(false,true,"",false,false,true,true,0,true);
             const e=s.els;e["pos-exchange-enabled"].checked=true;e["pos-exchange-rate"].value="3";s.sync();
             const first=s.post(false);eq(first.event.defaultPrevented,true);eq(s.payoutRequests.length,1);
-            s.payoutRequests[0].resolve({ok:true,json:async()=>({id:2,number:"OB-2-000002",nextToken:"next-token",receiptUrl:"/Sales/OldBatteryPurchaseReceipt/2"})});
+            s.payoutRequests[0].resolve({ok:true,redirected:false,headers:{get:()=>"application/json"},json:async()=>({id:2,number:"OB-2-000002",nextToken:"next-token",receiptUrl:"/Sales/OldBatteryPurchaseReceipt/2"})});
             await first.posting;
             eq(s.printTabs.length,0);eq(e["pos-old-battery-receipt"].hidden,false);
+        },
+        "Cash purchase rejected response retains token and input for retry":async()=>{
+            const s=setup(false,true,"",false,false,true,true,0,true);
+            const e=s.els;e["pos-exchange-enabled"].checked=true;e["pos-exchange-rate"].value="3";s.sync();
+            const first=s.post(true);eq(s.payoutRequests.length,1);
+            s.payoutRequests[0].resolve({ok:false,redirected:false,headers:{get:()=>"application/json"},json:async()=>({message:"Check receipt history"})});
+            await first.posting;
+            eq(s.form.inert,false);eq(s.error.textContent,"Check receipt history");
+            eq(e["pos-old-battery-token"].value,"same-token");eq(e["pos-exchange-rate"].value,"3");
+            eq(s.printTabs[0].closed,true);
+            const retry=s.post(false);eq(s.payoutRequests[1].data.get("Token"),"same-token");
+            s.payoutRequests[1].resolve({ok:true,redirected:false,headers:{get:()=>"application/json"},json:async()=>({id:3,number:"OB-2-000003",nextToken:"next-token"})});
+            await retry.posting;eq(e["pos-exchange-enabled"].checked,false);
         },
         "Legacy category Bosch Piece product auto-links without a second product selector":async()=>{
             const s=setup(false,true,"",false,false,true,true,0,true);
@@ -595,6 +609,7 @@ async function run(source) {
 }
 const fs=require("node:fs");
 const path=require("node:path");
+const posSaveSource=fs.readFileSync(path.join(__dirname,"..","wwwroot","js","pos-save.js"),"utf8");
 run(fs.readFileSync(path.join(__dirname,"..","wwwroot","js","sales.js"),"utf8")).then(results=>{
     for(const r of results)console.log((r.pass?"PASS ":"FAIL ")+r.name+(r.error?": "+r.error:""));
     console.log(results.filter(r=>r.pass).length+"/"+results.length+" barcode lookup checks passed");
