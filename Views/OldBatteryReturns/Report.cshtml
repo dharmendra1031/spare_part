@@ -3,7 +3,6 @@
 @{
     ViewData["Title"]=Model.IsCashPurchase?UiText.Pick("Old Battery Cash Purchase Report","تقرير شراء البطاريات القديمة نقداً"):Model.IsArchive?UiText.Pick("Archived Old Battery Receipts","إيصالات البطاريات القديمة المؤرشفة"):UiText.Pick("Old Battery Return Report","تقرير استلام البطاريات القديمة");
     ViewData["OldBatteryWorkspace"]=true;
-    ViewData["OldBatteryCashPurchase"]=Model.IsCashPurchase;
     var rights=await Access.OldBatteryAsync();
     var fromText=Model.From.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
     var toText=Model.To.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);

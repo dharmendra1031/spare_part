@@ -17,23 +17,28 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         await access.CanUseBranchAsync(BranchId);
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? q,int page=1,CancellationToken ct=default,int? invoiceId=null,string source="pos")
+    public async Task<IActionResult> Index(string? q,int page=1,CancellationToken ct=default,int? invoiceId=null,string source="all")
     {
         if(!await Allowed(nameof(Index))) return Forbid();
         q=q?.Trim()??"";
-        if(!ModelState.IsValid||q.Length>150||invoiceId is <=0||source is not ("pos" or "cash")||(invoiceId.HasValue&&source!="pos")) return BadRequest();
+        if(!ModelState.IsValid||q.Length>150||invoiceId is <=0||source is not ("all" or "pos" or "cash")||(invoiceId.HasValue&&source=="cash")) return BadRequest();
         if(invoiceId.HasValue && !await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.SalesInvoices WHERE Id={invoiceId} AND BranchId={BranchId}").AnyAsync(ct))return NotFound();
-        var cash=source=="cash";
-        var rows=cash?OldBatteryHistory.CashPurchases(db,BranchId):OldBatteryHistory.PosExchanges(db,BranchId);
+        if(invoiceId.HasValue)source="pos";
+        var rows=source switch
+        {
+            "cash"=>OldBatteryHistory.CashPurchases(db,BranchId),
+            "pos"=>OldBatteryHistory.PosExchanges(db,BranchId),
+            _=>OldBatteryHistory.All(db,BranchId)
+        };
         if(invoiceId.HasValue)rows=rows.Where(x=>x.InvoiceId==invoiceId);
         if(q.Length>0)rows=rows.Where(x=>x.Reference.Contains(q)||x.Identity.Contains(q));
         // Aggregate report data stays behind Reports.View even on the operational list.
         var totals=(await access.OldBatteryAsync()).CanReport ? await OldBatteryHistory.TotalsAsync(rows,ct) : null;
         page=Math.Clamp(page,1,10000);
-        var result=await rows.OrderByDescending(x=>x.ReceivedUtc).ThenByDescending(x=>x.Id)
+        var result=await rows.OrderByDescending(x=>x.ReceivedUtc).ThenBy(x=>x.IsCashPurchase).ThenByDescending(x=>x.Id)
             .Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize+1).ToListAsync(ct);
         return View(new OldBatteryHistoryPage((await access.CurrentBranchAsync())!,q,page,result.Count>ListPaging.PageSize,
-            result.Take(ListPaging.PageSize).ToList(),totals,invoiceId,cash));
+            result.Take(ListPaging.PageSize).ToList(),totals,invoiceId,source));
     }
 
     // Keep existing bookmarks valid. There is no second create/post path for a POS exchange.

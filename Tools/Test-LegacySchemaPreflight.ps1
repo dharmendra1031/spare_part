@@ -1445,6 +1445,21 @@ try {
     RequireRejectWhole(MergePurchase(b1.Id,terminal.Id,exchangeToken,2),53104);
     if(MergeOut(b1.Id)!=mergeOut1||MergeOut(b2.Id)!=mergeOut2||Id("SELECT COUNT(*) FROM dbo.BatteryCores")!=mergeExistingCores+3)
         throw new Exception("Cross-branch or POS exchange token replay changed the unified register.");
+    // One mixed list, with server-side search, stable global ordering/pagination and split monetary totals.
+    var unifiedRows=OldBatteryHistory.All(db,b1.Id);
+    var posList=OldBatteryHistory.PosExchanges(db,b1.Id);
+    var posTotals=await OldBatteryHistory.TotalsAsync(posList);
+    var cashTotals=await OldBatteryHistory.TotalsAsync(OldBatteryHistory.CashPurchases(db,b1.Id));
+    var allTotals=await OldBatteryHistory.TotalsAsync(unifiedRows);
+    var allPage=await unifiedRows.OrderByDescending(x=>x.ReceivedUtc).ThenBy(x=>x.IsCashPurchase).ThenByDescending(x=>x.Id).Skip(0).Take(3).ToListAsync();
+    if(allTotals.Receipts!=posTotals.Receipts+cashTotals.Receipts||allTotals.Quantity!=posTotals.Quantity+cashTotals.Quantity||
+       allTotals.CashAmount!=7||allTotals.ExchangeAmount!=posTotals.Amount||allTotals.Amount!=posTotals.Amount+7||
+       allPage.Count!=3||!allPage.Any(x=>x.IsCashPurchase)||!await unifiedRows.AnyAsync(x=>x.InvoiceId==posObInvoice&&!x.IsCashPurchase)||
+       !await unifiedRows.AnyAsync(x=>x.Reference.Contains(OldBatteryHistory.PurchaseNumber(b1.Id,mergeFirst))&&x.IsCashPurchase)||
+       await unifiedRows.AnyAsync(x=>x.Reference==OldBatteryHistory.PurchaseNumber(b2.Id,mergeThird))||
+       await OldBatteryHistory.All(db,b2.Id).AnyAsync(x=>x.Reference==OldBatteryHistory.PurchaseNumber(b1.Id,mergeFirst)))
+        throw new Exception("Combined battery register search, pagination, type, amount or branch isolation failed.");
+    Console.WriteLine("UNIFIED OLD BATTERY LIST SQL PASS: mixed types, separate cash/exchange totals, search, paging and branch isolation.");
     Console.WriteLine("UNIFIED OLD BATTERY REGISTER SQL PASS: both branches, repeated descriptions, original receipt IDs/metadata/audit, unchanged cash/stock/invoice totals, one physical table and idempotent legacy receipt replay.");
     if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final old battery migration history incomplete.");
     // Verify the real forward migration, then exercise current EF writes and branch isolation.

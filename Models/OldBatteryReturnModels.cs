@@ -11,6 +11,7 @@ public sealed class OldBatteryHistoryRow
     public decimal UnitPrice { get; set; }
     public decimal TotalPrice { get; set; }
     public bool ReturnedToCustomer { get; set; }
+    public bool IsCashPurchase { get; set; }
 }
 
 public sealed class OldBatteryReturnTotals
@@ -18,13 +19,15 @@ public sealed class OldBatteryReturnTotals
     public long Receipts { get; set; }
     public long Quantity { get; set; }
     public decimal Amount { get; set; }
+    public decimal CashAmount { get; set; }
+    public decimal ExchangeAmount { get; set; }
 }
 
 public sealed record OldBatteryHistoryPage(string Branch,string Search,int Page,bool HasNext,
-    IReadOnlyList<OldBatteryHistoryRow> Rows,OldBatteryReturnTotals? Totals,int? InvoiceId=null,bool IsCashPurchase=false);
+    IReadOnlyList<OldBatteryHistoryRow> Rows,OldBatteryReturnTotals? Totals,int? InvoiceId=null,string Source="all");
 
 public sealed record OldBatteryReturnReportPage(string Branch,string Period,DateOnly From,DateOnly To,
     OldBatteryReturnTotals Totals,IReadOnlyList<OldBatteryHistoryRow> Rows,int Page,bool HasNext,
     bool IsArchive,bool HasArchive,bool IsCashPurchase=false);
 
-public sealed record OldBatterySummary(OldBatteryReturnTotals Totals,bool IsArchive,string ScopeLabel,bool IsCashPurchase=false);
+public sealed record OldBatterySummary(OldBatteryReturnTotals Totals,bool IsArchive,string ScopeLabel,bool IsCashPurchase=false,bool IsAll=false);

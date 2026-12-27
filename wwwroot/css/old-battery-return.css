@@ -54,6 +54,7 @@
 .ob-workspace .ob-date-form input[type=date],.ob-workspace .ob-date-form .button { min-block-size:34px; padding-block:5px; font-size:12px; }
 .ob-date-form .button { white-space:nowrap; }
 .ob-kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border:1px solid var(--ob-border); border-radius:9px; background:#fff; overflow:hidden; box-shadow:0 2px 5px #15273b06; }
+.ob-kpis-all { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .ob-kpi { display:flex; align-items:center; gap:10px; padding:11px 15px; min-inline-size:0; }
 .ob-kpi + .ob-kpi { border-inline-start:1px solid var(--ob-border); }
 .ob-kpi-copy { min-inline-size:0; display:grid; gap:3px; }
@@ -68,11 +69,14 @@
 .ob-report-table { min-inline-size:42rem; }
 .ob-workspace .ob-table .amount-cell { text-align:end; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .ob-amount { font-weight:740; color:var(--ob-navy); }
-.ob-workspace .ob-report-table td:nth-child(3) { min-inline-size:11rem; }
+.ob-workspace .ob-report-table td:nth-child(4) { min-inline-size:11rem; }
 .ob-archive { display:flex; flex-wrap:wrap; align-items:center; gap:5px; color:var(--muted); font-size:11px; }
 .ob-invoice-link { color:#92400e; font-weight:720; text-decoration:underline; text-underline-offset:2px; }
 @container (max-width:780px) {
     .ob-report-filter { align-items:stretch; }
+    .ob-kpis-all { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .ob-kpis-all .ob-kpi:nth-child(3) { border-inline-start:0; }
+    .ob-kpis-all .ob-kpi:nth-child(n+3) { border-block-start:1px solid var(--ob-border); }
     .ob-date-form,.ob-search { flex:1 1 100%; }
 }
 @container (max-width:480px) {

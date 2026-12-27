@@ -25,6 +25,13 @@ assert.ok(source.includes("l.ExchangeCredit")&&source.includes("FROM dbo.Standal
 assert.ok(source.includes("FROM dbo.BatteryCores p WHERE p.BranchId={branchId} AND p.CashReceiptNo IS NOT NULL"));
 assert.ok(!source.includes("FROM dbo.OldBatteryPurchases"));
 assert.ok(rows.includes("@row.Identity")&&rows.includes("@row.TotalPrice"));
+assert.ok(controller.includes('string source="all"')&&controller.includes("OldBatteryHistory.All(db,BranchId)")&&controller.includes('if(invoiceId.HasValue)source="pos"'));
+assert.ok(source.includes("PosExchanges(db,branchId).Concat(CashPurchases(db,branchId))")&&source.includes("CashAmount=g.Sum(")&&source.includes("ExchangeAmount=g.Sum("));
+assert.ok(["all","pos","cash"].every(type=>index.includes('asp-route-source="'+type+'"'))&&index.includes("var source=Model.Source;"));
+assert.ok(rows.includes("row.IsCashPurchase && canPrint")&&rows.includes('UiText.Pick("POS exchange"')&&rows.includes('UiText.Pick("Cash purchase"'));
+const totals=read("Views/Shared/_OldBatteryTotals.cshtml");
+assert.ok(totals.includes("Model.Totals.ExchangeAmount")&&totals.includes("Model.Totals.CashAmount"));
+
 assert.ok(index.includes('name="q"')&&report.includes('name="pdf"')&&report.includes('name="csv"'));
 assert.ok(actions.includes('asp-controller="OldBatteryReturns" asp-action="Index"'));
 assert.ok(sidebar.includes('asp-controller="@batteryPermissions.MenuController" asp-action="@batteryPermissions.MenuAction"'));

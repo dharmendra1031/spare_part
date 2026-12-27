@@ -1,5 +1,5 @@
 @model OldBatterySummary
-<div class="ob-kpis" role="group" aria-label="@Model.ScopeLabel">
+<div class="ob-kpis @(Model.IsAll?"ob-kpis-all":null)" role="group" aria-label="@Model.ScopeLabel">
     <div class="ob-kpi">
         <span class="ob-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8m-8 4h8"/></svg></span>
         <div class="ob-kpi-copy"><span class="ob-kpi-title">@UiText.Pick("Receipts","الإيصالات")</span><strong dir="ltr">@Model.Totals.Receipts.ToString("N0")</strong></div>
@@ -10,6 +10,13 @@
     </div>
     <div class="ob-kpi ob-kpi-value">
         <span class="ob-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v10H3zM6 10v4m12-4v4M12 9v6"/></svg></span>
-        <div class="ob-kpi-copy"><span class="ob-kpi-title">@(Model.IsCashPurchase?UiText.Pick("Cash paid","النقد المدفوع"):Model.IsArchive?UiText.Pick("Recorded value","القيمة المسجلة"):UiText.Pick("Exchange value","قيمة الاستبدال"))</span><strong dir="ltr">@Model.Totals.Amount.ToString("N3") <small>KD</small></strong></div>
+        <div class="ob-kpi-copy"><span class="ob-kpi-title">@(Model.IsCashPurchase?UiText.Pick("Cash paid","النقد المدفوع"):Model.IsArchive?UiText.Pick("Recorded value","القيمة المسجلة"):UiText.Pick("Exchange value","قيمة الاستبدال"))</span><strong dir="ltr">@((Model.IsAll?Model.Totals.ExchangeAmount:Model.Totals.Amount).ToString("N3")) <small>KD</small></strong></div>
     </div>
+    @if(Model.IsAll)
+    {
+        <div class="ob-kpi ob-kpi-value">
+            <span class="ob-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v10H3zM6 10v4m12-4v4M12 9v6"/></svg></span>
+            <div class="ob-kpi-copy"><span class="ob-kpi-title">@UiText.Pick("Cash paid","النقد المدفوع")</span><strong dir="ltr">@Model.Totals.CashAmount.ToString("N3") <small>KD</small></strong></div>
+        </div>
+    }
 </div>

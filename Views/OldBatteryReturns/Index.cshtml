@@ -3,22 +3,24 @@
 @{
     ViewData["Title"]=UiText.Pick("Old Battery Return","استلام بطاريات قديمة");
     ViewData["OldBatteryWorkspace"]=true;
-    ViewData["OldBatteryCashPurchase"]=Model.IsCashPurchase;
-    var source=Model.IsCashPurchase?"cash":"pos";
+    var source=Model.Source;
 }
 <div class="ob-workspace">
     <header class="page-heading ob-heading">
         <div class="ob-title-block">
-            <div class="ob-title-line"><h1>@ViewData["Title"]</h1><span class="ob-sync-badge"><span class="ob-sync-dot" aria-hidden="true"></span>@(Model.IsCashPurchase?UiText.Pick("Cash purchases","الشراء النقدي"):UiText.Pick("POS exchanges","استبدالات نقطة البيع"))</span></div>
+            <div class="ob-title-line"><h1>@ViewData["Title"]</h1></div>
             <div class="ob-heading-meta"><span><strong>@UiText.Get("Branch"):</strong> @Model.Branch</span><span class="ob-meta-divider" aria-hidden="true"></span><bdi>@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")</bdi></div>
         </div>
         <partial name="_OldBatteryActions" />
     </header>
-    <div class="ob-archive"><a class="ob-period-tab @(!Model.IsCashPurchase?"is-current":null)" asp-route-source="pos">@UiText.Pick("POS exchanges","استبدالات نقطة البيع")</a>
-    <a class="ob-period-tab @(Model.IsCashPurchase?"is-current":null)" asp-route-source="cash">@UiText.Pick("Cash purchases","الشراء النقدي")</a></div>
+    <nav class="ob-archive" aria-label="@UiText.Pick("Transaction type","نوع العملية")">
+        <a class="ob-period-tab @(source=="all"?"is-current":null)" aria-current="@(source=="all"?"page":null)" asp-action="Index" asp-route-source="all" asp-route-q="@Model.Search">@UiText.Get("All")</a>
+        <a class="ob-period-tab @(source=="pos"?"is-current":null)" aria-current="@(source=="pos"?"page":null)" asp-action="Index" asp-route-source="pos" asp-route-q="@Model.Search">@UiText.Pick("POS exchanges","استبدالات نقطة البيع")</a>
+        <a class="ob-period-tab @(source=="cash"?"is-current":null)" aria-current="@(source=="cash"?"page":null)" asp-action="Index" asp-route-source="cash" asp-route-q="@Model.Search">@UiText.Pick("Cash purchases","الشراء النقدي")</a>
+    </nav>
     @if(Model.Totals is { } totals)
     {
-        var summary=new OldBatterySummary(totals,false,UiText.Pick("Matching receipts","الإيصالات المطابقة"),Model.IsCashPurchase);
+        var summary=new OldBatterySummary(totals,false,UiText.Pick("Matching receipts","الإيصالات المطابقة"),source=="cash",source=="all");
         <partial name="_OldBatteryTotals" model="summary" />
     }
     <section class="ob-card ob-report-records" aria-labelledby="ob-list-title">
@@ -29,10 +31,10 @@
                 <div class="field ob-search-field">
                     <label class="ob-sr-only" for="old-battery-search">@UiText.Get("Search")</label>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
-                    <input id="old-battery-search" name="q" value="@Model.Search" maxlength="150" type="search" autocomplete="off" placeholder="@UiText.Pick("Invoice, brand or model","الفاتورة أو العلامة أو الطراز")">
+                    <input id="old-battery-search" name="q" value="@Model.Search" maxlength="150" type="search" autocomplete="off" placeholder="@UiText.Pick("Invoice, receipt, brand or model","الفاتورة أو الإيصال أو العلامة أو الطراز")">
                 </div>
                 <button class="button primary" type="submit">@UiText.Get("Search")</button>
-                @if(!string.IsNullOrEmpty(Model.Search)||Model.InvoiceId.HasValue){<a class="button secondary" asp-action="Index" asp-route-source="@source">@UiText.Get("All")</a>}
+                @if(!string.IsNullOrEmpty(Model.Search)||Model.InvoiceId.HasValue){<a class="button secondary" asp-action="Index" asp-route-source="@source">@UiText.Pick("Clear","مسح")</a>}
             </form>
         </div>
         @if(Model.InvoiceId.HasValue){<p class="muted">@UiText.Pick("Filtered to the selected sales invoice.","تمت التصفية حسب فاتورة المبيعات المحددة.")</p>}
