@@ -57,10 +57,28 @@ public static class SalesDetailReport
             Cash=g.Sum(x=>x.Cash??0m),Knet=g.Sum(x=>x.Knet??0m),Sales=g.Sum(x=>x.Total)
         }).SingleOrDefaultAsync(ct)??new();
 
-    public static Task<decimal> ExpensesAsync(AppDbContext db,int branchId,DateOnly from,DateOnly to,CancellationToken ct=default)
-        => db.Database.SqlQuery<decimal>($"""
-            SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0)) AS [Value]
-            FROM dbo.Expenses WHERE BranchId={branchId} AND ExpenseDate>={from.ToDateTime(TimeOnly.MinValue)}
-                AND ExpenseDate<{to.AddDays(1).ToDateTime(TimeOnly.MinValue)}
+    // Only actual cash acquisitions are an additional payout. Exchange credit is
+    // shown as historical information for original sales, not another deduction.
+    public static Task<SalesDetailDeductions> DeductionsAsync(AppDbContext db,int branchId,DateOnly from,DateOnly to,CancellationToken ct=default)
+    {
+        var start=from.ToDateTime(TimeOnly.MinValue);
+        var end=to.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var utcStart=start.AddHours(-3);var utcEnd=end.AddHours(-3);
+        return db.Database.SqlQuery<SalesDetailDeductions>($"""
+            SELECT e.Expenses,c.OldBatteryCash,x.ExchangeCredit,x.ExchangeReceipts
+            FROM (
+                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0)) Expenses
+                FROM dbo.Expenses WHERE BranchId={branchId} AND ExpenseDate>={start} AND ExpenseDate<{end}
+            ) e CROSS JOIN (
+                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CashUnitPrice*Quantity),0)) OldBatteryCash
+                FROM dbo.BatteryCores WHERE BranchId={branchId} AND CashReceiptNo IS NOT NULL
+                    AND ReceivedUtc>={utcStart} AND ReceivedUtc<{utcEnd}
+            ) c CROSS JOIN (
+                SELECT CONVERT(decimal(28,3),COALESCE(SUM(l.ExchangeCredit),0)) ExchangeCredit,COUNT_BIG(*) ExchangeReceipts
+                FROM dbo.BatteryCores b JOIN dbo.SalesLines l ON l.Id=b.RetailLineId
+                JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId AND i.BranchId=b.BranchId AND i.RequestToken=b.RequestToken
+                WHERE b.BranchId={branchId} AND i.PostedUtc>={utcStart} AND i.PostedUtc<{utcEnd}
+            ) x
             """).SingleAsync(ct);
+    }
 }

@@ -48,8 +48,10 @@
                 <tr class="@(Model.WithExpenses?"sales-subtotal":"sales-final")"><th colspan="6">@UiText.Pick("Subtotal (full period)","المجموع للفترة")</th><th class="amount-cell">@Model.Totals.Cash.ToString("N3")</th><th class="amount-cell">@Model.Totals.Knet.ToString("N3")</th><th class="amount-cell">@Model.Totals.Sales.ToString("N3")</th><th></th></tr>
                 @if(Model.WithExpenses)
                 {
-                    <tr class="sales-deduction"><th colspan="8">@UiText.Pick("Less: expenses","ناقص: المصروفات")</th><th class="amount-cell">@Model.Expenses.ToString("N3")</th><th></th></tr>
-                    <tr class="sales-final"><th colspan="8">@UiText.Pick("Sales after expenses","المبيعات بعد المصروفات")</th><th class="amount-cell">@Model.SalesAfterExpenses.ToString("N3")</th><th></th></tr>
+                    <tr class="sales-subtotal"><th colspan="8">@UiText.Pick("POS exchange credit (already adjusted)","قيمة الاستبدال (محتسبة سابقاً)") <small>· @Model.Deductions.ExchangeReceipts @UiText.Pick("receipts","إيصالات")</small></th><th class="amount-cell">@Model.Deductions.ExchangeCredit.ToString("N3")</th><th></th></tr>
+                    <tr class="sales-deduction"><th colspan="8">@UiText.Pick("Less: expenses","ناقص: المصروفات")</th><th class="amount-cell">@Model.Deductions.Expenses.ToString("N3")</th><th></th></tr>
+                    <tr class="sales-deduction"><th colspan="8">@UiText.Pick("Less: old battery cash purchase","ناقص: شراء البطاريات القديمة نقداً")</th><th class="amount-cell">@Model.Deductions.OldBatteryCash.ToString("N3")</th><th></th></tr>
+                    <tr class="sales-final"><th colspan="8">@UiText.Pick("Sales after deductions","المبيعات بعد الخصومات")</th><th class="amount-cell">@Model.SalesAfterDeductions.ToString("N3")</th><th></th></tr>
                 }
             </tfoot>
         </table>
@@ -57,6 +59,6 @@
     @if(Model.Page>1||Model.HasNext){<partial name="_ListPager" />}
     <details class="report-info">
         <summary>@UiText.Pick("Report information","معلومات التقرير")</summary>
-        <p class="muted">@UiText.Pick("Cash/KNET shown once per invoice or return; later receipts and other tenders are excluded. Returns use their posting date and negative amounts. Brand uses the current product master. Sales after expenses is not profit.","النقد وكي نت مرة لكل فاتورة أو مرتجع؛ لا تشمل الدفعات اللاحقة وطرق الدفع الأخرى. المرتجعات سالبة في تاريخ ترحيلها. العلامة من بيانات الصنف الحالية. المبيعات بعد المصروفات ليست ربحاً.")</p>
+        <p class="muted">@UiText.Pick("Cash/KNET shown once per invoice or return; later receipts and other tenders are excluded. Returns use their posting date and negative amounts. Brand uses the current product master. Recorded POS exchange credit is informational (not deducted twice). Sales after deductions is not profit.","النقد وكي نت مرة لكل فاتورة أو مرتجع؛ لا تشمل الدفعات اللاحقة وطرق الدفع الأخرى. المرتجعات سالبة في تاريخ ترحيلها. العلامة من بيانات الصنف الحالية. قيمة الاستبدال للعلم ولا تخصم مرتين. المبيعات بعد الخصومات ليست ربحاً.")</p>
     </details>
 </section>

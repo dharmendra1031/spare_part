@@ -19,7 +19,7 @@ SalesDetailReportRow Row(int i)=>new(){DocumentId=i,Reference="INV-2-000123",Pos
 void Render(string name,IReadOnlyList<SalesDetailReportRow> rows,bool expenses,bool multi=false)
 {
     var totals=new SalesDetailTotals{Cash=rows.Sum(x=>x.Cash??0),Knet=rows.Sum(x=>x.Knet??0),Sales=rows.Sum(x=>x.Total)};
-    var p=new SalesDetailReportPage(date,date,expenses,1,false,rows,totals,expenses?3m:0m);
+    var p=new SalesDetailReportPage(date,date,expenses,1,false,rows,totals,expenses?new SalesDetailDeductions{Expenses=3m,OldBatteryCash=2m,ExchangeCredit=rows.Count==0?0m:3m,ExchangeReceipts=rows.Count==0?0:1}:new());
     var pdf=SalesDetailReportPdf.Render(p,company,branch,"Sample operator");
     using var document=PdfReader.Open(new MemoryStream(pdf),PdfDocumentOpenMode.Import);
     if((multi?document.PageCount<2:document.PageCount!=1)||document.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(x=>Math.Abs(x.Width.Millimeter-210)>0.5||Math.Abs(x.Height.Millimeter-297)>0.5))

@@ -103,8 +103,16 @@
           <DataField>Expenses</DataField>
           <rd:TypeName>System.Decimal</rd:TypeName>
         </Field>
-        <Field Name="AfterExpenses">
-          <DataField>AfterExpenses</DataField>
+        <Field Name="ExchangeCredit">
+          <DataField>ExchangeCredit</DataField>
+          <rd:TypeName>System.Decimal</rd:TypeName>
+        </Field>
+        <Field Name="OldBatteryCash">
+          <DataField>OldBatteryCash</DataField>
+          <rd:TypeName>System.Decimal</rd:TypeName>
+        </Field>
+        <Field Name="AfterDeductions">
+          <DataField>AfterDeductions</DataField>
           <rd:TypeName>System.Decimal</rd:TypeName>
         </Field>
       </Fields>
@@ -147,9 +155,9 @@
       <DataType>String</DataType>
       <Prompt>ExpensesLabel</Prompt>
     </ReportParameter>
-    <ReportParameter Name="AfterExpensesLabel">
+    <ReportParameter Name="AfterDeductionsLabel">
       <DataType>String</DataType>
-      <Prompt>AfterExpensesLabel</Prompt>
+      <Prompt>AfterDeductionsLabel</Prompt>
     </ReportParameter>
     <ReportParameter Name="SerialHeader">
       <DataType>String</DataType>
@@ -194,6 +202,14 @@
     <ReportParameter Name="DateHeader">
       <DataType>String</DataType>
       <Prompt>DateHeader</Prompt>
+    </ReportParameter>
+    <ReportParameter Name="ExchangeLabel">
+      <DataType>String</DataType>
+      <Prompt>ExchangeLabel</Prompt>
+    </ReportParameter>
+    <ReportParameter Name="OldBatteryCashLabel">
+      <DataType>String</DataType>
+      <Prompt>OldBatteryCashLabel</Prompt>
     </ReportParameter>
   </ReportParameters>
   <Body>
@@ -636,6 +652,91 @@
               </Border>
             </Style>
           </Rectangle>
+          <Rectangle Name="ExchangeBand">
+            <ReportItems>
+              <Textbox Name="ExchangeBlock0">
+                <CanGrow>true</CanGrow>
+                <Paragraphs>
+                  <Paragraph>
+                    <TextRuns>
+                      <TextRun>
+                        <Value>=Parameters!ExchangeLabel.Value</Value>
+                        <Style>
+                          <FontFamily>Arial</FontFamily>
+                          <FontSize>9pt</FontSize>
+                          <FontWeight>Bold</FontWeight>
+                          <Color>#17354D</Color>
+                        </Style>
+                      </TextRun>
+                    </TextRuns>
+                    <Style>
+                      <TextAlign>Right</TextAlign>
+                    </Style>
+                  </Paragraph>
+                </Paragraphs>
+                <Style>
+                  <Direction>=Parameters!Direction.Value</Direction>
+                  <PaddingLeft>3pt</PaddingLeft>
+                  <PaddingRight>3pt</PaddingRight>
+                  <PaddingTop>3pt</PaddingTop>
+                  <PaddingBottom>3pt</PaddingBottom>
+                  <VerticalAlign>Middle</VerticalAlign>
+                </Style>
+                <Top>0in</Top>
+                <Left>0.00in</Left>
+                <Height>0.29in</Height>
+                <Width>6.09in</Width>
+              </Textbox>
+              <Textbox Name="ExchangeBlock1">
+                <CanGrow>true</CanGrow>
+                <Paragraphs>
+                  <Paragraph>
+                    <TextRuns>
+                      <TextRun>
+                        <Value>=Format(First(Fields!ExchangeCredit.Value,"SalesDetailHeader"),"N3")</Value>
+                        <Style>
+                          <FontFamily>Arial</FontFamily>
+                          <FontSize>9pt</FontSize>
+                          <FontWeight>Bold</FontWeight>
+                          <Color>#17354D</Color>
+                        </Style>
+                      </TextRun>
+                    </TextRuns>
+                    <Style>
+                      <TextAlign>Right</TextAlign>
+                    </Style>
+                  </Paragraph>
+                </Paragraphs>
+                <Style>
+                  <Direction>=Parameters!Direction.Value</Direction>
+                  <PaddingLeft>3pt</PaddingLeft>
+                  <PaddingRight>3pt</PaddingRight>
+                  <PaddingTop>3pt</PaddingTop>
+                  <PaddingBottom>3pt</PaddingBottom>
+                  <VerticalAlign>Middle</VerticalAlign>
+                </Style>
+                <Top>0in</Top>
+                <Left>6.09in</Left>
+                <Height>0.29in</Height>
+                <Width>0.74in</Width>
+              </Textbox>
+            </ReportItems>
+            <Top>0.29in</Top>
+            <Left>0in</Left>
+            <Height>0.29in</Height>
+            <Width>7.2in</Width>
+            <Visibility>
+              <Hidden>=Not Parameters!WithExpenses.Value</Hidden>
+            </Visibility>
+            <Style>
+              <BackgroundColor>#EAF1F7</BackgroundColor>
+              <Border>
+                <Color>#D7E1E8</Color>
+                <Style>Solid</Style>
+                <Width>0.5pt</Width>
+              </Border>
+            </Style>
+          </Rectangle>
           <Rectangle Name="ExpensesBand">
             <ReportItems>
               <Textbox Name="ExpensesBlock3">
@@ -705,7 +806,7 @@
                 <Width>0.74in</Width>
               </Textbox>
             </ReportItems>
-            <Top>0.29in</Top>
+            <Top>0.58in</Top>
             <Left>0in</Left>
             <Height>0.29in</Height>
             <Width>7.2in</Width>
@@ -721,15 +822,100 @@
               </Border>
             </Style>
           </Rectangle>
-          <Rectangle Name="AfterExpensesBand">
+          <Rectangle Name="OldBatteryCashBand">
             <ReportItems>
-              <Textbox Name="AfterExpensesBlock3">
+              <Textbox Name="OldBatteryCashBlock0">
                 <CanGrow>true</CanGrow>
                 <Paragraphs>
                   <Paragraph>
                     <TextRuns>
                       <TextRun>
-                        <Value>=Parameters!AfterExpensesLabel.Value</Value>
+                        <Value>=Parameters!OldBatteryCashLabel.Value</Value>
+                        <Style>
+                          <FontFamily>Arial</FontFamily>
+                          <FontSize>9pt</FontSize>
+                          <FontWeight>Bold</FontWeight>
+                          <Color>#875516</Color>
+                        </Style>
+                      </TextRun>
+                    </TextRuns>
+                    <Style>
+                      <TextAlign>Right</TextAlign>
+                    </Style>
+                  </Paragraph>
+                </Paragraphs>
+                <Style>
+                  <Direction>=Parameters!Direction.Value</Direction>
+                  <PaddingLeft>3pt</PaddingLeft>
+                  <PaddingRight>3pt</PaddingRight>
+                  <PaddingTop>3pt</PaddingTop>
+                  <PaddingBottom>3pt</PaddingBottom>
+                  <VerticalAlign>Middle</VerticalAlign>
+                </Style>
+                <Top>0in</Top>
+                <Left>0.00in</Left>
+                <Height>0.29in</Height>
+                <Width>6.09in</Width>
+              </Textbox>
+              <Textbox Name="OldBatteryCashBlock1">
+                <CanGrow>true</CanGrow>
+                <Paragraphs>
+                  <Paragraph>
+                    <TextRuns>
+                      <TextRun>
+                        <Value>=Format(First(Fields!OldBatteryCash.Value,"SalesDetailHeader"),"N3")</Value>
+                        <Style>
+                          <FontFamily>Arial</FontFamily>
+                          <FontSize>9pt</FontSize>
+                          <FontWeight>Bold</FontWeight>
+                          <Color>#875516</Color>
+                        </Style>
+                      </TextRun>
+                    </TextRuns>
+                    <Style>
+                      <TextAlign>Right</TextAlign>
+                    </Style>
+                  </Paragraph>
+                </Paragraphs>
+                <Style>
+                  <Direction>=Parameters!Direction.Value</Direction>
+                  <PaddingLeft>3pt</PaddingLeft>
+                  <PaddingRight>3pt</PaddingRight>
+                  <PaddingTop>3pt</PaddingTop>
+                  <PaddingBottom>3pt</PaddingBottom>
+                  <VerticalAlign>Middle</VerticalAlign>
+                </Style>
+                <Top>0in</Top>
+                <Left>6.09in</Left>
+                <Height>0.29in</Height>
+                <Width>0.74in</Width>
+              </Textbox>
+            </ReportItems>
+            <Top>0.87in</Top>
+            <Left>0in</Left>
+            <Height>0.29in</Height>
+            <Width>7.2in</Width>
+            <Visibility>
+              <Hidden>=Not Parameters!WithExpenses.Value</Hidden>
+            </Visibility>
+            <Style>
+              <BackgroundColor>#FFF5E3</BackgroundColor>
+              <Border>
+                <Color>#D7E1E8</Color>
+                <Style>Solid</Style>
+                <Width>0.5pt</Width>
+              </Border>
+            </Style>
+          </Rectangle>
+          <Rectangle Name="AfterDeductionsBand">
+            <ReportItems>
+              <Textbox Name="AfterDeductionsBlock3">
+                <CanGrow>true</CanGrow>
+                <Paragraphs>
+                  <Paragraph>
+                    <TextRuns>
+                      <TextRun>
+                        <Value>=Parameters!AfterDeductionsLabel.Value</Value>
                         <Style>
                           <FontFamily>Arial</FontFamily>
                           <FontSize>9pt</FontSize>
@@ -756,13 +942,13 @@
                 <Height>0.29in</Height>
                 <Width>6.09in</Width>
               </Textbox>
-              <Textbox Name="AfterExpensesBlock7">
+              <Textbox Name="AfterDeductionsBlock7">
                 <CanGrow>true</CanGrow>
                 <Paragraphs>
                   <Paragraph>
                     <TextRuns>
                       <TextRun>
-                        <Value>=Format(First(Fields!AfterExpenses.Value,"SalesDetailHeader"),"N3")</Value>
+                        <Value>=Format(First(Fields!AfterDeductions.Value,"SalesDetailHeader"),"N3")</Value>
                         <Style>
                           <FontFamily>Arial</FontFamily>
                           <FontSize>9pt</FontSize>
@@ -790,7 +976,7 @@
                 <Width>0.74in</Width>
               </Textbox>
             </ReportItems>
-            <Top>0.58in</Top>
+            <Top>1.16in</Top>
             <Left>0in</Left>
             <Height>0.29in</Height>
             <Width>7.2in</Width>
@@ -810,12 +996,12 @@
         <KeepTogether>true</KeepTogether>
         <Top>1.95in</Top>
         <Left>0in</Left>
-        <Height>0.87in</Height>
+        <Height>1.45in</Height>
         <Width>7.2in</Width>
         <Style />
       </Rectangle>
     </ReportItems>
-    <Height>2.83in</Height>
+    <Height>3.41in</Height>
     <Style />
   </Body>
   <Width>7.2in</Width>

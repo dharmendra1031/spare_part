@@ -15,16 +15,16 @@ for txt in (sale,expense):
         assert marker in txt,(marker,txt)
     assert "Old" in txt,txt
     assert txt.count("26-12-2026")>=3,("Separate date cells",txt)
-for marker in ("Less: expenses","Sales after expenses","3.000","19.000"):
+for marker in ("Less: expenses","POS exchange credit (already adjusted)","Less: old battery cash purchase","Sales after deductions","3.000","2.000","17.000"):
     assert marker in expense,(marker,expense)
-assert "Sales after expenses" not in sale,sale
+assert "Sales after deductions" not in sale,sale
 assert "Less: expenses" not in sale,sale
-assert "-3.000" in empty and "Sales after expenses" in empty,empty
+assert "-5.000" in empty and "Sales after deductions" in empty,empty
 print("PASS actual sales detail PDFs: subtotal, expense subtraction, empty-sale period and two document modes.")
 
 multi=list(root.rglob("en-KW-sales-multipage.pdf"))
 assert len(multi)==1,multi
 pages=[" ".join(p.extract_text().split()) for p in PdfReader(multi[0]).pages]
-summary=[p for p in pages if "Sales after expenses" in p]
-assert len(summary)==1 and "Subtotal" in summary[0] and "Less: expenses" in summary[0], pages
+summary=[p for p in pages if "Sales after deductions" in p]
+assert len(summary)==1 and "Subtotal" in summary[0] and "Less: expenses" in summary[0] and "Less: old battery cash purchase" in summary[0] and "POS exchange credit (already adjusted)" in summary[0], pages
 print("PASS multipage subtotal, expenses and final total remain together.")

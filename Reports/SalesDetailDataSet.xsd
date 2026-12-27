@@ -32,7 +32,9 @@
               <xs:element name="KnetTotal" type="xs:decimal" />
               <xs:element name="SalesTotal" type="xs:decimal" />
               <xs:element name="Expenses" type="xs:decimal" />
-              <xs:element name="AfterExpenses" type="xs:decimal" />
+              <xs:element name="ExchangeCredit" type="xs:decimal" />
+              <xs:element name="OldBatteryCash" type="xs:decimal" />
+              <xs:element name="AfterDeductions" type="xs:decimal" />
             </xs:sequence>
           </xs:complexType>
         </xs:element>

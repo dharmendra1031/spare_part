@@ -22,7 +22,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         if(!ModelState.IsValid || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>366)return BadRequest();
         var rows=SalesDetailReport.Rows(db,branchId,first,last);
         var ordered=rows.OrderBy(x=>x.PostedUtc).ThenBy(x=>x.IsReturn).ThenBy(x=>x.DocumentId).ThenBy(x=>x.LineId);
-        var expenses=withExpenses?await SalesDetailReport.ExpensesAsync(db,branchId,first,last,ct):0m;
+        var deductions=withExpenses?await SalesDetailReport.DeductionsAsync(db,branchId,first,last,ct):new SalesDetailDeductions();
         if(pdf)
         {
             var all=await ordered.Take(1001).ToListAsync(ct);
@@ -31,12 +31,12 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
             var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
             var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branchId,ct);
             Response.Headers.CacheControl="no-store";
-            return File(SalesDetailReportPdf.Render(new(first,last,withExpenses,1,false,all,totals,expenses),company,branch,User.Identity?.Name??""),"application/pdf");
+            return File(SalesDetailReportPdf.Render(new(first,last,withExpenses,1,false,all,totals,deductions),company,branch,User.Identity?.Name??""),"application/pdf");
         }
         var summary=await SalesDetailReport.TotalsAsync(rows,ct);
         page=await ListPaging.PrepareAsync(this,ordered,page,ct);
         var list=await ordered.Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize+1).ToListAsync(ct);
-        return View(new SalesDetailReportPage(first,last,withExpenses,page,list.Count>ListPaging.PageSize,list.Take(ListPaging.PageSize).ToList(),summary,expenses));
+        return View(new SalesDetailReportPage(first,last,withExpenses,page,list.Count>ListPaging.PageSize,list.Take(ListPaging.PageSize).ToList(),summary,deductions));
     }
 
     [HttpGet]

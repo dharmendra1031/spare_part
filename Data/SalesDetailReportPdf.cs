@@ -28,7 +28,7 @@ public static class SalesDetailReportPdf
         var logo=CompanyLogoFiles.ReadPath(branch.LogoPath)??CompanyLogoFiles.Read(company);
         data.Tables["SalesDetailHeader"]!.Rows.Add((object?)logo??DBNull.Value,companyText,contact,
             branch.Code+" — "+branchName,page.From.ToDateTime(TimeOnly.MinValue),page.To.ToDateTime(TimeOnly.MinValue),
-            page.Totals.Cash,page.Totals.Knet,page.Totals.Sales,page.Expenses,page.SalesAfterExpenses);
+            page.Totals.Cash,page.Totals.Knet,page.Totals.Sales,page.Deductions.Expenses,page.Deductions.ExchangeCredit,page.Deductions.OldBatteryCash,page.SalesAfterDeductions);
         using var report=FixedRdlc.Bind(layout,data);
         string T(string en,string ar)=>UiText.Pick(en,ar);
         report.SetParameters([
@@ -37,7 +37,10 @@ public static class SalesDetailReportPdf
             new("BranchLabel",T("Branch","الفرع")),new("PeriodLabel",T("Period","الفترة")),
             new("Scope",T("Cash/KNET once per document; other tenders/later receipts excluded. Returns negative. Brand from current master.","النقد وكي نت مرة لكل مستند؛ لا تشمل الدفعات اللاحقة والطرق الأخرى. المرتجعات سالبة. العلامة من بيانات الصنف الحالية.")),
             new("WithExpenses",page.WithExpenses?"true":"false"),new("SubtotalLabel",T("Subtotal (KD)","المجموع (د.ك)")),
-            new("ExpensesLabel",T("Less: expenses","ناقص: المصروفات")),new("AfterExpensesLabel",T("Sales after expenses","المبيعات بعد المصروفات")),
+            new("ExpensesLabel",T("Less: expenses","ناقص: المصروفات")),
+            new("ExchangeLabel",T("POS exchange credit (already adjusted)","قيمة الاستبدال (محتسبة سابقاً)")+" · "+page.Deductions.ExchangeReceipts+" "+T("receipts","إيصالات")),
+            new("OldBatteryCashLabel",T("Less: old battery cash purchase","ناقص: شراء البطاريات القديمة نقداً")),
+            new("AfterDeductionsLabel",T("Sales after deductions","المبيعات بعد الخصومات")),
             new("SerialHeader","#"),new("ReferenceHeader",T("Invoice no.","رقم الفاتورة")),new("DateHeader",T("Date","التاريخ")),new("BrandHeader",T("Brand","العلامة")),
             new("PartNumberHeader",T("Part no.","رقم القطعة")),new("QuantityHeader",T("Qty","الكمية")),
             new("CashHeader","Cash"),new("KnetHeader","KNET"),new("TotalHeader",T("Total (KD)","الإجمالي (د.ك)")),

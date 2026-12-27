@@ -1584,11 +1584,15 @@ try {
         var detailReturn=await detailQuery.Where(x=>x.InvoiceId==erInvoice).OrderBy(x=>x.IsReturn).ToListAsync();
         if(detailReturn.Count!=2||!detailReturn[0].OldBattery||detailReturn[0].Total!=27||detailReturn[1].OldBattery||detailReturn[1].Total!=-27||detailReturn[1].Cash!=-27)
             throw new Exception("Sales report incorrectly nets actual exchange return.");
-        var detailExpenses=await SalesDetailReport.ExpensesAsync(db,b1.Id,detailDate,detailDate);
+        var detailDeductions=await SalesDetailReport.DeductionsAsync(db,b1.Id,detailDate,detailDate);
+        var otherDeductions=await SalesDetailReport.DeductionsAsync(db,b2.Id,detailDate,detailDate);
         var expectedExpenses=Convert.ToDecimal(Scalar($"SELECT COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0) FROM dbo.Expenses WHERE BranchId={b1.Id} AND ExpenseDate={Q(detailDate.ToString("yyyy-MM-dd"))}"));
-        if(detailExpenses!=expectedExpenses||new SalesDetailReportPage(detailDate,detailDate,true,1,false,detailItems,detailTotals,detailExpenses).SalesAfterExpenses!=22-detailExpenses)
-            throw new Exception("Sales with expenses subtotal mismatch.");
-        Console.WriteLine("SALES DETAIL REPORT SQL PASS: multi-line split cash/KNET once, tick-only OLD mark, return negative, branch scope, signed expenses.");
+        var expectedExchange=await OldBatteryHistory.TotalsAsync(OldBatteryHistory.PosExchanges(db,b1.Id).Where(x=>x.ReceivedUtc>=detailDate.ToDateTime(TimeOnly.MinValue).AddHours(-3)&&x.ReceivedUtc<detailDate.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3)));
+        if(detailDeductions.Expenses!=expectedExpenses||detailDeductions.OldBatteryCash!=13m||otherDeductions.OldBatteryCash!=3m||
+           detailDeductions.ExchangeCredit!=expectedExchange.Amount||detailDeductions.ExchangeReceipts!=expectedExchange.Receipts||
+           new SalesDetailReportPage(detailDate,detailDate,true,1,false,detailItems,detailTotals,detailDeductions).SalesAfterDeductions!=22-expectedExpenses-13m)
+            throw new Exception("Sales deductions or exchange credit double-counting/branch isolation incorrect.");
+        Console.WriteLine("SALES DETAIL REPORT SQL PASS: multi-line split cash/KNET once, tick-only OLD mark, return negative, branch scope, signed expenses and actual old battery cash deduction once, POS exchange information only.");
         Console.WriteLine("EXCHANGE RETURN SQL PASS: full actual 27 KD refund, physical handback, zero-credit sale, branch cash, stock, custody audit, partial/duplicate/unavailable rejection.");
     }
 
