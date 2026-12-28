@@ -14,8 +14,9 @@ async function run(){
     dialog.map={};for(const k of ["query","results","status","prev","next","mobile-head","page","close","go"])dialog.map["[data-direct-"+k+"]"]=new E();
     const store=new E(),supplier=new E();store.dataset.directLookup="store";supplier.dataset.directLookup="supplier";form.buttons=[store,supplier];
     form.map={'[data-direct-lookup="supplier"]':supplier,'[data-direct-lookup="store"]':store};
+    const source=new E();source.dataset.directLookup="source";form.buttons.push(source);let navigated;
     const requests=[],flush=()=>new Promise(r=>setImmediate(r));
-    vm.runInNewContext(src("wwwroot/js/direct-purchase-lookup.js"),{document:{getElementById:k=>ids[k],createElement:()=>new E()},URL,location:{href:"http://localhost/Purchase/Direct"},AbortController,
+    vm.runInNewContext(src("wwwroot/js/direct-purchase-lookup.js"),{document:{getElementById:k=>ids[k],createElement:()=>new E()},URL,location:{href:"http://localhost/Purchase/Direct",origin:"http://localhost",assign:v=>navigated=v},AbortController,
         fetch:(url,opts)=>new Promise(resolve=>requests.push({url:String(url),opts,resolve})),Number,String,Array,Error});
     const res=async(i,items,hasMore=false)=>{requests[i].resolve({ok:true,redirected:false,json:async()=>({items,hasMore})});await flush();};
     const body=dialog.map["[data-direct-results]"],q=dialog.map["[data-direct-query]"];
@@ -27,9 +28,15 @@ async function run(){
     await res(2,[{id:7,code:"0008",name:"<Supplier>",mobile:"12345678"}],true);assert.equal(body.children[0].children[1].textContent,"<Supplier>");body.children[0].click();
     assert.equal(ids.SupplierId.value,"7");assert.equal(ids["direct-supplier-code"].value,"0008");assert.equal(ids["direct-supplier-name"].value,"<Supplier>");assert.equal(ids["direct-supplier-mobile"].value,"12345678");assert.equal(ids.DirectStoreId.value,"2");
     ids.SupplierId.value="";let prevented=false;form.events.submit({preventDefault(){prevented=true;},stopImmediatePropagation(){}});assert.equal(prevented,true);assert.equal(dialog.open,true);
+    dialog.close();dialog.dataset.url="/Purchase/Receive";dialog.dataset.sourceTitle="Select purchase order";delete ids.SupplierId;delete ids.DirectStoreId;
+    const before=requests.length;source.click();assert.match(requests[before].url,/lookup=true/);
+    q.value="PO-2";q.events.keydown({key:"Enter",preventDefault(){}});assert.match(requests[before+1].url,/q=PO-2/);assert.equal(requests[before].opts.signal.aborted,true);
+    await res(before+1,[{id:23,code:"PO-2-000023",name:"Supplier",date:"28-12-2026",total:"28.000"}]);
+    assert.equal(body.children[0].children.length,4);body.children[0].click();assert.equal(navigated,"http://localhost/Purchase/Receive?id=23");
+    console.log("PASS common source popup: same dialog, search, no hidden supplier requirement, exact selected document navigation");
     const c=src("Controllers/PurchaseController.cs"),p=src("Data/PermissionFilter.cs"),v=src("Views/Purchase/Edit.cshtml");
     assert.match(p,/"Direct" or "DirectLookup" => await CanDirectPurchaseAsync/);
-    assert.match(c,/CanUseBranchAsync\(storeId\)/);assert.match(c,/direct\?DocumentKind.PurchaseInvoice:DocumentKind.PurchaseOrder/);assert.match(c,/input.DirectStoreId=BranchId/);assert.match(c,/direct\|\|b.Id==BranchId/);assert.match(p,/"OrderLookup" => await access.CanAsync\("Purchase","Add"\)/);assert.match(v,/order\?"OrderLookup":"DirectLookup"/);assert.match(c,/PurchaseNumberPreview/);assert.match(c,/WHERE BranchId=\{storeId\} AND SupplierId/);
+    assert.match(c,/CanUseBranchAsync\(storeId\)/);assert.match(c,/direct\?DocumentKind.PurchaseInvoice:input.Kind==PurchaseKind.Quotation\?DocumentKind.PurchaseQuote:DocumentKind.PurchaseOrder/);assert.match(c,/input.DirectStoreId=BranchId/);assert.match(c,/direct\|\|b.Id==BranchId/);assert.match(p,/"OrderLookup" => await access.CanAsync\("Purchase","Add"\)/);assert.match(v,/direct\?"DirectLookup":"OrderLookup"/);assert.match(c,/PurchaseNumberPreview/);assert.match(c,/WHERE BranchId=\{storeId\} AND SupplierId/);
     for(const method of ["SaveAsync(1","SaveAsync(2","ReceiveAsync(","InvoiceAsync("]) assert.ok(c.includes(method.replace(/\($/,"(")+(method.startsWith("Save")?",storeId":"storeId")),method);
     assert.match(c,/Documents\(storeId:storeId\)/);assert.match(c,/OrderLines\(orderId,storeId\)/);
     assert.doesNotMatch(c,/Session\.SetInt32/);assert.match(v,/name="DirectStoreId"/);assert.match(v,/name="SupplierId"/);

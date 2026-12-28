@@ -13,7 +13,7 @@ header=''.join([
     field('Supplier Name','<input id="direct-supplier-name" readonly>'),
     field('Mobile No.','<input id="direct-supplier-mobile" readonly>'),
     field('Trans No.','<input id="direct-transaction-number" readonly value="PUR-RET-2-000001">'),
-    field('Invoice No.','<div class="item-picker direct-lookup-field"><input id="Reference" name="Reference" required data-enter-native><button type="button" class="button secondary" data-direct-lookup="invoice">⌕</button></div>'),
+    field('Invoice No.','<div class="item-picker direct-lookup-field"><input id="Reference" name="Reference" required data-enter-native><button type="button" class="button secondary" data-direct-lookup="invoice">⌕</button><button id="return-load" type="submit" class="button secondary">Load</button></div>'),
     field('Supplier Stock','<label class="return-stock-check"><input id="SupplierStock" name="SupplierStock" type="checkbox" value="true"> Invoice optional</label>'),
     field('Date','<input readonly value="27-12-2026">'),
     field('Trans Date','<input readonly value="27-12-2026">'),
@@ -41,7 +41,7 @@ def page(rtl):return f'''<!doctype html><html dir="{'rtl' if rtl else 'ltr'}"><h
 <div class="section-heading direct-purchase-products-heading"><h2>Products</h2></div>
 <div class="transaction-item-grid direct-purchase-grid purchase-return-grid supplier-return-grid"><div class="transaction-item-row transaction-item-head">{labels}</div><div id="supplier-return-lines"></div><div id="purchase-entry" class="transaction-item-row" data-stock-mode hidden><span data-entry-seq>1</span><div class="item-picker"><input id="supplier-return-search" data-entry-barcode type="text"><button id="supplier-return-add" data-entry-search type="button" class="button secondary">⌕</button></div>{"<span></span>"*9}</div><p id="return-invoice-hint">Select supplier and invoice.</p></div>
 <div class="purchase-footer-shell direct-purchase-footer"><div class="direct-totals-footer"><span>Net Cost: <strong data-net>0.000</strong> KD</span><span>VAT: <strong data-tax>0.000</strong> KD</span><span>Supplier Credit: <strong data-total>0.000</strong> KD</span><span>Net Sale: <strong data-sale>0.000</strong> KD</span></div>
-<input type="hidden" id="ConfirmedTotal" name="ConfirmedTotal" value="0.000"><p id="return-error" class="validation" hidden></p><div class="form-actions"><button id="return-load" class="button primary">Load invoice</button><button id="return-save" class="button primary" data-stock-mode hidden>Save return</button><button type="button" class="button secondary">Cancel</button></div></div></form>
+<input type="hidden" id="ConfirmedTotal" name="ConfirmedTotal" value="0.000"><p id="return-error" class="validation" hidden></p><div class="form-actions"><button id="return-save" class="button primary" data-return-save disabled>Save</button><button type="submit" name="print" value="true" data-return-save disabled>Save &amp; Print</button><button type="button" class="button secondary">Cancel</button></div></div></form>
 {supplier_dialog}{item_dialog}</main></div></div><script>{scripts}
 window.submissions=[];document.getElementById('purchase-form').addEventListener('submit',e=>{{e.preventDefault();window.submissions.push(Object.fromEntries(new FormData(e.target)));}});
 </script></body></html>'''
@@ -67,7 +67,7 @@ with sync_playwright() as p:
             pg.route("http://return.test/**",route)
             pg.goto('http://return.test/')
             assert pg.locator('#Reference').evaluate('(x)=>x.required')
-            assert pg.locator('#return-load').is_visible() and not pg.locator('#return-save').is_visible()
+            assert pg.locator('#return-load').is_visible() and pg.locator('#return-save').is_visible() and pg.locator('#return-save').is_disabled()
             pg.locator('[data-direct-lookup="supplier"]').click()
             pg.locator('[data-direct-results] button').first.click()
             assert pg.locator('#SupplierId').input_value()=='7'
@@ -76,6 +76,7 @@ with sync_playwright() as p:
             assert pg.locator('#Reference').input_value()=='PUR-INV-2-000003'
             assert pg.evaluate('window.submissions[0].Reference')=='PUR-INV-2-000003'
             pg.locator('#SupplierStock').check()
+            assert pg.locator('#return-save').is_enabled() and pg.locator('button[name=print]').is_enabled()
             pg.locator('#Reference').fill('')
             pg.locator('#Note').click() # apply reference change before loading stock
             assert not pg.locator('#Reference').evaluate('(x)=>x.required')

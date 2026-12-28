@@ -25,6 +25,8 @@ public class SupplierPaymentInput
 public class PurchaseBillSource
 {
     public int Id { get; set; }
+    public int SupplierId { get; set; }
+    public DateTime PostedUtc { get; set; }
     public int? InvoiceId { get; set; }
     public string ReceiptNumber { get; set; }="";
     public string OrderNumber { get; set; }="";

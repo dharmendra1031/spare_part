@@ -18,12 +18,23 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
     private static DateOnly Today=>DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
 
     [HttpGet]
-    public async Task<IActionResult> Invoice(int id,CancellationToken ct)
+    public async Task<IActionResult> Invoice(int id,CancellationToken ct,bool lookup=false,string? q=null,int page=1)
     {
+        q=q?.Trim()??"";
+        if(!ModelState.IsValid||id<0||q.Length>150||page is <1 or >100000)return BadRequest();
+        if(lookup)
+        {
+            if(id!=0)return BadRequest();
+            if(!await access.CanAsync("Purchase","View"))return Forbid();
+            var rows=await BillSources().Where(x=>x.InvoiceId==null&&(x.ReceiptNumber.Contains(q)||x.SupplierName.Contains(q)||x.OrderNumber.Contains(q)))
+                .OrderByDescending(x=>x.Id).Skip((page-1)*40).Take(41).ToListAsync(ct);
+            return Json(new{items=rows.Take(40).Select(x=>new{x.Id,code=x.ReceiptNumber,name=x.SupplierName,date=x.PostedUtc.AddHours(3).ToString("dd-MM-yyyy"),total=x.OrderNumber}),hasMore=rows.Count>40});
+        }
+        if(id==0)return await InvoiceForm(new PurchaseBillSource(),new PurchaseInvoiceInput{InvoiceDate=Today},[],ct);
         var source=await Source(id,ct);
         if(source==null) return NotFound();
         if(source.InvoiceId is int invoice) return RedirectToAction(nameof(Details),new{id=invoice});
-        return View(new PurchaseInvoiceEditor(source,new PurchaseInvoiceInput {ReceiptId=id,Token=Guid.NewGuid(),InvoiceDate=Today},await Preview(id,ct)));
+        return await InvoiceForm(source,new PurchaseInvoiceInput {ReceiptId=id,Token=Guid.NewGuid(),InvoiceDate=Today},await Preview(id,ct),ct);
     }
 
     [HttpPost]
@@ -37,19 +48,25 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
             (input.DueDate.HasValue && input.DueDate.Value<input.InvoiceDate) || string.IsNullOrWhiteSpace(input.SupplierReference) ||
             input.ConfirmedTotal!=decimal.Round(input.ConfirmedTotal,3) || input.ConfirmedTotal!=lines.Sum(x=>x.Total))
             ModelState.AddModelError("",UiText.Pick("Check invoice reference, dates and the exact approved receipt total.","تحقق من مرجع الفاتورة والتواريخ وإجمالي الاستلام المعتمد."));
-        if(!ModelState.IsValid) return View(new PurchaseInvoiceEditor(source,input,lines));
+        if(!ModelState.IsValid) return await InvoiceForm(source,input,lines,ct);
         var canPrint=await access.CanAsync("Purchase","View") && await access.CanAsync("Purchase","Print");
         if(print&&!canPrint)return Forbid();
         try
         {
             var id=await posting.InvoiceAsync(BranchId,access.UserId!.Value,input,ct);
-            return SavedDocumentNotice.Complete(this,RedirectToAction("Receipts","Purchase",new{uninvoiced=true}),"PurchaseBilling",nameof(Details),id,input.Token,canPrint,print);
+            return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(Invoice),new{id=0}),"PurchaseBilling",nameof(Details),id,input.Token,canPrint,print);
         }
         catch(SqlException e) when(Known(e))
         {
             ModelState.AddModelError("",Error(e.Number));
-            return View(new PurchaseInvoiceEditor(source,input,lines));
+            return await InvoiceForm(source,input,lines,ct);
         }
+    }
+
+    private async Task<IActionResult> InvoiceForm(PurchaseBillSource source,PurchaseInvoiceInput input,IReadOnlyList<PurchaseInvoiceLine> lines,CancellationToken ct)
+    {
+        await PurchaseEntryHeader.LoadAsync(this,db,BranchId,source.SupplierId,DocumentKind.PurchaseInvoice,ct);
+        return View("Invoice",new PurchaseInvoiceEditor(source,input,lines));
     }
 
     [HttpGet]
@@ -208,12 +225,23 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
     }
 
     [HttpGet]
-    public async Task<IActionResult> Pay(int id,CancellationToken ct)
+    public async Task<IActionResult> Pay(int id,CancellationToken ct,bool lookup=false,string? q=null,int page=1)
     {
+        q=q?.Trim()??"";
+        if(!ModelState.IsValid||id<0||q.Length>150||page is <1 or >100000)return BadRequest();
+        if(lookup)
+        {
+            if(id!=0)return BadRequest();
+            if(!await access.CanAsync("SupplierAccounts","View"))return Forbid();
+            var rows=await Invoices().Where(x=>x.Total-x.Returned>x.Paid&&(x.Number.Contains(q)||x.SupplierName.Contains(q)||x.SupplierReference.Contains(q)))
+                .OrderByDescending(x=>x.Id).Skip((page-1)*40).Take(41).ToListAsync(ct);
+            return Json(new{items=rows.Take(40).Select(x=>new{x.Id,code=x.Number,name=x.SupplierName,date=x.InvoiceDate.ToString("dd-MM-yyyy"),total=x.Outstanding.ToString("N3")}),hasMore=rows.Count>40});
+        }
+        if(id==0)return await PaymentForm(new PurchaseInvoiceRow(),new SupplierPaymentInput(),ct);
         var row=await Invoices().SingleOrDefaultAsync(x=>x.Id==id,ct);
         if(row==null) return NotFound();
-        if(row.Outstanding<=0) return RedirectToAction(nameof(Payables));
-        return View(new SupplierPaymentEditor(row,new SupplierPaymentInput {InvoiceId=id,Token=Guid.NewGuid(),Amount=row.Outstanding}));
+        if(row.Outstanding<=0) return RedirectToAction(nameof(Pay),new{id=0});
+        return await PaymentForm(row,new SupplierPaymentInput {InvoiceId=id,Token=Guid.NewGuid(),Amount=row.Outstanding},ct);
     }
 
     [HttpPost]
@@ -223,19 +251,25 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         if(row==null) return NotFound();
         if(input.Token==Guid.Empty || input.Amount<=0 || input.Amount>row.Outstanding || input.Amount!=decimal.Round(input.Amount,3))
             ModelState.AddModelError("",UiText.Pick("Enter a positive payment within the outstanding amount.","أدخل دفعة موجبة لا تتجاوز المبلغ المستحق."));
-        if(!ModelState.IsValid) return View(new SupplierPaymentEditor(row,input));
+        if(!ModelState.IsValid) return await PaymentForm(row,input,ct);
         try
         {
             var canPrint=await access.CanAsync("SupplierAccounts","View") && await access.CanAsync("SupplierAccounts","Print");
             if(print&&!canPrint)return Forbid();
             var id=await posting.PayAsync(BranchId,access.UserId!.Value,input,ct);
-            return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(Payables),new{workflow="payment"}),"PurchaseBilling",nameof(PrintPayment),id,input.Token,canPrint,print,pdfQuery:false,scopeKey:"supplierId",scopeId:row.SupplierId);
+            return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(Pay),new{id=0}),"PurchaseBilling",nameof(PrintPayment),id,input.Token,canPrint,print,pdfQuery:false,scopeKey:"supplierId",scopeId:row.SupplierId);
         }
         catch(SqlException e) when(Known(e))
         {
             ModelState.AddModelError("",Error(e.Number));
-            return View(new SupplierPaymentEditor(row,input));
+            return await PaymentForm(row,input,ct);
         }
+    }
+
+    private async Task<IActionResult> PaymentForm(PurchaseInvoiceRow row,SupplierPaymentInput input,CancellationToken ct)
+    {
+        await PurchaseEntryHeader.LoadAsync(this,db,BranchId,row.SupplierId,DocumentKind.Payment,ct);
+        return View("Pay",new SupplierPaymentEditor(row,input));
     }
 
     private IQueryable<PurchaseReturnHeader> ReturnHeaders(int invoiceId)=>db.Database.SqlQuery<PurchaseReturnHeader>($"""
@@ -616,12 +650,14 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         return View("SupplierActivity",new SupplierActivityPage(kind,supplierId,first,last,page,items.Count>10,items.Take(10).ToList(),supplier){FilteredTotals=totals});
     }
 
-    private Task<PurchaseBillSource?> Source(int id,CancellationToken ct)=>db.Database.SqlQuery<PurchaseBillSource>($"""
-        SELECT r.Id,i.Id InvoiceId,r.Number ReceiptNumber,d.Number OrderNumber,s.Name SupplierName,s.CreditDays
+    private Task<PurchaseBillSource?> Source(int id,CancellationToken ct)=>BillSources().SingleOrDefaultAsync(x=>x.Id==id,ct);
+
+    private IQueryable<PurchaseBillSource> BillSources()=>db.Database.SqlQuery<PurchaseBillSource>($"""
+        SELECT r.Id,s.Id SupplierId,r.PostedUtc,i.Id InvoiceId,r.Number ReceiptNumber,d.Number OrderNumber,s.Name SupplierName,s.CreditDays
         FROM dbo.PurchaseReceipts r JOIN dbo.PurchaseDocuments d ON d.Id=r.OrderId JOIN dbo.Suppliers s ON s.Id=d.SupplierId
-        LEFT JOIN dbo.PurchaseInvoices i ON i.ReceiptId=r.Id
-        WHERE r.Id={id} AND r.BranchId={BranchId}
-        """).SingleOrDefaultAsync(ct);
+        LEFT JOIN dbo.PurchaseInvoices i ON i.ReceiptId=r.Id AND i.BranchId=r.BranchId
+        WHERE r.BranchId={BranchId}
+        """);
 
     private Task<List<PurchaseInvoiceLine>> Preview(int id,CancellationToken ct)=>db.Database.SqlQuery<PurchaseInvoiceLine>($"""
         SELECT l.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(l.ArabicName,N''),l.ProductName) ELSE l.ProductName END ProductName,

@@ -14,7 +14,7 @@
     <div class="field"><label>@UiText.Pick("Supplier Name","اسم المورد")</label><input readonly value="@(ViewData["ReturnSupplierName"])"></div>
     <div class="field"><label>@UiText.Pick("Mobile No.","الجوال")</label><input readonly dir="ltr" value="@(ViewData["ReturnSupplierMobile"])"></div>
     <div class="field"><label>@UiText.Pick("Trans No. (preview)","رقم المعاملة المتوقع")</label><input readonly dir="ltr" value="@(ViewData["ReturnNumber"]??UiText.Pick("Not configured","غير مهيأ"))"></div>
-    <div class="field"><label>@UiText.Pick("Invoice No.","رقم الفاتورة")</label><input readonly dir="ltr" value="@Model.Invoice.Number"><a asp-action="Details" asp-route-id="@input.InvoiceId">@UiText.Pick("View invoice","عرض الفاتورة")</a></div>
+    <div class="field"><label>@UiText.Pick("Invoice No.","رقم الفاتورة")</label><input readonly dir="ltr" value="@Model.Invoice.Number"></div>
     <div class="field"><label>@UiText.Pick("Supplier Invoice No.","رقم فاتورة المورد")</label><input readonly value="@Model.Invoice.SupplierReference"></div>
     <div class="field"><label>@UiText.Pick("Invoice Date","تاريخ الفاتورة")</label><input readonly dir="ltr" value="@Model.Invoice.InvoiceDate.ToString("dd-MM-yyyy")"></div>
     <div class="field"><label>@UiText.Pick("Trans Date","تاريخ المعاملة")</label><input readonly dir="ltr" value="@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")"></div>

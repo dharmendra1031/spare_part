@@ -86,7 +86,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         var version=Decode(input.Version);
         ValidatePurchase(input,version);
         if(ModelState.IsValid && await PieceQuantityRules.HasFractionalPieceAsync(db,input.Lines.Select(x=>(x.ProductId,x.Quantity)),ct))ModelState.AddModelError("",UiText.Pick("Enter a whole quantity for PCS items.","أدخل كمية صحيحة للأصناف بالقطعة."));
-        if(input.Kind==PurchaseKind.Order && input.DirectStoreId.HasValue && input.DirectStoreId!=BranchId) return Forbid();
+        if(input.DirectStoreId.HasValue && input.DirectStoreId!=BranchId) return Forbid();
         if(!ModelState.IsValid) return await OrderEditor(input,ct);
         var canPrint=await access.CanAsync("Purchase","View") && await access.CanAsync("Purchase","Print");
         if(print&&!canPrint)return Forbid();
@@ -111,12 +111,11 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
 
     private async Task<IActionResult> OrderEditor(PurchaseInput input,CancellationToken ct,string? savedNumber=null)
     {
-        if(input.Kind!=PurchaseKind.Order)return View("Edit",input);
         if(input.Id>0 && savedNumber==null)
-            savedNumber=await Documents().Where(x=>x.Id==input.Id && x.Kind==PurchaseKind.Order).Select(x=>x.Number).SingleOrDefaultAsync(ct);
+            savedNumber=await Documents().Where(x=>x.Id==input.Id && x.Kind==input.Kind).Select(x=>x.Number).SingleOrDefaultAsync(ct);
         if(input.Id>0 && savedNumber==null)return NotFound();
         input.DirectStoreId=BranchId;
-        if(string.IsNullOrWhiteSpace(input.PaymentTerms))input.PaymentTerms="Credit";
+        if(input.Kind==PurchaseKind.Order && string.IsNullOrWhiteSpace(input.PaymentTerms))input.PaymentTerms="Credit";
         return await PurchaseEditor(input,false,savedNumber,ct);
     }
 
@@ -136,7 +135,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         ViewData["DirectStoreCode"]=store.Code;
         ViewData["DirectStoreName"]=arabic && !string.IsNullOrEmpty(store.ArabicName)?store.ArabicName:store.Name;
         ViewData["DirectNextNumber"]=savedNumber??PurchaseNumberPreview(await db.DocumentSeries.AsNoTracking()
-            .SingleOrDefaultAsync(x=>x.BranchId==storeId && x.Kind==(direct?DocumentKind.PurchaseInvoice:DocumentKind.PurchaseOrder),ct));
+            .SingleOrDefaultAsync(x=>x.BranchId==storeId && x.Kind==(direct?DocumentKind.PurchaseInvoice:input.Kind==PurchaseKind.Quotation?DocumentKind.PurchaseQuote:DocumentKind.PurchaseOrder),ct));
         ViewData["DirectTransactionDate"]=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
         ViewData["DirectSupplierCode"]=supplier?.Code;
         ViewData["DirectSupplierName"]=supplier==null?null:arabic && !string.IsNullOrEmpty(supplier.ArabicName)?supplier.ArabicName:supplier.Name;
@@ -356,25 +355,25 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
     public Task<IActionResult> ConvertQuote(int id,string version,Guid token,CancellationToken ct)=>Transition(3,id,version,token,ct);
 
     [HttpGet]
-    public async Task<IActionResult> Receive(int id=0,string? q=null,int? supplierId=null,int page=1,CancellationToken ct=default)
+    public async Task<IActionResult> Receive(int id=0,string? q=null,int? supplierId=null,int page=1,CancellationToken ct=default,bool lookup=false)
     {
         q=q?.Trim()??"";
         if(id<0 || !ModelState.IsValid || q.Length>150 || supplierId is <=0) return BadRequest();
-        if(id==0)
+        if(lookup)
         {
+            if(id!=0||page is <1 or >100000)return BadRequest();
             var pending=Documents().Where(x=>x.Kind==PurchaseKind.Order && x.Status==1 && x.ReceiptState<2 &&
                 (x.Number.Contains(q)||x.SupplierName.Contains(q)));
             if(supplierId.HasValue) pending=pending.Where(x=>x.SupplierId==supplierId.Value);
-            var sorted=pending.OrderByDescending(x=>x.Id);
-            page=await ListPaging.PrepareAsync(this,sorted,page,ct);
-            var rows=await sorted.Skip((page-1)*10).Take(11).ToListAsync(ct);
-            return View("PendingReceipts",new PurchaseList(PurchaseKind.Order,q,supplierId,null,page,rows.Count>10,rows.Take(10).ToList()));
+            var rows=await pending.OrderByDescending(x=>x.Id).Skip((page-1)*40).Take(41).ToListAsync(ct);
+            return Json(new{items=rows.Take(40).Select(x=>new{x.Id,code=x.Number,name=x.SupplierName,date=x.DocumentDate.ToString("dd-MM-yyyy"),total=x.Total.ToString("N3")}),hasMore=rows.Count>40});
         }
+        if(id==0)return await ReceiptForm(new PurchaseRow(),new ReceiptInput(),[],ct);
         var order=await Documents().SingleOrDefaultAsync(x=>x.Id==id && x.Kind==PurchaseKind.Order && x.Status==1,ct);
         if(order==null) return NotFound();
         var lines=await OrderLines(id).Where(x=>x.Remaining>0).OrderBy(x=>x.ProductCode).ToListAsync(ct);
-        if(lines.Count==0) return RedirectToAction(nameof(Details),new {id});
-        return View(new ReceiptEditor(order,new ReceiptInput {OrderId=id,Token=Guid.NewGuid()},lines));
+        if(lines.Count==0) return RedirectToAction(nameof(Receive),new{id=0});
+        return await ReceiptForm(order,new ReceiptInput {OrderId=id,Token=Guid.NewGuid()},lines,ct);
     }
 
     [HttpPost]
@@ -395,7 +394,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         if(priceLines.Any(x=>x.Quantity<=0 || !products.ContainsKey(x.OrderLineId) || !ReceivingPriceUpdates.Valid(x.NewSellingPrice,x.ExpectedSellingPrice)) ||
             priceLines.Where(x=>products.ContainsKey(x.OrderLineId)).Select(x=>products[x.OrderLineId]).Distinct().Count()!=priceLines.Count)
             ModelState.AddModelError("",UiText.Pick("Set a positive selling price only for a product being received (up to three decimals).","حدد سعر بيع موجباً للصنف المستلم فقط (ثلاث منازل عشرية كحد أقصى)."));
-        if(!ModelState.IsValid) return View(new ReceiptEditor(order,input,lines));
+        if(!ModelState.IsValid) return await ReceiptForm(order,input,lines,ct);
         var changes=priceLines.Select(x=>new ReceivingPriceChange(products[x.OrderLineId],x.ExpectedSellingPrice!.Value,x.NewSellingPrice!.Value)).ToList();
         var canPrint=await access.CanAsync("Purchase","View") && await access.CanAsync("Purchase","Print");
         if(print&&!canPrint)return Forbid();
@@ -405,7 +404,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
                 ()=>posting.ReceiveAsync(BranchId,access.UserId!.Value,input,ct),ct,purchaseReceipt:true);
             return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(Receive),new{id=0}),"Purchase",nameof(ReceiptDetails),id,input.Token,canPrint,print);
         }
-        catch(ReceivingPriceConflict) {ModelState.AddModelError("",UiText.Pick("Selling price changed. Reopen the receipt and verify prices; nothing was posted.","تغير سعر البيع. أعد فتح الاستلام وتحقق من الأسعار؛ لم يتم الترحيل."));return View(new ReceiptEditor(order,input,lines));}
+        catch(ReceivingPriceConflict) {ModelState.AddModelError("",UiText.Pick("Selling price changed. Reopen the receipt and verify prices; nothing was posted.","تغير سعر البيع. أعد فتح الاستلام وتحقق من الأسعار؛ لم يتم الترحيل."));return await ReceiptForm(order,input,lines,ct);}
         catch(SqlException ex) when(ex.Number is >=51300 and <=51311 or >=51000 and <=51012 or 1205 or 1222 or 2601 or 2627 or 8115)
         {
             var error=ex.Number switch {
@@ -417,8 +416,14 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
             };
             ModelState.AddModelError("",error);
             var current=await OrderLines(order.Id).Where(x=>x.Remaining>0).OrderBy(x=>x.ProductCode).ToListAsync(ct);
-            return View(new ReceiptEditor(order,input,current));
+            return await ReceiptForm(order,input,current,ct);
         }
+    }
+
+    private async Task<IActionResult> ReceiptForm(PurchaseRow order,ReceiptInput input,IReadOnlyList<ReceiptOrderLine> lines,CancellationToken ct)
+    {
+        await PurchaseEntryHeader.LoadAsync(this,db,BranchId,order.SupplierId,DocumentKind.Receipt,ct);
+        return View("Receive",new ReceiptEditor(order,input,lines));
     }
 
     [HttpGet]

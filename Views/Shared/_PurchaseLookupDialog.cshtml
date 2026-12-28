@@ -1,6 +1,8 @@
 @model string
 <dialog id="direct-lookup-dialog" class="stock-product-dialog" aria-labelledby="direct-lookup-title"
         data-url="@Model" data-invoice-url="@(ViewData["ReturnInvoiceLookupUrl"])"
+        data-source-title="@(ViewData["EntrySourceTitle"])" data-source-number="@(ViewData["EntrySourceLabel"])" data-source-details="@(ViewData["EntrySourceDetails"])"
+        data-source-supplier="@UiText.Get("Supplier")"
         data-invoice-title="@UiText.Pick("Select purchase invoice","اختر فاتورة الشراء")"
         data-invoice-number="@UiText.Pick("Invoice No.","رقم الفاتورة")" data-invoice-reference="@UiText.Pick("Supplier Invoice No.","رقم فاتورة المورد")"
         data-code-label="@UiText.Get("Code")" data-name-label="@UiText.Get("Name")"
@@ -17,6 +19,6 @@
     <div class="field"><label for="direct-invoice-to">@UiText.Pick("To date","إلى تاريخ")</label><input id="direct-invoice-to" type="date"></div>
   </div>
   <p data-direct-status role="status" aria-live="polite" hidden></p>
-  <div class="table-scroll stock-dialog-results"><table class="data-table"><thead><tr><th data-direct-code-head>@UiText.Get("Code")</th><th data-direct-name-head>@UiText.Get("Name")</th><th data-direct-mobile-head>@UiText.Pick("Mobile No.","الجوال")</th><th data-direct-invoice-head hidden>@UiText.Get("Date")</th><th data-direct-invoice-head hidden>@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th></tr></thead><tbody data-direct-results></tbody></table></div>
+  <div class="table-scroll stock-dialog-results"><table class="data-table"><thead><tr><th data-direct-code-head>@UiText.Get("Code")</th><th data-direct-name-head>@UiText.Get("Name")</th><th data-direct-mobile-head>@UiText.Pick("Mobile No.","الجوال")</th><th data-direct-invoice-head hidden>@UiText.Get("Date")</th><th data-direct-invoice-head data-direct-amount-head hidden>@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th></tr></thead><tbody data-direct-results></tbody></table></div>
   <div class="pager"><button type="button" class="button secondary" data-direct-prev disabled>@UiText.Pick("Previous","السابق")</button><span data-direct-page>1</span><button type="button" class="button secondary" data-direct-next disabled>@UiText.Pick("Next","التالي")</button></div>
 </dialog>

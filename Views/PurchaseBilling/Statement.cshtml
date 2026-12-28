@@ -1,7 +1,7 @@
 @model SupplierStatementPage
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["VisualCharts"]=true;ViewData["Title"]=Model.Title;}
-<div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="Ledger" asp-route-supplierId="@Model.SupplierId">@UiText.Pick("Supplier ledger","كشف حساب المورد")</a></div>
+<div class="page-heading"><h1>@ViewData["Title"]</h1>@if(Model.PaymentsOnly && await Access.CanAsync("SupplierAccounts","Post")){<a class="button primary" asp-action="Pay" asp-route-id="0">@UiText.Pick("New","جديد")</a>}else{<a class="button secondary" asp-action="Ledger" asp-route-supplierId="@Model.SupplierId">@UiText.Pick("Supplier ledger","كشف حساب المورد")</a>}</div>
 <section class="form-panel report-flow">
 <form method="get" asp-action="Statement" data-enter-next class="report-filter-form">
 <div class="form-grid">

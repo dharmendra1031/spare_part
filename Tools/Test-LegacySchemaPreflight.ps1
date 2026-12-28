@@ -1887,6 +1887,26 @@ try {
          new Claim(ClaimTypes.Name,pickerAdmin.UserName!),new Claim(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType,pickerAdmin.SecurityStamp!)},"fixture"));
     BranchContext.Set(srHttp.Session,pickerAdmin.Id,b2.Id);
     PurchaseBillingController Sr()=>new(db,new AccessControl(db,new HttpContextAccessor{HttpContext=srHttp},identityOptions),new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=srHttp},TempData=new TempDataDictionary(srHttp,new PurchaseFixtureTempData())};
+    if(await Dp().Receive(ct:default) is not ViewResult emptyGrn||emptyGrn.Model is not ReceiptEditor emptyReceipt||emptyReceipt.Order.Id!=0||emptyReceipt.Rows.Count!=0||
+       await Sr().Invoice(0,default) is not ViewResult emptyBill||emptyBill.Model is not PurchaseInvoiceEditor emptyInvoice||emptyInvoice.Source.Id!=0||emptyInvoice.Lines.Count!=0||
+       await Sr().Pay(0,default) is not ViewResult emptyPay||emptyPay.Model is not SupplierPaymentEditor emptyPayment||emptyPayment.Invoice.Id!=0)
+        throw new Exception("Purchase source screens did not open a fresh entry form.");
+    var alreadyBilledReceipt=Convert.ToString(Scalar($"SELECT r.Number FROM dbo.PurchaseReceipts r JOIN dbo.PurchaseInvoices i ON i.ReceiptId=r.Id WHERE i.BranchId={b2.Id} AND i.SupplierReference=N'QA-DP-SAVE'"))!;
+    if(PickerJson(await Sr().Invoice(0,default,lookup:true,q:alreadyBilledReceipt)).GetProperty("items").GetArrayLength()!=0)
+        throw new Exception("Already invoiced receipt appeared in invoice source picker.");
+    var paySource=PickerJson(await Sr().Pay(0,default,lookup:true,q:"QA-DP-SAVE")).GetProperty("items").EnumerateArray().Single();
+    var paySourceId=paySource.GetProperty("id").GetInt32();
+    if(await Sr().Pay(paySourceId,default) is not ViewResult selectedPayment||selectedPayment.Model is not SupplierPaymentEditor selectedPay||
+       selectedPay.Invoice.Number!=paySource.GetProperty("code").GetString()||selectedPay.Input.Amount!=5m||
+       PickerJson(await Sr().Pay(0,default,lookup:true,q:"QA-DP-PRINT")).GetProperty("items").GetArrayLength()!=0)
+        throw new Exception("Supplier payment picker did not bind the pending invoice or exposed settled invoices.");
+    if(await Dp().Edit(kind:PurchaseKind.Quotation,ct:default) is not ViewResult quoteEntry||quoteEntry.Model is not PurchaseInput quoteInput||
+       quoteInput.DirectStoreId!=b1.Id||quoteInput.Kind!=PurchaseKind.Quotation||quoteInput.Token==Guid.Empty)
+        throw new Exception("Quotation did not open in common entry layout.");
+    var grnChoices=PickerJson(await Dp().Receive(lookup:true,ct:default)).GetProperty("items");
+    if(grnChoices.EnumerateArray().Any(x=>Id($"SELECT COUNT(*) FROM dbo.PurchaseDocuments WHERE Id={x.GetProperty("id").GetInt32()} AND BranchId={b1.Id} AND Kind=2 AND Status=1")!=1))
+        throw new Exception("GRN source picker escaped branch or approved PO filter.");
+    Console.WriteLine("PURCHASE ENTRY SOURCE SQL PASS: empty GRN/invoice/payment/quotation form, pending approved PO, uninvoiced receipt and outstanding invoice filters.");
     SavedDocumentNotice Recorded(Controller controller)=>JsonSerializer.Deserialize<SavedDocumentNotice>((string)controller.TempData[SavedDocumentNotice.Key]!)??throw new Exception("Missing saved document print reference.");
     var supplierReturnInput=new SupplierStockReturnInput{SupplierId=directSupplier.Id,SupplierStock=true,Token=Guid.NewGuid(),Note="Warranty supplier return",ConfirmedTotal=28,
         Lines=[new(){ProductId=noInvoiceProduct.Id,Quantity=1}]};

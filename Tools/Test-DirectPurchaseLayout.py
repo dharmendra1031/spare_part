@@ -27,7 +27,7 @@ def page(rtl,vat,rows,order=False,saved=False):
         return ''.join(a)
     title='Purchase Order' if order else 'Direct Purchase'
     success='' # Saved feedback is an overlay, never a heading row.
-    print_button='' if order else '<button class="button secondary" type="submit" name="print" value="true">Save &amp; Print</button>'
+    print_button= '<button class="button secondary" type="submit" name="print" value="true">Save &amp; Print</button>'
     return f'''<!doctype html><html dir="{"rtl" if rtl else "ltr"}"><head><style>{css}</style></head><body>
      <div class="app"><aside class="sidebar"><div class="brand">Keifac Retail</div><a class="nav-link active">{title}</a></aside>
      <div class="workspace"><header class="topbar"><button class="menu-toggle">☰</button><span class="topbar-title">Workspace / {title}</span><span class="topbar-tag">MANAGE1</span></header>
@@ -40,7 +40,7 @@ def page(rtl,vat,rows,order=False,saved=False):
        <span>Net Cost: <strong data-direct-footer-cost>0.000</strong> KD</span><span>VAT: <strong data-direct-footer-tax>0.000</strong> KD</span>
        <span>Supplier Invoice Total: <strong data-direct-footer-total>0.000</strong> KD</span><span>Net Sale: <strong data-direct-footer-sale>0.000</strong> KD</span></div>
        {"" if order else '<p class="direct-purchase-hint">Saving receives all items and posts the supplier invoice. Record payment separately.</p>'}
-       <div class="form-actions"><button class="button primary" type="submit">{"Save draft" if order else "Save"}</button>{print_button}<a class="button secondary">Cancel</a></div>
+       <div class="form-actions"><button class="button primary" type="submit">Save</button>{print_button}<a class="button secondary">Cancel</a></div>
      </div></form></main><footer class="footer">© Copyright</footer></div></div></body></html>'''
 with sync_playwright() as p:
     browser=p.chromium.launch(channel='msedge',headless=True)

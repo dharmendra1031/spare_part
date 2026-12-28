@@ -35,6 +35,7 @@
         reference.required=!mode.checked;note.required=mode.checked;
         document.getElementById("return-invoice-hint").hidden=mode.checked;
         document.getElementById("return-load").hidden=mode.checked;
+        form.querySelectorAll("[data-return-save]").forEach(x=>x.disabled=!mode.checked);
         if(!mode.checked)reset();
         if(mode.checked)update();
     }

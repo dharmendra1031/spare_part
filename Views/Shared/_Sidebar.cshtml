@@ -100,13 +100,13 @@
         {
             <p class="nav-label" data-nav-group="purchase">@UiText.Pick("Purchase", "المشتريات")</p>
             @if(await Garage_spare_parts.Data.PermissionFilter.CanDirectPurchaseAsync(Access)){<a class="nav-link" asp-controller="Purchase" asp-action="Direct">@UiText.Pick("Direct Purchase","شراء مباشر")</a>}
-            <a class="nav-link" asp-controller="Purchase" asp-action="Index" asp-route-kind="Quotation">@UiText.Pick("Purchase quotations", "عروض أسعار الشراء")</a>
+            <a class="nav-link" asp-controller="Purchase" asp-action="@(await Access.CanAsync("Purchase","Add")?"Edit":"Index")" asp-route-id="0" asp-route-kind="Quotation">@UiText.Pick("Purchase quotations", "عروض أسعار الشراء")</a>
             <a class="nav-link" asp-controller="Purchase" asp-action="PriceComparison">@UiText.Pick("Supplier price comparison","مقارنة أسعار الموردين")</a>
-            <a class="nav-link" asp-controller="Purchase" asp-action="Index" asp-route-kind="Order">@UiText.Pick("Purchase Order", "أوامر الشراء")</a>
-            <a class="nav-link" asp-controller="Purchase" asp-action="Receipts">@UiText.Pick("Goods Receipt", "سندات استلام البضائع")</a>
-            <a class="nav-link" asp-controller="PurchaseBilling" asp-action="Index">@UiText.Pick("Purchase Invoice","فواتير الشراء")</a>
+            <a class="nav-link" asp-controller="Purchase" asp-action="@(await Access.CanAsync("Purchase","Add")?"Edit":"Index")" asp-route-id="0" asp-route-kind="Order">@UiText.Pick("Purchase Order", "أوامر الشراء")</a>
+            <a class="nav-link" asp-controller="Purchase" asp-action="@(await Access.CanAsync("Purchase","Receive")?"Receive":"Receipts")" asp-route-id="0">@UiText.Pick("Goods Receipt", "سندات استلام البضائع")</a>
+            <a class="nav-link" asp-controller="PurchaseBilling" asp-action="@(await Access.CanAsync("Purchase","Post")?"Invoice":"Index")" asp-route-id="0">@UiText.Pick("Purchase Invoice","فواتير الشراء")</a>
             @if(await Access.CanAsync("Purchase","Post") && await Access.CanAsync("Purchase","Reverse")){<a class="nav-link" asp-controller="PurchaseBilling" asp-action="PurchaseReturn">@UiText.Pick("Purchase Return","مرتجع شراء")</a>}
-            @if(await Access.CanAsync("SupplierAccounts","View") && await Access.CanAsync("SupplierAccounts","Post")){<a class="nav-link" asp-controller="PurchaseBilling" asp-action="Payables" asp-route-workflow="payment">@UiText.Pick("Supplier Payment","دفعة المورد")</a>}
+            @if(await Access.CanAsync("SupplierAccounts","View") && await Access.CanAsync("SupplierAccounts","Post")){<a class="nav-link" asp-controller="PurchaseBilling" asp-action="Pay" asp-route-id="0">@UiText.Pick("Supplier Payment","دفعة المورد")</a>}
             @if(await Access.CanAsync("Reports","View")){<a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="purchase">@UiText.Pick("Purchase Reports","تقارير الشراء")</a><a class="nav-link" asp-controller="Reports" asp-action="Index" asp-route-kind="purchase-return">@UiText.Pick("Purchase Return Report","تقرير مرتجع الشراء")</a>}
         }
         @if (await Access.CanAsync("SupplierAccounts","View") || await Access.CanAsync("Suppliers","View"))
@@ -117,7 +117,7 @@
             @if(await Access.CanAsync("SupplierAccounts","View"))
             {
             <a class="nav-link" asp-controller="PurchaseBilling" asp-action="Payables">@UiText.Pick("Supplier Outstanding","مستحقات الموردين")</a>
-            @if(await Access.CanAsync("SupplierAccounts","Post")){<a class="nav-link" asp-controller="PurchaseBilling" asp-action="Payables" asp-route-workflow="payment">@UiText.Pick("Supplier Payment","دفعة المورد")</a>}
+            @if(await Access.CanAsync("SupplierAccounts","Post")){<a class="nav-link" asp-controller="PurchaseBilling" asp-action="Pay" asp-route-id="0">@UiText.Pick("Supplier Payment","دفعة المورد")</a>}
             <a class="nav-link" asp-controller="PartyAccounts" asp-action="Index" asp-route-supplier="true">@UiText.Pick("Supplier Balances & Adjustments","أرصدة وتسويات الموردين")</a>
             <a class="nav-link" asp-controller="PurchaseBilling" asp-action="Ledger">@UiText.Pick("Supplier Ledger","كشف حساب المورد")</a>
             @if(await Access.CanAsync("Reports","View")){

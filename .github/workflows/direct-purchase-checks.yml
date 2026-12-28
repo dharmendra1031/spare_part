@@ -47,6 +47,10 @@ on:
       - 'Tools/Test-PurchaseScan.cjs'
       - 'wwwroot/css/direct-purchase-premium.css'
       - 'Tools/Test-DirectPurchaseLayout.py'
+      - 'Tools/Test-PurchaseEntryFlow.py'
+      - 'Data/PurchaseEntryHeader.cs'
+      - 'Views/Shared/_PurchaseEntryHeader.cshtml'
+      - 'Views/Shared/_PurchaseEntryActions.cshtml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -93,6 +97,8 @@ jobs:
         run: python Tools/Test-CommonSaveFeedback.py
       - name: Direct Purchase responsive layout
         run: python Tools/Test-DirectPurchaseLayout.py
+      - name: Common source-linked purchase entry flow
+        run: python Tools/Test-PurchaseEntryFlow.py
       - name: Purchase return shared picker and credit form
         run: python Tools/Test-SupplierStockReturnLayout.py
       - name: Standard stock lookup click and scan guard

@@ -10,6 +10,12 @@
     const invoiceFilters=el("[data-direct-invoice-filters]"),invoiceFields={partNo:field("direct-invoice-part"),from:field("direct-invoice-from"),to:field("direct-invoice-to")};
     function choose(row){
         if(!Number.isInteger(row.id)||row.id<=0)return;
+        if(kind==="source"){
+            const url=new URL(dialog.dataset.url,location.href);
+            if(url.origin!==location.origin)return;
+            url.searchParams.set("id",String(row.id));
+            location.assign(url.href);return;
+        }
         if(kind==="store"){
             field("DirectStoreId").value=String(row.id);
             field("direct-store-code").value=row.code??"";
@@ -47,7 +53,9 @@
             if(kind==="invoice"){
                 url.searchParams.set("supplierId",field("SupplierId").value);
                 for(const [key,input] of Object.entries(invoiceFields))if(input&&input.value.trim())url.searchParams.set(key,input.value.trim());
-            }else url.searchParams.set("kind",kind);url.searchParams.set("q",query.value.trim());url.searchParams.set("page",String(page));
+            }else if(kind==="source")url.searchParams.set("lookup","true");
+            else url.searchParams.set("kind",kind);
+            url.searchParams.set("q",query.value.trim());url.searchParams.set("page",String(page));
             const res=await fetch(url,{signal:controller.signal,cache:"no-store",headers:{"Accept":"application/json"}});
             if(!res.ok||res.redirected)throw Error();
             const data=await res.json();
@@ -58,7 +66,7 @@
                 button.type="button";button.className="button secondary";button.textContent=item.code??"";code.append(button);
                 name.textContent=item.name??"";tr.append(code,name);
                 if(kind==="supplier"){const mobile=document.createElement("td");mobile.textContent=item.mobile??"";mobile.dir="ltr";tr.append(mobile);}
-                if(kind==="invoice"){for(const value of [item.date,item.total]){const cell=document.createElement("td");cell.textContent=value??"";cell.dir="ltr";tr.append(cell);}}
+                if(kind==="invoice"||kind==="source"){for(const value of [item.date,item.total]){const cell=document.createElement("td");cell.textContent=value??"";cell.dir="ltr";tr.append(cell);}}
                 tr.addEventListener("click",()=>choose(item));body.append(tr);
             }
             status.hidden=data.items.length>0;status.textContent=dialog.dataset.empty;
@@ -74,11 +82,12 @@
         kind=target;opener=button;page=1;query.value="";
         if(invoiceFilters)invoiceFilters.hidden=kind!=="invoice";
         for(const input of Object.values(invoiceFields))if(input)input.value="";
-        mobileHead.hidden=kind!=="supplier";invoiceHeads.forEach(x=>x.hidden=kind!=="invoice");
+        mobileHead.hidden=kind!=="supplier";invoiceHeads.forEach(x=>x.hidden=kind!=="invoice"&&kind!=="source");
         const codeHead=el("[data-direct-code-head]"),nameHead=el("[data-direct-name-head]");
-        if(codeHead)codeHead.textContent=kind==="invoice"?dialog.dataset.invoiceNumber:dialog.dataset.codeLabel;
-        if(nameHead)nameHead.textContent=kind==="invoice"?dialog.dataset.invoiceReference:dialog.dataset.nameLabel;
-        title.textContent=kind==="invoice"?dialog.dataset.invoiceTitle:kind==="supplier"?dialog.dataset.supplierTitle:dialog.dataset.storeTitle;
+        if(codeHead)codeHead.textContent=kind==="source"?dialog.dataset.sourceNumber:kind==="invoice"?dialog.dataset.invoiceNumber:dialog.dataset.codeLabel;
+        if(nameHead)nameHead.textContent=kind==="source"?dialog.dataset.sourceSupplier:kind==="invoice"?dialog.dataset.invoiceReference:dialog.dataset.nameLabel;
+        const amountHead=el("[data-direct-amount-head]");if(amountHead){amountHead.dataset.defaultLabel??=amountHead.textContent;amountHead.textContent=kind==="source"?dialog.dataset.sourceDetails:amountHead.dataset.defaultLabel;}
+        title.textContent=kind==="source"?dialog.dataset.sourceTitle:kind==="invoice"?dialog.dataset.invoiceTitle:kind==="supplier"?dialog.dataset.supplierTitle:dialog.dataset.storeTitle;
         dialog.showModal();query.focus();load();
     }));
     el("[data-direct-close]").addEventListener("click",()=>dialog.close());
@@ -96,6 +105,7 @@
         form.requestSubmit(field("return-load"));
     });
     form.addEventListener("submit",event=>{
+        if(!field("SupplierId")||!field("DirectStoreId"))return;
         if(Number(field("SupplierId").value)>0&&Number(field("DirectStoreId").value)>0)return;
         event.preventDefault();event.stopImmediatePropagation();
         form.querySelector('[data-direct-lookup="'+(Number(field("DirectStoreId").value)>0?"supplier":"store")+'"]').click();

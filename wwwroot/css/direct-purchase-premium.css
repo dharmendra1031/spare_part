@@ -1,12 +1,12 @@
-/* Direct Purchase and Purchase Order share this layout; posting and controls stay distinct. */
+/* All purchase entry screens share this layout; posting and controls stay distinct. */
 .purchase-footer-shell:not(.direct-purchase-footer){display:contents}
 :root{--dp-navy:#0f2742;--dp-green:#075c43;--dp-border:#d9e2eb;--dp-muted:#53667a}
-body:has(#purchase-form.direct-purchase-premium) .sidebar{background:#101f32}
-body:has(#purchase-form.direct-purchase-premium) .content{background:#fff}
-body:has(#purchase-form.direct-purchase-premium) .footer{display:none}
-.content:has(>#purchase-form.direct-purchase-premium)>.page-heading{margin-block-end:.6rem;gap:.5rem}
-.content:has(>#purchase-form.direct-purchase-premium)>.page-heading h1{font-size:clamp(1.25rem,2vw,1.85rem);color:var(--dp-navy);margin:0}
-#purchase-form.direct-purchase-premium{display:flex;flex-direction:column;gap:.65rem;padding:0;border:0;background:#fff;border-radius:0;min-inline-size:0;min-block-size:0}
+body:has(form.direct-purchase-premium) .sidebar{background:#101f32}
+body:has(form.direct-purchase-premium) .content{background:#fff}
+body:has(form.direct-purchase-premium) .footer{display:none}
+.content:has(>form.direct-purchase-premium)>.page-heading{margin-block-end:.6rem;gap:.5rem}
+.content:has(>form.direct-purchase-premium)>.page-heading h1{font-size:clamp(1.25rem,2vw,1.85rem);color:var(--dp-navy);margin:0}
+form.direct-purchase-premium{display:flex;flex-direction:column;gap:.65rem;padding:0;border:0;background:#fff;border-radius:0;min-inline-size:0;min-block-size:0}
 .direct-purchase-premium .validation:empty,.direct-purchase-premium .validation-summary-valid{display:none}
 .direct-purchase-premium .direct-purchase-header{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:start;gap:.55rem .7rem;padding:.8rem;border:1px solid var(--dp-border);border-radius:8px;background:#fff}
 .direct-purchase-premium .direct-purchase-header .field{gap:.25rem;margin:0;align-self:stretch}
@@ -46,18 +46,18 @@ body:has(#purchase-form.direct-purchase-premium) .footer{display:none}
 .direct-purchase-footer .form-actions .primary:hover{background:#064c37}
 .direct-purchase-footer .form-actions .secondary{background:#fff;color:var(--dp-navy)}
 @media(min-width:901px) and (min-height:500px){
- body:has(#purchase-form.direct-purchase-premium){height:100dvh;overflow:hidden}
- body:has(#purchase-form.direct-purchase-premium) .app{height:100%;min-block-size:0;overflow:hidden}
- body:has(#purchase-form.direct-purchase-premium) .workspace{height:100%;min-block-size:0;overflow:hidden}
- body:has(#purchase-form.direct-purchase-premium) .topbar,body:has(#purchase-form.direct-purchase-premium) .site-footer,body:has(#purchase-form.direct-purchase-premium) .app-footer{flex:none}
- .content:has(>#purchase-form.direct-purchase-premium){display:flex;flex-direction:column;flex:1;min-block-size:0;padding:clamp(.4rem,.8vw,.9rem);overflow:hidden}
- #purchase-form.direct-purchase-premium{flex:1;min-block-size:0}
+ body:has(form.direct-purchase-premium){height:100dvh;overflow:hidden}
+ body:has(form.direct-purchase-premium) .app{height:100%;min-block-size:0;overflow:hidden}
+ body:has(form.direct-purchase-premium) .workspace{height:100%;min-block-size:0;overflow:hidden}
+ body:has(form.direct-purchase-premium) .topbar,body:has(form.direct-purchase-premium) .site-footer,body:has(form.direct-purchase-premium) .app-footer{flex:none}
+ .content:has(>form.direct-purchase-premium){display:flex;flex-direction:column;flex:1;min-block-size:0;padding:clamp(.4rem,.8vw,.9rem);overflow:hidden}
+ form.direct-purchase-premium{flex:1;min-block-size:0}
  .direct-purchase-premium .direct-purchase-header{flex:none}
  .direct-purchase-premium .transaction-item-grid{min-block-size:4.8rem}
 }
 @media(max-width:1200px){.direct-purchase-premium .direct-purchase-header{grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem .55rem;padding:.55rem}.direct-purchase-premium .direct-purchase-notes{grid-column:span 2}.direct-purchase-footer .direct-totals-footer{grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem}.direct-purchase-footer .direct-totals-footer span{font-size:.72rem}.direct-purchase-footer .direct-totals-footer span:nth-child(odd){border:0;padding:0}}
 @media(min-width:901px) and (max-height:650px){
- #purchase-form.direct-purchase-premium{gap:.35rem}.direct-purchase-premium .direct-purchase-header{gap:.3rem .45rem;padding:.45rem}
+ form.direct-purchase-premium{gap:.35rem}.direct-purchase-premium .direct-purchase-header{gap:.3rem .45rem;padding:.45rem}
  .direct-purchase-premium .direct-purchase-header label{font-size:.7rem}
  .direct-purchase-premium .direct-purchase-header input:not([type=hidden]),.direct-purchase-premium .direct-purchase-header select,.direct-purchase-premium .direct-purchase-header textarea{height:1.8rem;min-block-size:1.8rem;padding:.18rem .35rem;font-size:.78rem}
  .direct-purchase-premium .direct-purchase-metric{padding:.2rem .4rem}.direct-purchase-premium .direct-lookup-field button{min-block-size:1.8rem}
@@ -65,7 +65,7 @@ body:has(#purchase-form.direct-purchase-premium) .footer{display:none}
  .direct-purchase-footer{padding:.35rem .45rem}
 }
 @media(max-width:900px){
- html:has(#purchase-form.direct-purchase-premium){scroll-padding-block-end:9rem}
+ html:has(form.direct-purchase-premium){scroll-padding-block-end:9rem}
  .direct-purchase-premium .direct-purchase-header{grid-template-columns:repeat(2,minmax(0,1fr));}
  .direct-purchase-premium .direct-purchase-notes{grid-column:1/-1}
  .direct-purchase-premium .transaction-item-grid{max-height:42vh;min-height:8rem}
@@ -99,3 +99,15 @@ body:has(#purchase-form.direct-purchase-premium) .footer{display:none}
 .purchase-return-editor .return-refund{gap:.5rem}
 .purchase-return-editor .return-stock-check{display:flex;align-items:center;gap:.4rem;min-height:2rem;}
 .purchase-return-editor [hidden]{display:none!important}
+
+/* Source-linked purchase forms share the same frame, header and footer. */
+.direct-purchase-premium .purchase-source-table{min-width:0;min-height:6rem}
+.direct-purchase-premium .purchase-source-table table{min-width:50rem}
+.direct-purchase-premium .purchase-source-table thead th{background:#eaf0f6;color:var(--dp-navy);position:sticky;top:0;font-size:.78rem;z-index:1}
+.direct-purchase-premium .purchase-source-table td{font-size:.82rem}
+.direct-purchase-premium .purchase-source-table td input{min-width:4.8rem;max-width:8rem}
+.direct-purchase-premium .purchase-source-empty{padding:.65rem;margin:0;color:var(--dp-muted)}
+.direct-purchase-premium .purchase-source-body{flex:1 1 auto;min-height:0}
+.direct-purchase-footer .form-actions button:disabled{opacity:.55;cursor:not-allowed}
+
+.direct-purchase-premium .direct-lookup-field:has(#return-load:not([hidden])){grid-template-columns:minmax(0,1fr) auto auto}

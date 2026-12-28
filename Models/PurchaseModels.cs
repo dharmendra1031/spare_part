@@ -140,3 +140,5 @@ public record ReceiptList(string Search,int? OrderId,int Page,bool HasNext,IRead
     public bool UninvoicedOnly { get; init; }
 }
 public record ReceiptDetail(ReceiptRow Receipt,IReadOnlyList<ReceiptLineRow> Lines);
+
+public record PurchaseEntryActions(bool Ready,bool CanPrint,string CancelAction);

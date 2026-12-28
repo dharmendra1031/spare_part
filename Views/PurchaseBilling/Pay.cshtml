@@ -1,16 +1,35 @@
 @model SupplierPaymentEditor
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["Title"]=UiText.Pick("Supplier payment","دفعة المورد");var r=Model.Invoice;var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
-<div class="page-heading"><h1>@ViewData["Title"] — @r.Number</h1><a class="button secondary" asp-action="Payables">@UiText.Pick("Outstanding invoices","الفواتير المستحقة")</a></div>
-<form asp-action="Pay" method="post" class="form-panel" data-enter-next data-save-print>
+@{ViewData["Title"]=UiText.Pick("Supplier payment","دفعة المورد");ViewData["EntrySourceLabel"]=UiText.Pick("Purchase Invoice No.","رقم فاتورة الشراء");ViewData["EntrySourceTitle"]=UiText.Pick("Select outstanding invoice","اختر فاتورة مستحقة");ViewData["EntrySourceDetails"]=UiText.Pick("Outstanding (KD)","المستحق (د.ك)");var r=Model.Invoice;var ready=r.Id>0;var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
+<div class="page-heading direct-purchase-page-heading"><h1>@ViewData["Title"]</h1>@if(await Access.CanAsync("SupplierAccounts","View")&&await Access.CanAsync("Reports","View")){<a class="button secondary" asp-action="Statement" asp-route-paymentsOnly="true" asp-route-supplierId="@(ready?r.SupplierId:(int?)null)">@UiText.Pick("History","السجل")</a>}else if(await Access.CanAsync("SupplierAccounts","View")){<a class="button secondary" asp-action="Ledger" asp-route-supplierId="@(ready?r.SupplierId:(int?)null)">@UiText.Pick("History","السجل")</a>}</div>
+<form asp-action="Pay" method="post" class="form-panel direct-purchase-premium" id="purchase-form" data-enter-next data-save-print>
 <div asp-validation-summary="All" class="validation"></div>
 <input type="hidden" name="InvoiceId" value="@input.InvoiceId"><input type="hidden" name="Token" value="@input.Token">
-<p>@r.SupplierName · @UiText.Pick("Outstanding (KD)","المستحق (د.ك)"): <strong>@r.Outstanding.ToString("N3")</strong></p>
-<div class="form-grid">
-<partial name="_ReferenceField" model='new ReferenceField("PaymentTypeId","Payment type","SupplierPaymentType",input.PaymentTypeId,true)' />
-<div class="field"><label for="Amount">@UiText.Pick("Amount (KD)","المبلغ (د.ك)")</label><input id="Amount" name="Amount" type="number" min="0.001" max="@r.Outstanding.ToString(culture)" step="0.001" value="@input.Amount.ToString(culture)" required></div>
-<div class="field"><label for="Reference">@UiText.Pick("Payment reference","مرجع الدفع")</label><input id="Reference" name="Reference" maxlength="100" value="@input.Reference"></div>
+<div class="form-grid direct-purchase-header">
+<partial name="_PurchaseEntryHeader" model="r.Number" />
+<div class="field"><label for="entry-invoice-ref">@UiText.Pick("Supplier invoice number","رقم فاتورة المورد")</label><input id="entry-invoice-ref" readonly value="@r.SupplierReference"></div>
+<div class="field direct-purchase-metric"><label>@UiText.Pick("Invoice Total (KD)","إجمالي الفاتورة (د.ك)")</label><input readonly value="@r.Total.ToString("N3")"></div>
+<div class="field direct-purchase-metric"><label>@UiText.Pick("Paid (KD)","المدفوع (د.ك)")</label><input readonly value="@r.Paid.ToString("N3")"></div>
+<div class="field direct-purchase-metric"><label>@UiText.Pick("Outstanding (KD)","المستحق (د.ك)")</label><input readonly value="@r.Outstanding.ToString("N3")"></div>
 </div>
-<p class="muted">@UiText.Pick("Record a payment already made to this supplier. This does not initiate a bank transfer.","سجل دفعة تمت بالفعل للمورد. لا ينفذ هذا الإجراء تحويلاً بنكياً.")</p>
-<div class="form-actions transaction-save-footer"><button class="button primary" type="submit">@UiText.Get("Save")</button>@if(await Access.CanAsync("SupplierAccounts","View") && await Access.CanAsync("SupplierAccounts","Print")){<button class="button secondary" type="submit" name="print" value="true" >@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-action="Payables" asp-route-workflow="payment">@UiText.Get("Cancel")</a></div>
+<div class="section-heading direct-purchase-products-heading"><h2>@UiText.Pick("Payment details","تفاصيل الدفع")</h2></div>
+<div class="purchase-source-body">
+<div class="form-grid direct-purchase-header">
+@if(ready){<partial name="_ReferenceField" model='new ReferenceField("PaymentTypeId","Payment type","SupplierPaymentType",input.PaymentTypeId,true)' />}else{<div class="field"><label>@UiText.Pick("Payment type","نوع الدفع")</label><input disabled></div>}
+<div class="field"><label for="Amount">@UiText.Pick("Amount (KD)","المبلغ (د.ك)")</label><input id="Amount" name="Amount" type="number" min="0.001" max="@r.Outstanding.ToString(culture)" step="0.001" value="@(ready?input.Amount.ToString(culture):"")" required disabled="@(!ready)"></div>
+<div class="field"><label for="Reference">@UiText.Pick("Payment reference","مرجع الدفع")</label><input id="Reference" name="Reference" maxlength="100" value="@input.Reference" disabled="@(!ready)"></div>
+</div>
+@if(!ready){<p class="purchase-source-empty">@UiText.Pick("Select an outstanding invoice to record payment.","اختر فاتورة مستحقة لتسجيل دفعة.")</p>}
+</div>
+<div class="direct-purchase-footer">
+<p class="direct-purchase-hint">@UiText.Pick("Record an actual payment already made. This does not initiate a bank transfer.","سجل دفعة تمت بالفعل للمورد. لا ينفذ هذا الإجراء تحويلاً بنكياً.")</p>
+<div class="direct-totals-footer"><span>@UiText.Pick("Outstanding","المستحق"): <strong>@r.Outstanding.ToString("N3")</strong> KD</span></div>
+@{var canPrint=await Access.CanAsync("SupplierAccounts","View") && await Access.CanAsync("SupplierAccounts","Print");}
+<partial name="_PurchaseEntryActions" model='new PurchaseEntryActions(ready,canPrint,"Pay")' />
+</div>
 </form>
+<partial name="_PurchaseLookupDialog" model='Url.Action("Pay","PurchaseBilling",new{id=""})!' />
+@section Scripts {
+<link rel="stylesheet" href="~/css/direct-purchase-premium.css" asp-append-version="true">
+<script src="~/js/direct-purchase-lookup.js" asp-append-version="true" defer></script>
+}
