@@ -47,7 +47,7 @@ def fixture(rtl=False, restricted=False, pos=False):
         nav += group("cash-book","Cash Book","دفتر النقد","wallet",[link("/CashBook","Daily Cash Book","دفتر النقد","wallet")])
         nav += group("expenses","Expense Management","المصروفات","receipt",[link("/Expenses","Expense Entry","قيود المصروفات","receipt")])
         nav += group("reports","Reports","التقارير","chart",[link("/Reports?kind=purchase","Purchase Report","تقارير الشراء","chart")])
-    return f'''<!doctype html><html dir="{'rtl' if rtl else 'ltr'}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>{css}</style></head>
+    return f'''<!doctype html><html dir="{'rtl' if rtl else 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>{css}</style></head>
 <body><div class="app"><aside class="sidebar" id="sidebar"><button id="sidebar-close" class="button sidebar-close">Close</button>
 <a class="brand" href="/"><span class="brand-mark">{icon("cube")}</span><span class="brand-text">Keifac Automotive ERP<small>Spare Parts &amp; Garage</small></span></a>
 <div class="sidebar-search" hidden><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor"/></svg><input id="sidebar-search" type="search" placeholder="Search Menu"></div>
@@ -89,7 +89,7 @@ with sync_playwright() as p:
                     expect(active).to_be_visible(timeout=3000)
                     expect(visible).to_have_count(1, timeout=3000)
                 except AssertionError:
-                    print("Sidebar search diagnostic:", rtl, width, restricted, field.input_value(), visible.all_text_contents(), errors)
+                    print("Sidebar search diagnostic:", rtl, width, restricted, ascii(field.input_value()), ascii(visible.all_text_contents()), ascii(errors))
                     raise
                 field.fill("nothingmatches")
                 assert page.locator("#sidebar-search-empty").is_visible()
