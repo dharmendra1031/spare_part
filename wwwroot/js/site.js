@@ -292,7 +292,8 @@ if (menuSearch && menuNav && menuEmpty) {
             const candidates = [...groups.flatMap(g => g.links), ...masters].filter(link =>
                 pathOf(new URL(link.href, url)).split("/")[1] === controller);
             const keys = [...new Set(candidates.map(sectionOf).filter(Boolean))];
-            if (keys.length === 1) opened = keys[0];
+            if (controller === "purchasebilling" && ["index","details","invoice"].includes(pathOf(url).split("/")[2] || "index") && keys.includes("purchase")) opened = "purchase";
+            else if (keys.length === 1) opened = keys[0];
         }
     }
     if (best) {

@@ -1888,12 +1888,31 @@ try {
     BranchContext.Set(srHttp.Session,pickerAdmin.Id,b2.Id);
     PurchaseBillingController Sr()=>new(db,new AccessControl(db,new HttpContextAccessor{HttpContext=srHttp},identityOptions),new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=srHttp},TempData=new TempDataDictionary(srHttp,new PurchaseFixtureTempData())};
     if(await Dp().Receive(ct:default) is not ViewResult emptyGrn||emptyGrn.Model is not ReceiptEditor emptyReceipt||emptyReceipt.Order.Id!=0||emptyReceipt.Rows.Count!=0||
-       await Sr().Invoice(0,default) is not ViewResult emptyBill||emptyBill.Model is not PurchaseInvoiceEditor emptyInvoice||emptyInvoice.Source.Id!=0||emptyInvoice.Lines.Count!=0||
        await Sr().Pay(0,default) is not ViewResult emptyPay||emptyPay.Model is not SupplierPaymentEditor emptyPayment||emptyPayment.Invoice.Id!=0)
         throw new Exception("Purchase source screens did not open a fresh entry form.");
-    var alreadyBilledReceipt=Convert.ToString(Scalar($"SELECT r.Number FROM dbo.PurchaseReceipts r JOIN dbo.PurchaseInvoices i ON i.ReceiptId=r.Id WHERE i.BranchId={b2.Id} AND i.SupplierReference=N'QA-DP-SAVE'"))!;
-    if(PickerJson(await Sr().Invoice(0,default,lookup:true,q:alreadyBilledReceipt)).GetProperty("items").GetArrayLength()!=0)
-        throw new Exception("Already invoiced receipt appeared in invoice source picker.");
+    if(await Sr().Invoice(0,default) is not RedirectToActionResult invoiceEntryRedirect||invoiceEntryRedirect.ControllerName!="Purchase"||
+       invoiceEntryRedirect.ActionName!="Receipts"||!Equals(invoiceEntryRedirect.RouteValues!["uninvoiced"],true))
+        throw new Exception("Unlinked purchase invoice entry was not redirected to pending GRN history.");
+    var alreadyBilledReceipt=Id($"SELECT r.Id FROM dbo.PurchaseReceipts r JOIN dbo.PurchaseInvoices i ON i.ReceiptId=r.Id WHERE i.BranchId={b2.Id} AND i.SupplierReference=N'QA-DP-SAVE'");
+    var postedInvoiceId=Id($"SELECT Id FROM dbo.PurchaseInvoices WHERE ReceiptId={alreadyBilledReceipt}");
+    if(await Sr().Invoice(alreadyBilledReceipt,default) is not RedirectToActionResult existingBill||existingBill.ActionName!="Details"||
+       Convert.ToInt32(existingBill.RouteValues!["id"])!=postedInvoiceId)
+        throw new Exception("Already invoiced GRN offered duplicate purchase invoice creation.");
+    var pendingPage=await Dp().Receipts(q:null,orderId:null,ct:default,uninvoiced:true);
+    if(pendingPage is not ViewResult pendingGrnHistory||pendingGrnHistory.Model is not ReceiptList pendingGrns||
+       !pendingGrns.UninvoicedOnly||pendingGrns.Rows.Any(x=>x.InvoiceId.HasValue))
+        throw new Exception("Uninvoiced receipt history exposed already invoiced receipt.");
+    var pendingReceipt=Id($"SELECT TOP(1) r.Id FROM dbo.PurchaseReceipts r WHERE r.BranchId={b1.Id} AND NOT EXISTS (SELECT 1 FROM dbo.PurchaseInvoices i WHERE i.ReceiptId=r.Id) ORDER BY r.Id DESC");
+    var billHttp=Dp().HttpContext;
+    var billController=new PurchaseBillingController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=billHttp},identityOptions),new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=billHttp}};
+    if(await billController.Invoice(pendingReceipt,default) is not ViewResult billForm||billForm.Model is not PurchaseInvoiceEditor pendingBill||
+       pendingBill.Source.Id!=pendingReceipt||pendingBill.Source.InvoiceId.HasValue||pendingBill.Input.ReceiptId!=pendingReceipt||pendingBill.Input.Token==Guid.Empty||pendingBill.Lines.Count==0)
+        throw new Exception("Pending GRN did not bind its locked invoice form.");
+    if(await Sr().Invoice(pendingReceipt,default) is not NotFoundResult)
+        throw new Exception("Purchase invoice source crossed the branch boundary.");
+    if(await Sr().Index(q:"QA-DP-",supplierId:directSupplier.Id,ct:default) is not ViewResult allBills||allBills.Model is not PurchaseInvoiceList sharedBills||
+       !sharedBills.Rows.Any(x=>x.SupplierReference=="QA-DP-SAVE")||!sharedBills.Rows.Any(x=>x.SupplierReference=="QA-DP-PRINT"))
+        throw new Exception("Posted direct purchases missing from the shared invoice history.");
     var paySource=PickerJson(await Sr().Pay(0,default,lookup:true,q:"QA-DP-SAVE")).GetProperty("items").EnumerateArray().Single();
     var paySourceId=paySource.GetProperty("id").GetInt32();
     if(await Sr().Pay(paySourceId,default) is not ViewResult selectedPayment||selectedPayment.Model is not SupplierPaymentEditor selectedPay||
@@ -1906,7 +1925,7 @@ try {
     var grnChoices=PickerJson(await Dp().Receive(lookup:true,ct:default)).GetProperty("items");
     if(grnChoices.EnumerateArray().Any(x=>Id($"SELECT COUNT(*) FROM dbo.PurchaseDocuments WHERE Id={x.GetProperty("id").GetInt32()} AND BranchId={b1.Id} AND Kind=2 AND Status=1")!=1))
         throw new Exception("GRN source picker escaped branch or approved PO filter.");
-    Console.WriteLine("PURCHASE ENTRY SOURCE SQL PASS: empty GRN/invoice/payment/quotation form, pending approved PO, uninvoiced receipt and outstanding invoice filters.");
+    Console.WriteLine("PURCHASE ENTRY SOURCE SQL PASS: GRN-only invoices, already invoiced redirect, shared invoice history, pending approved PO and outstanding invoice filters.");
     SavedDocumentNotice Recorded(Controller controller)=>JsonSerializer.Deserialize<SavedDocumentNotice>((string)controller.TempData[SavedDocumentNotice.Key]!)??throw new Exception("Missing saved document print reference.");
     var supplierReturnInput=new SupplierStockReturnInput{SupplierId=directSupplier.Id,SupplierStock=true,Token=Guid.NewGuid(),Note="Warranty supplier return",ConfirmedTotal=28,
         Lines=[new(){ProductId=noInvoiceProduct.Id,Quantity=1}]};

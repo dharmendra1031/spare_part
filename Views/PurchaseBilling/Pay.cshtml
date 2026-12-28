@@ -25,7 +25,7 @@
 <p class="direct-purchase-hint">@UiText.Pick("Record an actual payment already made. This does not initiate a bank transfer.","سجل دفعة تمت بالفعل للمورد. لا ينفذ هذا الإجراء تحويلاً بنكياً.")</p>
 <div class="direct-totals-footer"><span>@UiText.Pick("Outstanding","المستحق"): <strong>@r.Outstanding.ToString("N3")</strong> KD</span></div>
 @{var canPrint=await Access.CanAsync("SupplierAccounts","View") && await Access.CanAsync("SupplierAccounts","Print");}
-<partial name="_PurchaseEntryActions" model='new PurchaseEntryActions(ready,canPrint,"Pay")' />
+<partial name="_PurchaseEntryActions" model='new PurchaseEntryActions(ready,canPrint,Url.Action("Pay",new{id=0})!)' />
 </div>
 </form>
 <partial name="_PurchaseLookupDialog" model='Url.Action("Pay","PurchaseBilling",new{id=""})!' />

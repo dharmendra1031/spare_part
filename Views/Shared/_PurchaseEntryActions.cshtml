@@ -2,5 +2,5 @@
 <div class="form-actions">
     <button class="button primary" type="submit" disabled="@(!Model.Ready)">@UiText.Get("Save")</button>
     @if(Model.CanPrint){<button class="button secondary" type="submit" name="print" value="true" disabled="@(!Model.Ready)">@UiText.Pick("Save & Print","حفظ وطباعة")</button>}
-    <a class="button secondary" asp-action="@Model.CancelAction" asp-route-id="0">@UiText.Get("Cancel")</a>
+    <a class="button secondary" href="@Model.CancelUrl">@UiText.Get("Cancel")</a>
 </div>

@@ -1,6 +1,6 @@
 @model PurchaseInvoiceEditor
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["Title"]=UiText.Pick("Purchase invoice","فاتورة الشراء");ViewData["EntrySourceLabel"]=UiText.Pick("Goods Receipt No.","رقم سند الاستلام");ViewData["EntrySourceTitle"]=UiText.Pick("Select uninvoiced goods receipt","اختر سند استلام غير مفوتر");ViewData["EntrySourceDetails"]=UiText.Pick("Purchase Order","أمر الشراء");var ready=Model.Source.Id>0;var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
+@{ViewData["Title"]=UiText.Pick("Purchase invoice","فاتورة الشراء");ViewData["EntrySourceLabel"]=UiText.Pick("Goods Receipt No.","رقم سند الاستلام");var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
 <div class="page-heading direct-purchase-page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="Index">@UiText.Pick("History","السجل")</a></div>
 <form asp-action="Invoice" method="post" class="form-panel direct-purchase-premium" id="purchase-form" data-enter-next data-save-print>
 <div asp-validation-summary="All" class="validation"></div>
@@ -8,30 +8,27 @@
 <div class="form-grid direct-purchase-header">
 <partial name="_PurchaseEntryHeader" model="Model.Source.ReceiptNumber" />
 <div class="field"><label for="entry-po">@UiText.Pick("Purchase Order No.","رقم أمر الشراء")</label><input id="entry-po" readonly value="@Model.Source.OrderNumber"></div>
-<div class="field"><label for="SupplierReference">@UiText.Pick("Supplier invoice number","رقم فاتورة المورد")</label><input id="SupplierReference" name="SupplierReference" value="@input.SupplierReference" required maxlength="100" disabled="@(!ready)"></div>
-<div class="field"><label for="InvoiceDate">@UiText.Get("Date")</label><input id="InvoiceDate" name="InvoiceDate" type="date" value="@input.InvoiceDate.ToString("yyyy-MM-dd",culture)" required disabled="@(!ready)"></div>
-<div class="field"><label for="DueDate">@UiText.Pick("Due date","تاريخ الاستحقاق")</label><input id="DueDate" name="DueDate" type="date" value="@(input.DueDate?.ToString("yyyy-MM-dd",culture))" disabled="@(!ready)"></div>
+<div class="field"><label for="SupplierReference">@UiText.Pick("Supplier invoice number","رقم فاتورة المورد")</label><input id="SupplierReference" name="SupplierReference" value="@input.SupplierReference" required maxlength="100"></div>
+<div class="field"><label for="InvoiceDate">@UiText.Get("Date")</label><input id="InvoiceDate" name="InvoiceDate" type="date" value="@input.InvoiceDate.ToString("yyyy-MM-dd",culture)" required></div>
+<div class="field"><label for="DueDate">@UiText.Pick("Due date","تاريخ الاستحقاق")</label><input id="DueDate" name="DueDate" type="date" value="@(input.DueDate?.ToString("yyyy-MM-dd",culture))"></div>
 @if(Model.Source.CreditDays.HasValue){<div class="field"><label>@UiText.Pick("Credit days","أيام الائتمان")</label><input readonly value="@Model.Source.CreditDays"></div>}
-@if(ready && await Access.CanAsync("Purchase","Approve") && (await Access.SettingsAsync())?.Accounting==true){<div class="field"><label for="CreditOverrideReason">@UiText.Pick("Credit / overdue override reason (only if required)","سبب تجاوز الائتمان / المتأخرات (عند الحاجة)")</label><textarea id="CreditOverrideReason" name="CreditOverrideReason" maxlength="250">@input.CreditOverrideReason</textarea></div>}
+@if(await Access.CanAsync("Purchase","Approve") && (await Access.SettingsAsync())?.Accounting==true){<div class="field"><label for="CreditOverrideReason">@UiText.Pick("Credit / overdue override reason (only if required)","سبب تجاوز الائتمان / المتأخرات (عند الحاجة)")</label><textarea id="CreditOverrideReason" name="CreditOverrideReason" maxlength="250">@input.CreditOverrideReason</textarea></div>}
 <div class="field direct-purchase-metric"><label>@UiText.Pick("Net Cost (KD)","صافي التكلفة (د.ك)")</label><input readonly value="@Model.Lines.Sum(x=>x.NetAmount).ToString("N3")"></div>
 <div class="field direct-purchase-metric"><label>@UiText.Pick("Invoice total (KD)","إجمالي الفاتورة (د.ك)")</label><input readonly value="@Model.Lines.Sum(x=>x.Total).ToString("N3")"></div>
-<div class="field"><label for="ConfirmedTotal">@UiText.Pick("Actual supplier invoice total (KD)","إجمالي فاتورة المورد الفعلي (د.ك)")</label><input id="ConfirmedTotal" name="ConfirmedTotal" type="number" min="0" max="999999999999999.999" step="0.001" value="@(ViewData.ModelState.ContainsKey("ConfirmedTotal") ? input.ConfirmedTotal.ToString(culture) : "")" required disabled="@(!ready)"></div>
+<div class="field"><label for="ConfirmedTotal">@UiText.Pick("Actual supplier invoice total (KD)","إجمالي فاتورة المورد الفعلي (د.ك)")</label><input id="ConfirmedTotal" name="ConfirmedTotal" type="number" min="0" max="999999999999999.999" step="0.001" value="@(ViewData.ModelState.ContainsKey("ConfirmedTotal") ? input.ConfirmedTotal.ToString(culture) : "")" required></div>
 </div>
 <div class="section-heading direct-purchase-products-heading"><h2>@UiText.Get("Products")</h2></div>
 <div class="transaction-item-grid purchase-source-table">
 <table class="data-table"><thead><tr><th>#</th><th>@UiText.Get("Code")</th><th>@UiText.Pick("Part No.","رقم القطعة")</th><th>@UiText.Get("Unit")</th><th>@UiText.Pick("Qty","الكمية")</th><th>@UiText.Pick("Net (KD)","الصافي (د.ك)")</th><th>@UiText.Pick("VAT (KD)","الضريبة (د.ك)")</th><th>@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th></tr></thead><tbody>
 @for(var i=0;i<Model.Lines.Count;i++){var l=Model.Lines[i];<tr><td>@(i+1)</td><td>@l.ProductCode</td><td>@l.ProductName</td><td>@l.UnitCode</td><td>@l.Quantity.ToString("N3")</td><td>@l.NetAmount.ToString("N3")</td><td>@l.TaxAmount.ToString("N3")</td><td>@l.Total.ToString("N3")</td></tr>}
-@if(!ready){<tr><td colspan="8" class="purchase-source-empty">@UiText.Pick("Select a goods receipt to load its items.","اختر سند استلام لتحميل الأصناف.")</td></tr>}
 </tbody></table></div>
 <div class="direct-purchase-footer">
 <p class="direct-purchase-hint">@UiText.Pick("Enter the actual supplier invoice total. Stock is not posted again.","أدخل إجمالي فاتورة المورد الفعلي. لا يرحل المخزون مرة أخرى.")</p>
 <div class="direct-totals-footer"><span>@UiText.Pick("Net Cost","صافي التكلفة"): <strong>@Model.Lines.Sum(x=>x.NetAmount).ToString("N3")</strong> KD</span><span>@UiText.Pick("VAT","الضريبة"): <strong>@Model.Lines.Sum(x=>x.TaxAmount).ToString("N3")</strong> KD</span><span>@UiText.Pick("Supplier Invoice Total","إجمالي فاتورة المورد"): <strong>@Model.Lines.Sum(x=>x.Total).ToString("N3")</strong> KD</span></div>
 @{var canPrint=await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print");}
-<partial name="_PurchaseEntryActions" model='new PurchaseEntryActions(ready,canPrint,"Invoice")' />
+<partial name="_PurchaseEntryActions" model='new PurchaseEntryActions(true,canPrint,Url.Action("Receipts","Purchase",new{uninvoiced=true})!)' />
 </div>
 </form>
-<partial name="_PurchaseLookupDialog" model='Url.Action("Invoice","PurchaseBilling",new{id=""})!' />
 @section Scripts {
 <link rel="stylesheet" href="~/css/direct-purchase-premium.css" asp-append-version="true">
-<script src="~/js/direct-purchase-lookup.js" asp-append-version="true" defer></script>
 }

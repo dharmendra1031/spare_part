@@ -4,9 +4,9 @@
 <div class="page-heading"><h1>@ViewData["Title"]</h1><div class="transaction-actions">@if(await Access.CanAsync("Purchase","Receive")){<a class="button primary" asp-action="Receive" asp-route-id="0">@UiText.Pick("New goods receipt","سند استلام جديد")</a>}</div></div>
 <section class="form-panel">
     <form method="get">
-        <input type="hidden" name="orderId" value="@Model.OrderId"><input type="hidden" name="uninvoiced" value="@Model.UninvoicedOnly.ToString().ToLowerInvariant()">
-        <div class="form-grid"><div class="field"><label for="q">@UiText.Get("Search")</label><input id="q" name="q" maxlength="150" value="@Model.Search"></div></div>
-        <div class="form-actions"><button class="button secondary" type="submit">@UiText.Get("Search")</button><a class="button secondary" asp-action="Receipts" asp-route-uninvoiced="@Model.UninvoicedOnly">@UiText.Get("Clear")</a></div>
+        <input type="hidden" name="orderId" value="@Model.OrderId">
+        <div class="form-grid"><div class="field"><label for="q">@UiText.Get("Search")</label><input id="q" name="q" maxlength="150" value="@Model.Search"></div><div class="field"><label for="uninvoiced">@UiText.Pick("Invoice Status","حالة الفاتورة")</label><select id="uninvoiced" name="uninvoiced" data-native-select><option value="false" selected="@(!Model.UninvoicedOnly)">@UiText.Pick("All","الكل")</option><option value="true" selected="@Model.UninvoicedOnly">@UiText.Pick("Uninvoiced Only","غير مفوتر فقط")</option></select></div></div>
+        <div class="form-actions"><button class="button secondary" type="submit">@UiText.Get("Search")</button><a class="button secondary" asp-action="Receipts">@UiText.Get("Clear")</a></div>
     </form>
     <div class="table-scroll"><table class="data-table">
         <thead><tr><th>@UiText.Pick("GRN number","رقم الاستلام")</th><th>@UiText.Pick("Order number","رقم الطلب")</th><th>@UiText.Get("Supplier")</th><th>@UiText.Pick("Posted date / time","تاريخ ووقت الترحيل")</th><th>@UiText.Pick("Stock voucher","سند المخزون")</th><th>@UiText.Pick("Invoice status","حالة الفاتورة")</th>@if(canPrint){<th>@UiText.Get("Actions")</th>}</tr></thead>

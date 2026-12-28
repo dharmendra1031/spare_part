@@ -27,7 +27,7 @@
         <p class="direct-purchase-hint">@UiText.Pick("Post actual received quantities only. No supplier payable is created until invoice.","ترحل الكميات المستلمة فعلياً فقط. لا ينشأ مستحق للمورد حتى الفاتورة.") @if(!inventory){@UiText.Pick("Inventory is OFF: receipt does not post stock.","المخزون غير مفعل: لا يرحل الاستلام المخزون.")}</p>
         <div class="direct-totals-footer"><span>@UiText.Get("Products"): <strong>@Model.Rows.Count</strong></span></div>
         @{var canPrint=await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print");}
-<partial name="_PurchaseEntryActions" model='new PurchaseEntryActions(ready,canPrint,"Receive")' />
+<partial name="_PurchaseEntryActions" model='new PurchaseEntryActions(ready,canPrint,Url.Action("Receive",new{id=0})!)' />
     </div>
 </form>
 <partial name="_PurchaseLookupDialog" model='Url.Action("Receive","Purchase",new{id=""})!' />

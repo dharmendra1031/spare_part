@@ -48,10 +48,10 @@ public static class ReportText
 {
     public static string Title(string kind)=>kind switch
     {
-        "branch-sales"=>UiText.Pick("Consolidated branch sales","ملخص مبيعات الفروع"),
-        "branch-purchase"=>UiText.Pick("Consolidated branch purchases","ملخص مشتريات الفروع"),
-        "branch-collection"=>UiText.Pick("Consolidated branch collections","ملخص تحصيلات الفروع"),
-        "branch-expense"=>UiText.Pick("Consolidated branch expenses","ملخص مصروفات الفروع"),
+        "branch-sales"=>UiText.Pick("Consolidated Branch Sales","ملخص مبيعات الفروع"),
+        "branch-purchase"=>UiText.Pick("Consolidated Branch Purchases","ملخص مشتريات الفروع"),
+        "branch-collection"=>UiText.Pick("Consolidated Branch Collections","ملخص تحصيلات الفروع"),
+        "branch-expense"=>UiText.Pick("Consolidated Branch Expenses","ملخص مصروفات الفروع"),
         "purchase"=>UiText.Pick("Supplier Purchase Report","ملخص مشتريات الموردين"),
         "expense"=>UiText.Pick("Expense Category Report","ملخص فئات المصروفات"),
         "purchase-return"=>UiText.Pick("Purchase Return Report by Supplier","مرتجعات الشراء حسب المورد"),
