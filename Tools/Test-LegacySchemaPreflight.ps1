@@ -107,7 +107,7 @@ try {
     await db.SaveChangesAsync();
     foreach(var branch in new[]{b1,b2}){
         using(var pref=new SqlCommand($"INSERT dbo.GeneralPreferences(BranchId,Language,BarcodeFormat,LabelWidthMm,LabelHeightMm,QuotationValidityDays,RequireCustomer,RequireCustomerMobile,AllowPaidInvoiceEditCancel,CurrencyLabel,GroupDigits,ShowCustomerMobile,ShowArabicName,ShowVatDetails) VALUES({branch.Id},N'en-KW',N'Code128',50,30,7,0,0,0,N'KD',1,1,1,1)",sqlConnection)) pref.ExecuteNonQuery();
-        db.DocumentSeries.AddRange(Enum.GetValues<DocumentKind>().Select(k=>MasterCodes.NewSeries(branch.Id,branch.Code,k)));
+        db.DocumentSeries.AddRange(Enum.GetValues<DocumentKind>().Where(k=>k!=DocumentKind.BatteryReplacement).Select(k=>MasterCodes.NewSeries(branch.Id,branch.Code,k)));
     }
     var terminal=new PosTerminal{BranchId=b1.Id,Code="9101",Name="Fixture POS"};
     db.PosTerminals.Add(terminal);
@@ -410,6 +410,10 @@ try {
     Balance(b1.Id,priorStock);
     var newBranch=new Branch{Code="93",Name="Fixture 3"};db.Branches.Add(newBranch);await db.SaveChangesAsync();
     MasterCodes.AddBranchDefaults(db,newBranch);
+    // The fixture is still at the historical pre-replacement schema. The actual
+    // replacement migration creates the BR series at the correct checkpoint.
+    var futureSeries=db.DocumentSeries.Local.Single(x=>x.BranchId==newBranch.Id&&x.Kind==DocumentKind.BatteryReplacement);
+    db.Entry(futureSeries).State=EntityState.Detached;
     // This historical schema predates ShowOldBatteryDetails. Keep the real helper's
     // series/terminal writes, but insert its preferences row with the historical columns.
     var historicalPreference=db.GeneralPreferences.Local.Single(x=>x.BranchId==newBranch.Id);
@@ -2054,6 +2058,64 @@ try {
        invoiceList.Model is not SaleHistory foundList || foundList.Rows.Count!=1 || foundList.Rows[0].Id!=finalWarranty)
         throw new Exception("Sales list and POS invoice lookup disagree.");
     Console.WriteLine("INVOICE SEARCH SQL PASS: numeric suffix, middle name/mobile, Kuwait date, historical part, primary/secondary serial, branch isolation, same read-only detail.");
+    // Replacement: use the existing isolated SQL service and real stock posting, never the business DB.
+    var replacementCategory=await db.Lookups.FirstAsync(x=>x.Kind==LookupKind.ProductCategory&&x.Code=="BATTERY");
+    var replacementOld=new Product{Code="QA-BR-OLD",Name="Replacement old battery",CategoryId=replacementCategory.Id,UnitId=unit.Id,PurchasePrice=10,SellingPrice=15};
+    var replacementNew=new Product{Code="QA-BR-NEW",Name="Replacement new battery",CategoryId=replacementCategory.Id,UnitId=unit.Id,PurchasePrice=10,SellingPrice=15};
+    db.Products.AddRange(replacementOld,replacementNew);await db.SaveChangesAsync();
+    string brCommon=$"@BranchId={b1.Id},@UserId={pickerAdmin.Id}";
+    string brOpening=Q(JsonSerializer.Serialize(new[]{new{ProductId=replacementOld.Id,Quantity=3,CostAmount=30},new{ProductId=replacementNew.Id,Quantity=5,CostAmount=50}}));
+    Exec($"EXEC dbo.PostStockVoucher {brCommon},@Kind=1,@Token={Token()},@Note=N'Replacement fixture opening',@Lines={brOpening}");
+    decimal BrStock(int productId)=>Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={productId}"));
+    string BrLines(int oldId,int newId,string? oldSerial,string? newSerial,int qty,decimal amount)=>Q(JsonSerializer.Serialize(new[]{new{OldProductId=oldId,NewProductId=newId,OldSerial=oldSerial,NewSerial=newSerial,Reason=1,Quantity=qty,Charge=amount}}));
+    var brDate=Q(DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd"));
+    decimal BrCash()=>Convert.ToDecimal(Scalar($"SELECT InAmount FROM dbo.CashDayTotals({b1.Id},{brDate})"));
+    var cashBeforeBr=BrCash();var brSalesBefore=Id("SELECT COUNT(*) FROM dbo.SalesInvoices");var brCoresBefore=Id("SELECT COUNT(*) FROM dbo.BatteryCores");
+    var zeroToken=Token();var zeroLines=BrLines(replacementOld.Id,replacementNew.Id,"SCRAP-01","NEW-01",1,0);
+    var zeroSql=$"EXEC dbo.PostBatteryReplacement {brCommon},@Token={zeroToken},@Lines={zeroLines}";
+    var zeroId=Id(zeroSql);
+    if(Id(zeroSql)!=zeroId||BrStock(replacementOld.Id)!=3||BrStock(replacementNew.Id)!=4||BrCash()!=cashBeforeBr||
+        Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=brSalesBefore||Id("SELECT COUNT(*) FROM dbo.BatteryCores")!=brCoresBefore||
+        Id($"SELECT COUNT(*) FROM dbo.BatteryReplacements WHERE Id={zeroId} AND Charge=0 AND PaymentTypeId IS NULL AND InvoiceId IS NULL AND StockVoucherId IS NOT NULL")!=1)
+        throw new Exception("Zero replacement, custody, stock, payment or replay failed.");
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@Lines={zeroLines}",53201);
+    var oversell=BrLines(replacementOld.Id,replacementNew.Id,null,null,10,0);
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@Lines={oversell}",51010);
+    if(BrStock(replacementNew.Id)!=4||Id("SELECT COUNT(*) FROM dbo.BatteryReplacements")!=1)throw new Exception("Rejected replacement changed stock or history.");
+    var soldLines=Q(JsonSerializer.Serialize(new[]{new{ProductId=replacementOld.Id,Quantity=1,Rate=15,Discount=0,MasterRate=15,BatterySerial="SOLD-01",InstallationDate=DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd"),WarrantyMonths=12}}));
+    var brSource=Id($"EXEC dbo.PostSalesInvoice {brCommon},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={soldLines},@Payments={Pay(15)},@ConfirmedTotal=15,@Counter=1");
+    BatteryReplacementController Br(int branch)
+    {
+        var http=Picker(pickerAdmin,branch).HttpContext;
+        return new BatteryReplacementController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions))
+            {ControllerContext=new ControllerContext{HttpContext=http}};
+    }
+    var brInfo=PickerJson(await Br(b1.Id).InvoiceInfo(brSource,default));
+    if(brInfo.GetProperty("lines")[0].GetProperty("units")[0].GetProperty("serial").GetString()!="SOLD-01" ||
+       await Br(b2.Id).InvoiceInfo(brSource,default) is not NotFoundResult ||
+       PickerJson(await Br(b1.Id).Products("Replacement new",null,null,default)).EnumerateArray().Single().GetProperty("available").GetDecimal()!=4 ||
+       PickerJson(await Br(b1.Id).Products("",null,brSource,default)).EnumerateArray().Single().GetProperty("id").GetInt32()!=replacementOld.Id)
+        throw new Exception("Replacement invoice/part/serial lookup or available-stock read failed.");
+    var chargeBefore=BrCash();
+    var paidLines=BrLines(replacementOld.Id,replacementNew.Id,"SOLD-01","NEW-02",1,2.5m);
+    var paidBr=Id($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@InvoiceId={brSource},@PaymentTypeId={cash.Id},@Lines={paidLines}");
+    if(BrStock(replacementOld.Id)!=2||BrStock(replacementNew.Id)!=3||BrCash()!=chargeBefore+2.5m||
+       Id($"SELECT COUNT(*) FROM dbo.BatteryReplacements WHERE Id={paidBr} AND Charge=2.5 AND PaymentCode=N'CASH' AND InvoiceId={brSource}")!=1||
+       Id($"SELECT COUNT(*) FROM dbo.BatteryReplacementLines WHERE ReplacementId={paidBr} AND OriginalLineId IS NOT NULL")!=1||
+       Id($"SELECT COUNT(*) FROM dbo.SalesPayments WHERE InvoiceId={brSource}")!=1||
+       Convert.ToDecimal(Scalar($"SELECT Amount FROM dbo.SalesPayments WHERE InvoiceId={brSource}"))!=15)
+        throw new Exception("Linked replacement did not preserve invoice, cash, custody and stock.");
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@InvoiceId={brSource},@PaymentTypeId={cash.Id},@Lines={paidLines}",53201);
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement @BranchId={b2.Id},@UserId={pickerAdmin.Id},@Token={Token()},@InvoiceId={brSource},@Lines={zeroLines}",53201);
+    var brVoucher=Id($"SELECT StockVoucherId FROM dbo.BatteryReplacements WHERE Id={paidBr}");
+    RequireRejectWhole($"EXEC dbo.PostStockVoucher {brCommon},@Kind=8,@OriginalId={brVoucher},@Token={Token()},@Note=N'Invalid separate reversal',@Lines=N'[]'",51006);
+    RequireRejectWhole($"EXEC dbo.PostSalesReturn {brCommon},@InvoiceId={brSource},@Token={Token()},@Note=N'Invalid second refund',@ConfirmedRefund=15,@Confirmed=1,@ConfirmedReturnAmount=15",51910);
+    if(BrStock(replacementNew.Id)!=3||BrCash()!=chargeBefore+2.5m||Id($"SELECT COUNT(*) FROM dbo.SalesReturns WHERE InvoiceId={brSource}")!=0)
+        throw new Exception("Rejected returns or reversals altered the replacement or invoice.");
+    var replacementMargin=await RetailMarginQuery.Replacements(db,b1.Id,DateTime.UtcNow.AddDays(-1),DateTime.UtcNow.AddDays(1)).ToListAsync();
+    if(replacementMargin.Count!=2||replacementMargin.Sum(x=>x.Revenue)!=2.5m||replacementMargin.Sum(x=>x.PartsCost)!=20m)
+        throw new Exception("Replacement charges or warranty stock cost missing from profit.");
+    Console.WriteLine("BATTERY REPLACEMENT SQL PASS: zero and paid, same token replay, branch isolation, defective custody, stock, original invoice and separate reversal guards.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

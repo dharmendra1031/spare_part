@@ -1,0 +1,29 @@
+@model ReplacementHistory
+@{
+    ViewData["Title"]=UiText.Pick("Replacement History","سجل استبدال البطاريات");
+}
+<header class="page-heading">
+    <h1>@ViewData["Title"]</h1>
+    <div class="transaction-actions">
+        @if(Model.CanCreate){<a class="button primary" asp-action="Create">@UiText.Pick("New Replacement","استبدال جديد")</a>}
+        <a class="button secondary" asp-action="Custody">@UiText.Pick("Damaged Battery Stock","مخزون البطاريات التالفة")</a>
+    </div>
+</header>
+<form method="get" class="filter-panel">
+    <div class="field"><label for="q">@UiText.Get("Search")</label><input id="q" name="q" value="@Model.Search" maxlength="150" placeholder="@UiText.Pick("Replacement, invoice, customer or mobile","الاستبدال أو الفاتورة أو العميل أو الهاتف")"></div>
+    <button class="button primary" type="submit">@UiText.Get("Search")</button>
+    <a class="button secondary" asp-action="Index">@UiText.Get("Clear")</a>
+</form>
+<div class="table-scroll"><table class="data-table"><thead><tr>
+    <th>@UiText.Pick("Replacement No.","رقم الاستبدال")</th><th>@UiText.Get("Date")</th><th>@UiText.Pick("Original Invoice","الفاتورة الأصلية")</th>
+    <th>@UiText.Get("Customer")</th><th>@UiText.Pick("Payment","الدفع")</th><th>@UiText.Pick("Charge (KD)","المبلغ (د.ك)")</th><th>@UiText.Get("Actions")</th>
+</tr></thead><tbody>
+@foreach(var row in Model.Rows)
+{
+    <tr><td><bdi>@row.Number</bdi></td><td>@KuwaitTime.Format(row.PostedUtc)</td><td>@(row.InvoiceNumber??"—")</td>
+    <td>@(row.CustomerName??"—")</td><td>@(row.PaymentCode??"—")</td><td dir="ltr">@row.Charge.ToString("N3")</td>
+    <td><a class="button secondary" asp-action="Details" asp-route-id="@row.Id">@UiText.Get("View")</a>
+    @if(Model.CanPrint){<a class="button secondary" asp-action="Print" asp-route-id="@row.Id" target="_blank" rel="noopener">@UiText.Get("Print")</a>}</td></tr>
+}
+@if(Model.Rows.Count==0){<tr><td colspan="7">@UiText.Get("No records found.")</td></tr>}
+</tbody></table></div>

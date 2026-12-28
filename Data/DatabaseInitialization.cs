@@ -263,7 +263,8 @@ internal static class DatabaseInitialization
                     ("20261227103000_PrintOldBatteryInvoice", ["GeneralPreferences.ShowOldBatteryDetails"]),
                     ("20261227123000_UnifyOldBatteryRegister", ["BatteryCores.CashReceiptNo", "BatteryCores.CashTerminalId", "BatteryCores.CashUnitPrice", "BatteryCores.CashBrand", "BatteryCores.CashModel", "BatteryCores.TransactionType", "SeqOldBatteryCashReceipt"]),
                     ("20261227150000_UserStockAdjustmentPassword", ["Users.AdjustmentPasswordHash"]),
-                    ("20261227165000_SupplierStockPurchaseReturn", ["PurchaseReturns.SupplierId", "PurchaseReturns.AccountEntryId", "PurchaseReturnLines.LineId", "PurchaseReturnLines.ProductId", "PurchaseReturnLines.CostSourceInvoiceId", "SupplierStockReturnRates", "PostSupplierStockPurchaseReturn"])
+                    ("20261227165000_SupplierStockPurchaseReturn", ["PurchaseReturns.SupplierId", "PurchaseReturns.AccountEntryId", "PurchaseReturnLines.LineId", "PurchaseReturnLines.ProductId", "PurchaseReturnLines.CostSourceInvoiceId", "SupplierStockReturnRates", "PostSupplierStockPurchaseReturn"]),
+                    ("20261228163000_BatteryReplacement", ["BatteryReplacements", "BatteryReplacementLines", "PostBatteryReplacement", "TR_SalesReturnLines_Replacement"])
                 };
                 var checks = conflicts.Where(x => pending.Contains(x.Migration))
                     .SelectMany(x => x.Names.Select(name => new { x.Migration, Name = name }))

@@ -1,0 +1,115 @@
+@model ReplacementEditor
+@{
+    ViewData["Title"]=UiText.Pick("Battery Replacement","استبدال البطارية");
+    var input=Model.Input;
+    var culture=System.Globalization.CultureInfo.InvariantCulture;
+}
+@section Scripts {
+    <link rel="stylesheet" href="~/css/battery-replacement.css" asp-append-version="true">
+    <script src="~/js/battery-replacement.js" asp-append-version="true" defer></script>
+}
+<header class="page-heading">
+    <h1>@ViewData["Title"]</h1>
+    <div class="transaction-actions">
+        <a class="button secondary" asp-action="Index">@UiText.Pick("Replacement History","سجل الاستبدال")</a>
+        <a class="button secondary" asp-action="Custody">@UiText.Pick("Damaged Battery Stock","مخزون البطاريات التالفة")</a>
+    </div>
+</header>
+<form method="post" asp-action="Create" id="replacement-form" class="form-panel transaction-workspace br-workspace" data-enter-next data-save-print
+      data-info-url="@Url.Action("InvoiceInfo")" data-error="@UiText.Pick("Select both batteries, reason and valid quantity/charge.","اختر البطاريتين والسبب والكمية والمبلغ الصحيح.")"
+      data-stock-error="@UiText.Pick("Insufficient available replacement battery stock.","المخزون المتاح للبطارية البديلة غير كافٍ.")"
+      data-payment-error="@UiText.Pick("Select the actual payment mode.","اختر طريقة الدفع الفعلية.")"
+      data-source-error="@UiText.Pick("Clear the item list before changing the original invoice.","امسح قائمة الأصناف قبل تغيير الفاتورة الأصلية.")"
+      data-invoice-error="@UiText.Pick("Unable to load original invoice. Please try again.","تعذر تحميل الفاتورة الأصلية. حاول مرة أخرى.")"
+      data-under="@UiText.Pick("Under warranty","تحت الضمان")" data-expired="@UiText.Pick("Warranty expired","انتهى الضمان")"
+      data-empty="@UiText.Pick("No replacement items yet.","لم تتم إضافة أصناف استبدال بعد.")">
+    <input type="hidden" name="Token" value="@input.Token">
+    <div asp-validation-summary="All" class="validation-summary-errors"></div>
+    <div class="br-meta">
+        <div><span>@UiText.Pick("Expected replacement no.","رقم الاستبدال المتوقع")</span><strong dir="ltr">@Model.NextNumber</strong></div>
+        <div><span>@UiText.Pick("Branch No.","رقم الفرع")</span><strong dir="ltr">@Model.BranchCode</strong></div>
+        <div><span>@UiText.Pick("Kuwait date / time","تاريخ ووقت الكويت")</span><strong dir="ltr">@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")</strong></div>
+        <div><span>@UiText.Pick("Cashier","أمين الصندوق")</span><strong>@User.Identity?.Name</strong></div>
+    </div>
+    <section class="br-panel br-customer" aria-labelledby="br-customer-title">
+        <h2 id="br-customer-title">@UiText.Pick("Customer information (optional)","بيانات العميل (اختيارية)")</h2>
+        <div class="br-grid">
+            <div class="field" data-reference="ReplacementInvoice" data-url="@Url.Action("Invoices")">
+                <label for="br-invoice">@UiText.Pick("Original invoice no. (optional)","رقم الفاتورة الأصلية (اختياري)")</label>
+                <select id="br-invoice" name="InvoiceId" data-search-clear data-enter-native>
+                    <option value="">@UiText.Pick("Search invoice","بحث عن فاتورة")</option>
+                    @if(input.InvoiceId.HasValue){<option value="@input.InvoiceId" selected>@input.InvoiceId</option>}
+                </select>
+            </div>
+            <div class="field"><label for="br-customer">@UiText.Pick("Customer name","اسم العميل")</label><input id="br-customer" name="CustomerName" maxlength="150" value="@input.CustomerName"></div>
+            <div class="field"><label for="br-mobile">@UiText.Pick("Mobile no.","رقم الهاتف")</label><input id="br-mobile" name="CustomerMobile" maxlength="30" inputmode="tel" value="@input.CustomerMobile"></div>
+            <div class="field"><label for="br-purchase-date">@UiText.Pick("Purchase date","تاريخ الشراء")</label><input id="br-purchase-date" readonly></div>
+            <div class="field"><label for="br-expiry">@UiText.Pick("Warranty expiry","انتهاء الضمان")</label><input id="br-expiry" readonly><small id="br-warranty" role="status"></small></div>
+        </div>
+    </section>
+    <div class="br-entry">
+        <section class="br-panel">
+            <h2>@UiText.Pick("Old Battery (returned)","البطارية القديمة (المرتجعة)")</h2>
+            <div class="br-grid">
+                <div class="field br-wide" data-reference="ReplacementBattery" data-url="@Url.Action("Products")" data-parent="br-invoice">
+                    <label for="br-old">@UiText.Pick("Old battery brand / part no.","علامة / رقم قطعة البطارية القديمة") *</label>
+                    <select id="br-old" data-enter-native><option value="">@UiText.Pick("Search battery","بحث عن بطارية")</option></select>
+                </div>
+                <div class="field"><label for="br-old-serial">@UiText.Pick("Old serial / barcode (optional)","الرقم التسلسلي / الباركود القديم (اختياري)")</label><input id="br-old-serial" maxlength="80" list="br-serial-options"><datalist id="br-serial-options"></datalist></div>
+                <div class="field"><label for="br-reason">@UiText.Pick("Condition / reason","الحالة / السبب") *</label><select id="br-reason" data-native-select>
+                    @for(var i=1;i<=3;i++){<option value="@i">@ReplacementText.Reason(i)</option>}
+                </select></div>
+            </div>
+        </section>
+        <section class="br-panel">
+            <h2>@UiText.Pick("New Battery (replacement)","البطارية البديلة الجديدة")</h2>
+            <div class="br-grid">
+                <div class="field br-wide" data-reference="ReplacementBattery" data-url="@Url.Action("Products")">
+                    <label for="br-new">@UiText.Pick("New battery brand / part no.","علامة / رقم قطعة البطارية الجديدة") *</label>
+                    <select id="br-new" data-enter-native><option value="">@UiText.Pick("Search battery","بحث عن بطارية")</option></select>
+                </div>
+                <div class="field"><label for="br-new-serial">@UiText.Pick("New serial / barcode (optional)","الرقم التسلسلي / الباركود الجديد (اختياري)")</label><input id="br-new-serial" maxlength="80"></div>
+                <div class="field"><label for="br-quantity">@UiText.Pick("Quantity (PCS)","الكمية (قطعة)")</label><input id="br-quantity" type="number" min="1" max="1000" step="1" value="1"></div>
+                <div class="br-available br-wide"><span>@UiText.Pick("Available stock","المخزون المتاح")</span><strong id="br-available">—</strong></div>
+            </div>
+        </section>
+        <section class="br-panel br-charges">
+            <h2>@UiText.Pick("Replacement Charges","رسوم الاستبدال")</h2>
+            <div class="field"><label for="br-charge">@UiText.Pick("Extra charge (KD, optional)","مبلغ إضافي (د.ك، اختياري)")</label><input id="br-charge" type="text" inputmode="decimal" data-enter-native placeholder="0.000" maxlength="19"></div>
+            <div class="br-total"><span>@UiText.Pick("Total Charge (KD)","إجمالي الرسوم (د.ك)")</span><strong id="br-total" dir="ltr">0.000</strong></div>
+            <div class="field" id="br-payment-wrap" hidden><label for="br-payment">@UiText.Pick("Payment mode","طريقة الدفع")</label><select id="br-payment" name="PaymentTypeId" data-native-select>
+                <option value="">@UiText.Pick("Select payment","اختر طريقة الدفع")</option>
+                @foreach(var p in Model.Payments)
+                {
+                    <option value="@p.Id" selected="@(input.PaymentTypeId==p.Id)">@p.Code</option>
+                }
+            </select></div>
+        </section>
+    </div>
+    <section class="br-panel">
+        <div class="br-table-header"><h2>@UiText.Pick("Replacement Items","أصناف الاستبدال") <span id="br-count">0</span></h2><button type="button" id="br-add" class="button secondary">@UiText.Pick("+ Add item","إضافة صنف +")</button></div>
+        <div class="table-scroll">
+            <table class="data-table br-table"><thead><tr>
+                <th>@UiText.Pick("Old brand / part","العلامة / القطعة القديمة")</th><th>@UiText.Pick("Old serial","التسلسلي القديم")</th>
+                <th>@UiText.Pick("New brand / part","العلامة / القطعة الجديدة")</th><th>@UiText.Pick("New serial","التسلسلي الجديد")</th>
+                <th>@UiText.Pick("Reason","السبب")</th><th>@UiText.Get("Quantity")</th><th>@UiText.Pick("Charge (KD)","المبلغ (د.ك)")</th><th>@UiText.Get("Actions")</th>
+            </tr></thead><tbody id="br-lines"></tbody></table>
+        </div>
+        <div id="br-hidden-lines"></div>
+        <div class="field br-note"><label for="br-note">@UiText.Pick("Remarks (optional)","ملاحظات (اختيارية)")</label><input id="br-note" name="Note" maxlength="250" value="@input.Note"></div>
+        <p class="muted br-hint">@UiText.Pick("The new battery leaves sellable stock. The old battery is held separately for supplier return. Only the extra charge is collected.","تخرج البطارية الجديدة من المخزون القابل للبيع. تحفظ البطارية القديمة بشكل منفصل للمرتجع إلى المورد. يتم تحصيل المبلغ الإضافي فقط.")</p>
+        <p id="br-error" class="validation" role="alert" hidden></p>
+    </section>
+    <footer class="transaction-actions br-actions">
+        <button class="button secondary" type="submit">@UiText.Get("Save")</button>
+        @if(Model.CanPrint)
+        {
+            <button class="button primary" type="submit" name="print" value="true">@UiText.Pick("Save & Print","حفظ وطباعة")</button>
+        }
+        <a class="button secondary" asp-action="Create">@UiText.Get("Cancel")</a>
+    </footer>
+    <script type="application/json" id="br-initial">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(input.Lines.Take(100).Select(l=>new{
+        l.OldProductId,l.NewProductId,l.OldSerial,l.NewSerial,l.Quantity,Charge=l.Charge.ToString("0.000",culture),l.Reason,
+        OldLabel=Model.Labels.FirstOrDefault(x=>x.ProductId==l.OldProductId)?.Text??l.OldProductId.ToString(culture),
+        NewLabel=Model.Labels.FirstOrDefault(x=>x.ProductId==l.NewProductId)?.Text??l.NewProductId.ToString(culture)})))</script>
+</form>

@@ -20,6 +20,7 @@ public partial class SalesController
         var lines=await db.Database.SqlQuery<ReturnableLine>($"""
             SELECT l.Id LineId,l.ProductCode,l.ProductName,l.Quantity,l.Rate,l.Discount,l.NetAmount,l.TaxAmount,
               CONVERT(decimal(18,3),COALESCE(r.Quantity,0)) PriorQuantity,
+              CONVERT(decimal(18,3),COALESCE((SELECT SUM(b.Quantity) FROM dbo.BatteryReplacementLines b WHERE b.OriginalLineId=l.Id),0)) ReplacementQuantity,
               CONVERT(decimal(18,3),COALESCE(r.NetAmount,0)) PriorNet,CONVERT(decimal(18,3),COALESCE(r.TaxAmount,0)) PriorTax
             FROM dbo.SalesLines l OUTER APPLY(SELECT SUM(Quantity) Quantity,SUM(NetAmount) NetAmount,SUM(TaxAmount) TaxAmount
                 FROM dbo.SalesReturnLines WHERE InvoiceId=l.InvoiceId AND LineId=l.Id) r

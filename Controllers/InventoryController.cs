@@ -421,7 +421,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             AND NOT EXISTS(SELECT 1 FROM dbo.StockMovements m WHERE m.VoucherId=v.Id AND ABS(m.Quantity)>COALESCE(
                 (SELECT SUM(ABS(x.Quantity)) FROM dbo.StockVouchers rv JOIN dbo.StockMovements x ON x.VoucherId=rv.Id
                  WHERE rv.OriginalId=v.Id AND rv.Kind=8 AND x.BranchId=m.BranchId AND x.ProductId=m.ProductId),0))
-            THEN 1 ELSE 0 END) Reversed,CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.PurchaseReceipts pr WHERE pr.StockVoucherId=v.Id) OR EXISTS(SELECT 1 FROM dbo.SalesInvoices s WHERE s.StockVoucherId=v.Id) OR EXISTS(SELECT 1 FROM dbo.SalesReturns r WHERE r.StockVoucherId=v.Id) OR EXISTS(SELECT 1 FROM dbo.PurchaseReturns pr WHERE pr.StockVoucherId=v.Id) THEN 1 ELSE 0 END) ReceiptLinked,u.UserName,
+            THEN 1 ELSE 0 END) Reversed,CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.PurchaseReceipts pr WHERE pr.StockVoucherId=v.Id) OR EXISTS(SELECT 1 FROM dbo.SalesInvoices s WHERE s.StockVoucherId=v.Id) OR EXISTS(SELECT 1 FROM dbo.SalesReturns r WHERE r.StockVoucherId=v.Id) OR EXISTS(SELECT 1 FROM dbo.PurchaseReturns pr WHERE pr.StockVoucherId=v.Id) OR EXISTS(SELECT 1 FROM dbo.BatteryReplacements br WHERE br.StockVoucherId=v.Id) THEN 1 ELSE 0 END) ReceiptLinked,u.UserName,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.StockMovements m WHERE m.VoucherId=v.Id AND m.BranchId={branch} AND m.Quantity<0) THEN 1 ELSE 0 END) HasOutgoing,
         o.Kind OriginalKind,o.Number OriginalNumber,
         COALESCE(src.SourceCode,0) SourceCode,src.SourceReference
@@ -434,6 +434,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             UNION ALL SELECT 2,pr.Number FROM dbo.PurchaseReceipts pr WHERE pr.StockVoucherId=v.Id
             UNION ALL SELECT 3,sr.Number FROM dbo.SalesReturns sr WHERE sr.StockVoucherId=v.Id
             UNION ALL SELECT 4,pr.Number FROM dbo.PurchaseReturns pr WHERE pr.StockVoucherId=v.Id
+            UNION ALL SELECT 7,br.Number FROM dbo.BatteryReplacements br WHERE br.StockVoucherId=v.Id
             UNION ALL SELECT 9,o.Number WHERE o.Id IS NOT NULL
           ) s ORDER BY s.SourceCode
         ) src

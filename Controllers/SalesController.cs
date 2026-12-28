@@ -568,6 +568,7 @@ public partial class SalesController : Controller
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=i.Id AND c.RequestToken=i.RequestToken) THEN 1 ELSE 0 END) HasExchange,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=i.Id AND c.RequestToken=i.RequestToken AND c.BranchId=i.BranchId AND c.Status=1) THEN 1 ELSE 0 END) ExchangeHeld,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.SalesLines w WHERE w.InvoiceId=i.Id AND (w.BatterySerial IS NOT NULL OR w.InstallationDate IS NOT NULL OR w.WarrantyMonths IS NOT NULL OR (NULLIF(LTRIM(RTRIM(w.ExtraBatteryUnits)),N'') IS NOT NULL AND (ISJSON(w.ExtraBatteryUnits)<>1 OR EXISTS(SELECT 1 FROM OPENJSON(CASE WHEN ISJSON(w.ExtraBatteryUnits)=1 THEN w.ExtraBatteryUnits ELSE N'[]' END)))))) THEN 1 ELSE 0 END) HasWarranty,
+        CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryReplacements br WHERE br.InvoiceId=i.Id) THEN 1 ELSE 0 END) HasReplacement,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.SalesQuotations q WHERE q.InvoiceId=i.Id) THEN 1 ELSE 0 END) QuotationLinked,
         CONVERT(bit,COALESCE((SELECT g.AllowPaidInvoiceEditCancel FROM dbo.GeneralPreferences g WHERE g.BranchId=i.BranchId),0)) AllowPaidInvoiceEditCancel
         FROM dbo.SalesInvoices i JOIN dbo.PosTerminals t ON t.Id=i.TerminalId JOIN dbo.Users u ON u.UserId=i.UserId
@@ -584,7 +585,7 @@ public partial class SalesController : Controller
         var invoice=await Invoices().SingleOrDefaultAsync(x=>x.Id==id,ct);
         if(invoice==null) return null;
         var lines=await db.Database.SqlQuery<SaleLineRow>($"""
-            SELECT l.Id LineId,CONVERT(decimal(18,3),l.Quantity-COALESCE((SELECT SUM(r.Quantity) FROM dbo.SalesReturnLines r WHERE r.InvoiceId=l.InvoiceId AND r.LineId=l.Id),0)) RemainingQuantity,
+            SELECT l.Id LineId,CONVERT(decimal(18,3),l.Quantity-COALESCE((SELECT SUM(r.Quantity) FROM dbo.SalesReturnLines r WHERE r.InvoiceId=l.InvoiceId AND r.LineId=l.Id),0)-COALESCE((SELECT SUM(r.Quantity) FROM dbo.BatteryReplacementLines r WHERE r.OriginalLineId=l.Id),0)) RemainingQuantity,
             l.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(l.ArabicName,N''),l.ProductName) ELSE l.ProductName END ProductName,
             l.ProductName EnglishName,l.ArabicName,l.UnitCode,l.ProductDescription,u.Name UnitName,l.Quantity,l.Rate,l.Discount,l.TaxRate,l.NetAmount,l.TaxAmount,
             COALESCE(NULLIF(snap.PrintBrand,N''),b.Name) BrandEnglish,COALESCE(NULLIF(snap.PrintBrandArabic,N''),b.ArabicName) BrandArabic,l.ExtraBatteryUnits,l.BatterySerial,l.InstallationDate,l.WarrantyMonths,l.ExchangeCredit,

@@ -67,6 +67,8 @@ on:
       - 'Migrations/20261226123000_StandaloneOldBatteryReturns.cs'
       - 'Migrations/20261226170000_TransferDestinationAlerts.cs'
       - 'Migrations/20261227*.cs'
+      - 'Migrations/20261228163000_BatteryReplacement.cs'
+      - 'Controllers/BatteryReplacementController.cs'
       - 'Tools/Test-ExchangeReturn.cjs'
       - 'Data/TransferAlert*.cs'
       - 'Controllers/InventoryController.TransferAlerts.cs'

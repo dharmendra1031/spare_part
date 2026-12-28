@@ -8,7 +8,7 @@ namespace Garage_spare_parts.Data;
 internal enum ReportLayout
 {
     FinancialSummary,ReturnSummaryA4,CustomerStatementA4,SupplierStatementDetailedA4,
-    StockLedgerA4,PurchaseBillA4,SupplierPriceComparisonA4,SalesReturnA4,BusinessProfitA4
+    StockLedgerA4,PurchaseBillA4,SupplierPriceComparisonA4,SalesReturnA4,BusinessProfitA4,BatteryReplacementA4
 }
 
 // Each page and its column widths are authored in a fixed embedded RDLC.
@@ -25,7 +25,7 @@ internal static class SeparatedReportPdf
             ReportLayout.ReturnSummaryA4=>4,
             ReportLayout.CustomerStatementA4 or ReportLayout.SupplierStatementDetailedA4=>8,
             ReportLayout.StockLedgerA4=>9,
-            ReportLayout.PurchaseBillA4 or ReportLayout.SalesReturnA4=>7,
+            ReportLayout.PurchaseBillA4 or ReportLayout.SalesReturnA4 or ReportLayout.BatteryReplacementA4=>7,
             ReportLayout.SupplierPriceComparisonA4=>14,
             ReportLayout.BusinessProfitA4=>2,
             _=>throw new ArgumentOutOfRangeException(nameof(layout))

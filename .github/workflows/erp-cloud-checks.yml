@@ -84,6 +84,14 @@ jobs:
           $env:TMP = $env:TEMP
           New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
           & ./Tools/Test-VatReports.ps1
+      - name: Battery replacement fixed RDLC (zero and paid bilingual)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $env:TEMP = Join-Path $env:RUNNER_TEMP 'erp-test-results'
+          $env:TMP = $env:TEMP
+          New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+          & ./Tools/Test-BatteryReplacementReport.ps1
       - name: Save synthetic PDF evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

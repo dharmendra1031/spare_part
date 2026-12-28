@@ -39,6 +39,10 @@ on:
       - 'Views/Shared/_SaveFeedback.cshtml'
       - 'Views/Shared/_Layout.cshtml'
       - 'Tools/Test-CommonSaveFeedback.py'
+      - 'Tools/Test-BatteryReplacementLayout.py'
+      - 'Views/BatteryReplacement/**'
+      - 'wwwroot/js/battery-replacement.js'
+      - 'wwwroot/css/battery-replacement.css'
       - 'wwwroot/js/save-and-print.js'
       - 'Models/SavedDocumentNotice.cs'
       - 'wwwroot/js/direct-purchase-totals.js'
@@ -96,6 +100,8 @@ jobs:
           python-version: '3.12'
       - name: Install browser test driver (use installed Edge)
         run: python -m pip install playwright
+      - name: Battery replacement bilingual client and layout
+        run: python Tools/Test-BatteryReplacementLayout.py
       - name: Shared save feedback and exact print handoff
         run: python Tools/Test-CommonSaveFeedback.py
       - name: Navy sidebar responsive navigation

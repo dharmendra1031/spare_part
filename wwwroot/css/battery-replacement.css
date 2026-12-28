@@ -1,0 +1,25 @@
+.br-workspace{display:grid;gap:.65rem;padding:.75rem}
+.br-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.45rem}
+.br-meta>div{padding:.55rem .7rem;border:1px solid #d3dce8;border-radius:6px;background:#edf3f9;display:flex;justify-content:space-between;gap:.5rem;align-items:center}
+.br-meta span,.br-available span{font-size:.78rem;color:#475569}.br-meta strong{font-size:.87rem;overflow-wrap:anywhere}
+.br-panel{min-width:0;border:1px solid #d3dce8;border-radius:7px;background:#fff;overflow:hidden}
+.br-panel h2{font-size:.94rem;margin:0;color:#fff;background:#143451;padding:.55rem .7rem;font-weight:700}
+.br-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.55rem;padding:.65rem}
+.br-grid .field,.br-charges .field{min-width:0;margin:0}
+.br-wide{grid-column:1/-1}
+.br-entry{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.65rem;align-items:stretch}
+.br-entry .br-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.br-charges .field{padding:.65rem}
+.br-available,.br-total{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.6rem .7rem;border-radius:5px;background:#e8f6ec;color:#166534}
+.br-total{margin:.65rem;background:#06583d;color:white;font-size:1rem}.br-total strong{font-size:1.4rem}
+.br-table-header{display:flex;align-items:center;justify-content:space-between;background:#143451;gap:.5rem;padding-inline-end:.5rem}
+.br-table-header h2{background:transparent}
+.br-table-header h2 span{margin-inline-start:.4rem;background:#047857;border-radius:1rem;padding:.1rem .45rem;color:white}
+.br-table{min-width:640px}.br-table td,.br-table th{padding:.45rem .55rem;white-space:normal;overflow-wrap:anywhere}
+.br-table th{background:#edf3f9;color:#143451;font-weight:700}
+.br-table td:nth-child(6),.br-table td:nth-child(7){text-align:end;font-variant-numeric:tabular-nums}
+.br-note,.br-hint,.br-panel .validation{margin:.55rem .65rem}
+.br-actions{justify-content:flex-end;padding:.3rem 0;flex-wrap:wrap}
+.br-workspace [hidden]{display:none!important}
+.br-empty{text-align:center;color:#64748b}
+@media(max-width:560px){.br-entry .br-grid{grid-template-columns:1fr}.br-meta>div{flex-wrap:wrap}.br-meta strong{font-size:.8rem}.br-actions>*{flex:1 1 auto}}

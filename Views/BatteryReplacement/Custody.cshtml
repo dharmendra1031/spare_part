@@ -1,0 +1,25 @@
+@model ReplacementCustody
+@{
+    ViewData["Title"]=UiText.Pick("Damaged Battery Stock","مخزون البطاريات التالفة");
+}
+<header class="page-heading">
+    <h1>@ViewData["Title"]</h1>
+    <a class="button secondary" asp-action="Index">@UiText.Pick("Replacement History","سجل الاستبدال")</a>
+</header>
+<p class="muted">@UiText.Pick("Defective batteries received through replacement, held outside sellable stock for supplier return. No supplier credit is posted here.","البطاريات التالفة المستلمة من الاستبدال، تحفظ خارج المخزون القابل للبيع للمرتجع إلى المورد. لا يرحل قيد دائن للمورد هنا.")</p>
+<form method="get" class="filter-panel">
+    <div class="field"><label for="q">@UiText.Get("Search")</label><input id="q" name="q" value="@Model.Search" maxlength="150" placeholder="@UiText.Pick("Replacement, brand, part or serial","الاستبدال أو العلامة أو القطعة أو الرقم التسلسلي")"></div>
+    <button class="button primary" type="submit">@UiText.Get("Search")</button><a class="button secondary" asp-action="Custody">@UiText.Get("Clear")</a>
+</form>
+<div class="table-scroll"><table class="data-table"><thead><tr>
+    <th>@UiText.Pick("Replacement No.","رقم الاستبدال")</th><th>@UiText.Get("Date")</th>
+    <th>@UiText.Pick("Brand","العلامة")</th><th>@UiText.Pick("Part No.","رقم القطعة")</th><th>@UiText.Pick("Serial","التسلسلي")</th>
+    <th>@UiText.Get("Quantity")</th><th>@UiText.Pick("Reason","السبب")</th>
+</tr></thead><tbody>
+@foreach(var row in Model.Rows)
+{
+    <tr><td><a asp-action="Details" asp-route-id="@row.ReplacementId">@row.Number</a></td><td>@KuwaitTime.Format(row.PostedUtc)</td>
+    <td>@row.OldBrand</td><td>@row.OldPart</td><td>@(row.OldSerial??"—")</td><td>@row.Quantity</td><td>@ReplacementText.Reason(row.Reason)</td></tr>
+}
+@if(Model.Rows.Count==0){<tr><td colspan="7">@UiText.Get("No records found.")</td></tr>}
+</tbody></table></div>

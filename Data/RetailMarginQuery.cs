@@ -24,6 +24,19 @@ public static class RetailMarginQuery
  WHERE rr.BranchId={branch} AND rr.PostedUtc>={start} AND rr.PostedUtc<{end}
  """);
 
+ // Replacement is a separate posting event: only the collected surcharge
+ // is revenue, while all issued replacement products carry their actual cost.
+ public static IQueryable<RetailMarginRow> Replacements(AppDbContext db,int branch,DateTime start,DateTime end)=>db.Database.SqlQuery<RetailMarginRow>($"""
+ SELECT h.Id InvoiceId,CONVERT(decimal(28,3),h.Charge) Revenue,CONVERT(decimal(28,3),0) Returned,
+ CASE WHEN x.Expected<>x.Known THEN NULL ELSE CONVERT(decimal(28,3),COALESCE(x.Cost,0)) END PartsCost
+ FROM dbo.BatteryReplacements h
+ OUTER APPLY(SELECT COUNT_BIG(*) Expected,COUNT_BIG(CASE WHEN m.CostAmount IS NOT NULL AND m.Quantity=-l.Quantity THEN 1 END) Known,
+       -SUM(CONVERT(decimal(28,3),m.CostAmount)) Cost
+       FROM (SELECT NewProductId,SUM(Quantity) Quantity FROM dbo.BatteryReplacementLines WHERE ReplacementId=h.Id GROUP BY NewProductId) l
+       LEFT JOIN dbo.StockMovements m ON m.VoucherId=h.StockVoucherId AND m.BranchId=h.BranchId AND m.ProductId=l.NewProductId) x
+ WHERE h.BranchId={branch} AND h.PostedUtc>={start} AND h.PostedUtc<{end}
+ """);
+
  public static Task<decimal> ExpensesAsync(AppDbContext db,int branch,DateOnly first,DateOnly last,CancellationToken ct=default)=>db.Database.SqlQuery<decimal>($"""
  SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END),0)) AS Value
  FROM dbo.Expenses e

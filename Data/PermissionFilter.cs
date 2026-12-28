@@ -118,6 +118,15 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
                 "Print" => await access.CanAsync("SalesQuotations","Print"),
                 _ => false
             };
+        else if (controller == "BatteryReplacement")
+            allowed = (await access.SettingsAsync()) is { SpareParts:true, Sales:true, Inventory:true } &&
+                await access.CanAsync("Sales","View") && (action switch
+                {
+                    "Index" or "Details" or "Custody" => true,
+                    "Print" => await access.CanAsync("Sales","Print"),
+                    "Create" or "Products" or "Invoices" or "InvoiceInfo" => await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post"),
+                    _=>false
+                });
         else if (controller == "Sales")
             allowed = action switch
             {

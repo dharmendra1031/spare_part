@@ -1,0 +1,33 @@
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot -Parent
+$project=[System.Security.SecurityElement]::Escape((Join-Path $root 'Garage_spare_parts.csproj'))
+$temp=Join-Path ([IO.Path]::GetTempPath()) ('BatteryReplacement_'+[Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $temp | Out-Null
+@"
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><ProjectReference Include="$project" /></ItemGroup></Project>
+"@ | Set-Content (Join-Path $temp 'Report.csproj') -Encoding UTF8
+@'
+using System.Globalization;
+using Garage_spare_parts.Data;
+using Garage_spare_parts.Models;
+using PdfSharp.Pdf.IO;
+var company=new CompanyProfile{Name="Sample Company",ArabicName="شركة الاختبار"};
+var branch=new Branch{Code="2",Name="Sample Branch",ArabicName="فرع الاختبار",Address="Shop 207",Phone="12345678"};
+foreach(var lang in new[]{"en-KW","ar-KW"})
+{
+ CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
+ CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("en-KW");
+ foreach(var amount in new[]{0m,2.5m})
+ {
+    var h=new ReplacementHeader{Id=1,Number="BR-2-000001",PostedUtc=new DateTime(2026,12,28,12,0,0),InvoiceNumber=amount>0?"INV-2-000003":null,Charge=amount,PaymentCode=amount>0?"CASH":null};
+    var line=new ReplacementDetailLine{OldBrand="Amaron",OldPart="AM-60L",OldSerial="OLD-01",NewBrand="Bosch",NewPart="S4-60L",NewSerial="NEW-01",Quantity=1,Reason=1,Charge=amount};
+    var pdf=ReplacementPdf.Render(new(h,new[]{line},true),company,branch,"Sample operator");
+    using var doc=PdfReader.Open(new MemoryStream(pdf),PdfDocumentOpenMode.Import);
+    if(doc.PageCount!=1||Math.Abs(doc.Pages[0].Width.Millimeter-297)>1||Math.Abs(doc.Pages[0].Height.Millimeter-210)>1)throw new Exception("Unexpected A4 replacement PDF pagination.");
+    File.WriteAllBytes(Path.Combine(args[0],lang+"-"+amount.ToString("0.000")+".pdf"),pdf);
+    Console.WriteLine("Replacement RDLC PDF PASS "+lang+" "+amount);
+ }
+}
+'@ | Set-Content (Join-Path $temp 'Program.cs') -Encoding UTF8
+& dotnet run --project (Join-Path $temp 'Report.csproj') -c Release -- $temp
+if($LASTEXITCODE -ne 0){throw "Replacement PDF rendering failed."}

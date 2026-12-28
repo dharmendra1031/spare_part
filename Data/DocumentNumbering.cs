@@ -17,7 +17,7 @@ public static class DocumentNumbering
         DocumentKind.StockTransfer => "TRF", DocumentKind.StockOpening => "OPN",
         DocumentKind.StockReceiving => "REC", DocumentKind.StockAdjustmentIn => "ADJ-IN",
         DocumentKind.StockAdjustmentOut => "ADJ-OUT", DocumentKind.StockDamage => "DMG",
-        DocumentKind.StockReversal => "REV", _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        DocumentKind.StockReversal => "REV", DocumentKind.BatteryReplacement => "BR", _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
     public static string DefaultPrefix(int branchId, string branchCode, DocumentKind kind)
@@ -56,6 +56,7 @@ public static class DocumentNumbering
         DocumentKind.StockAdjustmentOut => UiText.Pick("Adjustment Out", "تسوية نقص"),
         DocumentKind.StockDamage => UiText.Pick("Damage Voucher", "سند إتلاف"),
         DocumentKind.StockReversal => UiText.Pick("Stock Reversal", "عكس حركة مخزون"),
+        DocumentKind.BatteryReplacement => UiText.Pick("Battery Replacement", "استبدال البطارية"),
         _ => kind.ToString()
     };
 
@@ -69,6 +70,7 @@ UNION ALL SELECT BranchId,Number FROM dbo.PurchaseReturns
 UNION ALL SELECT BranchId,Number FROM dbo.SalesQuotations
 UNION ALL SELECT BranchId,Number FROM dbo.SalesInvoices
 UNION ALL SELECT BranchId,Number FROM dbo.SalesReturns
+UNION ALL SELECT BranchId,Number FROM dbo.BatteryReplacements
 UNION ALL SELECT BranchId,Number FROM dbo.SupplierPayments
 UNION ALL SELECT BranchId,Number FROM dbo.Expenses
 UNION ALL SELECT i.BranchId,p.ReceiptNumber FROM dbo.SalesPayments p

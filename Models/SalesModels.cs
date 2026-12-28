@@ -81,9 +81,10 @@ public class SaleInvoiceRow
     public bool HasExchange { get; set; }
     public bool ExchangeHeld { get; set; }
     public bool HasWarranty { get; set; }
+    public bool HasReplacement { get; set; }
     public bool AllowPaidInvoiceEditCancel { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCancel => !HasExchange && !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && (Paid==0 || AllowPaidInvoiceEditCancel);
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanReturnExchange => HasExchange && ExchangeHeld && !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && ReturnNumber is null;
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCancel => !HasReplacement && !HasExchange && !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && (Paid==0 || AllowPaidInvoiceEditCancel);
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanReturnExchange => !HasReplacement && HasExchange && ExchangeHeld && !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && ReturnNumber is null;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCorrect => !HasWarranty && CanCancel && ReturnNumber is null && !QuotationLinked;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal NetTotal=>Total-ReturnedAmount;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal Due=>NetTotal-Paid;
@@ -234,13 +235,14 @@ public class ReturnableLine
     public string ProductName {get;set;}="";
     public decimal Quantity {get;set;}
     public decimal PriorQuantity {get;set;}
+    public decimal ReplacementQuantity {get;set;}
     public decimal Rate {get;set;}
     public decimal Discount {get;set;}
     public decimal NetAmount {get;set;}
     public decimal TaxAmount {get;set;}
     public decimal PriorNet {get;set;}
     public decimal PriorTax {get;set;}
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal Remaining=>Quantity-PriorQuantity;
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal Remaining=>Math.Max(0,Quantity-PriorQuantity-ReplacementQuantity);
 }
 public class ReturnQuantity
 {

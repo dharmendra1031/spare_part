@@ -1,0 +1,32 @@
+@model ReplacementDetail
+@{
+    ViewData["Title"]=UiText.Pick("Battery Replacement","استبدال البطارية")+" "+Model.Header.Number;
+    var h=Model.Header;
+}
+<header class="page-heading">
+    <h1>@ViewData["Title"]</h1>
+    <div class="transaction-actions">
+        <a class="button secondary" asp-action="Index">@UiText.Pick("Replacement History","سجل الاستبدال")</a>
+        @if(Model.CanPrint){<a class="button primary" asp-action="Print" asp-route-id="@h.Id" target="_blank" rel="noopener">@UiText.Get("Print")</a>}
+    </div>
+</header>
+<div class="form-panel responsive-grid">
+    <div><strong>@UiText.Get("Date")</strong><p>@KuwaitTime.Format(h.PostedUtc)</p></div>
+    <div><strong>@UiText.Pick("Original Invoice","الفاتورة الأصلية")</strong><p>@(h.InvoiceNumber??"—")</p></div>
+    <div><strong>@UiText.Get("Customer")</strong><p>@(h.CustomerName??"—") @h.CustomerMobile</p></div>
+    <div><strong>@UiText.Pick("Stock voucher","سند المخزون")</strong><p>@(h.StockNumber??"—")</p></div>
+    <div><strong>@UiText.Pick("Total charge (KD)","إجمالي الرسوم (د.ك)")</strong><p dir="ltr">@h.Charge.ToString("N3") @h.PaymentCode</p></div>
+    <div><strong>@UiText.Pick("Remarks","ملاحظات")</strong><p>@(h.Note??"—")</p></div>
+</div>
+<div class="table-scroll"><table class="data-table"><thead><tr>
+    <th>@UiText.Pick("Old Battery","البطارية القديمة")</th><th>@UiText.Pick("Old Serial","التسلسلي القديم")</th>
+    <th>@UiText.Pick("New Battery","البطارية الجديدة")</th><th>@UiText.Pick("New Serial","التسلسلي الجديد")</th>
+    <th>@UiText.Pick("Reason","السبب")</th><th>@UiText.Get("Quantity")</th><th>@UiText.Pick("Charge (KD)","المبلغ (د.ك)")</th>
+</tr></thead><tbody>
+@foreach(var l in Model.Lines)
+{
+    <tr><td>@l.OldBrand @l.OldPart</td><td>@(l.OldSerial??"—")</td><td>@l.NewBrand @l.NewPart</td><td>@(l.NewSerial??"—")</td>
+    <td>@ReplacementText.Reason(l.Reason)</td><td>@l.Quantity</td><td dir="ltr">@l.Charge.ToString("N3")</td></tr>
+}
+</tbody></table></div>
+<p class="muted">@UiText.Pick("Posted replacement. Defective batteries are not available for sale.","استبدال مرحل. البطاريات التالفة غير متاحة للبيع.")</p>

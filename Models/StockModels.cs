@@ -108,7 +108,7 @@ public class StockVoucherRow
         4 => UiText.Pick("Purchase return", "مرتجع شراء"),
         5 => UiText.Pick("Job card parts issue", "صرف قطع لأمر عمل"),
         6 => UiText.Pick("Job card parts return / reversal", "إرجاع أو عكس قطع أمر عمل"),
-        7 => UiText.Pick("Warranty replacement", "استبدال ضمان"),
+        7 => UiText.Pick("Battery replacement", "استبدال البطارية"),
         8 => UiText.Pick("Warranty reversal", "عكس الضمان"),
         9 => OriginalKind.HasValue ? StockText.Name(OriginalKind.Value)+" — "+StockText.Name(StockKind.Reversal) : StockText.Name(StockKind.Reversal),
         _ => UiText.Pick("Unlinked", "غير مرتبط")+" — "+StockText.Name(Kind)

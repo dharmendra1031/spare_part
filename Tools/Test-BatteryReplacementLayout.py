@@ -1,0 +1,56 @@
+"""Bilingual responsive browser fixture using the production replacement JS/CSS and Select2."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+import json
+root=Path(__file__).resolve().parent.parent
+css=(root/'wwwroot/css/site.css').read_text(encoding='utf-8')+(root/'wwwroot/css/battery-replacement.css').read_text(encoding='utf-8')
+scripts=[root/'wwwroot/lib/jquery/jquery.min.js',root/'wwwroot/lib/select2/select2.min.js',root/'wwwroot/js/battery-replacement.js']
+def fixture(rtl=False):
+    return f"""<!doctype html><html dir="{'rtl' if rtl else 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>{css}</style></head><body><main class="content"><form class="form-panel transaction-workspace br-workspace" id="replacement-form" data-info-url="/invoice" data-error="Invalid" data-stock-error="Insufficient stock" data-payment-error="Payment required" data-source-error="Clear items" data-invoice-error="Invoice error" data-under="Under warranty" data-expired="Expired" data-empty="Empty">
+<div class="br-meta"><div>Replacement No. <strong>BR-2-000001</strong></div><div>Branch <strong>2</strong></div><div>Cashier <strong>Operator</strong></div></div>
+<section class="br-panel"><h2>Customer</h2><div class="br-grid"><div class="field"><label>Original Invoice</label><select id="br-invoice" name="InvoiceId"><option value="">Optional</option><option value="1">INV-2-000001</option></select></div><div class="field"><input id="br-customer"></div><div class="field"><input id="br-mobile"></div><div class="field"><input id="br-purchase-date" readonly></div><div class="field"><input id="br-expiry" readonly><small id="br-warranty"></small></div></div></section>
+<div class="br-entry"><section class="br-panel"><h2>Old battery</h2><div class="br-grid"><div class="field br-wide"><select id="br-old"><option value="">Choose</option><option value="1">Amaron AM-60L</option></select></div><div class="field"><input id="br-old-serial" list="br-serial-options"><datalist id="br-serial-options"></datalist></div><div class="field"><select id="br-reason"><option value="1">Not working</option></select></div></div></section>
+<section class="br-panel"><h2>New battery</h2><div class="br-grid"><div class="field br-wide"><select id="br-new"><option value="">Choose</option><option value="2">Bosch S4-60L</option></select></div><div class="field"><input id="br-new-serial"></div><div class="field"><input id="br-quantity" type="number" value="1"></div><div class="br-available br-wide">Available <strong id="br-available">—</strong></div></div></section>
+<section class="br-panel br-charges"><h2>Charges</h2><div class="field"><input id="br-charge" inputmode="decimal"></div><div class="br-total"><span>Total</span><strong id="br-total">0.000</strong></div><div class="field" id="br-payment-wrap" hidden><select id="br-payment" name="PaymentTypeId"><option value="">Select</option><option value="1">Cash</option></select></div></section></div>
+<section class="br-panel"><div class="br-table-header"><h2>Replacement items <span id="br-count"></span></h2><button id="br-add" type="button">Add Item</button></div><div class="table-scroll"><table class="data-table br-table"><thead><tr>{''.join('<th>Column</th>' for _ in range(8))}</tr></thead><tbody id="br-lines"></tbody></table></div><div id="br-hidden-lines"></div><p id="br-error" hidden></p></section>
+<footer class="transaction-actions br-actions"><button id="save" type="submit">Save &amp; Print</button></footer><script type="application/json" id="br-initial">[]</script></form></main></body></html>"""
+with sync_playwright() as p:
+    executable=os.getenv("TEST_CHROMIUM")
+    browser=p.chromium.launch(executable_path=executable,headless=True,args=["--no-sandbox"]) if executable else p.chromium.launch(channel="msedge",headless=True)
+    for rtl in (False,True):
+        page=browser.new_page(viewport={"width":1366,"height":768})
+        errors=[]
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        page.route("http://replacement.test/**",lambda r:r.fulfill(content_type="text/html",body=fixture(rtl)) if r.request.url.endswith("/") else r.fulfill(content_type="application/json",body=json.dumps({"customerName":"Sample Customer","customerMobile":"12345678","purchaseDate":"2026-01-01","lines":[{"productId":1,"remaining":1,"units":[{"serial":"ORIG-001","expiry":"2027-01-01"}]}]})))
+        page.goto("http://replacement.test/")
+        for script in scripts: page.add_script_tag(path=str(script))
+        page.evaluate("""()=>{document.querySelector('form').addEventListener('submit',e=>{e.preventDefault();window.saved=Object.fromEntries(new FormData(e.target));});}""")
+        assert page.locator("#br-payment-wrap").is_hidden()
+        page.select_option("#br-invoice","1")
+        page.wait_for_function("document.getElementById('br-customer').value==='Sample Customer'")
+        page.evaluate("""()=>{$('#br-old').val('1').trigger({type:'select2:select',params:{data:{id:'1'}}});$('#br-new').val('2').trigger({type:'select2:select',params:{data:{id:'2',available:5}}});}""")
+        assert page.locator("#br-old-serial").input_value()=="ORIG-001"
+        page.locator("#br-new-serial").fill("NEW-001")
+        page.locator("#save").click()
+        page.wait_for_function("window.saved?.['Lines[0].Charge']==='0.000'")
+        assert page.evaluate("window.saved['Lines[0].OldProductId']")=="1"
+        assert page.evaluate("window.saved.PaymentTypeId===undefined")
+        # New page: actual positive amount, single save, payment, no additional review step.
+        page.reload()
+        for script in scripts: page.add_script_tag(path=str(script))
+        page.evaluate("""()=>{document.querySelector('form').addEventListener('submit',e=>{e.preventDefault();window.saved=Object.fromEntries(new FormData(e.target));});$('#br-old').val('1');$('#br-new').val('2').trigger({type:'select2:select',params:{data:{id:'2',available:2}}});}""")
+        page.locator("#br-charge").fill("2.500")
+        assert page.locator("#br-payment-wrap").is_visible()
+        assert page.locator("#br-total").inner_text()=="2.500"
+        page.locator("#save").click()
+        page.wait_for_function("window.saved?.['Lines[0].Charge']==='2.500'")
+        assert page.evaluate("window.saved.PaymentTypeId")=="1"
+        for width,height in ((1366,768),(1008,561),(390,844),(320,568)):
+            page.set_viewport_size({"width":width,"height":height})
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2"),f"page overflow {rtl} {width}"
+            assert page.locator("#save").is_visible()
+        assert not errors,errors
+        page.close()
+    browser.close()
+print("Replacement bilingual browser fixture: zero and paid, invoice auto-fill, Save, 4 widths PASS")

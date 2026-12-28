@@ -53,6 +53,11 @@
                 <a class="nav-link" asp-controller="Sales" asp-action="Index" asp-route-workflow="refund"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#nav-icon-card"></use></svg><span class="nav-link-title">@UiText.Pick("Refund","رد مبلغ")</span></a>
             }
             @if(await Access.CanAsync("SalesQuotations","View")){<a class="nav-link" asp-controller="SalesQuotations" asp-action="Index"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#nav-icon-doc"></use></svg><span class="nav-link-title">@UiText.Pick("Sales Quotations","عروض أسعار المبيعات")</span></a>}
+            @if(!allReportScope && (await Access.SettingsAsync()) is {SpareParts:true,Sales:true,Inventory:true} && await Access.CanAsync("Sales","View"))
+            {
+                var replacementEntry=await Access.CanAsync("Sales","Add") && await Access.CanAsync("Sales","Post");
+                <a class="nav-link" asp-controller="BatteryReplacement" asp-action="@(replacementEntry?"Create":"Index")"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#nav-icon-battery"></use></svg><span class="nav-link-title">@UiText.Pick("Battery Replacement","استبدال البطارية")</span></a>
+            }
             @if(!allReportScope && batteryPermissions.CanViewHistory)
             {
                 var currentBatteryPage=ViewContext.RouteData.Values["controller"]?.ToString() is "OldBatteryReturns" or "BatteryCores";
