@@ -225,13 +225,10 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         {
             var id=await ReceivingPriceUpdates.PostAsync(db,access.UserId!.Value,"Opening stock",changes,
                 ()=>posting.PostAsync(BranchId,access.UserId!.Value,input,null,ct),ct,serializable:input.Kind==StockKind.Opening);
-            SavedDocumentNotice.Set(this,"Inventory",nameof(Print),id,input.Token,canPrint,print,pdfQuery:false);
-            if(ViewData["BulkOpeningStock"] is true || previewBranchId.HasValue && input.Kind==StockKind.Opening)
-            {
-                TempData["Message"]=UiText.Pick("Opening stock posted. Posted items are now locked.","تم ترحيل الرصيد الافتتاحي. الأصناف المرحلة مقفلة الآن.");
-                return RedirectToAction(nameof(OpeningStockBulk));
-            }
-            return RedirectToAction(nameof(Create),new {kind=input.Kind});
+            var bulk=ViewData["BulkOpeningStock"] is true || previewBranchId.HasValue && input.Kind==StockKind.Opening;
+            var next=bulk?RedirectToAction(nameof(OpeningStockBulk)):RedirectToAction(nameof(Create),new{kind=input.Kind});
+            return SavedDocumentNotice.Complete(this,next,"Inventory",nameof(Print),id,input.Token,canPrint,print,pdfQuery:false,
+                message:bulk?UiText.Pick("Opening stock posted. Posted items are now locked.","تم ترحيل الرصيد الافتتاحي. الأصناف المرحلة مقفلة الآن."):null);
         }
         catch(ReceivingPriceConflict) { ModelState.AddModelError("",UiText.Pick("Selling price changed. Reopen the voucher and check the current price; nothing was posted.","تغير سعر البيع. أعد فتح السند وتحقق من السعر الحالي؛ لم يتم الترحيل.")); return await StockEditor(input,ct); }
         catch(SqlException ex) when (Known(ex)) { ModelState.AddModelError("",Error(ex.Number)); return await StockEditor(input,ct); }

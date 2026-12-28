@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=UiText.Pick("Purchase invoice","فاتورة الشراء");var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-controller="Purchase" asp-action="ReceiptDetails" asp-route-id="@Model.Source.Id">@UiText.Pick("Back to receipt","العودة إلى الاستلام")</a></div>
-<form asp-action="Invoice" method="post" class="form-panel" data-enter-next data-print-wait-url="@Url.Content("~/purchase-print-wait.html")">
+<form asp-action="Invoice" method="post" class="form-panel" data-enter-next data-save-print>
 <div asp-validation-summary="All" class="validation"></div>
 <input type="hidden" name="ReceiptId" value="@input.ReceiptId"><input type="hidden" name="Token" value="@input.Token">
 <p>@UiText.Get("Supplier"): <strong>@Model.Source.SupplierName</strong> · @UiText.Pick("GRN","الاستلام"): @Model.Source.ReceiptNumber · @UiText.Pick("PO","أمر الشراء"): @Model.Source.OrderNumber</p>

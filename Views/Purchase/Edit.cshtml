@@ -6,23 +6,10 @@ var modern=direct||order;
 var submitAction=direct?"Direct":"Edit";
 var historyController=direct?"PurchaseBilling":"Purchase";
 var canPrint=await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print");
-var savedId=ViewData["DirectPurchaseSavedId"] as int?;
-var savedNumber=ViewData["DirectPurchaseSavedNumber"] as string;
-var showPrint=canPrint && savedId.HasValue && ViewData["DirectPurchasePrint"] is true;
-
 ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):PurchaseText.Kind(Model.Kind);var settings=await Access.SettingsAsync();var vat=settings?.Vat==true;var barcodeEnabled=settings?.BarcodeScanning==true;var directTaxes=ViewData["DirectPurchaseTaxes"] as IReadOnlyList<LookupItem>;}
 <div class="page-heading direct-purchase-page-heading"><h1>@ViewData["Title"]</h1>
 <a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Pick("History","السجل")</a></div>
-@if(direct && savedId.HasValue){
-    <div class="direct-purchase-saved" data-erp-feedback-source="success" hidden><span>@UiText.Pick("Purchase saved:","تم حفظ الشراء:") <strong dir="ltr">@savedNumber</strong></span>
-        <a asp-controller="PurchaseBilling" asp-action="Details" asp-route-storeId="@Model.DirectStoreId" asp-route-id="@savedId">@UiText.Pick("View invoice","عرض الفاتورة")</a>
-        @if(canPrint){<a id="direct-purchase-print-link" data-print-token="@(ViewData["DirectPurchaseSavedToken"])" data-auto-print="@showPrint.ToString().ToLowerInvariant()" data-print-fallback="@((ViewData["DirectPurchasePrintFallback"] is true).ToString().ToLowerInvariant())" target="_blank" rel="noopener" asp-controller="PurchaseBilling" asp-action="Details" asp-route-storeId="@Model.DirectStoreId" asp-route-id="@savedId" asp-route-pdf="true">@UiText.Pick("Print invoice","طباعة الفاتورة")</a>}
-    </div>
-}
-<form asp-action="@submitAction" method="post" class="form-panel @(modern?"direct-purchase-premium":"voucher-item-workspace")" data-enter-next id="purchase-form" data-print-wait-url="@(direct?null:Url.Content("~/purchase-print-wait.html"))"
-    data-direct-print="@(direct?"true":null)" data-direct-pdf-url="@Url.Action("Details","PurchaseBilling",new{pdf=true})"
-    data-print-rejected="@UiText.Pick("Purchase not saved. Check the form.","لم يحفظ الشراء. تحقق من البيانات.")"
-    data-print-uncertain="@UiText.Pick("Check Purchase History before retrying; the save result could not be confirmed.","راجع سجل الشراء قبل إعادة المحاولة؛ تعذر تأكيد نتيجة الحفظ.")">
+<form asp-action="@submitAction" method="post" class="form-panel @(modern?"direct-purchase-premium":"voucher-item-workspace")" data-enter-next id="purchase-form" data-save-print>
     <div asp-validation-summary="All" class="validation"></div>
     <input asp-for="Id" type="hidden"><input asp-for="Kind" type="hidden"><input asp-for="Token" type="hidden"><input asp-for="Version" type="hidden">
     <div class="form-grid @(modern?"direct-purchase-header":"")">

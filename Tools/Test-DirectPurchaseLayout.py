@@ -26,7 +26,7 @@ def page(rtl,vat,rows,order=False,saved=False):
             else: a.append(f'<span{cl}>{"—" if entry else "5.000"}</span>')
         return ''.join(a)
     title='Purchase Order' if order else 'Direct Purchase'
-    success='<div class="notice direct-purchase-saved" role="status"><span>Purchase saved: <strong>PUR-INV-1-000001</strong></span><a href="#details">View invoice</a><a href="#print">Print invoice</a></div>' if saved else ''
+    success='' # Saved feedback is an overlay, never a heading row.
     print_button='' if order else '<button class="button secondary" type="submit" name="print" value="true">Save &amp; Print</button>'
     return f'''<!doctype html><html dir="{"rtl" if rtl else "ltr"}"><head><style>{css}</style></head><body>
      <div class="app"><aside class="sidebar"><div class="brand">Keifac Retail</div><a class="nav-link active">{title}</a></aside>
@@ -73,15 +73,15 @@ with sync_playwright() as p:
                     pg.close()
     # Actual loopback HTTP: one AJAX save, direct PDF tab, fresh original.
     # Also verify the blocked-tab fallback, rejected save and ordinary POST/redirect.
-    assert 'id="direct-purchase-print-link"' in view and 'direct-purchase-preview' not in view
-    assert 'name="print" value="true"' in view and 'data-direct-print=' in view
-    print_js=(root/'wwwroot/js/direct-purchase-print.js').read_text(encoding='utf-8')
+    assert 'data-save-print' in view and 'direct-purchase-preview' not in view and 'data-print-wait-url' not in view
+    assert 'name="print" value="true"' in view
+    print_js=(root/'wwwroot/js/save-and-print.js').read_text(encoding='utf-8')
     feedback_js=(root/'wwwroot/js/save-feedback.js').read_text(encoding='utf-8')
     token='9ac7483e-8868-4ce3-b7cd-22f4f24ae76b'
     def print_page(saved=False,fallback=False):
-        link=f'<div data-erp-feedback-source="success" hidden>Purchase saved <a id="direct-purchase-print-link" data-print-token="{token}" data-auto-print="false" data-print-fallback="{str(fallback).lower()}" href="/PurchaseBilling/Details?id=42&amp;storeId=2&amp;pdf=true" target="_blank">Print invoice</a></div>' if saved else ''
+        link=f'<div data-erp-feedback-source="success" hidden>Purchase saved <a data-transaction-print-link data-print-token="{token}" data-auto-print="false" data-print-fallback="{str(fallback).lower()}" href="/PurchaseBilling/Details?id=42&amp;storeId=2&amp;pdf=true" target="_blank">Print invoice</a></div>' if saved else ''
         entry_value='' if saved else 'SUP-REF'
-        return f'''<!doctype html><html><body><main id="main-content">{link}<form method="post" action="/Purchase/Direct" id="purchase-form" data-direct-print="true" data-direct-pdf-url="/PurchaseBilling/Details?pdf=true" data-print-rejected="Rejected" data-print-uncertain="Check History"><input type="hidden" name="Token" value="{token}"><input name="SupplierReference" value="{entry_value}" required><button type="submit">Save</button><button type="submit" name="print" value="true">Save &amp; Print</button></form></main><dialog id="erp-save-feedback" data-processing="Processing" data-success="Saved" data-error="Error" data-warning="Warning" data-wait="Wait"><span class="erp-feedback-icon"></span><h2></h2><div class="erp-feedback-content"></div><button class="erp-feedback-ok">OK</button></dialog><script>{print_js}</script><script>{feedback_js}</script></body></html>'''
+        return f'''<!doctype html><html><body><main id="main-content">{link}<form method="post" action="/Purchase/Direct" id="purchase-form" data-save-print><input type="hidden" name="Token" value="{token}"><input name="SupplierReference" value="{entry_value}" required><button type="submit">Save</button><button type="submit" name="print" value="true">Save &amp; Print</button></form></main><dialog id="erp-save-feedback" data-processing="Processing" data-success="Saved" data-error="Error" data-warning="Warning" data-wait="Wait"><span class="erp-feedback-icon"></span><h2></h2><div class="erp-feedback-content"></div><button class="erp-feedback-ok">OK</button></dialog><script>{print_js}</script><script>{feedback_js}</script></body></html>'''
     ctx=browser.new_context()
     state={'fail':False,'posts':0,'ajax':0,'saved':False,'wait':0}
     from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -110,10 +110,10 @@ with sync_playwright() as p:
             if ajax:
                 state['ajax']+=1
                 assert parse_qs(body)['print']==['true'] and parse_qs(body)['Token']==[token]
-                if state['fail']:self.payload(json.dumps({'errors':['Save rejected']}),400,'application/json')
+                if state['fail']:self.payload('<div class="validation-summary-errors"><ul><li>Save rejected</li></ul></div>')
                 else:
                     state['saved']=True
-                    self.payload(json.dumps({'id':42,'storeId':2,'token':token}),200,'application/json')
+                    self.payload(json.dumps({'id':42,'token':token,'printUrl':'/PurchaseBilling/Details?pdf=true&id=42&storeId=2','nextUrl':'/Purchase/Direct?storeId=2'}),200,'application/json')
             else:
                 assert 'print=true' not in body
                 state['saved']=True
@@ -158,7 +158,7 @@ with sync_playwright() as p:
     assert pg.locator('.erp-feedback-content a').is_visible()
     pg.wait_for_timeout(3200)
     assert pg.locator('#erp-save-feedback').is_visible()
-    print('PASS Direct Purchase print: direct PDF tab, one AJAX POST, fresh entry, rejected form retained, ordinary Save, durable popup-blocked fallback, no wait page')
+    print('PASS Direct Purchase print: shared direct PDF tab, one AJAX POST, fresh entry, rejected form retained, ordinary Save, durable popup-blocked fallback, no wait page')
     ctx.close()
     server.shutdown();server.server_close()
     browser.close()

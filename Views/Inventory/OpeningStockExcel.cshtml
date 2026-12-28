@@ -54,7 +54,7 @@
             </table>
         </div>
         <p><strong>@UiText.Pick("Products","الأصناف"):</strong> @Model.Rows.Count @if(canCost){<text> · <strong>@UiText.Pick("Known opening value (KD)","القيمة الافتتاحية المعروفة (د.ك)"):</strong> @Model.Rows.Sum(x=>x.CostAmount??0m).ToString("N3") · <strong>@UiText.Pick("Unknown cost rows","صفوف بتكلفة غير معروفة"):</strong> @Model.Rows.Count(x=>!x.UnitCost.HasValue)</text>}</p>
-        <form asp-action="Create" method="post" class="transaction-actions transaction-save-footer" data-print-wait-url="@Url.Content("~/purchase-print-wait.html")">
+        <form asp-action="Create" method="post" class="transaction-actions transaction-save-footer" data-save-print>
             <input type="hidden" name="Kind" value="@((int)StockKind.Opening)" />
             <input type="hidden" name="Token" value="@Model.Token" />
             <input type="hidden" name="previewBranchId" value="@Model.BranchId" />

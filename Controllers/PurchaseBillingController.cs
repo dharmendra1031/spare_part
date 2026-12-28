@@ -43,8 +43,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         try
         {
             var id=await posting.InvoiceAsync(BranchId,access.UserId!.Value,input,ct);
-            SavedDocumentNotice.Set(this,"PurchaseBilling",nameof(Details),id,input.Token,canPrint,print);
-            return RedirectToAction("Receipts","Purchase",new{uninvoiced=true});
+            return SavedDocumentNotice.Complete(this,RedirectToAction("Receipts","Purchase",new{uninvoiced=true}),"PurchaseBilling",nameof(Details),id,input.Token,canPrint,print);
         }
         catch(SqlException e) when(Known(e))
         {
@@ -230,8 +229,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
             var canPrint=await access.CanAsync("SupplierAccounts","View") && await access.CanAsync("SupplierAccounts","Print");
             if(print&&!canPrint)return Forbid();
             var id=await posting.PayAsync(BranchId,access.UserId!.Value,input,ct);
-            SavedDocumentNotice.Set(this,"PurchaseBilling",nameof(PrintPayment),id,input.Token,canPrint,print,pdfQuery:false,scopeKey:"supplierId",scopeId:row.SupplierId);
-            return RedirectToAction(nameof(Payables),new{workflow="payment"});
+            return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(Payables),new{workflow="payment"}),"PurchaseBilling",nameof(PrintPayment),id,input.Token,canPrint,print,pdfQuery:false,scopeKey:"supplierId",scopeId:row.SupplierId);
         }
         catch(SqlException e) when(Known(e))
         {
@@ -328,8 +326,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         try
         {
             var id=await posting.PartialReturnAsync(BranchId,access.UserId!.Value,input,ct);
-            SavedDocumentNotice.Set(this,"PurchaseBilling",nameof(ReturnDocument),id,input.Token,canPrint,print);
-            return RedirectToAction(nameof(PurchaseReturn));
+            return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(PurchaseReturn)),"PurchaseBilling",nameof(ReturnDocument),id,input.Token,canPrint,print);
         }
         catch(SqlException e) when(Known(e))
         {

@@ -73,8 +73,7 @@ public class ExpensesController(AppDbContext db,AccessControl access) : Controll
         }
         catch(SqlException e) when(Known(e)){ModelState.AddModelError("",Error(e.Number));return View(input);}
         var id=canPrint?await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.Expenses WHERE BranchId={BranchId} AND RequestToken={input.Token}").SingleAsync(ct):0;
-        SavedDocumentNotice.Set(this,"Expenses",nameof(Details),id,input.Token,canPrint,print);
-        return RedirectToAction(nameof(Create));
+        return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(Create)),"Expenses",nameof(Details),id,input.Token,canPrint,print);
     }
 
     [HttpPost]

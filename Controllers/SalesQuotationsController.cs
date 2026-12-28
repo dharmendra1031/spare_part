@@ -82,8 +82,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
             var canPrint=await access.CanAsync("SalesQuotations","View") && await access.CanAsync("SalesQuotations","Print");
             if(print&&!canPrint)return Forbid();
             var id=await Execute(input.Id,0,input.Token,version,input,null,ct);
-            SavedDocumentNotice.Set(this,"SalesQuotations",nameof(Print),id,input.Token,canPrint,print,pdfQuery:false);
-            return RedirectToAction(nameof(Edit));
+            return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(Edit)),"SalesQuotations",nameof(Print),id,input.Token,canPrint,print,pdfQuery:false);
         }
         catch(SqlException ex) when(Known(ex)){ModelState.AddModelError("",Error(ex.Number));return await EditView(input,ct);}
     }
@@ -141,7 +140,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
         catch(SqlException ex) when(Known(ex)){TempData["QuotationError"]=Error(ex.Number);}
         return RedirectToAction(nameof(Details),new{id});
     }
-    [HttpPost]
+    [HttpGet,HttpPost]
     public async Task<IActionResult> Print(int id,CancellationToken ct)
     {
         var detail=await Load(id,ct);
@@ -174,7 +173,8 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
     [HttpPost]
     public async Task<IActionResult> ConvertToInvoice(QuotationConversionInput input,bool print,CancellationToken ct)
     {
-        if(print && !await access.CanAsync("Sales","Print")) return Forbid();
+        var canPrint=await access.CanAsync("Sales","Print");
+        if(print&&!canPrint)return Forbid();
         if(input.Id<=0 || input.Payments.Count>100) return BadRequest();
         var detail=await Load(input.Id,ct);
         if(detail is null) return NotFound();
@@ -194,8 +194,8 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
                 Param("@Payments",SqlDbType.NVarChar,JsonSerializer.Serialize(input.Payments.Where(x=>x.Amount!=0)),-1),
                 Amount("@ConfirmedTotal",input.ConfirmedTotal));
             HttpContext.Session.SetInt32("PosTerminalId",input.TerminalId);
-            TempData["NewInvoicePrint"]=id;
-            return RedirectToAction("Details","Sales",new{id,print});
+            return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(Index)),"Sales","Print",id,input.Token,
+                canPrint,print,pdfQuery:false);
         }
         catch(SqlException ex) when(ex.Number is >=52410 and <=52413 or >=51700 and <=51712 or >=51000 and <=51012 or 1205 or 1222 or 2601 or 2627 or 8115)
         {

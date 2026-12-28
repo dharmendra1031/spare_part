@@ -16,7 +16,7 @@
         @if(Model.CanPost){<a class="button secondary" asp-action="OpeningStockExcel">@UiText.Pick("Excel upload","رفع ملف إكسل")</a>}
     </div>
 </div>
-<form asp-action="OpeningStockBulk" method="post" class="form-panel opening-bulk" id="opening-bulk" data-print-wait-url="@Url.Content("~/purchase-print-wait.html")" data-keyboard-native novalidate
+<form asp-action="OpeningStockBulk" method="post" class="form-panel opening-bulk" id="opening-bulk" data-save-print data-keyboard-native novalidate
       data-qty-error="@UiText.Pick("Enter a positive quantity; whole pieces only for PCS.","أدخل كمية موجبة؛ أعداد صحيحة للقطع.")"
       data-price-error="@UiText.Pick("Check the price (maximum three decimals).","تحقق من السعر (ثلاث منازل عشرية كحد أقصى).")"
       data-qty-required="@UiText.Pick("Enter a quantity before entering prices.","أدخل الكمية قبل الأسعار.")"

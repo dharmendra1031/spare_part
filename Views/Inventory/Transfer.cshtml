@@ -17,7 +17,7 @@
     });
 }
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="History" asp-route-kind="@input.Kind">@UiText.Pick("History","السجل")</a></div>
-<form asp-action="Create" method="post" class="form-panel voucher-item-workspace" id="transfer-voucher" data-print-wait-url="@Url.Content("~/purchase-print-wait.html")" data-damage="@damage.ToString().ToLowerInvariant()"
+<form asp-action="Create" method="post" class="form-panel voucher-item-workspace" id="transfer-voucher" data-save-print data-damage="@damage.ToString().ToLowerInvariant()"
       data-products-url="@Url.Action("TransferProducts","Inventory")" data-barcode="@Model.BarcodeEnabled.ToString().ToLowerInvariant()" data-show-cost="@Model.CanViewCost.ToString().ToLowerInvariant()"
       data-insufficient="@UiText.Pick("Insufficient available stock. Review highlighted rows.","المخزون المتاح غير كافٍ. راجع الأصناف المظللة.")"
       data-short="@UiText.Pick("Insufficient stock","المخزون غير كافٍ")" data-out="@UiText.Pick("Out of stock","نفد المخزون")"

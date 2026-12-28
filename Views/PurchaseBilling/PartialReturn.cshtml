@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=UiText.Pick("Purchase Return","مرتجع شراء");var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="PurchaseReturnHistory">@UiText.Pick("History","السجل")</a></div>
-<form asp-action="PartialReturn" method="post" class="form-panel direct-purchase-premium purchase-return-editor" data-enter-next id="linked-return-form" data-print-wait-url="@Url.Content("~/purchase-print-wait.html")"
+<form asp-action="PartialReturn" method="post" class="form-panel direct-purchase-premium purchase-return-editor" data-enter-next id="linked-return-form" data-save-print
       data-invoice-paid="@Model.Invoice.Paid.ToString(culture)" data-invoice-total="@Model.Invoice.Total.ToString(culture)" data-invoice-returned="@Model.Invoice.Returned.ToString(culture)"
       data-can-refund="@Model.CanRefund.ToString().ToLowerInvariant()" data-invalid="@UiText.Pick("Enter valid return quantities.","أدخل كميات مرتجع صحيحة.")">
 <div asp-validation-summary="All" class="validation"></div>

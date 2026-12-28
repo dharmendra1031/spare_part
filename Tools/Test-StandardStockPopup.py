@@ -87,29 +87,49 @@ with sync_playwright() as p:
     print('PASS adjustment confirm/cancel, blank, keyboard, both kinds, brand label and no password for ordinary receipt.')
     print('PASS outbound zero blocked via click and scan, available item one-click adds; inbound zero adds with verified lookup.')
     # Verify the actual browser network POST, rather than FormData in a submit listener.
-    for key in (True,False):
+    for key,printing in ((True,False),(False,False),(True,True)):
         actual=browser.new_page(viewport={'width':1008,'height':561})
         payloads=[]
         def route_actual(route):
             if route.request.method=='POST':
                 payloads.append(parse_qs(route.request.post_data or ''))
+                if printing:
+                    return route.fulfill(json={'id':42,'token':'9ac7483e-8868-4ce3-b7cd-22f4f24ae76b','printUrl':'/Inventory/Print/42','nextUrl':'/fresh'})
+                return route.fulfill(status=200,content_type='text/html',body='<p>Fixture saved</p>')
+            if route.request.url.endswith('/Inventory/Print/42') or route.request.url.endswith('/fresh'):
                 return route.fulfill(status=200,content_type='text/html',body='<p>Fixture saved</p>')
             return route.fulfill(status=200,content_type='text/html',body=html)
-        actual.route('https://fixture.invalid/**',route_actual)
+        actual.context.route('https://fixture.invalid/**',route_actual)
         actual.goto('https://fixture.invalid/')
+        actual.evaluate("window.nativeFetch=window.fetch.bind(window)")
         actual.evaluate(mock)
         for script in ('site.js','fils.js','inventory-item-picker.js','stock.js'):
             actual.add_script_tag(path=str(root/'wwwroot/js'/script))
         actual.select_option('[name=Kind]','4' if key else '5')
         actual.fill('#stock-barcode','222');actual.press('#stock-barcode','Enter')
         actual.wait_for_selector('#stock-lines > div')
-        actual.click('#stock-post')
+        if printing:
+            actual.evaluate("""() => {
+                const form=document.querySelector('#stock-form');form.dataset.savePrint="";
+                const token=document.createElement('input');token.name='Token';token.type='hidden';token.value='9ac7483e-8868-4ce3-b7cd-22f4f24ae76b';form.append(token);
+                const button=document.createElement('button');button.id='stock-print';button.type='submit';button.name='print';button.value='true';button.textContent='Save & Print';form.append(button);
+                const pickerFetch=window.fetch;window.fetch=(url,opts)=>new URL(url,location.href).pathname==='/submit'?window.nativeFetch(url,opts):pickerFetch(url,opts);
+            }""")
+            actual.add_script_tag(path=str(root/'wwwroot/js/save-and-print.js'))
+        actual.click('#stock-print' if printing else '#stock-post')
         actual.fill('#stock-adjustment-password','FixtureActual!123')
-        if key: actual.press('#stock-adjustment-password','Enter')
-        else: actual.click('#stock-adjustment-confirm')
-        actual.wait_for_url('https://fixture.invalid/submit')
+        if printing:
+            with actual.expect_popup() as newtab:actual.press('#stock-adjustment-password','Enter')
+            actual.wait_for_url('https://fixture.invalid/fresh')
+            newtab.value.wait_for_url('https://fixture.invalid/Inventory/Print/42')
+            newtab.value.close()
+            assert payloads[0]['print']==['true']
+        else:
+            if key: actual.press('#stock-adjustment-password','Enter')
+            else: actual.click('#stock-adjustment-confirm')
+            actual.wait_for_url('https://fixture.invalid/submit')
         assert len(payloads)==1 and payloads[0]['adjustmentPassword']==['FixtureActual!123'], 'Actual HTTP request omitted adjustment credential'
         assert payloads[0]['Kind']==['4' if key else '5']
         actual.close()
-    print('PASS actual stock adjustment HTTP POST: Enter and Confirm send the assigned password once through shared site.js.')
+    print('PASS actual stock adjustment HTTP POST: Enter, Confirm and common Save & Print send assigned password once.')
     browser.close()

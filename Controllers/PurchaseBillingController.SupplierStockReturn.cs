@@ -47,8 +47,7 @@ public partial class PurchaseBillingController
         try
         {
             var id=await Posting.SupplierStockReturnAsync(BranchId,Access.UserId!.Value,input,ct);
-            SavedDocumentNotice.Set(this,"PurchaseBilling",nameof(ReturnDocument),id,input.Token,canPrint,print);
-            return RedirectToAction(nameof(PurchaseReturn));
+            return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(PurchaseReturn)),"PurchaseBilling",nameof(ReturnDocument),id,input.Token,canPrint,print);
         }
         catch(SqlException ex) when(Known(ex))
         {

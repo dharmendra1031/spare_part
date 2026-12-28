@@ -413,7 +413,7 @@ public partial class SalesController : Controller
         }
         return View(model);
     }
-    [HttpPost]
+    [HttpGet,HttpPost]
     public async Task<IActionResult> Print(int id,CancellationToken ct=default)
     {
         if(!await access.CanAsync("Sales","Print")) return Forbid();

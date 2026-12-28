@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=UiText.Pick("Receive goods","استلام البضاعة");var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;var inventory=(await Access.SettingsAsync())?.Inventory==true;var canPrice=await Access.CanAsync("Products","Edit");}
 <div class="page-heading"><h1>@ViewData["Title"] — @Model.Order.Number</h1><div class="transaction-actions"><a class="button secondary" asp-action="Receive" asp-route-id="0">@UiText.Pick("Pending orders","الأوامر بانتظار الاستلام")</a><a class="button secondary" asp-action="Details" asp-route-id="@Model.Order.Id">@UiText.Pick("Back to order","العودة إلى الطلب")</a></div></div>
-<form method="post" asp-action="Receive" class="form-panel" data-enter-next data-print-wait-url="@Url.Content("~/purchase-print-wait.html")">
+<form method="post" asp-action="Receive" class="form-panel" data-enter-next data-save-print>
     <div asp-validation-summary="All" class="validation"></div>
     <input type="hidden" name="OrderId" value="@input.OrderId"><input type="hidden" name="Token" value="@input.Token">
     <p><strong>@UiText.Get("Supplier"):</strong> @Model.Order.SupplierName</p>

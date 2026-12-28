@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=UiText.Pick("Sales Quotation","عرض سعر المبيعات");var settings=(await Access.SettingsAsync())!;var taxes=ViewData["QuoteTaxes"] as IReadOnlyList<LookupItem> ?? Array.Empty<LookupItem>();var canDiscount=await Access.CanAsync("SalesQuotations","Approve");}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="Index">@UiText.Pick("History","السجل")</a></div>
-<form asp-action="Edit" method="post" class="form-panel transaction-workspace voucher-item-workspace" data-enter-next id="quotation-form" data-print-wait-url="@Url.Content("~/purchase-print-wait.html")">
+<form asp-action="Edit" method="post" class="form-panel transaction-workspace voucher-item-workspace" data-enter-next id="quotation-form" data-save-print>
 <div asp-validation-summary="All" class="validation"></div>
 <input asp-for="RevisionOfId" type="hidden"><input asp-for="Id" type="hidden">
 @if(Model.RevisionOfId.HasValue){<p class="muted">@UiText.Pick("Revision draft: review active products, current prices, discounts and taxes. Original quotation is retained.","مسودة مراجعة: تحقق من الأصناف والأسعار الحالية والخصومات والضرائب. يبقى العرض الأصلي محفوظاً.")</p>}<input asp-for="Token" type="hidden"><input asp-for="Version" type="hidden">

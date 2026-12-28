@@ -3,7 +3,7 @@
 @{ViewData["Title"]=UiText.Pick("Purchase Return","مرتجع شراء");var canCredit=ViewData["CanStockCredit"] is true;var culture=System.Globalization.CultureInfo.InvariantCulture;
 var rows=ViewData["ReturnRows"] as IReadOnlyList<SupplierStockReturnRate>??[];var stock=Model.SupplierStock&&canCredit;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="PurchaseReturnHistory">@UiText.Pick("History","السجل")</a></div>
-<form asp-action="PurchaseReturn" method="post" class="form-panel direct-purchase-premium purchase-return-editor" id="purchase-form" data-enter-next data-print-wait-url="@Url.Content("~/purchase-print-wait.html")"
+<form asp-action="PurchaseReturn" method="post" class="form-panel direct-purchase-premium purchase-return-editor" id="purchase-form" data-enter-next data-save-print
       data-product-url="@Url.Action("SupplierStockProducts")" data-no-supplier="@UiText.Pick("Select supplier first.","اختر المورد أولاً.")" data-missing-cost="@UiText.Pick("Actual cost is unavailable or the invoice reference does not match this item. Cannot post credit without actual cost.","التكلفة الفعلية غير متاحة أو مرجع الفاتورة لا يطابق الصنف.")"
       data-barcode-enabled="@((ViewData["ReturnBarcodeEnabled"] is true).ToString().ToLowerInvariant())" data-scan-pending="@UiText.Pick("Wait for barcode lookup.","انتظر البحث عن الباركود.")" data-return-qty="@UiText.Pick("Return Qty","كمية المرتجع")" data-remove="@UiText.Get("Remove")" data-duplicate="@UiText.Pick("Product already added.","الصنف مضاف بالفعل.")" data-invalid="@UiText.Pick("Check quantities and available stock.","تحقق من الكميات والمخزون المتاح.")">
     <div asp-validation-summary="All" class="validation"></div>

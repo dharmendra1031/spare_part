@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["Title"]=UiText.Pick("Convert approved quotation","تحويل العرض المعتمد");var h=Model.Quotation.Header;var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="Details" asp-route-id="@h.Id">@UiText.Get("Cancel")</a></div>
-<form method="post" asp-action="ConvertToInvoice" class="form-panel transaction-workspace" data-enter-next>
+<form method="post" asp-action="ConvertToInvoice" class="form-panel transaction-workspace" data-enter-next data-save-print>
 <div asp-validation-summary="All" class="validation"></div>
 <input type="hidden" name="Id" value="@h.Id"><input type="hidden" name="Token" value="@input.Token">
 <div class="form-grid">

@@ -224,8 +224,7 @@ public partial class SalesController
                 var canPrint=await access.CanAsync("CustomerAccounts","Print");
                 if(print&&!canPrint)return Forbid();
                 var id=await PostReceipt(input,null,ct);
-                SavedDocumentNotice.Set(this,"Sales",nameof(PrintReceipt),id,input.Token,canPrint,print,pdfQuery:false,scopeKey:"customerId",scopeId:invoice.CustomerId);
-                return RedirectToAction(nameof(Accounts));
+                return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(Accounts)),"Sales",nameof(PrintReceipt),id,input.Token,canPrint,print,pdfQuery:false,scopeKey:"customerId",scopeId:invoice.CustomerId);
             }
             catch(SqlException e) when(CorrectionError(e)){ModelState.AddModelError("",CorrectionMessage(e.Number));}
         }

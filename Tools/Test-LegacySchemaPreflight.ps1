@@ -26,6 +26,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -1758,9 +1760,18 @@ try {
     StockInput DamageInput(Guid token,string? type="Cash")=>new(){Kind=StockKind.Damage,Token=token,Note="Fixture damage",
         ReferenceNumber="DMG-FIXTURE",ReferenceDate=damageDate,ReferenceInvoiceType=type,Lines=[new(){ProductId=pickerProduct.Id,Quantity=1}]};
     var damagePost=Picker(pickerAdmin,b1.Id);
+    damagePost.Request.Headers["X-Requested-With"]="XMLHttpRequest";
+    damagePost.Url=new FixtureUrlHelper(damagePost.ControllerContext,"Inventory");
     var damageResult=await damagePost.Create(DamageInput(damageToken),default,print:true);
-    if(damageResult is not RedirectToActionResult damageRedirect||damageRedirect.ActionName!="Create"||!JsonSerializer.Deserialize<SavedDocumentNotice>((string)damagePost.TempData[SavedDocumentNotice.Key]!)!.AutoPrint)throw new Exception("Damage voucher application save rejected valid stock.");
+    if(damageResult is not JsonResult||JsonSerializer.Deserialize<SavedDocumentNotice>((string)damagePost.TempData[SavedDocumentNotice.Key]!)!.AutoPrint)
+        throw new Exception("Damage voucher application save did not return common print identity.");
     var damageId=Id($"SELECT Id FROM dbo.StockVouchers WHERE RequestToken={Q(damageToken.ToString())} AND Kind=6 AND BranchId={b1.Id}");
+    var damagePrint=PickerJson(damageResult);
+    if(damagePrint.GetProperty("id").GetInt32()!=damageId||damagePrint.GetProperty("token").GetGuid()!=damageToken||
+       damagePrint.GetProperty("printUrl").GetString()!=$"/Inventory/Print?id={damageId}"||
+       !damagePrint.GetProperty("nextUrl").GetString()!.StartsWith("/Inventory/Create?kind="))
+        throw new Exception("Common inventory print target is not the committed voucher.");
+
     if(damageId<=0||Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE Id={damageId} AND DamageReferenceNumber=N'DMG-FIXTURE' AND DamageReferenceDate={Q(damageDate.ToString("yyyy-MM-dd"))} AND DamageInvoiceType=N'Cash'")!=1||
        Id($"SELECT COUNT(*) FROM dbo.StockMovements WHERE VoucherId={damageId} AND BranchId={b1.Id} AND ProductId={pickerProduct.Id} AND Quantity=-1 AND CostAmount=-7")!=1||
        Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={pickerProduct.Id}"))!=1||
@@ -1797,8 +1808,10 @@ try {
             new Claim(ClaimTypes.NameIdentifier,pickerAdmin.Id.ToString()),new Claim(ClaimTypes.Name,pickerAdmin.UserName!),
             new Claim(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType,pickerAdmin.SecurityStamp!)}, "fixture"));
         var ac=new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions);
-        return new PurchaseController(db,ac,new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=http},
+        var controller=new PurchaseController(db,ac,new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=http},
             TempData=new TempDataDictionary(http,dpProvider)};
+        controller.Url=new FixtureUrlHelper(controller.ControllerContext,"Purchase");
+        return controller;
     }
     PurchaseInput DpInput(string reference,string terms)=>new(){Kind=PurchaseKind.Order,Token=Guid.NewGuid(),DirectStoreId=b2.Id,
         SupplierId=directSupplier.Id,SupplierReference=reference,DocumentDate=damageDate,DirectTotal=5,PaymentTerms=terms,
@@ -1817,27 +1830,29 @@ try {
         if(print)
         {
             var identity=PickerJson(response);
-            if(identity.GetProperty("id").GetInt32()!=id||identity.GetProperty("storeId").GetInt32()!=b2.Id||
-               identity.GetProperty("token").GetGuid()!=input.Token)throw new Exception("Direct Purchase returned wrong printed document identity.");
+            if(identity.GetProperty("id").GetInt32()!=id||identity.GetProperty("token").GetGuid()!=input.Token||
+               identity.GetProperty("printUrl").GetString()!=$"/PurchaseBilling/Details?id={id}&pdf=True&storeId={b2.Id}"||
+               identity.GetProperty("nextUrl").GetString()!=$"/Purchase/Direct?storeId={b2.Id}")throw new Exception("Direct Purchase returned wrong printed document identity.");
         }
-        if(post.TempData["DirectPurchaseSavedId"] is not int saved || saved!=id || (bool)post.TempData["DirectPurchasePrint"]!)
-            throw new Exception("Direct Purchase receipt/print signal invalid.");
+        var directNotice=JsonSerializer.Deserialize<SavedDocumentNotice>((string)post.TempData.Peek(SavedDocumentNotice.Key)!)!;
+        if(directNotice.Id!=id||directNotice.AutoPrint||directNotice.ScopeKey!="storeId"||directNotice.ScopeId!=b2.Id||directNotice.Token!=input.Token)
+            throw new Exception("Direct Purchase common receipt/print signal invalid.");
         // Reading TempData marks values for removal; keep through this simulated redirect.
         post.TempData.Keep();post.TempData.Save();
         var get=Dp();
         if(await get.Direct(default,b2.Id) is not ViewResult fresh || fresh.Model is not PurchaseInput model ||
            model.Token==Guid.Empty||model.Token==input.Token||model.Lines.Count!=0||model.SupplierId!=0||
            !string.IsNullOrEmpty(model.SupplierReference)||model.DirectStoreId!=b2.Id||
-           (int)get.ViewData["DirectPurchaseSavedId"]! !=id||(bool)get.ViewData["DirectPurchasePrint"]!)
-            throw new Exception("Direct Purchase fresh form or print preview invalid.");
-        get.TempData.Save();
+           JsonSerializer.Deserialize<SavedDocumentNotice>((string)get.TempData[SavedDocumentNotice.Key]!)?.Id!=id)
+            throw new Exception("Direct Purchase fresh form or common print reference invalid.");
+        _=get.TempData["Message"];get.TempData.Save();
         var refresh=Dp();
-        if(await refresh.Direct(default,b2.Id) is not ViewResult || refresh.ViewData.ContainsKey("DirectPurchaseSavedId"))
+        if(await refresh.Direct(default,b2.Id) is not ViewResult || refresh.TempData.Peek(SavedDocumentNotice.Key)!=null)
             throw new Exception("Refresh repeated the saved/print notice.");
         var dupe=Dp();
         if(print)dupe.Request.Headers["X-Requested-With"]="XMLHttpRequest";
         var duplicateResponse=await dupe.Direct(input,default,print);
-        if((print?duplicateResponse is not BadRequestObjectResult:duplicateResponse is not ViewResult) ||Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id} AND SupplierId={directSupplier.Id} AND SupplierReference={Q(reference)}")!=1)
+        if(duplicateResponse is not ViewResult ||Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id} AND SupplierId={directSupplier.Id} AND SupplierReference={Q(reference)}")!=1)
             throw new Exception("Duplicate purchase accepted or redirected as success.");
         if(Id($"SELECT COUNT(*) FROM dbo.SupplierPayments WHERE BranchId={b2.Id} AND InvoiceId={id}")!=(print?1:0))
             throw new Exception("Direct Purchase cash/credit posting changed.");
@@ -2020,6 +2035,20 @@ try {
     await drop.ExecuteNonQueryAsync();
 }
 
+sealed class FixtureUrlHelper(ActionContext context,string controller) : IUrlHelper
+{
+    public ActionContext ActionContext=>context;
+    public string? Action(UrlActionContext actionContext)
+    {
+        var route=new RouteValueDictionary(actionContext.Values);
+        return "/"+(actionContext.Controller??controller)+"/"+actionContext.Action+
+            (route.Count==0?"":"?"+string.Join("&",route.Select(x=>Uri.EscapeDataString(x.Key)+"="+Uri.EscapeDataString(Convert.ToString(x.Value,System.Globalization.CultureInfo.InvariantCulture)??""))));
+    }
+    public string? Content(string? contentPath)=>contentPath;
+    public bool IsLocalUrl(string? url)=>url?.StartsWith("/") == true;
+    public string? Link(string? routeName,object? values)=>throw new NotSupportedException();
+    public string? RouteUrl(UrlRouteContext routeContext)=>throw new NotSupportedException();
+}
 sealed class PurchaseFixtureTempData : ITempDataProvider
 {
     Dictionary<string,object> values=new();
