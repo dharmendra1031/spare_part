@@ -46,11 +46,16 @@ with sync_playwright() as p:
         page.locator("#save").click()
         page.wait_for_function("window.saved?.['Lines[0].Charge']==='2.500'")
         assert page.evaluate("window.saved.PaymentTypeId")=="1"
-        for width,height in ((1366,768),(1008,561),(390,844),(320,568)):
+        for width,height in ((1920,1065),(1366,768),(1008,561),(390,844),(320,568)):
             page.set_viewport_size({"width":width,"height":height})
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2"),f"page overflow {rtl} {width}"
             assert page.locator("#save").is_visible()
+            # Every outer section must span the same full row, not the shared workspace columns.
+            assert page.evaluate("""()=>{const form=document.querySelector("#replacement-form"), sections=[form.querySelector(".br-meta"),form.querySelector(":scope > .br-panel"),form.querySelector(".br-entry"),form.querySelector(":scope > .br-panel:last-of-type"),form.querySelector(".br-actions")];const rect=sections.map(x=>x.getBoundingClientRect());return rect.every((r,i)=>Math.abs(r.width-rect[0].width)<2&&Math.abs(r.x-rect[0].x)<2&&(i===0||r.top>=rect[i-1].bottom-1));}"""),f"outer grid rows collapsed {rtl} {width}"
+            # On desktop, the three battery/charges cards sit side by side and the item table fits.
+            if width>=1008:
+                assert page.evaluate("""()=>{const cards=[...document.querySelector(".br-entry").children].map(x=>x.getBoundingClientRect());const table=document.querySelector(".br-workspace .table-scroll");return cards.every(r=>Math.abs(r.top-cards[0].top)<2)&&table.scrollWidth<=table.clientWidth+2;}"""),f"desktop cards or table did not fit {rtl} {width}"
         assert not errors,errors
         page.close()
     browser.close()
-print("Replacement bilingual browser fixture: zero and paid, invoice auto-fill, Save, 4 widths PASS")
+print("Replacement bilingual browser fixture: zero and paid, invoice auto-fill, Save, 5 widths and full-width rows PASS")

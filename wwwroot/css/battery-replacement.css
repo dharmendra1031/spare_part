@@ -1,4 +1,6 @@
-.br-workspace{display:grid;gap:.65rem;padding:.75rem}
+/* The common transaction workspace is multi-column; replacement uses full-width rows. */
+#replacement-form.br-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;padding:.75rem;align-items:start}
+#replacement-form.br-workspace>*{min-inline-size:0}
 .br-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.45rem}
 .br-meta>div{padding:.55rem .7rem;border:1px solid #d3dce8;border-radius:6px;background:#edf3f9;display:flex;justify-content:space-between;gap:.5rem;align-items:center}
 .br-meta span,.br-available span{font-size:.78rem;color:#475569}.br-meta strong{font-size:.87rem;overflow-wrap:anywhere}
