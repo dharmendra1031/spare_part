@@ -71,7 +71,7 @@ public class OperationsController(AppDbContext db, AccessControl access) : Contr
         var previous=new {row.Prefix,row.NextNumber,row.Digits};
         var max=await db.Database.SqlQueryRaw<int>(
             "SELECT COALESCE(MAX(TRY_CONVERT(int,SUBSTRING(n.Number,LEN(@prefix)+1,32))),0) AS Value FROM ("+
-            DocumentNumbering.IssuedNumbersSql+
+            DocumentNumbering.IssuedNumbersSql+"\nUNION ALL SELECT BranchId,Number FROM dbo.BatteryReplacements\n"+
             ") n WHERE n.BranchId=@branch AND LEFT(n.Number,LEN(@prefix))=@prefix",
             new SqlParameter("@prefix",input.Prefix),new SqlParameter("@branch",BranchId)).SingleAsync(ct);
         if(max>=input.NextNumber)
