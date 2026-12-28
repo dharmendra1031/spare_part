@@ -344,22 +344,46 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         if(pdf && !await access.CanAsync("Purchase","Print")) return Forbid();
         var header=await ReturnHeaders(0).SingleOrDefaultAsync(x=>x.Id==id,ct);
         if(header is null) return NotFound();
+        var printLines=await db.Database.SqlQuery<PurchaseReturnPrintLine>($"""
+            SELECT p.ProductCode,i.PrintBarcode Barcode,i.PrintBrand Brand,i.PrintBrandArabic BrandArabic,
+                   p.ProductName PartNumber,p.ArabicName ArabicPartNumber,COALESCE(u.Name,p.UnitCode) Unit,l.Quantity,l.NetAmount,l.TaxAmount
+            FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseReturns r ON r.Id=l.ReturnId
+            JOIN dbo.PurchaseLines p ON p.Id=l.OrderLineId
+            JOIN dbo.PurchaseInvoiceLines i ON i.InvoiceId=r.InvoiceId AND i.OrderLineId=l.OrderLineId
+            LEFT JOIN dbo.Lookups u ON u.Id=p.UnitId WHERE l.ReturnId={id} AND r.BranchId={BranchId}
+            UNION ALL
+            SELECT COALESCE(m.PrintItemCode,N'') ProductCode,m.PrintBarcode,m.PrintBrand,m.PrintBrandArabic,
+                   COALESCE(m.PrintPartNumber,N''),m.PrintArabicPartNumber,COALESCE(u.Name,m.PrintUnitCode,N''),l.Quantity,l.NetAmount,l.TaxAmount
+            FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseReturns r ON r.Id=l.ReturnId
+            JOIN dbo.StockMovements m ON m.VoucherId=r.StockVoucherId AND m.ProductId=l.ProductId AND m.BranchId=r.BranchId
+            LEFT JOIN dbo.Lookups u ON u.Id=m.UnitId WHERE l.ReturnId={id} AND r.BranchId={BranchId}
+            """).OrderBy(x=>x.ProductCode).ToListAsync(ct);
+        if(pdf)
+        {
+            var printSource=await db.Database.SqlQuery<PurchaseReturnPrintSource>($"""
+                SELECT s.Name SupplierName,s.ArabicName SupplierArabic,s.Code SupplierCode,s.Mobile SupplierMobile,s.Address SupplierAddress,
+                       i.Number OriginalInvoice,COALESCE(r.SupplierReference,i.SupplierReference) SupplierReference,
+                       v.Number StockVoucher,u.UserName CreatedBy
+                FROM dbo.PurchaseReturns r LEFT JOIN dbo.PurchaseInvoices i ON i.Id=r.InvoiceId
+                JOIN dbo.Suppliers s ON s.Id=COALESCE(r.SupplierId,i.SupplierId)
+                LEFT JOIN dbo.StockVouchers v ON v.Id=r.StockVoucherId
+                JOIN dbo.Users u ON u.UserId=r.UserId
+                WHERE r.Id={id} AND r.BranchId={BranchId}
+                """).SingleAsync(ct);
+            Response.Headers.CacheControl="no-store";
+            return await OperationalDocumentPdf.ExportAsync(db,BranchId,access.UserId,User.Identity?.Name??"","PurchaseReturn",id,
+                (company,branch,user)=>PurchaseReturnPdf.Render(header,printSource,printLines,company,branch,user),ct);
+        }
         var invoice=header.InvoiceId.HasValue?await Invoices().SingleAsync(x=>x.Id==header.InvoiceId,ct):null;
         var supplier=header.SupplierId.HasValue?await db.Suppliers.AsNoTracking().Where(x=>x.Id==header.SupplierId).Select(x=>x.Name).SingleAsync(ct):null;
-        var lines=await db.Database.SqlQuery<PurchaseInvoiceLine>($"""
-            SELECT p.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.ProductName) ELSE p.ProductName END ProductName,COALESCE(u.Name,p.UnitCode) UnitCode,l.Quantity,l.NetAmount,l.TaxAmount
-            FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseLines p ON p.Id=l.OrderLineId LEFT JOIN dbo.Lookups u ON u.Id=p.UnitId WHERE l.ReturnId={id}
-            UNION ALL
-            SELECT COALESCE(m.PrintItemCode,N''),CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(m.PrintArabicPartNumber,N''),m.PrintPartNumber,N'') ELSE COALESCE(m.PrintPartNumber,N'') END,
-                   COALESCE(u.Name,m.PrintUnitCode,N''),l.Quantity,l.NetAmount,l.TaxAmount
-            FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseReturns r ON r.Id=l.ReturnId
-            JOIN dbo.StockMovements m ON m.VoucherId=r.StockVoucherId AND m.ProductId=l.ProductId AND m.BranchId=r.BranchId LEFT JOIN dbo.Lookups u ON u.Id=m.UnitId WHERE l.ReturnId={id}
-            """).OrderBy(x=>x.ProductCode).ToListAsync(ct);
+        var lines=printLines.Select(l=>new PurchaseInvoiceLine
+        {
+            ProductCode=l.ProductCode,
+            ProductName=UiText.Arabic&&!string.IsNullOrWhiteSpace(l.ArabicPartNumber)?l.ArabicPartNumber:l.PartNumber,
+            UnitCode=l.Unit,Quantity=l.Quantity,NetAmount=l.NetAmount,TaxAmount=l.TaxAmount
+        }).ToList();
         var model=new PurchaseReturnDocument(invoice,header,lines,supplier);
-        if(!pdf) return View(model);
-        Response.Headers.CacheControl="no-store";
-        return await OperationalDocumentPdf.ExportAsync(db,BranchId,access.UserId,User.Identity?.Name??"","PurchaseReturn",id,
-            (company,branch,user)=>OperationalDocumentPdf.PurchaseReturn(model,company,branch,user),ct);
+        return View(model);
     }
     [HttpPost]
     public async Task<IActionResult> ReturnInvoice(int id,Guid token,string? note,bool confirmed,CancellationToken ct)

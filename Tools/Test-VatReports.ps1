@@ -15,11 +15,11 @@ $escaped = [System.Security.SecurityElement]::Escape($project)
 using System.Globalization;
 using Garage_spare_parts.Data;
 using Garage_spare_parts.Models;
-// Validate all ten design-time definitions and fixed schemas before rendering.
+// Validate all nine generic design-time definitions and fixed schemas before rendering.
 var assembly=typeof(FinancialSummaryPdf).Assembly;
 foreach(var (layout,columns) in new (string,int)[]{
  ("FinancialSummary",6),("ReturnSummaryA4",4),("CustomerStatementA4",8),("SupplierStatementDetailedA4",8),
- ("StockLedgerA4",9),("PurchaseBillA4",7),("PurchaseReturnA4",7),("SupplierPriceComparisonA4",14),("SalesReturnA4",7),("BusinessProfitA4",2)})
+ ("StockLedgerA4",9),("PurchaseBillA4",7),("SupplierPriceComparisonA4",14),("SalesReturnA4",7),("BusinessProfitA4",2)})
 {
     using var schema=assembly.GetManifestResourceStream("Garage_spare_parts.Reports."+layout+"DataSet.xsd")??throw new Exception("Missing fixed schema "+layout);
     using var ds=new System.Data.DataSet();ds.ReadXmlSchema(schema);
@@ -44,7 +44,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
         if(pdf.Length<100 || System.Text.Encoding.ASCII.GetString(pdf,0,4)!="%PDF")throw new Exception("Consolidated fixed PDF invalid.");
     }
 }
-Console.WriteLine("PASS 10 fixed RDLC schemas, operating profit and consolidated print without a physical branch.");
+Console.WriteLine("PASS 9 fixed generic RDLC schemas, operating profit and consolidated print without a physical branch.");
 int count=0;
 foreach(var language in new[]{"en-KW","ar-KW"})
 {
@@ -270,8 +270,8 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     var pdfs=new List<(string Name,byte[] Bytes)>{
         ("purchase-quote",OperationalDocumentPdf.Purchase(q,[line],company,branch,"Tester")),
         ("goods-receipt",OperationalDocumentPdf.Receipt(receipt,[receiptLine],company,branch,"Tester")),
-        ("purchase-invoice",OperationalDocumentPdf.Bill(bill,[billLine],null,company,branch,"Tester")),
-        ("purchase-return",OperationalDocumentPdf.Bill(bill,[billLine],utc,company,branch,"Tester"))};
+        ("purchase-invoice",OperationalDocumentPdf.Bill(bill,[billLine],company,branch,"Tester")),
+        ("purchase-return",PurchaseReturnPdf.Render(new(){Number="PR-1",InvoiceId=1,Total=10.5m,PostedUtc=utc},new(){SupplierName="Supplier",OriginalInvoice="PI-1",SupplierReference="REF"},[new(){ProductCode="P1",PartNumber="Part",Unit="PCS",Quantity=2m,NetAmount=10m,TaxAmount=.5m}],company,branch,"Tester"))};
     q.Kind=PurchaseKind.Order;
     pdfs.Add(("purchase-order",OperationalDocumentPdf.Purchase(q,[line],company,branch,"Tester")));
     receipt.InventoryEnabled=false;
@@ -362,13 +362,42 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     var bill=new PurchaseInvoiceRow{Id=1,Number="PI-1",SupplierName="Supplier",ReceiptNumber="GRN-1",Total=10m,Returned=2m,Paid=8m};
     var returned=new PurchaseReturnHeader{Id=1,InvoiceId=1,Number="PR-1",Total=2m,RefundAmount=1m,PostedUtc=new DateTime(2026,12,9),RefundMethod="CASH",RefundReference="REF"};
     var line=new PurchaseInvoiceLine{ProductCode="P1",ProductName="Part",UnitCode="PCS",Quantity=1m,NetAmount=2m};
-    foreach(var doc in new[]{("cash-closing",CashBookPdf.Render(day,close,company,branch,"Tester")),("partial-purchase-return",OperationalDocumentPdf.PurchaseReturn(new(bill,returned,[line]),company,branch,"Tester"))})
+    foreach(var doc in new[]{("cash-closing",CashBookPdf.Render(day,close,company,branch,"Tester")),("partial-purchase-return",PurchaseReturnPdf.Render(returned,new(){SupplierName=bill.SupplierName,OriginalInvoice=bill.Number},[new(){ProductCode=line.ProductCode,PartNumber=line.ProductName,Unit=line.UnitCode,Quantity=line.Quantity,NetAmount=line.NetAmount}],company,branch,"Tester"))})
     {
         if(doc.Item2.Length<100 || System.Text.Encoding.ASCII.GetString(doc.Item2,0,4)!="%PDF") throw new Exception("Invalid PDF "+doc.Item1);
         File.WriteAllBytes(Path.Combine(args[0],$"{lang}-{doc.Item1}.pdf"),doc.Item2);extraDocumentCases++;
     }
 }
 Console.WriteLine($"PASS {extraDocumentCases}/4 cash closing and partial purchase return PDF cases.");
+// Actual fixed Purchase Return voucher: both source types, paid refund, missing reference and multipage.
+int returnVoucherCases=0;
+var returnCompany=new CompanyProfile{Name="Sample Battery Company",ArabicName="شركة بطاريات اختبار",Address="Company address",Phone="11111111"};
+var returnBranch=new Branch{Code="S02",Name="Bait Batariyat",ArabicName="بيت البطاريات",Address="Branch address",Phone="22222222"};
+foreach(var lang in new[]{"en-KW","ar-KW"})
+{
+    CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
+    foreach(var scenario in new[]{"supplier-stock","linked-credit","linked-refund","multipage"})
+    {
+        var rows=Enumerable.Range(1,scenario=="multipage"?40:1).Select(i=>new PurchaseReturnPrintLine{
+            ProductCode=$"SKU{i:000}",Barcode="6271101070153",Brand="VARTA",BrandArabic="فارتا",PartNumber=$"PART-{i:000}",
+            ArabicPartNumber="بطارية",Unit="PCS",Quantity=1,NetAmount=28m,TaxAmount=scenario=="supplier-stock"?0:1.4m}).ToArray();
+        var total=rows.Sum(x=>x.NetAmount+x.TaxAmount);
+        var isLinked=scenario!="supplier-stock";
+        var returned=new PurchaseReturnHeader{Number="PUR-RET-2-000001",InvoiceId=isLinked?1:null,Total=total,
+            RefundAmount=scenario=="linked-refund"?10:0,RefundMethod=scenario=="linked-refund"?"CASH":null,
+            RefundReference=scenario=="linked-refund"?"REFUND-10":null,Note="Damaged warranty item",PostedUtc=new(2026,12,28,8,30,0)};
+        var source=new PurchaseReturnPrintSource{SupplierName="Sample Supplier",SupplierArabic="مورد اختبار",SupplierCode="SUP-01",
+            SupplierMobile="12345678",SupplierAddress="Supplier address",OriginalInvoice=isLinked?"PUR-INV-2-000001":null,
+            SupplierReference=isLinked?"SUP-REF":null,StockVoucher="OUT-2-000001",CreatedBy="Sample operator"};
+        var pdf=PurchaseReturnPdf.Render(returned,source,rows,returnCompany,returnBranch,"Test printer");
+        using var doc=PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(pdf),PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        if((scenario=="multipage"?doc.PageCount<2:doc.PageCount!=1)||doc.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-210)>0.5||Math.Abs(p.Height.Millimeter-297)>0.5))
+            throw new Exception($"Purchase return portrait A4 pagination: {scenario}, pages={doc.PageCount}");
+        File.WriteAllBytes(Path.Combine(args[0],$"{lang}-purchase-return-{scenario}.pdf"),pdf);
+        returnVoucherCases++;
+    }
+}
+Console.WriteLine($"PASS {returnVoucherCases}/8 purchase return fixed portrait A4 voucher cases (linked credit, refund, no-invoice and multipage).");
 int costReportCases=0;
 foreach(var lang in new[]{"en-KW","ar-KW"})
 {

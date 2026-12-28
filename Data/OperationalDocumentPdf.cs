@@ -37,31 +37,15 @@ public static class OperationalDocumentPdf
             headers,lines.Select(l=>new object[]{l.ProductCode,l.ProductName,l.UnitCode,l.Quantity,r.InventoryEnabled?l.Quantity:0m,r.InventoryEnabled?0m:l.Quantity}),company,branch,user);
     }
 
-    public static byte[] Bill(PurchaseInvoiceRow r,IReadOnlyList<PurchaseInvoiceLine> lines,DateTime? returnDate,CompanyProfile? company,Branch branch,string user)
+    public static byte[] Bill(PurchaseInvoiceRow r,IReadOnlyList<PurchaseInvoiceLine> lines,CompanyProfile? company,Branch branch,string user)
     {
-        var isReturn=returnDate.HasValue;
-        if(isReturn && string.IsNullOrWhiteSpace(r.ReturnNumber)) throw new ArgumentException("Posted return required.");
-        return SeparatedReportPdf.Render(isReturn?ReportLayout.PurchaseReturnA4:ReportLayout.PurchaseBillA4,(isReturn?T("Purchase return","مرتجع شراء"):T("Purchase invoice","فاتورة شراء"))+" — "+(isReturn?r.ReturnNumber:r.Number),
-            (isReturn?returnDate!.Value.AddHours(3).ToString("dd-MM-yyyy HH:mm"):r.InvoiceDate.ToString("dd-MM-yyyy"))+" | "+r.SupplierName+" | "+r.Number,
+        return SeparatedReportPdf.Render(ReportLayout.PurchaseBillA4,T("Purchase invoice","فاتورة شراء")+" — "+r.Number,
+            r.InvoiceDate.ToString("dd-MM-yyyy")+" | "+r.SupplierName+" | "+r.Number,
             string.Join(" | ",A("Net","الصافي",lines.Sum(x=>x.NetAmount)),A("VAT","الضريبة",lines.Sum(x=>x.TaxAmount)),A("Total","الإجمالي",lines.Sum(x=>x.Total))),
             string.Join(" | ",new[]{T("Supplier invoice","فاتورة المورد")+": "+r.SupplierReference,T("Goods receipt","سند الاستلام")+": "+r.ReceiptNumber,
-                isReturn?T("Full physical return / supplier credit, not cash refund.","إرجاع كامل وإشعار دائن للمورد وليس رداً نقدياً.")+" "+r.ReturnNote:
-                    T("Due date","تاريخ الاستحقاق")+": "+r.DueDate?.ToString("dd-MM-yyyy")+(r.ReturnNumber==null?"":" | "+T("Returned","مرتجع")+" "+r.ReturnNumber)}),
+                T("Due date","تاريخ الاستحقاق")+": "+r.DueDate?.ToString("dd-MM-yyyy")+(r.ReturnNumber==null?"":" | "+T("Returned","مرتجع")+" "+r.ReturnNumber)}),
             MoneyHeaders(T("Net (KD)","الصافي (د.ك)"),T("VAT (KD)","الضريبة (د.ك)")),
-            
             lines.Select(l=>new object?[]{l.ProductCode,l.ProductName,l.UnitCode,l.Quantity,l.NetAmount,l.TaxAmount,l.Total}),company,branch,user);
-    }
-
-    public static byte[] PurchaseReturn(PurchaseReturnDocument model,CompanyProfile? company,Branch branch,string user)
-    {
-        var r=model.Return;
-        return SeparatedReportPdf.Render(ReportLayout.PurchaseReturnA4,T("Purchase return","مرتجع شراء")+" — "+r.Number,
-            r.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")+" | "+model.DisplaySupplier+" | "+model.DisplayInvoice,
-            string.Join(" | ",A("Net","الصافي",model.Lines.Sum(x=>x.NetAmount)),A("VAT","الضريبة",model.Lines.Sum(x=>x.TaxAmount)),A("Total","الإجمالي",r.Total),r.InvoiceId.HasValue?A("Refund received","المبلغ المسترد",r.RefundAmount):A("Supplier credit","رصيد المورد",r.Total)),
-            r.Note+" | "+r.RefundMethod+" | "+r.RefundReference,
-            MoneyHeaders(T("Net (KD)","الصافي (د.ك)"),T("VAT (KD)","الضريبة (د.ك)")),
-            
-            model.Lines.Select(l=>new object?[]{l.ProductCode,l.ProductName,l.UnitCode,l.Quantity,l.NetAmount,l.TaxAmount,l.Total}),company,branch,user);
     }
 
     public static byte[] SupplierPayment(SupplierLedgerRow r,string supplier,CompanyProfile? company,Branch branch,string user)

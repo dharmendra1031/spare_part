@@ -3,6 +3,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Data/PurchaseReturnPdf.cs'
       - 'Controllers/PurchaseBillingController*.cs'
       - 'Models/PurchaseBillingModels.cs'
       - 'Data/PurchasePosting.cs'
