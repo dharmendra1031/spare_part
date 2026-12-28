@@ -2060,8 +2060,8 @@ try {
     Console.WriteLine("INVOICE SEARCH SQL PASS: numeric suffix, middle name/mobile, Kuwait date, historical part, primary/secondary serial, branch isolation, same read-only detail.");
     // Replacement: use the existing isolated SQL service and real stock posting, never the business DB.
     var replacementCategory=await db.Lookups.FirstAsync(x=>x.Kind==LookupKind.ProductCategory&&x.Code=="BATTERY");
-    var replacementOld=new Product{Code="QA-BR-OLD",Name="Replacement old battery",CategoryId=replacementCategory.Id,UnitId=unit.Id,PurchasePrice=10,SellingPrice=15};
-    var replacementNew=new Product{Code="QA-BR-NEW",Name="Replacement new battery",CategoryId=replacementCategory.Id,UnitId=unit.Id,PurchasePrice=10,SellingPrice=15};
+    var replacementOld=new Product{Code="QA-BR-OLD",Barcode="990012345701",Name="Replacement old battery",CategoryId=replacementCategory.Id,UnitId=unit.Id,PurchasePrice=10,SellingPrice=15};
+    var replacementNew=new Product{Code="QA-BR-NEW",Barcode="990012345702",Name="Replacement new battery",CategoryId=replacementCategory.Id,UnitId=unit.Id,PurchasePrice=10,SellingPrice=15};
     db.Products.AddRange(replacementOld,replacementNew);await db.SaveChangesAsync();
     string brCommon=$"@BranchId={b1.Id},@UserId={pickerAdmin.Id}";
     string brOpening=Q(JsonSerializer.Serialize(new[]{new{ProductId=replacementOld.Id,Quantity=3,CostAmount=30},new{ProductId=replacementNew.Id,Quantity=5,CostAmount=50}}));
