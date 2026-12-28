@@ -82,7 +82,15 @@ with sync_playwright() as p:
                     assert page.locator('#nav-panel-inventory').is_visible() and not page.locator('#nav-panel-purchase').is_visible()
                 field=page.locator("#sidebar-search")
                 field.fill("شراء مباشر" if rtl else "Direct Purchase")
-                assert active.is_visible() and page.locator('.nav-link:not([hidden]):visible').count()==1
+                # WebKit/Chromium may queue the input and disclosure repaint after fill.
+                visible = page.locator('.nav-link:not([hidden]):visible')
+                try:
+                    from playwright.sync_api import expect
+                    expect(active).to_be_visible(timeout=3000)
+                    expect(visible).to_have_count(1, timeout=3000)
+                except AssertionError:
+                    print("Sidebar search diagnostic:", rtl, width, restricted, field.input_value(), visible.all_text_contents(), errors)
+                    raise
                 field.fill("nothingmatches")
                 assert page.locator("#sidebar-search-empty").is_visible()
                 field.press("Escape")
