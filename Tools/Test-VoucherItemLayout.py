@@ -85,7 +85,7 @@ with sync_playwright() as p:
                     if mode.startswith('sales-quote'):
                         assert page.locator('.content').evaluate('e=>e.scrollHeight <= e.clientHeight+2'),(width,height,mode,rtl,'outer scroll')
                 else:
-                    page.locator('.voucher-item-footer .primary').scroll_into_view_if_needed()
+                    page.locator(footer+' .primary').scroll_into_view_if_needed()
                 print('PASS',width,height,mode,'RTL' if rtl else 'LTR','inline row, internal item scroll and Save accessible')
                 page.close()
     browser.close()
