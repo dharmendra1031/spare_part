@@ -32,3 +32,9 @@ pages=[normalize(p.extract_text()) for p in PdfReader(multi[0]).pages]
 summary=[p for p in pages if "Sales after deductions" in p]
 assert len(summary)==1 and "Subtotal" in summary[0] and "Less: expenses" in summary[0] and "Less: old battery cash purchase" in summary[0] and "POS exchange credit (already adjusted)" in summary[0], pages
 print("PASS multipage subtotal, expenses and final total remain together.")
+
+
+replacement=report("sales-replacements")
+for marker in ("BR-2-000001","BR-2-000002","BR PAID A","BR PAID B","BR ZERO","4.500","19.500","26.500","21.500","Sales after deductions"):
+    assert marker in replacement,(marker,replacement)
+print("PASS actual sales-with-expenses PDF includes BR charges once and leaves zero replacements visible.")

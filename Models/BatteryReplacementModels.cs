@@ -66,6 +66,7 @@ public sealed class ReplacementProductOption
 public sealed class ReplacementOriginalLine
 {
     public int ProductId {get;set;}
+    public string Text {get;set;}="";
     public string? BatterySerial {get;set;}
     public DateOnly? InstallationDate {get;set;}
     public short? WarrantyMonths {get;set;}

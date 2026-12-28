@@ -13,6 +13,7 @@
 .br-entry .br-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .br-charges .field{padding:.65rem}
 .br-available,.br-total{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.6rem .7rem;border-radius:5px;background:#e8f6ec;color:#166534}
+.br-add-row{display:flex;justify-content:flex-end;padding:0 .65rem .65rem}
 .br-total{margin:.65rem;background:#06583d;color:white;font-size:1rem}.br-total strong{font-size:1.4rem}
 .br-table-header{display:flex;align-items:center;justify-content:space-between;background:#143451;gap:.5rem;padding-inline-end:.5rem}
 .br-table-header h2{background:transparent}

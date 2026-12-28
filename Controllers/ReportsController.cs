@@ -20,8 +20,8 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var first=from??today;var last=to??today;
         if(!ModelState.IsValid || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>366)return BadRequest();
-        var rows=SalesDetailReport.Rows(db,branchId,first,last);
-        var ordered=rows.OrderBy(x=>x.PostedUtc).ThenBy(x=>x.IsReturn).ThenBy(x=>x.DocumentId).ThenBy(x=>x.LineId);
+        var rows=SalesDetailReport.PostedRows(db,branchId,first,last);
+        var ordered=rows.OrderBy(x=>x.PostedUtc).ThenBy(x=>x.IsReturn).ThenBy(x=>x.IsReplacement).ThenBy(x=>x.DocumentId).ThenBy(x=>x.LineId);
         var deductions=withExpenses?await SalesDetailReport.DeductionsAsync(db,branchId,first,last,ct):new SalesDetailDeductions();
         if(pdf)
         {

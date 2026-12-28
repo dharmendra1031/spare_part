@@ -45,6 +45,8 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
         if(print&&!await access.CanAsync("Sales","Print"))return Forbid();
         if(input.Token==Guid.Empty||input.Lines.Count is <1 or >100||input.Lines.Any(x=>x.Charge!=decimal.Round(x.Charge,3)))
             ModelState.AddModelError("",UiText.Pick("Check replacement items and charge.","تحقق من أصناف الاستبدال والمبلغ."));
+        if(input.Lines.Any(x=>!string.IsNullOrWhiteSpace(x.OldSerial)&&string.IsNullOrWhiteSpace(x.NewSerial)))
+            ModelState.AddModelError("",UiText.Pick("Enter the new battery serial for a tracked old battery.","أدخل الرقم التسلسلي للبطارية الجديدة عند تسجيل رقم البطارية القديمة."));
         if(!ModelState.IsValid)return View(await Editor(input,ct));
         try
         {
@@ -111,7 +113,9 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
     private IQueryable<ReplacementInvoiceOption> InvoiceOptions()=>db.Database.SqlQuery<ReplacementInvoiceOption>($"""
         SELECT i.Id,i.Number,i.CustomerName,i.CustomerMobile,i.PostedUtc FROM dbo.SalesInvoices i
         WHERE i.BranchId={BranchId} AND EXISTS(SELECT 1 FROM dbo.SalesLines l JOIN dbo.Products p ON p.Id=l.ProductId
-        JOIN dbo.Lookups c ON c.Id=p.CategoryId AND c.Kind=6 AND UPPER(c.Code)=N'BATTERY' WHERE l.InvoiceId=i.Id
+        JOIN dbo.Lookups c ON c.Id=p.CategoryId AND c.Kind=6 AND c.Active=1 AND UPPER(c.Code)=N'BATTERY'
+        JOIN dbo.Lookups u ON u.Id=p.UnitId AND u.Kind=5 AND u.Active=1 AND (UPPER(u.Code)=N'PCS' OR UPPER(LTRIM(RTRIM(u.Name))) IN(N'PCS',N'PIECE',N'PIECES'))
+        WHERE l.InvoiceId=i.Id AND p.Active=1
         AND l.Quantity>COALESCE((SELECT SUM(r.Quantity) FROM dbo.SalesReturnLines r WHERE r.LineId=l.Id AND r.InvoiceId=i.Id),0)
             +COALESCE((SELECT SUM(r.Quantity) FROM dbo.BatteryReplacementLines r WHERE r.OriginalLineId=l.Id),0))
         """);
@@ -123,22 +127,44 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
         var invoice=await InvoiceOptions().SingleOrDefaultAsync(x=>x.Id==id,ct);
         if(invoice is null)return NotFound();
         var lines=await db.Database.SqlQuery<ReplacementOriginalLine>($"""
-            SELECT l.ProductId,l.BatterySerial,l.InstallationDate,l.WarrantyMonths,l.ExtraBatteryUnits,
+            SELECT l.ProductId,CONCAT(COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(b.ArabicName,N'') END,b.Name,N''),N' · ',
+                CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END) Text,
+            l.BatterySerial,l.InstallationDate,l.WarrantyMonths,l.ExtraBatteryUnits,
             CONVERT(decimal(18,3),l.Quantity-COALESCE((SELECT SUM(r.Quantity) FROM dbo.SalesReturnLines r WHERE r.LineId=l.Id AND r.InvoiceId=l.InvoiceId),0)
             -COALESCE((SELECT SUM(r.Quantity) FROM dbo.BatteryReplacementLines r WHERE r.OriginalLineId=l.Id),0)) Remaining
-            FROM dbo.SalesLines l JOIN dbo.Products p ON p.Id=l.ProductId JOIN dbo.Lookups c ON c.Id=p.CategoryId AND c.Kind=6 AND UPPER(c.Code)=N'BATTERY'
-            WHERE l.InvoiceId={id}
+            FROM dbo.SalesLines l JOIN dbo.Products p ON p.Id=l.ProductId
+            JOIN dbo.Lookups c ON c.Id=p.CategoryId AND c.Kind=6 AND c.Active=1 AND UPPER(c.Code)=N'BATTERY'
+            JOIN dbo.Lookups u ON u.Id=p.UnitId AND u.Kind=5 AND u.Active=1 AND (UPPER(u.Code)=N'PCS' OR UPPER(LTRIM(RTRIM(u.Name))) IN(N'PCS',N'PIECE',N'PIECES'))
+            LEFT JOIN dbo.Lookups b ON b.Id=p.BrandId AND b.Kind=7
+            WHERE l.InvoiceId={id} AND p.Active=1
             """).Where(x=>x.Remaining>0).Take(100).ToListAsync(ct);
-        var result=lines.Select(x=>{
+        var available=lines.Select(x=>{
             var units=new List<BatteryUnitInput>();
             if(x.BatterySerial!=null||x.InstallationDate.HasValue||x.WarrantyMonths.HasValue)
                 units.Add(new(){BatterySerial=x.BatterySerial,InstallationDate=x.InstallationDate,WarrantyMonths=x.WarrantyMonths});
             if(!string.IsNullOrWhiteSpace(x.ExtraBatteryUnits))
                 try{units.AddRange(JsonSerializer.Deserialize<List<BatteryUnitInput>>(x.ExtraBatteryUnits)??[]);}catch(JsonException){}
-            return new{x.ProductId,x.Remaining,units=units.Select(u=>new{serial=u.BatterySerial,
-                expiry=Expiry(u.InstallationDate,u.WarrantyMonths)})};
-        });
+            return new{x.ProductId,x.Text,x.Remaining,Units=units};
+        }).ToList();
+        // Only query the source invoice's serialized units, never the whole custody register.
+        var serials=available.SelectMany(x=>x.Units).Where(x=>!string.IsNullOrWhiteSpace(x.BatterySerial)).Select(x=>x.BatterySerial!).Distinct().ToArray();
+        var productIds=available.Select(x=>x.ProductId).Distinct().ToArray();
+        var used=serials.Length==0?new List<ReplacementUsedSerial>():await db.Database.SqlQuery<ReplacementUsedSerial>($"""
+            SELECT l.OldProductId ProductId,l.OldSerial Serial
+            FROM dbo.BatteryReplacementLines l JOIN dbo.BatteryReplacements h ON h.Id=l.ReplacementId
+            WHERE h.BranchId={BranchId} AND l.OldSerial IS NOT NULL
+            """).Where(x=>productIds.Contains(x.ProductId)&&serials.Contains(x.Serial)).ToListAsync(ct);
+        var result=available.Select(x=>new{x.ProductId,x.Text,x.Remaining,
+            requiresSerial=x.Units.Any(u=>!string.IsNullOrWhiteSpace(u.BatterySerial)),
+            units=x.Units.Where(u=>!used.Any(r=>r.ProductId==x.ProductId&&string.Equals(r.Serial,u.BatterySerial,StringComparison.OrdinalIgnoreCase)))
+                .Select(u=>new{serial=u.BatterySerial,expiry=Expiry(u.InstallationDate,u.WarrantyMonths)}).ToArray()
+        }).Where(x=>!x.requiresSerial||x.units.Any(u=>!string.IsNullOrWhiteSpace(u.serial)));
         return Json(new{invoice.CustomerName,invoice.CustomerMobile,purchaseDate=invoice.PostedUtc.AddHours(3).ToString("yyyy-MM-dd"),lines=result});
+    }
+    private sealed class ReplacementUsedSerial
+    {
+        public int ProductId {get;set;}
+        public string Serial {get;set;}="";
     }
     private static string? Expiry(DateOnly? date,short? months)
     {

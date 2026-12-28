@@ -6,7 +6,7 @@ css=(root/"wwwroot/css/site.css").read_text(encoding="utf-8")
 view=(root/"Views/Reports/SalesDetail.cshtml").read_text(encoding="utf-8")
 for marker in ('sales-detail-filters','sales-date-cell','sales-return-row','sales-final','ViewData["InlineListPager"]=true'):
     assert marker in view,marker
-headers=["#","Invoice no.","Date","Brand","Part no.","Qty","Cash","KNET","Total (KD)","Old"]
+headers=["#","Document no.","Date","Brand","Part no.","Qty","Cash","KNET","Total (KD)","Old"]
 cols=["serial","invoice","date","brand","part","qty","cash","knet","total","old"]
 html=f"""<!doctype html><html dir="ltr"><meta charset="UTF-8"><style>{css}</style>
 <body><main class="content"><section class="form-panel sales-detail-report">

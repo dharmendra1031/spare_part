@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Garage_spare_parts.Data;
 
 // Read-only posted sales register. Tenders are document-level, not product-level:
-// print them once per sale or return, never repeat them across multiple item lines.
+// print them once per sale, return or replacement, never repeat them across multiple item lines.
 public static class SalesDetailReport
 {
     public static IQueryable<SalesDetailReportRow> Rows(AppDbContext db,int branchId,DateOnly from,DateOnly to)
@@ -12,7 +12,7 @@ public static class SalesDetailReport
         var start=from.ToDateTime(TimeOnly.MinValue).AddHours(-3);
         var end=to.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
         return db.Database.SqlQuery<SalesDetailReportRow>($"""
-            SELECT d.DocumentId,d.LineId,d.InvoiceId,d.IsReturn,d.Reference,d.PostedUtc,
+            SELECT d.DocumentId,d.LineId,d.InvoiceId,d.IsReturn,CONVERT(bit,0) IsReplacement,d.Reference,d.PostedUtc,
                 COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(b.ArabicName,N'') END,b.Name,N'') Brand,
                 d.PartNumber,CASE WHEN UPPER(TRIM(u.Name)) IN(N'PCS',N'PIECE',N'PIECES') OR UPPER(TRIM(d.UnitCode)) IN(N'PCS',N'PIECE',N'PIECES') THEN N'PCS' ELSE COALESCE(u.Name,d.UnitCode) END UnitCode,d.Quantity,
                 CONVERT(decimal(28,3),CASE WHEN d.LineOrdinal=1 THEN COALESCE(t.Cash,0) END) Cash,
@@ -49,6 +49,29 @@ public static class SalesDetailReport
                    (d.IsReturn=1 AND sp.ReturnId=d.DocumentId))
             ) t
             """);
+    }
+
+    // Keep the original query usable by historical schema acceptance tests before
+    // the replacement migration. Current reports include the separately posted BR register.
+    public static IQueryable<SalesDetailReportRow> PostedRows(AppDbContext db,int branchId,DateOnly from,DateOnly to)
+    {
+        var start=from.ToDateTime(TimeOnly.MinValue).AddHours(-3);
+        var end=to.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
+        var replacements=db.Database.SqlQuery<SalesDetailReportRow>($"""
+            SELECT r.Id DocumentId,l.Id LineId,r.InvoiceId,CONVERT(bit,0) IsReturn,CONVERT(bit,1) IsReplacement,
+                r.Number Reference,r.PostedUtc,l.NewBrand Brand,l.NewPart PartNumber,N'PCS' UnitCode,
+                CONVERT(decimal(28,3),l.Quantity) Quantity,
+                CONVERT(decimal(28,3),CASE WHEN l.LineOrdinal=1 THEN CASE WHEN r.PaymentCode=N'CASH' THEN r.Charge ELSE 0 END END) Cash,
+                CONVERT(decimal(28,3),CASE WHEN l.LineOrdinal=1 THEN CASE WHEN r.PaymentCode=N'KNET' THEN r.Charge ELSE 0 END END) Knet,
+                CONVERT(decimal(28,3),l.Charge) Total,CONVERT(bit,0) OldBattery
+            FROM dbo.BatteryReplacements r
+            CROSS APPLY (
+                SELECT x.*,ROW_NUMBER() OVER(ORDER BY x.Id) LineOrdinal
+                FROM dbo.BatteryReplacementLines x WHERE x.ReplacementId=r.Id
+            ) l
+            WHERE r.BranchId={branchId} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
+            """);
+        return Rows(db,branchId,from,to).Concat(replacements);
     }
 
     public static async Task<SalesDetailTotals> TotalsAsync(IQueryable<SalesDetailReportRow> rows,CancellationToken ct=default)

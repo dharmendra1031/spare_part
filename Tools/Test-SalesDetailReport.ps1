@@ -33,6 +33,12 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("en-KW");
     Render(lang+"-sales-detail",new[]{Row(1),Row(2)},false);
     Render(lang+"-sales-expenses",new[]{Row(1),Row(2)},true);
+    var brRows=new[]{
+        new SalesDetailReportRow{IsReplacement=true,Reference="BR-2-000001",PostedUtc=Row(1).PostedUtc,Brand="QA BRAND",PartNumber="BR PAID A",UnitCode="PCS",Quantity=1,Cash=0m,Knet=4.5m,Total=2m},
+        new SalesDetailReportRow{IsReplacement=true,Reference="BR-2-000001",PostedUtc=Row(1).PostedUtc,Brand="QA BRAND",PartNumber="BR PAID B",UnitCode="PCS",Quantity=1,Total=2.5m},
+        new SalesDetailReportRow{IsReplacement=true,Reference="BR-2-000002",PostedUtc=Row(1).PostedUtc,Brand="QA BRAND",PartNumber="BR ZERO",UnitCode="PCS",Quantity=1,Cash=0m,Knet=0m,Total=0m}
+    };
+    Render(lang+"-sales-replacements",new[]{Row(1),Row(2)}.Concat(brRows).ToArray(),true);
     Render(lang+"-sales-empty-expenses",Array.Empty<SalesDetailReportRow>(),true);
     Render(lang+"-sales-multipage",Enumerable.Range(1,65).Select(Row).ToArray(),true,true);
 }

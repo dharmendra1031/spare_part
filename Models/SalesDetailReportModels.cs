@@ -4,7 +4,8 @@ public sealed class SalesDetailReportRow
 {
     public int DocumentId { get; set; }
     public int LineId { get; set; }
-    public int InvoiceId { get; set; }
+    public int? InvoiceId { get; set; }
+    public bool IsReplacement { get; set; }
     public bool IsReturn { get; set; }
     public string Reference { get; set; } = "";
     public DateTime PostedUtc { get; set; }
