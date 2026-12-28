@@ -71,41 +71,53 @@ with sync_playwright() as p:
                         assert b and b['width']>0 and b['x']>=0 and b['x']+b['width']<=w+1 and b['y']+b['height']<=h+1,(w,h,rtl,vat,b)
                     print(f'PASS {"PO" if order else "DP"} {w}x{h} {"RTL" if rtl else "LTR"} VAT={vat}: header aligned, item scroll, action accessible')
                     pg.close()
-    # Exercise PRG and the real new-tab script. A synthetic PDF route stands in for
-    # the separately tested RDLC renderer; no database writes occur in this fixture.
+    # Actual loopback HTTP: one AJAX save, direct PDF tab, fresh original.
+    # Also verify the blocked-tab fallback, rejected save and ordinary POST/redirect.
     assert 'id="direct-purchase-print-link"' in view and 'direct-purchase-preview' not in view
-    assert 'name="print" value="true"' in view
+    assert 'name="print" value="true"' in view and 'data-direct-print=' in view
     print_js=(root/'wwwroot/js/direct-purchase-print.js').read_text(encoding='utf-8')
+    feedback_js=(root/'wwwroot/js/save-feedback.js').read_text(encoding='utf-8')
     token='9ac7483e-8868-4ce3-b7cd-22f4f24ae76b'
-    def print_page(saved=False,failed=False,auto=False):
-        link=f'<a id="direct-purchase-print-link" data-print-token="{token}" data-auto-print="{str(auto).lower()}" href="/PurchaseBilling/Details/42?storeId=2&amp;pdf=true" target="_blank" rel="noopener">Print invoice</a>' if saved else ''
-        error='<p id="validation">Save rejected</p>' if failed else ''
+    def print_page(saved=False,fallback=False):
+        link=f'<div data-erp-feedback-source="success" hidden>Purchase saved <a id="direct-purchase-print-link" data-print-token="{token}" data-auto-print="false" data-print-fallback="{str(fallback).lower()}" href="/PurchaseBilling/Details?id=42&amp;storeId=2&amp;pdf=true" target="_blank">Print invoice</a></div>' if saved else ''
         entry_value='' if saved else 'SUP-REF'
-        return f'<!doctype html><html><body>{link}{error}<form method="post" action="/Purchase/Direct" id="purchase-form" data-print-wait-url="/purchase-print-wait.html"><input type="hidden" name="Token" value="{token}"><input name="SupplierReference" value="{entry_value}" required><button type="submit">Save</button><button type="submit" name="print" value="true">Save &amp; Print</button></form><script>{print_js}</script></body></html>'
+        return f'''<!doctype html><html><body><main id="main-content">{link}<form method="post" action="/Purchase/Direct" id="purchase-form" data-direct-print="true" data-direct-pdf-url="/PurchaseBilling/Details?pdf=true" data-print-rejected="Rejected" data-print-uncertain="Check History"><input type="hidden" name="Token" value="{token}"><input name="SupplierReference" value="{entry_value}" required><button type="submit">Save</button><button type="submit" name="print" value="true">Save &amp; Print</button></form></main><dialog id="erp-save-feedback" data-processing="Processing" data-success="Saved" data-error="Error" data-warning="Warning" data-wait="Wait"><span class="erp-feedback-icon"></span><h2></h2><div class="erp-feedback-content"></div><button class="erp-feedback-ok">OK</button></dialog><script>{print_js}</script><script>{feedback_js}</script></body></html>'''
     ctx=browser.new_context()
-    state={'fail':False,'auto':False,'posts':0}
-    # Real loopback HTTP PRG: intercepted redirects can bypass Playwright's mock
-    # route and never deliver the fresh GET. Exercise actual browser redirects.
+    state={'fail':False,'posts':0,'ajax':0,'saved':False,'wait':0}
     from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
     from threading import Thread
+    from urllib.parse import urlsplit,parse_qs
+    import json
     class PrintFixture(BaseHTTPRequestHandler):
-        def html(self,body):
+        def payload(self,body,status=200,typ='text/html; charset=utf-8'):
             data=body.encode('utf-8')
-            self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8')
+            self.send_response(status);self.send_header('Content-Type',typ)
             self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
         def do_GET(self):
-            if self.path.startswith('/purchase-print-wait.html'):
-                self.html((root/'wwwroot/purchase-print-wait.html').read_text(encoding='utf-8'))
-            elif self.path.startswith('/PurchaseBilling/Details/42'):
-                self.html('<h1>Exact posted purchase invoice 42</h1>')
-            else:self.html(print_page(saved='saved=1' in self.path,auto=state['auto']))
+            parsed=urlsplit(self.path); q=parse_qs(parsed.query)
+            if parsed.path=='/purchase-print-wait.html':
+                state['wait']+=1;self.payload('Unexpected waiting page',404)
+            elif parsed.path=='/PurchaseBilling/Details':
+                assert q=={'pdf':['true'],'id':['42'],'storeId':['2']}
+                self.payload('<h1>Exact posted purchase invoice 42</h1>')
+            else:
+                saved=state['saved'];state['saved']=False
+                self.payload(print_page(saved,q.get('printFallback')==['true']))
         def do_POST(self):
             body=self.rfile.read(int(self.headers.get('Content-Length','0'))).decode('utf-8')
             state['posts']+=1
-            if state['fail']:self.html(print_page(failed=True))
+            ajax=self.headers.get('X-Requested-With')=='XMLHttpRequest'
+            if ajax:
+                state['ajax']+=1
+                assert parse_qs(body)['print']==['true'] and parse_qs(body)['Token']==[token]
+                if state['fail']:self.payload(json.dumps({'errors':['Save rejected']}),400,'application/json')
+                else:
+                    state['saved']=True
+                    self.payload(json.dumps({'id':42,'storeId':2,'token':token}),200,'application/json')
             else:
-                state['auto']='print=true' in body
-                self.send_response(303);self.send_header('Location','/Purchase/Direct?saved=1');self.send_header('Content-Length','0');self.end_headers()
+                assert 'print=true' not in body
+                state['saved']=True
+                self.send_response(303);self.send_header('Location','/Purchase/Direct?storeId=2');self.send_header('Content-Length','0');self.end_headers()
         def log_message(self,*args):pass
     server=ThreadingHTTPServer(('127.0.0.1',0),PrintFixture)
     Thread(target=server.serve_forever,daemon=True).start()
@@ -114,11 +126,10 @@ with sync_playwright() as p:
     with pg.expect_popup() as popup_info:
         pg.get_by_role('button',name='Save & Print').click()
     pdf=popup_info.value
-    pg.wait_for_url(lambda url: '/Purchase/Direct?saved=1' in url)
-    assert pg.locator('#direct-purchase-print-link').get_attribute('data-auto-print')=='true'
-    pdf.wait_for_url(lambda url: '/PurchaseBilling/Details/42' in url and 'pdf=true' in url)
+    pg.wait_for_url(lambda url: '/Purchase/Direct?storeId=2' in url)
+    pdf.wait_for_url(lambda url: '/PurchaseBilling/Details?' in url and 'pdf=true' in url)
     assert pg.locator('input[name=SupplierReference]').input_value()==''
-    assert pg.locator('dialog').count()==0 and state['posts']==1
+    assert state['posts']==1 and state['ajax']==1 and state['wait']==0
     assert pdf.get_by_role('heading',name='Exact posted purchase invoice 42').is_visible()
     pdf.close()
     pg.goto(purchase_url);state['fail']=True
@@ -129,13 +140,25 @@ with sync_playwright() as p:
         if rejected.is_closed():break
         pg.wait_for_timeout(50)
     assert rejected.is_closed(),'Rejected save left its print tab open'
-    assert pg.locator('#validation').is_visible()
+    pg.locator('#erp-save-feedback[data-kind="error"][open]').wait_for()
+    assert 'Save rejected' in pg.locator('.erp-feedback-content').inner_text()
+    assert pg.locator('input[name=SupplierReference]').input_value()=='SUP-REF'
     assert len(ctx.pages)==1 and state['posts']==2
     state['fail']=False;pg.goto(purchase_url)
     pg.get_by_role('button',name='Save',exact=True).click()
-    pg.wait_for_url(lambda url: '/Purchase/Direct?saved=1' in url)
+    pg.wait_for_url(lambda url: '/Purchase/Direct?storeId=2' in url)
     assert len(ctx.pages)==1 and state['posts']==3 and pg.locator('input[name=SupplierReference]').input_value()==''
-    print('PASS Direct Purchase print: exact invoice in new tab; fresh original entry; failed post closes blank tab; Save does not print')
+    pg.goto(purchase_url)
+    pg.evaluate('window.open=()=>null')
+    pg.get_by_role('button',name='Save & Print').click()
+    pg.wait_for_url(lambda url: 'printFallback=true' in url)
+    assert state['posts']==4 and state['ajax']==3 and state['wait']==0 and len(ctx.pages)==1
+    assert pg.locator('input[name=SupplierReference]').input_value()==''
+    pg.locator('#erp-save-feedback[data-kind="success"][open]').wait_for()
+    assert pg.locator('.erp-feedback-content a').is_visible()
+    pg.wait_for_timeout(3200)
+    assert pg.locator('#erp-save-feedback').is_visible()
+    print('PASS Direct Purchase print: direct PDF tab, one AJAX POST, fresh entry, rejected form retained, ordinary Save, durable popup-blocked fallback, no wait page')
     ctx.close()
     server.shutdown();server.server_close()
     browser.close()

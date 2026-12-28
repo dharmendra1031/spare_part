@@ -16,10 +16,13 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
 @if(direct && savedId.HasValue){
     <div class="direct-purchase-saved" data-erp-feedback-source="success" hidden><span>@UiText.Pick("Purchase saved:","تم حفظ الشراء:") <strong dir="ltr">@savedNumber</strong></span>
         <a asp-controller="PurchaseBilling" asp-action="Details" asp-route-storeId="@Model.DirectStoreId" asp-route-id="@savedId">@UiText.Pick("View invoice","عرض الفاتورة")</a>
-        @if(canPrint){<a id="direct-purchase-print-link" data-print-token="@(ViewData["DirectPurchaseSavedToken"])" data-auto-print="@showPrint.ToString().ToLowerInvariant()" target="_blank" rel="noopener" asp-controller="PurchaseBilling" asp-action="Details" asp-route-storeId="@Model.DirectStoreId" asp-route-id="@savedId" asp-route-pdf="true">@UiText.Pick("Print invoice","طباعة الفاتورة")</a>}
+        @if(canPrint){<a id="direct-purchase-print-link" data-print-token="@(ViewData["DirectPurchaseSavedToken"])" data-auto-print="@showPrint.ToString().ToLowerInvariant()" data-print-fallback="@((ViewData["DirectPurchasePrintFallback"] is true).ToString().ToLowerInvariant())" target="_blank" rel="noopener" asp-controller="PurchaseBilling" asp-action="Details" asp-route-storeId="@Model.DirectStoreId" asp-route-id="@savedId" asp-route-pdf="true">@UiText.Pick("Print invoice","طباعة الفاتورة")</a>}
     </div>
 }
-<form asp-action="@submitAction" method="post" class="form-panel @(modern?"direct-purchase-premium":"voucher-item-workspace")" data-enter-next id="purchase-form" data-print-wait-url="@Url.Content("~/purchase-print-wait.html")">
+<form asp-action="@submitAction" method="post" class="form-panel @(modern?"direct-purchase-premium":"voucher-item-workspace")" data-enter-next id="purchase-form" data-print-wait-url="@(direct?null:Url.Content("~/purchase-print-wait.html"))"
+    data-direct-print="@(direct?"true":null)" data-direct-pdf-url="@Url.Action("Details","PurchaseBilling",new{pdf=true})"
+    data-print-rejected="@UiText.Pick("Purchase not saved. Check the form.","لم يحفظ الشراء. تحقق من البيانات.")"
+    data-print-uncertain="@UiText.Pick("Check Purchase History before retrying; the save result could not be confirmed.","راجع سجل الشراء قبل إعادة المحاولة؛ تعذر تأكيد نتيجة الحفظ.")">
     <div asp-validation-summary="All" class="validation"></div>
     <input asp-for="Id" type="hidden"><input asp-for="Kind" type="hidden"><input asp-for="Token" type="hidden"><input asp-for="Version" type="hidden">
     <div class="form-grid @(modern?"direct-purchase-header":"")">

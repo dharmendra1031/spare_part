@@ -150,7 +150,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
     }
 
     [HttpGet]
-    public async Task<IActionResult> Direct(CancellationToken ct,int? storeId=null)
+    public async Task<IActionResult> Direct(CancellationToken ct,int? storeId=null,bool printFallback=false)
     {
         if(!ModelState.IsValid || storeId is <=0) return BadRequest();
         var selectedStore=storeId??BranchId;
@@ -169,6 +169,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
                 ViewData["DirectPurchaseSavedId"]=savedId.Value;
                 ViewData["DirectPurchaseSavedNumber"]=number;
                 ViewData["DirectPurchasePrint"]=print && await access.CanAsync("Purchase","Print");
+                ViewData["DirectPurchasePrintFallback"]=printFallback;
                 ViewData["DirectPurchaseSavedToken"]=printToken;
             }
         }
@@ -178,6 +179,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
     [HttpPost,ValidateAntiForgeryToken]
     public async Task<IActionResult> Direct(PurchaseInput input,CancellationToken ct,bool print=false)
     {
+        var ajax=print && Request.Headers["X-Requested-With"].ToString()=="XMLHttpRequest";
         if(input.Id!=0 || input.Kind!=PurchaseKind.Order || input.Lines.Count>100 || input.Version!=null)
             return BadRequest();
         var storeId=input.DirectStoreId??BranchId;
@@ -200,14 +202,20 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         if(reference.Length==0 || input.DocumentDate>today || input.DirectDueDate<input.DocumentDate ||
             total<=0 || total!=decimal.Round(total,3))
             ModelState.AddModelError("",UiText.Pick("Check supplier invoice number, dates and total.","تحقق من رقم فاتورة المورد والتواريخ والإجمالي."));
-        if(!ModelState.IsValid) return await DirectForm(input,ct);
+        if(!ModelState.IsValid) return await Failure();
         if(input.Lines.Any(x=>x.Rate<=0 || x.Discount>x.Quantity*x.Rate))
             return await Reject(UiText.Pick("Check purchase rates and discounts.","تحقق من أسعار الشراء والخصومات."));
 
+        async Task<IActionResult> Failure()
+        {
+            if(!ajax)return await DirectForm(input,ct);
+            return BadRequest(new{errors=ModelState.Values.SelectMany(x=>x.Errors)
+                .Select(x=>string.IsNullOrWhiteSpace(x.ErrorMessage)?UiText.Pick("Check purchase fields and amounts.","تحقق من حقول الشراء والمبالغ."):x.ErrorMessage).Distinct().ToArray()});
+        }
         async Task<IActionResult> Reject(string message)
         {
             ModelState.AddModelError("",message);
-            return await DirectForm(input,ct);
+            return await Failure();
         }
 
         var duplicate=UiText.Pick("Check purchase history. This invoice or request already exists.","راجع سجل المشتريات. الفاتورة أو الطلب موجود مسبقاً.");
@@ -257,8 +265,9 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
             TempData["DirectPurchaseSavedStore"]=storeId;
             TempData["DirectPurchaseSavedId"]=invoiceId;
             TempData["DirectPurchaseSavedNumber"]=number;
-            TempData["DirectPurchasePrint"]=print;
+            TempData["DirectPurchasePrint"]=print && !ajax;
             TempData["DirectPurchaseSavedToken"]=input.Token.ToString();
+            if(ajax)return Json(new{id=invoiceId,storeId,token=input.Token});
             return RedirectToAction(nameof(Direct),new {storeId});
         }
         catch(SqlException ex) when(Known(ex) || ex.Number is >=51300 and <=51311 or >=51400 and <=51413 or >=51000 and <=51012)

@@ -30,6 +30,11 @@
     const message=text=>{const p=document.createElement("p");p.textContent=text;return p;};
     dialog.addEventListener("cancel",e=>{if(dialog.dataset.kind==="processing")e.preventDefault();else{e.preventDefault();dismiss();}});
     ok.addEventListener("click",dismiss);
+    document.addEventListener("erp:save-feedback",e=>{
+        const kind=e.detail?.kind;
+        if(kind==="processing")show(kind,[message(dialog.dataset.wait)]);
+        else if(kind==="error"||kind==="warning")show(kind,[message(String(e.detail?.text??""))]);
+    });
     const main=document.getElementById("main-content");
     const summaries=[...document.querySelectorAll("main .validation-summary-errors")].filter(el=>el.textContent.trim());
     const sources=[...document.querySelectorAll("[data-erp-feedback-source]")];
