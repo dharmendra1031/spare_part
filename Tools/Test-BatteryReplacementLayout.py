@@ -25,7 +25,7 @@ with sync_playwright() as p:
         page.route("http://replacement.test/**",lambda r:r.fulfill(content_type="text/html",body=fixture(rtl)) if r.request.url.endswith("/") else r.fulfill(content_type="application/json",body=json.dumps({"customerName":"Sample Customer","customerMobile":"12345678","purchaseDate":"2026-01-01","lines":[{"productId":1,"text":"Amaron AM-60L","remaining":1,"requiresSerial":True,"units":[{"serial":"ORIG-001","expiry":"2027-01-01"}]}]})))
         page.goto("http://replacement.test/")
         for script in scripts: page.add_script_tag(path=str(script))
-        page.evaluate("""()=>{document.querySelector('form').addEventListener('submit',e=>{e.preventDefault();window.saved=Object.fromEntries(new FormData(e.target));});}""")
+        page.evaluate("""()=>{document.querySelector('form').addEventListener('submit',e=>{if(e.defaultPrevented)return;e.preventDefault();window.saved=Object.fromEntries(new FormData(e.target));});}""")
         assert page.locator("#br-payment-wrap").is_hidden()
         assert page.locator("#br-purchase-wrap").is_hidden()
         assert page.locator("#br-warranty-wrap").is_hidden()
@@ -55,7 +55,7 @@ with sync_playwright() as p:
         # New page: actual positive amount, single save, payment, no additional review step.
         page.reload()
         for script in scripts: page.add_script_tag(path=str(script))
-        page.evaluate("""()=>{document.querySelector('form').addEventListener('submit',e=>{e.preventDefault();window.saved=Object.fromEntries(new FormData(e.target));});$('#br-old').val('1');$('#br-new').val('2').trigger({type:'select2:select',params:{data:{id:'2',available:2}}});}""")
+        page.evaluate("""()=>{document.querySelector('form').addEventListener('submit',e=>{if(e.defaultPrevented)return;e.preventDefault();window.saved=Object.fromEntries(new FormData(e.target));});$('#br-old').val('1');$('#br-new').val('2').trigger({type:'select2:select',params:{data:{id:'2',available:2}}});}""")
         page.select_option("#br-reason","1")
         page.locator("#br-charge").fill("2.500")
         assert page.locator("#br-payment-wrap").is_visible()
