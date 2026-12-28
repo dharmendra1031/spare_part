@@ -240,11 +240,14 @@ if (menuSearch && menuNav && menuEmpty) {
             button.setAttribute("aria-controls", "nav-panel-" + key);
             const title = document.createElement("span");
             const fullTitle=item.textContent.trim();
+            title.className = "nav-section-title";
             title.textContent = item.dataset.shortLabel || fullTitle;
             button.title=fullTitle;
             const chevron = document.createElement("span");
             chevron.className = "nav-section-chevron";
             chevron.setAttribute("aria-hidden", "true");
+            const icon = item.querySelector(".nav-icon");
+            if (icon) button.append(icon);
             button.append(title, chevron);
             const panel = document.createElement("div");
             panel.className = "nav-section-links";

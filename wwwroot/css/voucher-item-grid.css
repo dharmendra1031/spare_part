@@ -41,7 +41,6 @@
 .voucher-item-workspace .voucher-item-footer .validation:not([hidden]){color:#7f1d1d;background:#fff0df;border-radius:4px;padding:.25rem .35rem}
 .voucher-item-workspace .voucher-item-footer .muted{color:#dbe6f1}
 body:has(.voucher-item-workspace) .content{background:white}
-body:has(.voucher-item-workspace) .sidebar{background:#101f32}
 body:has(.voucher-item-workspace) .footer{display:none}
 @media(min-width:901px) and (min-height:500px){
  body:has(.voucher-item-workspace){height:100dvh;overflow:hidden}

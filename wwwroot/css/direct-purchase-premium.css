@@ -1,7 +1,6 @@
 /* All purchase entry screens share this layout; posting and controls stay distinct. */
 .purchase-footer-shell:not(.direct-purchase-footer){display:contents}
 :root{--dp-navy:#0f2742;--dp-green:#075c43;--dp-border:#d9e2eb;--dp-muted:#53667a}
-body:has(form.direct-purchase-premium) .sidebar{background:#101f32}
 body:has(form.direct-purchase-premium) .content{background:#fff}
 body:has(form.direct-purchase-premium) .footer{display:none}
 .content:has(>form.direct-purchase-premium)>.page-heading{margin-block-end:.6rem;gap:.5rem}
