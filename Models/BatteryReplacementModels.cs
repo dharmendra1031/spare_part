@@ -62,6 +62,7 @@ public sealed class ReplacementProductOption
     public int Id {get;set;}
     public string Text {get;set;}="";
     public decimal Available {get;set;}
+    public string? Barcode {get;set;}
 }
 public sealed class ReplacementOriginalLine
 {
@@ -75,7 +76,7 @@ public sealed class ReplacementOriginalLine
 }
 public record ReplacementEditor(ReplacementInput Input,string BranchCode,string NextNumber,
     IReadOnlyList<LookupItem> Payments,IReadOnlyList<ReplacementLineLabel> Labels,bool CanPrint);
-public record ReplacementLineLabel(int ProductId,string Text);
+public record ReplacementLineLabel(int ProductId,string Text,decimal Available);
 public record ReplacementHistory(string Search,int Page,bool HasNext,IReadOnlyList<ReplacementHeader> Rows,bool CanCreate,bool CanPrint);
 public record ReplacementDetail(ReplacementHeader Header,IReadOnlyList<ReplacementDetailLine> Lines,bool CanPrint);
 public static class ReplacementText

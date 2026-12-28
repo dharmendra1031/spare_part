@@ -91,9 +91,11 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
         var payments=await db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.PaymentType&&x.Active&&
             (x.Code=="CASH"||x.Code=="KNET"||x.Code=="WAMD"||x.Code=="LINK")).OrderBy(x=>x.Code=="CASH"?0:1).ThenBy(x=>x.Code).ToListAsync(ct);
         var ids=input.Lines.Take(100).SelectMany(x=>new[]{x.OldProductId,x.NewProductId}).Distinct().ToArray();
+        var balances=db.Database.SqlQuery<ReplacementStock>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={BranchId}");
         var labels=await (from p in db.Products.AsNoTracking() join b in db.Lookups.AsNoTracking() on p.BrandId equals (int?)b.Id into brands
-            from b in brands.DefaultIfEmpty() where ids.Contains(p.Id)
-            select new ReplacementLineLabel(p.Id,(b==null?"":b.Name+" · ")+p.Name)).ToListAsync(ct);
+            from b in brands.DefaultIfEmpty() join s in balances on p.Id equals s.ProductId into stock from s in stock.DefaultIfEmpty()
+            where ids.Contains(p.Id)
+            select new ReplacementLineLabel(p.Id,(b==null?"":b.Name+" · ")+p.Name,(decimal?)s.Quantity??0m)).ToListAsync(ct);
         return new(input,branch.Code,number,payments,labels,await access.CanAsync("Sales","Print"));
     }
 
@@ -104,8 +106,18 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
         if(!ModelState.IsValid||q.Length>150||selectedId is <=0)return BadRequest();
         var invoices=InvoiceOptions();
         if(selectedId.HasValue)invoices=invoices.Where(x=>x.Id==selectedId);
-        else if(q.Length>0)invoices=invoices.Where(x=>x.Number.Contains(q)||(x.CustomerName!=null&&x.CustomerName.Contains(q))
-            ||(x.CustomerMobile!=null&&x.CustomerMobile.Contains(q)));
+        else if(q.Length>0)
+        {
+            var matching=db.Database.SqlQuery<int>($"""
+                SELECT DISTINCT l.InvoiceId AS [Value] FROM dbo.SalesLines l JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId
+                WHERE i.BranchId={BranchId} AND
+                (CHARINDEX({q},l.ProductCode)>0 OR CHARINDEX({q},l.ProductName)>0 OR CHARINDEX({q},COALESCE(l.ArabicName,N''))>0
+                OR CHARINDEX({q},COALESCE(l.BatterySerial,N''))>0 OR EXISTS(SELECT 1 FROM OPENJSON(CASE WHEN ISJSON(l.ExtraBatteryUnits)=1 THEN l.ExtraBatteryUnits ELSE N'[]' END)
+                    WITH(BatterySerial nvarchar(80) '$.BatterySerial') u WHERE CHARINDEX({q},u.BatterySerial)>0))
+                """);
+            invoices=invoices.Where(x=>x.Number.Contains(q)||(x.CustomerName!=null&&x.CustomerName.Contains(q))
+                ||(x.CustomerMobile!=null&&x.CustomerMobile.Contains(q))||matching.Contains(x.Id));
+        }
         var rows=await invoices.OrderByDescending(x=>x.Number==q).ThenByDescending(x=>x.Id).Take(20).ToListAsync(ct);
         return Json(rows.Select(x=>new{id=x.Id,text=x.Number+(x.CustomerName==null?"":" · "+x.CustomerName)}));
     }
@@ -199,7 +211,7 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
         var balances=db.Database.SqlQuery<ReplacementStock>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={BranchId}");
         var ordered=PosProductSearch.Order(items,q,terms).Take(20);
         var rows=await (from p in ordered join s in balances on p.Id equals s.ProductId into stock from s in stock.DefaultIfEmpty()
-            select new ReplacementProductOption{Id=p.Id,Text=(p.Brand??"")+" · "+p.Name,Available=(decimal?)s.Quantity??0m}).ToListAsync(ct);
+            select new ReplacementProductOption{Id=p.Id,Text=(p.Brand??"")+" · "+p.Name,Available=(decimal?)s.Quantity??0m,Barcode=p.Barcode}).ToListAsync(ct);
         return Json(rows);
     }
     private sealed class ReplacementStock

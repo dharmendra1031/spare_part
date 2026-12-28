@@ -2,156 +2,178 @@
     const form=document.getElementById("replacement-form");
     if(!form)return;
     const $=window.jQuery,by=id=>document.getElementById(id);
-    const old=by("br-old"),fresh=by("br-new"),invoice=by("br-invoice"),qty=by("br-quantity"),charge=by("br-charge");
-    const error=by("br-error"),rows=by("br-lines"),hidden=by("br-hidden-lines"),payment=by("br-payment"),paymentWrap=by("br-payment-wrap");
-    const oldSerial=by("br-old-serial"),newSerial=by("br-new-serial"),reason=by("br-reason");
-    let items=JSON.parse(by("br-initial").textContent||"[]"),invoiceData=null,available=null,loading=false,invoiceVersion=0,priorInvoice=invoice.value;
+    const invoice=by("br-invoice"),rows=by("br-lines"),error=by("br-error"),payment=by("br-payment"),paymentWrap=by("br-payment-wrap");
+    const query=by("br-query"),results=by("br-search-results"),status=by("br-search-status"),template=by("br-row");
+    const items=[],initial=JSON.parse(by("br-initial").textContent||"[]");
+    let restoring=true,invoiceData=null,invoiceVersion=0,priorInvoice=invoice.value,loading=false,searchVersion=0,timer,sequence=0;
     const say=message=>{
         error.textContent=message||"";error.hidden=true;
         if(message)document.dispatchEvent(new CustomEvent("erp:save-feedback",{detail:{kind:"error",text:message}}));
     };
-    const fils=value=>{
-        const s=String(value??"").trim();
-        if(!s)return 0n;
-        if(!/^\d{1,15}(\.\d{1,3})?$/.test(s))return null;
-        const [whole,decimal=""]=s.split(".");
-        return BigInt(whole)*1000n+BigInt(decimal.padEnd(3,"0"));
-    };
-    const money=value=>String(value/1000n)+"."+String(value%1000n).padStart(3,"0");
-    const usedStock=id=>items.filter(x=>String(x.NewProductId)===String(id)).reduce((sum,x)=>sum+Number(x.Quantity),0);
-    const usedOld=id=>items.filter(x=>String(x.OldProductId)===String(id)).reduce((sum,x)=>sum+Number(x.Quantity),0);
-    const pending=()=>Boolean(old.value||fresh.value||oldSerial.value.trim()||newSerial.value.trim()||charge.value.trim());
-    function total(){
-        const sum=items.reduce((n,x)=>n+(fils(x.Charge)??0n),0n)+(pending()&&fils(charge.value)!==null?fils(charge.value):0n);
-        by("br-total").textContent=money(sum);
-        paymentWrap.hidden=sum===0n;payment.disabled=sum===0n;payment.setAttribute("aria-required",String(sum>0n));
-        if(sum===0n)payment.value="";
-        // No default tender: a charged replacement must record the actual selected method.
+    const fils=v=>String(v??"").trim()===""?0n:ErpFils.bounded(String(v).trim());
+    const money=ErpFils.format,serialKey=v=>String(v??"").trim().toUpperCase();
+    const field=(item,key)=>item.row.querySelector('[data-field="'+key+'"]');
+    const value=(item,key)=>field(item,key).value;
+    const quantity=item=>Number(value(item,"Quantity"))||0;
+    const usedStock=(id,except)=>items.filter(x=>x!==except&&String(x.NewProductId)===String(id)).reduce((n,x)=>n+quantity(x),0);
+    const usedOld=(id,except)=>items.filter(x=>x!==except&&value(x,"OldProductId")===String(id)).reduce((n,x)=>n+quantity(x),0);
+    const usedSerials=except=>new Set(items.filter(x=>x!==except).flatMap(x=>[serialKey(value(x,"OldSerial")),serialKey(value(x,"NewSerial"))]).filter(Boolean));
+    const original=item=>invoiceData?.lines?.find(x=>String(x.productId)===value(item,"OldProductId"));
+    function setOld(item,id,label){
+        const select=field(item,"OldProductId"),key=String(id);
+        if(![...select.options].some(x=>x.value===key))select.add(new Option(label,key));
+        $(select).val(key).trigger("change.select2");
     }
-    function addField(index,key,value){
-        const field=document.createElement("input");field.type="hidden";field.name="Lines["+index+"]."+key;field.value=value??"";hidden.append(field);
-    }
-    function render(){
-        rows.replaceChildren();hidden.replaceChildren();
-        items.forEach((item,index)=>{
-            const tr=document.createElement("tr");
-            const reasonText=[...reason.options].find(o=>o.value===String(item.Reason))?.textContent||"";
-            [item.OldLabel,item.OldSerial,item.NewLabel,item.NewSerial,reasonText,item.Quantity,money(fils(item.Charge)??0n)].forEach(value=>{
-                const cell=document.createElement("td");cell.textContent=value||"—";tr.append(cell);
-            });
-            const action=document.createElement("td"),button=document.createElement("button");
-            button.type="button";button.className="button secondary";button.textContent="×";button.setAttribute("aria-label",document.documentElement.dir==="rtl"?"إزالة الصنف":"Remove item");
-            button.addEventListener("click",()=>{items.splice(index,1);render();updateAvailable();serialOptions();});
-            action.append(button);tr.append(action);rows.append(tr);
-            ["OldProductId","NewProductId","OldSerial","NewSerial","Reason","Quantity","Charge"].forEach(key=>addField(index,key,item[key]));
-        });
-        if(!items.length){
-            const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.className="br-empty";td.textContent=form.dataset.empty;tr.append(td);rows.append(tr);
+    function autofill(item){
+        if(!value(item,"OldProductId")){
+            const eligible=(invoiceData?.lines??[]).filter(x=>Number(x.remaining)-usedOld(x.productId,item)>0);
+            if(eligible.length===1)setOld(item,eligible[0].productId,eligible[0].text);
         }
-        by("br-count").textContent=items.length;total();
-    }
-    function updateAvailable(){
-        by("br-available").textContent=available===null?"—":String(available-usedStock(fresh.value))+" PCS";
-    }
-    const serialKey=value=>String(value??"").trim().toUpperCase();
-    const usedSerials=()=>new Set(items.flatMap(x=>[serialKey(x.OldSerial),serialKey(x.NewSerial)]).filter(Boolean));
-    function serialOptions(){
-        const line=invoiceData?.lines?.find(x=>String(x.productId)===old.value);
-        const options=by("br-serial-options");options.replaceChildren();
-        const used=usedSerials(),units=(line?.units??[]).filter(u=>u.serial&&!used.has(serialKey(u.serial)));
-        for(const unit of units){let opt=document.createElement("option");opt.value=unit.serial;options.append(opt);}
-        if(units.length===1&&!oldSerial.value)oldSerial.value=units[0].serial;
-        warranty();
-    }
-    function warranty(){
-        const line=invoiceData?.lines?.find(x=>String(x.productId)===old.value);
-        for(const [field,required] of [[oldSerial,Boolean(line?.requiresSerial)],[newSerial,Boolean(serialKey(oldSerial.value))]]){
-            field.setAttribute("aria-required",String(required));
-            const label=field.labels?.[0],text=required?field.dataset.requiredLabel:field.dataset.optionalLabel;
-            if(label&&text)label.textContent=text;
-        }
-        const unit=line?.units?.find(x=>x.serial&&serialKey(x.serial)===serialKey(oldSerial.value))??(line?.units?.length===1?line.units[0]:null);
-        by("br-expiry").value=unit?.expiry??"";
+        const line=original(item),used=usedSerials(item),serial=field(item,"OldSerial"),list=item.row.querySelector("datalist");
+        list.replaceChildren();
+        const units=(line?.units??[]).filter(u=>u.serial&&!used.has(serialKey(u.serial)));
+        for(const unit of units){const opt=document.createElement("option");opt.value=unit.serial;list.append(opt);}
+        if(units.length===1&&!serial.value)serial.value=units[0].serial;
+        const unit=line?.units?.find(u=>u.serial&&serialKey(u.serial)===serialKey(serial.value))??(line?.units?.length===1?line.units[0]:null);
+        serial.setAttribute("aria-required",String(Boolean(line?.requiresSerial)));
+        field(item,"NewSerial").setAttribute("aria-required",String(Boolean(serialKey(serial.value))));
         const today=new Date(Date.now()+3*3600000).toISOString().slice(0,10);
-        by("br-warranty").textContent=unit?.expiry?(unit.expiry>=today?form.dataset.under:form.dataset.expired):
-            (line?form.dataset.noWarranty:"");
+        item.row.querySelector("[data-warranty]").textContent=unit?.expiry?unit.expiry+" · "+(unit.expiry>=today?form.dataset.under:form.dataset.expired):(line?form.dataset.noWarranty:"");
     }
+    function refresh(){
+        const empty=rows.querySelector(".br-empty-row");
+        if(items.length)empty?.remove();
+        else if(!empty){
+            const tr=document.createElement("tr"),td=document.createElement("td");
+            tr.className="br-empty-row";td.colSpan=8;td.className="br-empty";td.textContent=form.dataset.empty;tr.append(td);rows.append(tr);
+        }
+        let sum=0n;
+        for(const item of items){
+            const remaining=item.Available-usedStock(item.NewProductId,item);
+            const stock=item.row.querySelector("[data-stock]");
+            stock.textContent=form.dataset.stockLabel+": "+remaining+" PCS";
+            stock.classList.toggle("br-short",remaining<quantity(item));
+            const amount=fils(value(item,"Charge"));if(amount!==null)sum+=amount;
+        }
+        by("br-count").textContent=items.length;by("br-total").textContent=money(sum);
+        paymentWrap.hidden=sum===0n;payment.disabled=sum===0n;payment.setAttribute("aria-required",String(sum>0n));
+        if(sum===0n&&!restoring)payment.value="";
+    }
+    function addRow(data,focus=false){
+        if(items.length>=100){say(form.dataset.error);return;}
+        const row=template.content.firstElementChild.cloneNode(true),item={row,NewProductId:Number(data.NewProductId),Available:Number(data.Available)};
+        item.row.querySelector("[data-new-label]").textContent=data.NewLabel;
+        const list=row.querySelector("datalist");list.id="br-serials-"+(++sequence);field(item,"OldSerial").setAttribute("list",list.id);
+        for(const key of ["OldSerial","NewSerial","Quantity","Charge","Reason"])field(item,key).value=data[key]??(key==="Quantity"?"1":"");
+        if(data.OldProductId)setOld(item,data.OldProductId,data.OldLabel||String(data.OldProductId));
+        items.push(item);rows.append(row);autofill(item);
+        window.initializeSearchSelects?.(row);
+        $(field(item,"OldProductId")).on("select2:select select2:clear",()=>{field(item,"OldSerial").value="";autofill(item);refresh();});
+        field(item,"OldSerial").addEventListener("input",()=>{for(const x of items)autofill(x);});
+        field(item,"NewSerial").addEventListener("input",()=>{for(const x of items)autofill(x);});
+        for(const key of ["Charge","Quantity"])field(item,key).addEventListener("input",refresh);
+        row.querySelector("[data-remove]").addEventListener("click",()=>{
+            const select=$(field(item,"OldProductId"));if(select.hasClass("select2-hidden-accessible"))select.select2("destroy");
+            items.splice(items.indexOf(item),1);row.remove();for(const x of items)autofill(x);refresh();
+        });
+        refresh();
+        if(focus){
+            const old=field(item,"OldProductId");
+            if(!old.value){if($(old).hasClass("select2-hidden-accessible"))$(old).select2("open");else old.focus();}
+            else field(item,serialKey(value(item,"OldSerial"))?"NewSerial":"Reason").focus();
+        }
+    }
+    function showStatus(message){status.textContent=message;status.hidden=!message;}
+    function clearSearch(){clearTimeout(timer);searchVersion++;query.value="";results.replaceChildren();results.hidden=true;showStatus("");}
+    function choose(product){
+        const available=Number(product.available);
+        if(!Number.isFinite(available)||available-usedStock(product.id)<1){say(form.dataset.stockError);return;}
+        if(loading||invoice.value&&!invoiceData){say(form.dataset.invoiceError);return;}
+        clearSearch();say("");addRow({NewProductId:product.id,NewLabel:product.text,Available:available,Quantity:1},true);
+    }
+    async function search(enter=false){
+        clearTimeout(timer);
+        const version=++searchVersion,q=query.value.trim();
+        results.replaceChildren();results.hidden=true;
+        if(!q){showStatus("");return;}
+        showStatus(form.dataset.searching);
+        try{
+            const response=await fetch(form.dataset.productsUrl+"?q="+encodeURIComponent(q),{headers:{Accept:"application/json"},cache:"no-store"});
+            if(!response.ok)throw Error();
+            const list=await response.json();
+            if(version!==searchVersion||query.value.trim()!==q)return;
+            showStatus(list.length?"":form.dataset.searchEmpty);
+            const exact=list.filter(x=>x.barcode&&serialKey(x.barcode)===serialKey(q));
+            if(enter&&(exact.length===1||list.length===1)){choose(exact[0]??list[0]);return;}
+            for(const product of list){
+                const button=document.createElement("button"),name=document.createElement("strong"),detail=document.createElement("small");
+                button.type="button";button.className="br-result";name.textContent=product.text;
+                const available=Number(product.available)-usedStock(product.id);
+                detail.textContent=[product.barcode,form.dataset.stockLabel+": "+available+" PCS"].filter(Boolean).join(" · ");
+                button.append(name,detail);button.disabled=available<1;
+                button.addEventListener("click",()=>choose(product));results.append(button);
+            }
+            results.hidden=!list.length;
+        }catch{if(version===searchVersion)showStatus(form.dataset.searchError);}
+    }
+    query.addEventListener("input",()=>{searchVersion++;clearTimeout(timer);results.replaceChildren();results.hidden=true;timer=setTimeout(()=>search(),250);});
+    query.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();search(true);}else if(e.key==="Escape"){e.preventDefault();clearSearch();}});
+    by("br-search").addEventListener("click",()=>search());
     async function loadInvoice(){
         const version=++invoiceVersion,id=invoice.value;
-        invoiceData=null;by("br-purchase-date").value="";by("br-expiry").value="";by("br-warranty").textContent="";
-        by("br-purchase-wrap").hidden=!id;by("br-warranty-wrap").hidden=!id;
+        invoiceData=null;by("br-purchase-date").value="";
+        by("br-purchase-wrap").hidden=!id;
         by("br-customer").readOnly=Boolean(id);by("br-mobile").readOnly=Boolean(id);
-        if(!id){loading=false;serialOptions();return;}
-        // Clear stale customer values before starting a new asynchronous source lookup.
-        by("br-customer").value="";by("br-mobile").value="";
-        loading=true;
+        if(!id){loading=false;return;}
+        by("br-customer").value="";by("br-mobile").value="";loading=true;
         try{
             const response=await fetch(form.dataset.infoUrl+"?id="+encodeURIComponent(id),{headers:{Accept:"application/json"},cache:"no-store"});
             if(!response.ok)throw Error();
-            const data=await response.json();
-            if(version!==invoiceVersion)return;
+            const data=await response.json();if(version!==invoiceVersion)return;
             invoiceData=data;
             by("br-customer").value=data.customerName||"";by("br-mobile").value=data.customerMobile||"";
-            by("br-purchase-date").value=data.purchaseDate||"";say("");
-            const eligible=(data.lines??[]).filter(x=>Number(x.remaining)-usedOld(x.productId)>0);
-            // A single eligible battery is already known; no second search or click required.
-            // Never create an unfinished row when restoring already-added items after validation.
-            if(!items.length&&eligible.length===1&&!old.value){
-                const line=eligible[0],id=String(line.productId);
-                let option=[...old.options].find(o=>o.value===id);
-                if(!option){option=new Option(line.text||id,id);old.add(option);}
-                $(old).val(id).trigger("change.select2");
-            }
-            serialOptions();
-            if(!eligible.length&&!items.length)say(form.dataset.noSerial);
+            by("br-purchase-date").value=data.purchaseDate||"";
+            for(const item of items)autofill(item);
+            say(data.lines?.length?"":form.dataset.noSerial);
         }catch{if(version===invoiceVersion)say(form.dataset.invoiceError);}
         finally{if(version===invoiceVersion)loading=false;}
     }
-    $(invoice).on("select2:selecting select2:clearing",event=>{
-        if(items.length){event.preventDefault();say(form.dataset.sourceError);}
-    });
+    $(invoice).on("select2:selecting select2:clearing",e=>{if(items.length){e.preventDefault();say(form.dataset.sourceError);}});
     $(invoice).on("change",()=>{
         if(invoice.value===priorInvoice)return;
-        if(items.length){
-            $(invoice).val(priorInvoice).trigger("change.select2");say(form.dataset.sourceError);return;
-        }
-        const hadInvoice=Boolean(priorInvoice);
-        priorInvoice=invoice.value;$(old).val("").trigger("change.select2");oldSerial.value="";
-        if(hadInvoice){by("br-customer").value="";by("br-mobile").value="";}
-        loadInvoice();
+        if(items.length){$(invoice).val(priorInvoice).trigger("change.select2");say(form.dataset.sourceError);return;}
+        if(priorInvoice){by("br-customer").value="";by("br-mobile").value="";}
+        priorInvoice=invoice.value;loadInvoice();
     });
-    $(old).on("select2:select select2:clear",()=>{oldSerial.value="";serialOptions();});
-    $(fresh).on("select2:select",event=>{available=Number(event.params.data.available);updateAvailable();});
-    $(fresh).on("select2:clear",()=>{available=null;updateAvailable();});
-    oldSerial.addEventListener("input",warranty);
-    [old,fresh,oldSerial,newSerial,qty,charge].forEach(el=>el.addEventListener("input",total));
-    function add(){
-        const amount=fils(charge.value),quantity=Number(qty.value);
-        if(loading||invoice.value&&!invoiceData){say(form.dataset.invoiceError);return false;}
-        if(!old.value||!fresh.value||!reason.value||!Number.isInteger(quantity)||quantity<1||quantity>1000||amount===null||
-            (quantity!==1&&(oldSerial.value.trim()||newSerial.value.trim()))||items.length>=100){say(form.dataset.error);return false;}
-        if(available===null||available-usedStock(fresh.value)<quantity){say(form.dataset.stockError);return false;}
-        const original=invoiceData?.lines?.find(x=>String(x.productId)===old.value);
-        const sourceSerial=original?.units?.find(x=>x.serial&&serialKey(x.serial)===serialKey(oldSerial.value));
-        if(invoice.value&&(!original||Number(original.remaining)-usedOld(old.value)<quantity||
-            (original.requiresSerial&&!sourceSerial))){say(form.dataset.error);return false;}
-        const oldValue=sourceSerial?.serial??oldSerial.value.trim(),newValue=newSerial.value.trim();
-        if(oldValue&&!newValue){say(form.dataset.serialError);return false;}
-        const keys=[serialKey(oldValue),serialKey(newValue)].filter(Boolean),used=usedSerials();
-        if(new Set(keys).size!==keys.length||keys.some(x=>used.has(x))){say(form.dataset.duplicateSerial);return false;}
-        items.push({OldProductId:Number(old.value),NewProductId:Number(fresh.value),OldSerial:oldValue,NewSerial:newValue,
-            OldLabel:old.selectedOptions[0].text,NewLabel:fresh.selectedOptions[0].text,Reason:Number(reason.value),Quantity:quantity,Charge:money(amount)});
-        $(old).val("").trigger("change.select2");$(fresh).val("").trigger("change.select2");
-        oldSerial.value="";newSerial.value="";qty.value="1";charge.value="";reason.value="";available=null;
-        serialOptions();updateAvailable();say("");render();return true;
+    function validate(){
+        if(loading||invoice.value&&!invoiceData)return form.dataset.invoiceError;
+        if(!items.length)return form.dataset.error;
+        let sum=0n;const serials=new Set();
+        for(const item of items){
+            const old=value(item,"OldProductId"),reason=value(item,"Reason"),qty=quantity(item),amount=fils(value(item,"Charge"));
+            const oldSerial=value(item,"OldSerial").trim(),newSerial=value(item,"NewSerial").trim(),source=original(item);
+            if(!old||!reason||!Number.isInteger(qty)||qty<1||qty>1000||amount===null||(qty!==1&&(oldSerial||newSerial)))return form.dataset.error;
+            if(!Number.isFinite(item.Available)||item.Available-usedStock(item.NewProductId,item)<qty)return form.dataset.stockError;
+            if(invoice.value&&(!source||Number(source.remaining)-usedOld(old,item)<qty||(source.requiresSerial&&!source.units?.some(u=>serialKey(u.serial)===serialKey(oldSerial)&&u.serial))))return form.dataset.error;
+            if(oldSerial&&!newSerial)return form.dataset.serialError;
+            for(const key of [serialKey(oldSerial),serialKey(newSerial)].filter(Boolean)){
+                if(serials.has(key))return form.dataset.duplicateSerial;
+                serials.add(key);
+            }
+            sum+=amount;
+        }
+        if(sum>0n&&!payment.value)return form.dataset.paymentError;
+        return "";
     }
-    by("br-add").addEventListener("click",add);
-    form.addEventListener("submit",event=>{
-        // A single completed item can be saved directly; no mandatory Add Item step.
-        if(pending()&&!add()){event.preventDefault();return;}
-        if(!items.length||loading||invoice.value&&!invoiceData){event.preventDefault();say(error.textContent||form.dataset.error);return;}
-        const amount=items.reduce((n,x)=>n+(fils(x.Charge)??0n),0n);
-        if(amount>0n&&!payment.value){event.preventDefault();say(form.dataset.paymentError);}
+    form.addEventListener("submit",e=>{
+        const message=validate();if(message){e.preventDefault();say(message);return;}
+        const hidden=by("br-hidden-lines");hidden.replaceChildren();
+        items.forEach((item,i)=>{
+            const data={NewProductId:item.NewProductId,OldProductId:value(item,"OldProductId"),OldSerial:value(item,"OldSerial").trim(),
+                NewSerial:value(item,"NewSerial").trim(),Reason:value(item,"Reason"),Quantity:quantity(item),Charge:money(fils(value(item,"Charge")))};
+            for(const [key,val] of Object.entries(data)){const input=document.createElement("input");input.type="hidden";input.name="Lines["+i+"]."+key;input.value=val;hidden.append(input);}
+        });
     },true);
-    render();if(invoice.value)loadInvoice();
+    for(const item of initial)addRow(item);
+    restoring=false;refresh();if(invoice.value)loadInvoice();
 })();
