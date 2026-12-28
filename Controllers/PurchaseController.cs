@@ -19,7 +19,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         q=q?.Trim()??"";
         if(!ModelState.IsValid || !Enum.IsDefined(kind) || q.Length>150 || supplierId is <=0 || productId is <=0) return BadRequest();
         page=Math.Clamp(page,1,100000);
-        var query=Documents(productId).Where(x=>x.Kind==kind && (x.Number.StartsWith(q)||x.SupplierName.StartsWith(q)));
+        var query=Documents(productId).Where(x=>x.Kind==kind && (x.Number.Contains(q)||x.SupplierName.Contains(q)));
         if(supplierId.HasValue) query=query.Where(x=>x.SupplierId==supplierId.Value);
         var listQuery=query.OrderByDescending(x=>x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
@@ -304,7 +304,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
             var user=access.UserId;
             var rows=await db.Branches.AsNoTracking().Where(b=>b.Active && (direct||b.Id==BranchId) &&
                 (admin||db.UserBranches.Any(u=>u.UserId==user && u.BranchId==b.Id)) &&
-                (q==""||b.Code.StartsWith(q)||b.Name.Contains(q)||(b.ArabicName!=null&&b.ArabicName.Contains(q))))
+                (q==""||b.Code.Contains(q)||b.Name.Contains(q)||(b.ArabicName!=null&&b.ArabicName.Contains(q))))
                 .OrderBy(b=>b.Code).ThenBy(b=>b.Id)
                 .Select(b=>new {b.Id,b.Code,Name=arabic&&b.ArabicName!=null&&b.ArabicName!=""?b.ArabicName:b.Name})
                 .Skip((page-1)*size).Take(size+1).ToListAsync(ct);
@@ -315,7 +315,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
             return Json(new {items=visible.Select(b=>new {b.Id,b.Code,b.Name,nextInvoice=PurchaseNumberPreview(series.GetValueOrDefault(b.Id))}),hasMore=rows.Count>size});
         }
         var suppliers=await db.Suppliers.AsNoTracking().Where(v=>v.Active&&
-            (q==""||v.Code.StartsWith(q)||v.Name.Contains(q)||(v.ArabicName!=null&&v.ArabicName.Contains(q))||(v.Mobile!=null&&v.Mobile.StartsWith(q))))
+            (q==""||v.Code.Contains(q)||v.Name.Contains(q)||(v.ArabicName!=null&&v.ArabicName.Contains(q))||(v.Mobile!=null&&v.Mobile.Contains(q))))
             .OrderBy(v=>v.Code).ThenBy(v=>v.Id)
             .Select(v=>new {v.Id,v.Code,Name=arabic&&v.ArabicName!=null&&v.ArabicName!=""?v.ArabicName:v.Name,v.Mobile})
             .Skip((page-1)*size).Take(size+1).ToListAsync(ct);
@@ -383,7 +383,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         if(id==0)
         {
             var pending=Documents().Where(x=>x.Kind==PurchaseKind.Order && x.Status==1 && x.ReceiptState<2 &&
-                (x.Number.StartsWith(q)||x.SupplierName.StartsWith(q)));
+                (x.Number.Contains(q)||x.SupplierName.Contains(q)));
             if(supplierId.HasValue) pending=pending.Where(x=>x.SupplierId==supplierId.Value);
             var sorted=pending.OrderByDescending(x=>x.Id);
             page=await ListPaging.PrepareAsync(this,sorted,page,ct);
@@ -448,7 +448,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         q=q?.Trim()??"";
         if(!ModelState.IsValid || q.Length>150 || orderId is <=0) return BadRequest();
         page=Math.Clamp(page,1,100000);
-        var query=ReceiptRows().Where(x=>x.Number.StartsWith(q)||x.OrderNumber.StartsWith(q)||x.SupplierName.StartsWith(q));
+        var query=ReceiptRows().Where(x=>x.Number.Contains(q)||x.OrderNumber.Contains(q)||x.SupplierName.Contains(q));
         if(orderId.HasValue) query=query.Where(x=>x.OrderId==orderId.Value);
         if(uninvoiced) query=query.Where(x=>x.InvoiceId==null);
         var listQuery=query.OrderByDescending(x=>x.Id);

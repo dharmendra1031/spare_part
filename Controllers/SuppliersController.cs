@@ -17,7 +17,7 @@ public class SuppliersController(AppDbContext db, AccessControl access) : Contro
         page = Math.Clamp(page, 1, 100000);
         var query = db.Suppliers.AsNoTracking();
         if (!string.IsNullOrEmpty(q))
-            query = query.Where(x => x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName != null && x.ArabicName.StartsWith(q)) || (x.Mobile != null && x.Mobile.StartsWith(q)));
+            query = query.Where(x => x.Code.Contains(q) || x.Name.Contains(q) || (x.ArabicName != null && x.ArabicName.Contains(q)) || (x.Mobile != null && x.Mobile.Contains(q)));
         var listQuery=query.OrderBy(x => x.Code).ThenBy(x => x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11)

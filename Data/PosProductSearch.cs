@@ -51,8 +51,8 @@ internal static class PosProductSearch
             else
             {
                 items=items.Where(x=>x.Barcode==query || x.Code==query || x.OemNumber==query || x.AlternateNumber==query ||
-                    x.Code.StartsWith(term) || (x.Barcode!=null && x.Barcode.StartsWith(term)) ||
-                    (x.OemNumber!=null && x.OemNumber.StartsWith(term)) || (x.AlternateNumber!=null && x.AlternateNumber.StartsWith(term)) ||
+                    x.Code.Contains(term) || (x.Barcode!=null && x.Barcode.Contains(term)) ||
+                    (x.OemNumber!=null && x.OemNumber.Contains(term)) || (x.AlternateNumber!=null && x.AlternateNumber.Contains(term)) ||
                     x.EnglishName.Contains(term) || (x.ArabicName!=null && x.ArabicName.Contains(term)) ||
                     (x.BrandName!=null && x.BrandName.Contains(term)) || (x.BrandArabic!=null && x.BrandArabic.Contains(term)));
             }

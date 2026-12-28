@@ -40,7 +40,7 @@ public sealed class SalesQuotationsController(AppDbContext db,AccessControl acce
         q=q?.Trim()??"";
         if(!ModelState.IsValid || q.Length>150 || customerId is <=0) return BadRequest();
         page=Math.Clamp(page,1,100000);
-        var query=Rows().Where(x=>x.Number.StartsWith(q)||x.CustomerName.StartsWith(q)||x.CustomerCode.StartsWith(q)||(x.Mobile!=null&&x.Mobile.StartsWith(q)));
+        var query=Rows().Where(x=>x.Number.Contains(q)||x.CustomerName.Contains(q)||x.CustomerCode.Contains(q)||(x.Mobile!=null&&x.Mobile.Contains(q)));
         if(customerId.HasValue) query=query.Where(x=>x.CustomerId==customerId.Value);
         var listQuery=query.OrderByDescending(x=>x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);

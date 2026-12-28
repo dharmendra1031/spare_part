@@ -41,7 +41,7 @@ public class LookupsController(AppDbContext db, AccessControl access) : Controll
         page = Math.Clamp(page, 1, 100000);
         var arabic = UiText.Arabic;
         var query = db.Lookups.AsNoTracking().Where(x => x.Kind == kind);
-        if (!string.IsNullOrEmpty(q)) query = query.Where(x => x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName != null && x.ArabicName.StartsWith(q)));
+        if (!string.IsNullOrEmpty(q)) query = query.Where(x => x.Code.Contains(q) || x.Name.Contains(q) || (x.ArabicName != null && x.ArabicName.Contains(q)));
         var listQuery=query.OrderBy(x => x.Code).ThenBy(x => x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11)

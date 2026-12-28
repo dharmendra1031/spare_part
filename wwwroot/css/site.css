@@ -1264,3 +1264,5 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .sales-detail-report .report-info{font-size:.75rem;margin:0}
 .sales-detail-report .report-info p{margin:.35rem 0 0}
 .sales-col-serial{width:3%}.sales-col-invoice{width:18%}.sales-col-date{width:10%}.sales-col-brand{width:9%}.sales-col-part{width:20%}.sales-col-qty{width:7%}.sales-col-cash,.sales-col-knet{width:8%}.sales-col-total{width:10%}.sales-col-old{width:7%}
+
+.invoice-battery-detail{display:block;overflow-wrap:anywhere;line-height:1.35}

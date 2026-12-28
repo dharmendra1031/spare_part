@@ -36,11 +36,11 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
             where p.Active && u.Active && u.Kind==LookupKind.Unit &&
                 (selectedId.HasValue?p.Id==selectedId:
                 exactBarcode?p.Barcode==q:
-                q=="" || p.Code.StartsWith(q) || p.Name.Contains(q) ||
+                q=="" || p.Code.Contains(q) || p.Name.Contains(q) ||
                 (p.ArabicName!=null && p.ArabicName.Contains(q)) ||
-                (p.Barcode!=null && p.Barcode.StartsWith(q)) ||
-                (p.OemNumber!=null && p.OemNumber.StartsWith(q)) ||
-                (p.AlternateNumber!=null && p.AlternateNumber.StartsWith(q)) || (brand!=null && (brand.Name.Contains(q)||(brand.ArabicName!=null&&brand.ArabicName.Contains(q)))))
+                (p.Barcode!=null && p.Barcode.Contains(q)) ||
+                (p.OemNumber!=null && p.OemNumber.Contains(q)) ||
+                (p.AlternateNumber!=null && p.AlternateNumber.Contains(q)) || (brand!=null && (brand.Name.Contains(q)||(brand.ArabicName!=null&&brand.ArabicName.Contains(q)))))
             orderby p.Code,p.Id
             select new {p.Id,p.Code,p.Barcode,Name=arabic && p.ArabicName!=null && p.ArabicName!=""?p.ArabicName:p.Name,
                 Brand=brand==null?"":arabic&&brand.ArabicName!=null&&brand.ArabicName!=""?brand.ArabicName:brand.Name,Unit=purchase?u.Name:u.Code,Rate=purchase?p.PurchasePrice:p.SellingPrice,p.SellingPrice,Cost=quoteCost?(decimal?)p.PurchasePrice:null})
@@ -69,7 +69,7 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
         {
             query = from x in db.Products.AsNoTracking()
                     join u in db.Lookups.AsNoTracking() on x.UnitId equals u.Id
-                    where (x.Active || source == "StockLedgerProduct") && (x.Id == selectedId || x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName != null && x.ArabicName.StartsWith(q)) || (x.Barcode != null && x.Barcode.StartsWith(q)) || (x.OemNumber != null && x.OemNumber.StartsWith(q)) || (x.AlternateNumber != null && x.AlternateNumber.StartsWith(q)))
+                    where (x.Active || source == "StockLedgerProduct") && (x.Id == selectedId || x.Code.Contains(q) || x.Name.Contains(q) || (x.ArabicName != null && x.ArabicName.Contains(q)) || (x.Barcode != null && x.Barcode.Contains(q)) || (x.OemNumber != null && x.OemNumber.Contains(q)) || (x.AlternateNumber != null && x.AlternateNumber.Contains(q)))
                     select new ReferenceOption { Id=x.Id, Text=x.Code+" - "+(arabic && x.ArabicName != null && x.ArabicName != "" ? x.ArabicName : x.Name)+" ("+u.Code+")" };
         }
         else if (source is "StockBranch" or "StockReportBranch")
@@ -78,28 +78,28 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
             var user = access.UserId;
             var branch = HttpContext.Session.GetInt32("BranchId");
             query = db.Branches.AsNoTracking()
-                .Where(x => x.Active && (source == "StockReportBranch" || x.Id != branch) && (admin || db.UserBranches.Any(u => u.UserId == user && u.BranchId == x.Id)) && (x.Id == selectedId || x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName != null && x.ArabicName.StartsWith(q))))
+                .Where(x => x.Active && (source == "StockReportBranch" || x.Id != branch) && (admin || db.UserBranches.Any(u => u.UserId == user && u.BranchId == x.Id)) && (x.Id == selectedId || x.Code.Contains(q) || x.Name.Contains(q) || (x.ArabicName != null && x.ArabicName.Contains(q))))
                 .Select(x => new ReferenceOption { Id=x.Id, Text=x.Code+" - "+(arabic && x.ArabicName != null && x.ArabicName != "" ? x.ArabicName : x.Name) });
         }
         else if (source is "Supplier" or "PurchaseSupplier" or "AccountSupplier")
         {
             if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts, ct)) return NotFound();
             query = db.Suppliers.AsNoTracking()
-                .Where(x => (x.Active || x.Id == selectedId) && (x.Id == selectedId || x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName != null && x.ArabicName.StartsWith(q))))
+                .Where(x => (x.Active || x.Id == selectedId) && (x.Id == selectedId || x.Code.Contains(q) || x.Name.Contains(q) || (x.ArabicName != null && x.ArabicName.Contains(q))))
                 .Select(x => new ReferenceOption { Id = x.Id, Text = x.Code + " - " + (arabic && x.ArabicName != null && x.ArabicName != "" ? x.ArabicName : x.Name) });
         }
         else if (source is "SupplierPaymentType" or "ExpensePaymentType" or "ExpenseCategory")
         {
             var category=source=="ExpenseCategory";
             query=db.Lookups.AsNoTracking().Where(x=>x.Kind==(category?LookupKind.ExpenseCategory:LookupKind.PaymentType) && (x.Active || (category && x.Id==selectedId)) && (category || x.Code!="CREDIT") &&
-                (x.Id==selectedId || x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName!=null && x.ArabicName.StartsWith(q))))
+                (x.Id==selectedId || x.Code.Contains(q) || x.Name.Contains(q) || (x.ArabicName!=null && x.ArabicName.Contains(q))))
                 .Select(x=>new ReferenceOption {Id=x.Id,Text=x.Code+" - "+(arabic && x.ArabicName!=null && x.ArabicName!="" ? x.ArabicName : x.Name)});
         }
         else if (source is "PurchaseTax" or "QuoteTax")
         {
             if (!(await access.SettingsAsync())!.Vat) return NotFound();
             query = db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Tax && x.Active && x.Rate!=null &&
-                (x.Id==selectedId || x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName!=null && x.ArabicName.StartsWith(q))))
+                (x.Id==selectedId || x.Code.Contains(q) || x.Name.Contains(q) || (x.ArabicName!=null && x.ArabicName.Contains(q))))
                 .Select(x=>new ReferenceOption {Id=x.Id,Text=x.Code+" - "+(arabic && x.ArabicName!=null && x.ArabicName!="" ? x.ArabicName : x.Name)});
         }
         else if (source is "Customer" or "SalesCustomer" or "AccountCustomer" or "QuoteCustomer")
@@ -115,7 +115,7 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
             else if(source=="SalesCustomer" && counterField=="name" && !selectedId.HasValue)
                 customers=customers.Where(x=>x.Name.Contains(q) || (x.ArabicName!=null && x.ArabicName.Contains(q)));
             else
-                customers=customers.Where(x=>x.Id==selectedId || x.Code.StartsWith(q) || x.Name.Contains(q) || (x.ArabicName!=null && x.ArabicName.Contains(q)) || (x.Mobile!=null && x.Mobile.Contains(q)));
+                customers=customers.Where(x=>x.Id==selectedId || x.Code.Contains(q) || x.Name.Contains(q) || (x.ArabicName!=null && x.ArabicName.Contains(q)) || (x.Mobile!=null && x.Mobile.Contains(q)));
             query = customers
                 .Select(x => new ReferenceOption { Id = x.Id, Text = x.Code + " - " + (arabic && x.ArabicName != null && x.ArabicName != "" ? x.ArabicName : x.Name)+(source=="SalesCustomer" && x.Mobile!=null && x.Mobile!=""?" · "+x.Mobile:""),
                     CustomerName=source=="SalesCustomer"?(arabic && x.ArabicName!=null && x.ArabicName!=""?x.ArabicName:x.Name):null,
@@ -130,7 +130,7 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
                 return Json(Array.Empty<ReferenceOption>());
             query = db.Lookups.AsNoTracking()
                 .Where(x => x.Kind == kind && x.ParentId == parentId && (x.Active || x.Id == selectedId)
-                    && (x.Id == selectedId || x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName != null && x.ArabicName.StartsWith(q))))
+                    && (x.Id == selectedId || x.Code.Contains(q) || x.Name.Contains(q) || (x.ArabicName != null && x.ArabicName.Contains(q))))
                 .Select(x => new ReferenceOption { Id = x.Id, Text = x.Code + " - " + (arabic && x.ArabicName != null && x.ArabicName != "" ? x.ArabicName : x.Name) });
         }
         return Json(await query.OrderByDescending(x => x.Id == selectedId).ThenBy(x => x.Text).ThenBy(x => x.Id).Take(20).ToListAsync(ct));

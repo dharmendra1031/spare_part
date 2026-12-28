@@ -93,18 +93,22 @@ public class SaleLineRow
     public int LineId { get; set; }
     public decimal RemainingQuantity {get;set;}
     public string? ExtraBatteryUnits { get; set; }
-    public string BatterySummary()
+    public IReadOnlyList<BatteryUnitInput> BatteryUnits()
     {
         var units=new List<BatteryUnitInput>();
         if(BatterySerial!=null || InstallationDate!=null || WarrantyMonths!=null)
             units.Add(new(){BatterySerial=BatterySerial,InstallationDate=InstallationDate,WarrantyMonths=WarrantyMonths});
-        if(ExtraBatteryUnits!=null)
-            units.AddRange(System.Text.Json.JsonSerializer.Deserialize<List<BatteryUnitInput>>(ExtraBatteryUnits) ?? []);
-        return string.Join("\n",units.Select(x=>string.Join(" · ",new string?[]{
-            x.BatterySerial,x.InstallationDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),
-            x.WarrantyMonths is short months ? $"{months} mo / شهر" : null
-        }.Where(s=>!string.IsNullOrWhiteSpace(s)))));
+        if(!string.IsNullOrWhiteSpace(ExtraBatteryUnits))
+        {
+            try { var extra=System.Text.Json.JsonSerializer.Deserialize<List<BatteryUnitInput>>(ExtraBatteryUnits); if(extra!=null) units.AddRange(extra.Where(x=>x!=null)); }
+            catch(System.Text.Json.JsonException) { /* Historical malformed metadata must not prevent invoice lookup. */ }
+        }
+        return units;
     }
+    public string BatterySummary()=>string.Join("\n",BatteryUnits().Select(x=>string.Join(" · ",new string?[]{
+        x.BatterySerial,x.InstallationDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),
+        x.WarrantyMonths is short months ? $"{months} mo / شهر" : null
+    }.Where(s=>!string.IsNullOrWhiteSpace(s)))));
     public string ProductCode { get; set; }="";
     public string ProductName { get; set; }="";
     public string? ProductDescription { get; set; }

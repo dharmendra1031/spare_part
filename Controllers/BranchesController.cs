@@ -18,7 +18,7 @@ public class BranchesController(AppDbContext db, AccessControl access) : Control
         var arabic = UiText.Arabic;
         var query = db.Branches.AsNoTracking();
         if (!string.IsNullOrEmpty(q))
-            query = query.Where(x => x.Code.StartsWith(q) || x.Name.StartsWith(q) || (x.ArabicName != null && x.ArabicName.StartsWith(q)) || (x.Phone != null && x.Phone.StartsWith(q)));
+            query = query.Where(x => x.Code.Contains(q) || x.Name.Contains(q) || (x.ArabicName != null && x.ArabicName.Contains(q)) || (x.Phone != null && x.Phone.Contains(q)));
         var listQuery=query.OrderBy(x => x.Code).ThenBy(x => x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11)

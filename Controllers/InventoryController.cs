@@ -30,9 +30,9 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             LEFT JOIN dbo.Lookups brand ON brand.Id=p.BrandId AND brand.Kind=7
             LEFT JOIN dbo.StockBalances b ON b.ProductId=p.Id AND b.BranchId={branch ?? BranchId}
             WHERE (p.Active=1 OR b.ProductId IS NOT NULL) AND
-                (p.Code LIKE {EscapePrefix(q)} ESCAPE N'~' OR p.Name LIKE {EscapePrefix(q)} ESCAPE N'~'
-                    OR p.ArabicName LIKE {EscapePrefix(q)} ESCAPE N'~' OR p.Barcode LIKE {EscapePrefix(q)} ESCAPE N'~'
-                    OR brand.Name LIKE {EscapePrefix(q)} ESCAPE N'~' OR brand.ArabicName LIKE {EscapePrefix(q)} ESCAPE N'~')
+                (p.Code LIKE {EscapeSearch(q)} ESCAPE N'~' OR p.Name LIKE {EscapeSearch(q)} ESCAPE N'~'
+                    OR p.ArabicName LIKE {EscapeSearch(q)} ESCAPE N'~' OR p.Barcode LIKE {EscapeSearch(q)} ESCAPE N'~'
+                    OR brand.Name LIKE {EscapeSearch(q)} ESCAPE N'~' OR brand.ArabicName LIKE {EscapeSearch(q)} ESCAPE N'~')
             """);
         query = status switch
         {
@@ -83,10 +83,10 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
     private static IQueryable<InventoryItemOption> FilterInventoryProducts(IQueryable<InventoryItemOption> query,string q,int? brandId)
     {
         if(brandId.HasValue)query=query.Where(x=>x.BrandId==brandId.Value);
-        if(q.Length>0)query=query.Where(x=>x.Code.StartsWith(q)||(x.Barcode!=null&&x.Barcode.StartsWith(q))||
+        if(q.Length>0)query=query.Where(x=>x.Code.Contains(q)||(x.Barcode!=null&&x.Barcode.Contains(q))||
             x.NameEn.Contains(q)||(x.NameAr!=null&&x.NameAr.Contains(q))||
             (x.BrandEn!=null&&x.BrandEn.Contains(q))||(x.BrandAr!=null&&x.BrandAr.Contains(q))||
-            (x.OemNumber!=null&&x.OemNumber.StartsWith(q))||(x.AlternateNumber!=null&&x.AlternateNumber.StartsWith(q)));
+            (x.OemNumber!=null&&x.OemNumber.Contains(q))||(x.AlternateNumber!=null&&x.AlternateNumber.Contains(q)));
         return query;
     }
     private Task<List<ItemPickerBrand>> ItemPickerBrandsAsync(bool arabic,CancellationToken ct)=>
@@ -253,12 +253,12 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         // Preserve actual voucher types (including reversals and transfers).
         if(kind==StockKind.Out)
         {
-            query=query.Where(x=>x.HasOutgoing && (x.Number.StartsWith(q) || (x.SourceReference != null && x.SourceReference.StartsWith(q)) || (x.ReferenceNumber!=null&&x.ReferenceNumber.StartsWith(q))));
+            query=query.Where(x=>x.HasOutgoing && (x.Number.Contains(q) || (x.SourceReference != null && x.SourceReference.Contains(q)) || (x.ReferenceNumber!=null&&x.ReferenceNumber.Contains(q))));
             if(outgoingKind.HasValue) query=query.Where(x=>x.Kind==outgoingKind.Value);
         }
         else
         {
-            query=query.Where(x=>x.Number.StartsWith(q)||(x.ReferenceNumber!=null&&x.ReferenceNumber.StartsWith(q)));
+            query=query.Where(x=>x.Number.Contains(q)||(x.ReferenceNumber!=null&&x.ReferenceNumber.Contains(q)));
             if(kind.HasValue) query=query.Where(x=>x.Kind==kind.Value);
         }
         if(kind==StockKind.Transfer)
@@ -361,7 +361,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         page=Math.Clamp(page,1,100000);
         var reportBranch=branch ?? BranchId;
         // Running balances are partitioned by branch/product before the date/type/search filters.
-        var query=Movements(reportBranch,product,includeRunning:true).Where(x=>x.Code.StartsWith(q)||x.Name.StartsWith(q));
+        var query=Movements(reportBranch,product,includeRunning:true).Where(x=>x.Code.Contains(q)||x.Name.Contains(q));
         StockLedgerSummary? summary=null;
         if(product is int productId)
         {
@@ -414,7 +414,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
     private static bool DatesValid(DateOnly? from,DateOnly? to) => (from is null || from.Value.Year>=1900)
         && (to is null || (to.Value.Year>=1900 && to.Value<DateOnly.MaxValue)) && (from is null || to is null || from<=to);
     private static DateTime KuwaitMidnight(DateOnly date) => new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue),TimeSpan.FromHours(3)).UtcDateTime;
-    private static string EscapePrefix(string text) => text.Replace("~","~~").Replace("%","~%").Replace("_","~_").Replace("[","~[")+"%";
+    private static string EscapeSearch(string text) => "%"+text.Replace("~","~~").Replace("%","~%").Replace("_","~_").Replace("[","~[")+"%";
 
     private IQueryable<StockVoucherRow> Vouchers(int branch) => db.Database.SqlQuery<StockVoucherRow>($"""
         SELECT v.Id,v.BranchId,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(b.ArabicName,N''),b.Name) ELSE b.Name END BranchName,

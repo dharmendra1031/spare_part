@@ -16,7 +16,7 @@ public sealed class ProductToolsController(AppDbContext db,AccessControl access)
   if(!await access.CanAsync("Products","View"))return Forbid();
   q=q?.Trim();if(q?.Length>150)return BadRequest();page=Math.Clamp(page,1,10000);
   if(string.IsNullOrEmpty(q))return View(new PriceCheckerPage(q,page,false,[]));
-  var listQuery=db.Products.AsNoTracking().Where(x=>x.Code.StartsWith(q)||x.Name.StartsWith(q)||(x.ArabicName!=null&&x.ArabicName.StartsWith(q))||(x.Barcode!=null&&x.Barcode==q))
+  var listQuery=db.Products.AsNoTracking().Where(x=>x.Code.Contains(q)||x.Name.Contains(q)||(x.ArabicName!=null&&x.ArabicName.Contains(q))||(x.Barcode!=null&&x.Barcode.Contains(q)))
    .OrderByDescending(x=>x.Barcode==q || x.Code==q).ThenBy(x=>x.Code);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);

@@ -10,6 +10,9 @@ else{<a class="button secondary" asp-action="Aging" asp-route-supplierId="@Model
 <form method="get" asp-action="@action" asp-route-workflow="@workflow"><input type="hidden" name="workflow" value="@workflow"><div class="form-grid">
 <div class="field"><label for="q">@UiText.Get("Search")</label><input id="q" name="q" value="@Model.Search" maxlength="150"></div>
 <partial name="_ReferenceField" model='new ReferenceField("supplierId","Supplier",Model.Payables?"AccountSupplier":"PurchaseSupplier",Model.SupplierId,false)' />
+<div class="field"><label for="purchase-part">@UiText.Pick("Part no.","رقم القطعة")</label><input id="purchase-part" type="search" name="partNo" value="@Context.Request.Query["partNo"].ToString()" maxlength="150"></div>
+<div class="field"><label for="purchase-from">@UiText.Pick("From date","من تاريخ")</label><input id="purchase-from" type="date" name="from" value="@Context.Request.Query["from"].ToString()"></div>
+<div class="field"><label for="purchase-to">@UiText.Pick("To date","إلى تاريخ")</label><input id="purchase-to" type="date" name="to" value="@Context.Request.Query["to"].ToString()"></div>
 </div><div class="form-actions"><button type="submit" class="button secondary">@UiText.Get("Search")</button><a class="button secondary" asp-action="@action" asp-route-workflow="@workflow">@UiText.Get("Clear")</a></div></form>
 <div class="table-scroll"><table class="data-table purchase-payables-table">
 <thead><tr><th>@UiText.Pick("Invoice no.","رقم الفاتورة")</th><th>@UiText.Pick("Supplier invoice no.","رقم فاتورة المورد")</th><th>@UiText.Get("Supplier")</th><th>@UiText.Pick("Invoice date","تاريخ الفاتورة")</th><th>@UiText.Pick("Due date","تاريخ الاستحقاق")</th><th>@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th>

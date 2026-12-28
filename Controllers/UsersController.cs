@@ -18,7 +18,7 @@ public class UsersController(AppDbContext db, UserManager<AppUser> users, RoleMa
         if (q?.Length > 150) return BadRequest();
         page = Math.Clamp(page, 1, 100000);
         var query = db.Users.AsNoTracking();
-        if (!string.IsNullOrEmpty(q)) query = query.Where(x => (x.UserName != null && x.UserName.StartsWith(q)) || (x.Name != null && x.Name.StartsWith(q)) || (x.ArabicName != null && x.ArabicName.StartsWith(q)) || (x.Mobile != null && x.Mobile.StartsWith(q)));
+        if (!string.IsNullOrEmpty(q)) query = query.Where(x => (x.UserName != null && x.UserName.Contains(q)) || (x.Name != null && x.Name.Contains(q)) || (x.ArabicName != null && x.ArabicName.Contains(q)) || (x.Mobile != null && x.Mobile.Contains(q)));
         var listQuery=query.OrderBy(x => x.UserName).ThenBy(x => x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11)

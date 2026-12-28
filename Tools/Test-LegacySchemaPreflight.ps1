@@ -1867,6 +1867,12 @@ try {
         Lines=[new(){ProductId=noInvoiceProduct.Id,Quantity=1}]};
     var invoiceLookup=PickerJson(await Sr().ReturnInvoiceLookup(directSupplier.Id,"QA-DP-SAVE",ct:default)).GetProperty("items").EnumerateArray().Single();
     if(invoiceLookup.GetProperty("name").GetString()!="QA-DP-SAVE")throw new Exception("Purchase return invoice selection is not supplier/branch scoped.");
+    var purchaseSearchDay=damageDate;
+    if(PickerJson(await Sr().ReturnInvoiceLookup(directSupplier.Id,"DP-SAV",from:purchaseSearchDay,to:purchaseSearchDay,partNo:"Special")).GetProperty("items").GetArrayLength()!=1 ||
+       PickerJson(await Sr().ReturnInvoiceLookup(directSupplier.Id,"DP-SAV",partNo:"NOT-EXISTS")).GetProperty("items").GetArrayLength()!=0 ||
+       await Sr().ReturnInvoiceLookup(directSupplier.Id,"DP-SAV",from:purchaseSearchDay.AddDays(1),to:purchaseSearchDay) is not BadRequestResult)
+        throw new Exception("Purchase invoice date/partial reference/part filter failed.");
+
     if(PickerJson(await Sr().ReturnInvoiceLookup(supplier.Id,"QA-DP-SAVE",ct:default)).GetProperty("items").GetArrayLength()!=0)
         throw new Exception("Unrelated supplier invoice was exposed.");
     noInvoiceProduct.OemNumber="RETURN-OEM-QA";await db.SaveChangesAsync();
@@ -1958,6 +1964,32 @@ try {
     Console.WriteLine("LINKED SINGLE SAVE RETURN SQL PASS: credit without extra confirmation, locked totals, actual paid refund confirmation, stock and replay.");
     Console.WriteLine("SUPPLIER STOCK RETURN SQL PASS: no dummy invoice, stock carrying cost fallback, exact supplier credit, stock debit, no cash, no replay/oversell, protected credit and history.");
     Console.WriteLine("STANDARD SAVE FLOW SQL PASS: fresh inventory/return entry, exact saved document ID, optional one-time print, unchanged stock/account posting.");
+    // Use the real MVC invoice lookup against the final disposable SQL schema.
+    SalesController SearchSales(int branch)
+    {
+        var http=Picker(pickerAdmin,branch).HttpContext;
+        return new SalesController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions),NullLogger<SalesController>.Instance)
+            {ControllerContext=new ControllerContext{HttpContext=http}};
+    }
+    SaleHistory SearchRows(IActionResult result)=>result is PartialViewResult view&&view.Model is SaleHistory history?history:throw new Exception("Expected sales invoice search partial.");
+    var searchNo=Convert.ToString(Scalar($"SELECT Number FROM dbo.SalesInvoices WHERE Id={finalWarranty}"))!;
+    var shortNo=System.Text.RegularExpressions.Regex.Match(searchNo,@"[0-9]+$").Value.TrimStart('0');
+    var searchDay=DateOnly.FromDateTime(Convert.ToDateTime(Scalar($"SELECT PostedUtc FROM dbo.SalesInvoices WHERE Id={finalWarranty}")).AddHours(3));
+    var found=SearchRows(await SearchSales(b1.Id).PreviousInvoices(null,shortNo,"ture cust","3456",from:searchDay,to:searchDay,partNo:"ture battery",serialNo:"FINAL-002"));
+    if(found.Rows.Count!=1||found.Rows[0].Id!=finalWarranty)throw new Exception("Combined invoice shorthand/name/mobile/day/part/secondary serial lookup failed.");
+    if(SearchRows(await SearchSales(b2.Id).PreviousInvoices(null,searchNo,null,null,serialNo:"FINAL-002")).Rows.Count!=0 ||
+       SearchRows(await SearchSales(b1.Id).PreviousInvoices(null,searchNo,null,null,from:searchDay.AddDays(1))).Rows.Count!=0 ||
+       SearchRows(await SearchSales(b1.Id).PreviousInvoices(null,searchNo,null,null,serialNo:"DOES-NOT-EXIST")).Rows.Count!=0 ||
+       SearchRows(await SearchSales(b1.Id).PreviousInvoices(null,searchNo,null,null,partNo:"DOES-NOT-EXIST")).Rows.Count!=0 ||
+       await SearchSales(b1.Id).PreviousInvoices(null,null,null,null,from:searchDay.AddDays(1),to:searchDay) is not BadRequestResult)
+        throw new Exception("Invoice lookup scope/date/item guards failed.");
+    if(await SearchSales(b1.Id).PreviousInvoice(finalWarranty,default) is not PartialViewResult invoiceDetail || invoiceDetail.Model is not SaleDetail invoiceModel ||
+       !invoiceModel.Lines.SelectMany(x=>x.BatteryUnits()).Any(x=>x.BatterySerial=="QA-FINAL-002" && x.WarrantyMonths==12))
+        throw new Exception("Invoice warranty detail lookup lost secondary serial or term.");
+    if(await SearchSales(b1.Id).Index(null,null,shortNo,null,null,from:searchDay,to:searchDay,serialNo:"FINAL-001") is not ViewResult invoiceList ||
+       invoiceList.Model is not SaleHistory foundList || foundList.Rows.Count!=1 || foundList.Rows[0].Id!=finalWarranty)
+        throw new Exception("Sales list and POS invoice lookup disagree.");
+    Console.WriteLine("INVOICE SEARCH SQL PASS: numeric suffix, middle name/mobile, Kuwait date, historical part, primary/secondary serial, branch isolation, same read-only detail.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

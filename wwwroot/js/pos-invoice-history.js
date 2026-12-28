@@ -6,6 +6,8 @@
     const quick=document.getElementById("pos-previous-query");
     const query=document.getElementById("pos-invoice-query"), search=document.getElementById("pos-invoice-search");
     const customer=document.getElementById("pos-invoice-name"),mobile=document.getElementById("pos-invoice-mobile");
+    const extraFields={partNo:document.getElementById("pos-invoice-part"),serialNo:document.getElementById("pos-invoice-serial"),
+        from:document.getElementById("pos-invoice-from"),to:document.getElementById("pos-invoice-to")};
     const results=document.getElementById("pos-invoice-results"),message=document.getElementById("pos-invoice-message");
     const form=document.getElementById("sales-form"),catalog=document.getElementById("sale-catalog");
     const slots=["customer","lines","summary"].map(name=>({name,node:document.getElementById("pos-historical-"+name)}));
@@ -76,12 +78,14 @@
     function find(wanted=1,autoOpen=false){
         page=wanted;
         lastQuery={invoiceNo:query.value.trim(),customerName:customer.value.trim(),mobileNo:mobile.value.trim()};
+        for(const [key,field] of Object.entries(extraFields))if(field)lastQuery[key]=field.value.trim();
         load("list",{...lastQuery,page},autoOpen);
     }
     function restore(wanted){
         query.value=lastQuery.invoiceNo;
         customer.value=lastQuery.customerName;
         mobile.value=lastQuery.mobileNo;
+        for(const [key,field] of Object.entries(extraFields))if(field)field.value=lastQuery[key]||"";
         find(wanted);
     }
     function openLookup(){
@@ -91,6 +95,7 @@
         query.value=phone?"":term;
         mobile.value=phone?term:"";
         customer.value="";
+        for(const field of Object.values(extraFields))if(field)field.value="";
         dialog.showModal();find(1,true);query.focus();
     }
     if(open.posHistoryHandler)open.removeEventListener("click",open.posHistoryHandler);
@@ -109,7 +114,7 @@
     close.addEventListener("click",()=>dialog.close());
     dialog.addEventListener("close",()=>{++sequence;request?.abort();results.replaceChildren();status("");if(form?.dataset.historyBound==="true")slots[0].node.querySelector("[data-history-resume]")?.focus();else (quick||open).focus();});
     search.addEventListener("click",()=>find(1,true));
-    for(const field of [query,customer,mobile])field.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();find(1,true);}});
+    for(const field of [query,customer,mobile,...Object.values(extraFields)].filter(Boolean))field.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();find(1,true);}});
     results.addEventListener("click",e=>{
         const item=e.target.closest("[data-pos-invoice-id]"),next=e.target.closest("[data-pos-history-page]");
         if(item)load("detail",{id:item.dataset.posInvoiceId});

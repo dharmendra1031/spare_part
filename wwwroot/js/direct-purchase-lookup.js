@@ -7,6 +7,7 @@
     let kind="store",page=1,request=null,opener=null;
     const invoiceUrl=dialog.dataset.invoiceUrl,invoiceHeads=Array.from(dialog.querySelectorAll?.("[data-direct-invoice-head]")||[]);
     const field=id=>document.getElementById(id);
+    const invoiceFilters=el("[data-direct-invoice-filters]"),invoiceFields={partNo:field("direct-invoice-part"),from:field("direct-invoice-from"),to:field("direct-invoice-to")};
     function choose(row){
         if(!Number.isInteger(row.id)||row.id<=0)return;
         if(kind==="store"){
@@ -43,7 +44,10 @@
         el("[data-direct-page]").textContent=String(page);
         try{
             const url=new URL(kind==="invoice"?invoiceUrl:dialog.dataset.url,location.href);
-            if(kind==="invoice")url.searchParams.set("supplierId",field("SupplierId").value);else url.searchParams.set("kind",kind);url.searchParams.set("q",query.value.trim());url.searchParams.set("page",String(page));
+            if(kind==="invoice"){
+                url.searchParams.set("supplierId",field("SupplierId").value);
+                for(const [key,input] of Object.entries(invoiceFields))if(input&&input.value.trim())url.searchParams.set(key,input.value.trim());
+            }else url.searchParams.set("kind",kind);url.searchParams.set("q",query.value.trim());url.searchParams.set("page",String(page));
             const res=await fetch(url,{signal:controller.signal,cache:"no-store",headers:{"Accept":"application/json"}});
             if(!res.ok||res.redirected)throw Error();
             const data=await res.json();
@@ -68,6 +72,8 @@
         const target=button.dataset.directLookup;
         if(target==="invoice"&&Number(field("SupplierId").value)<=0){form.querySelector('[data-direct-lookup="supplier"]').click();return;}
         kind=target;opener=button;page=1;query.value="";
+        if(invoiceFilters)invoiceFilters.hidden=kind!=="invoice";
+        for(const input of Object.values(invoiceFields))if(input)input.value="";
         mobileHead.hidden=kind!=="supplier";invoiceHeads.forEach(x=>x.hidden=kind!=="invoice");
         const codeHead=el("[data-direct-code-head]"),nameHead=el("[data-direct-name-head]");
         if(codeHead)codeHead.textContent=kind==="invoice"?dialog.dataset.invoiceNumber:dialog.dataset.codeLabel;
@@ -77,7 +83,7 @@
     }));
     el("[data-direct-close]").addEventListener("click",()=>dialog.close());
     el("[data-direct-go]").addEventListener("click",()=>{page=1;load();});
-    query.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();page=1;load();}});
+    for(const input of [query,...Object.values(invoiceFields)].filter(Boolean))input.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();page=1;load();}});
     prev.addEventListener("click",()=>{if(page>1){page--;load();}});
     next.addEventListener("click",()=>{if(!next.disabled){page++;load();}});
     dialog.addEventListener("close",()=>{request?.abort();opener?.focus();});

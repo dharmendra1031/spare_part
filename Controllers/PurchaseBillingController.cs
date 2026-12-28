@@ -54,10 +54,10 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
     }
 
     [HttpGet]
-    public Task<IActionResult> Index(string? q,int? supplierId,int page=1,CancellationToken ct=default)=>List(false,q,supplierId,page,ct);
+    public Task<IActionResult> Index(string? q,int? supplierId,int page=1,CancellationToken ct=default,DateOnly? from=null,DateOnly? to=null,string? partNo=null)=>List(false,q,supplierId,page,ct,from,to,partNo);
 
     [HttpGet]
-    public Task<IActionResult> Payables(string? q,int? supplierId,int page=1,CancellationToken ct=default)=>List(true,q,supplierId,page,ct);
+    public Task<IActionResult> Payables(string? q,int? supplierId,int page=1,CancellationToken ct=default,DateOnly? from=null,DateOnly? to=null,string? partNo=null)=>List(true,q,supplierId,page,ct,from,to,partNo);
 
     // Current invoice aging, not a historical as-of balance or a full supplier statement.
     [HttpGet]
@@ -107,12 +107,12 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         return View(new SupplierAgingPage(supplierId,today,page,rows.Count>10,rows.Take(10).ToList()){FilteredTotal=buckets.Total,FilteredOverdue=buckets.Overdue,FilteredBuckets=buckets});
     }
 
-    private async Task<IActionResult> List(bool payables,string? q,int? supplierId,int page,CancellationToken ct)
+    private async Task<IActionResult> List(bool payables,string? q,int? supplierId,int page,CancellationToken ct,DateOnly? from,DateOnly? to,string? partNo)
     {
         q=q?.Trim()??"";
-        if(!ModelState.IsValid || q.Length>150 || supplierId is <=0) return BadRequest();
+        if(!ModelState.IsValid || q.Length>150 || supplierId is <=0 || !ValidPurchaseSearch(from,to,partNo)) return BadRequest();
         page=Math.Clamp(page,1,100000);
-        var query=Invoices().Where(x=>x.Number.StartsWith(q)||x.SupplierName.StartsWith(q)||x.SupplierReference.StartsWith(q));
+        var query=FilterPurchaseInvoices(from,to,partNo).Where(x=>x.Number.Contains(q)||x.SupplierName.Contains(q)||x.SupplierReference.Contains(q));
         if(supplierId.HasValue) query=query.Where(x=>x.SupplierId==supplierId.Value);
         if(payables) query=query.Where(x=>x.Total-x.Returned>x.Paid);
         var listQuery=query.OrderByDescending(x=>x.Id);
@@ -120,6 +120,31 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
         return View("Index",new PurchaseInvoiceList(q,supplierId,page,rows.Count>10,payables,
             payables && await access.CanAsync("SupplierAccounts","Post"),rows.Take(10).ToList()));
+    }
+
+    private static bool ValidPurchaseSearch(DateOnly? from,DateOnly? to,string? partNo)
+        => (partNo?.Length??0)<=150 && (!from.HasValue || from.Value.Year>=1900) &&
+           (!to.HasValue || to.Value.Year>=1900) && !(from.HasValue && to.HasValue && from>to);
+
+    private IQueryable<PurchaseInvoiceRow> FilterPurchaseInvoices(DateOnly? from,DateOnly? to,string? partNo)
+    {
+        var query=Invoices();
+        if(from.HasValue){var first=from.Value;query=query.Where(x=>x.InvoiceDate>=first);}
+        if(to.HasValue){var last=to.Value;query=query.Where(x=>x.InvoiceDate<=last);}
+        var part=partNo?.Trim()??"";
+        if(part!="")
+        {
+            var ids=db.Database.SqlQuery<int>($"""
+                SELECT DISTINCT i.Id AS [Value] FROM dbo.PurchaseInvoices i
+                JOIN dbo.PurchaseInvoiceLines d ON d.InvoiceId=i.Id
+                JOIN dbo.PurchaseLines l ON l.Id=d.OrderLineId
+                WHERE i.BranchId={BranchId} AND
+                (CHARINDEX({part},l.ProductCode)>0 OR CHARINDEX({part},l.ProductName)>0
+                OR CHARINDEX({part},COALESCE(l.ArabicName,N''))>0)
+                """);
+            query=query.Where(x=>ids.Contains(x.Id));
+        }
+        return query;
     }
 
     [HttpGet]

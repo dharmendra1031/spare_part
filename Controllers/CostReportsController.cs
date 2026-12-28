@@ -21,7 +21,7 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
             COALESCE((SELECT MAX(m.Id) FROM dbo.StockMovements m WHERE m.BranchId=b.BranchId AND m.ProductId=b.ProductId),CONVERT(bigint,0)) LastMovementId
             FROM dbo.StockBalances b JOIN dbo.Products p ON p.Id=b.ProductId JOIN dbo.Lookups u ON u.Id=b.UnitId
             WHERE b.BranchId={BranchId} AND (b.Quantity<>0 OR b.CostValue IS NULL)
-            """).Where(x=>x.Code.StartsWith(q)||x.Name.StartsWith(q));
+            """).Where(x=>x.Code.Contains(q)||x.Name.Contains(q));
         if(unknownOnly) query=query.Where(x=>x.CostValue==null);
         var ordered=query.OrderBy(x=>x.Code).ThenBy(x=>x.ProductId);
         var totals=await ReportAggregates.ValuationAsync(query,ct);

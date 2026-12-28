@@ -86,13 +86,13 @@ public partial class PurchaseBillingController
     }
 
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
-    public async Task<IActionResult> ReturnInvoiceLookup(int supplierId,string? q,int page=1,CancellationToken ct=default)
+    public async Task<IActionResult> ReturnInvoiceLookup(int supplierId,string? q,int page=1,CancellationToken ct=default,DateOnly? from=null,DateOnly? to=null,string? partNo=null)
     {
         q=q?.Trim()??"";
-        if(!ModelState.IsValid||supplierId<=0||q.Length>150||page is <1 or >100000)return BadRequest();
+        if(!ModelState.IsValid||supplierId<=0||q.Length>150||page is <1 or >100000||!ValidPurchaseSearch(from,to,partNo))return BadRequest();
         if(!await Db.Suppliers.AsNoTracking().AnyAsync(s=>s.Id==supplierId&&s.Active,ct))return NotFound();
-        var rows=await Invoices().Where(x=>x.SupplierId==supplierId && x.HasReturnable && x.AdvanceAllocated==0 &&
-            (q==""||x.Number.StartsWith(q)||x.SupplierReference.StartsWith(q)))
+        var rows=await FilterPurchaseInvoices(from,to,partNo).Where(x=>x.SupplierId==supplierId && x.HasReturnable && x.AdvanceAllocated==0 &&
+            (q==""||x.Number.Contains(q)||x.SupplierReference.Contains(q)))
             .OrderByDescending(x=>x.Id).Skip((page-1)*40).Take(41).ToListAsync(ct);
         return Json(new{items=rows.Take(40).Select(x=>new{id=x.Id,code=x.Number,name=x.SupplierReference,date=x.InvoiceDate.ToString("dd-MM-yyyy"),
             total=x.Total.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)}),hasMore=rows.Count>40});
@@ -107,9 +107,9 @@ public partial class PurchaseBillingController
         if(exactBarcode&&(await Access.SettingsAsync())?.BarcodeScanning!=true)return Forbid();
         if(!await Db.Suppliers.AsNoTracking().AnyAsync(s=>s.Id==supplierId&&s.Active,ct))return NotFound();
         var query=SupplierStockRates(supplierId,reference).Where(x=>
-            (exactBarcode?x.Barcode==q:q==""||x.ProductCode.StartsWith(q)||x.ProductName.Contains(q)||(x.ArabicName!=null&&x.ArabicName.Contains(q))||
-             (x.Barcode!=null&&x.Barcode.StartsWith(q))||x.Brand.Contains(q)||(x.BrandArabic!=null&&x.BrandArabic.Contains(q))||
-             Db.Products.Any(p=>p.Id==x.ProductId&&((p.OemNumber!=null&&p.OemNumber.StartsWith(q))||(p.AlternateNumber!=null&&p.AlternateNumber.StartsWith(q))))));
+            (exactBarcode?x.Barcode==q:q==""||x.ProductCode.Contains(q)||x.ProductName.Contains(q)||(x.ArabicName!=null&&x.ArabicName.Contains(q))||
+             (x.Barcode!=null&&x.Barcode.Contains(q))||x.Brand.Contains(q)||(x.BrandArabic!=null&&x.BrandArabic.Contains(q))||
+             Db.Products.Any(p=>p.Id==x.ProductId&&((p.OemNumber!=null&&p.OemNumber.Contains(q))||(p.AlternateNumber!=null&&p.AlternateNumber.Contains(q))))));
         if(brandId.HasValue)query=query.Where(x=>x.BrandId==brandId);
         var rows=await query.OrderBy(x=>x.ProductName).ThenBy(x=>x.ProductId).Skip((page-1)*40).Take(41).ToListAsync(ct);
         var culture=System.Globalization.CultureInfo.InvariantCulture;
@@ -130,7 +130,7 @@ public partial class PurchaseBillingController
                    CONVERT(bit,CASE WHEN r.InvoiceId IS NULL THEN 1 ELSE 0 END) SupplierStock
             FROM dbo.PurchaseReturns r LEFT JOIN dbo.PurchaseInvoices i ON i.Id=r.InvoiceId JOIN dbo.Suppliers s ON s.Id=COALESCE(r.SupplierId,i.SupplierId)
             WHERE r.BranchId={BranchId}
-            """).Where(r=>r.Number.StartsWith(q)||r.SupplierName.Contains(q)||(r.InvoiceNumber!=null&&r.InvoiceNumber.StartsWith(q)));
+            """).Where(r=>r.Number.Contains(q)||r.SupplierName.Contains(q)||(r.InvoiceNumber!=null&&r.InvoiceNumber.Contains(q)));
         var ordered=query.OrderByDescending(x=>x.Id);
         page=await ListPaging.PrepareAsync(this,ordered,Math.Clamp(page,1,100000),ct);
         ViewData["Search"]=q;

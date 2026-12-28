@@ -33,14 +33,14 @@ public partial class SalesController : Controller
             .Where(x=>ids.Contains(x.ProductId)).ToDictionaryAsync(x=>x.ProductId,x=>x.Quantity,ct);
     private static string QtyText(decimal quantity)=>quantity.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture);
     [HttpGet]
-    public async Task<IActionResult> Index(string? q,int? customerId,string? invoiceNo,string? customerName,string? mobileNo,int page=1,CancellationToken ct=default)
+    public async Task<IActionResult> Index(string? q,int? customerId,string? invoiceNo,string? customerName,string? mobileNo,int page=1,CancellationToken ct=default,DateOnly? from=null,DateOnly? to=null,string? partNo=null,string? serialNo=null)
     {
         q=q?.Trim()??"";
-        if(!ModelState.IsValid || invoiceNo?.Length>150 || customerName?.Length>150 || mobileNo?.Length>32 || q.Length>150 || customerId is <=0) return BadRequest();
+        if(!ModelState.IsValid || invoiceNo?.Length>150 || customerName?.Length>150 || mobileNo?.Length>32 || q.Length>150 || customerId is <=0 || !ValidInvoiceSearch(from,to,partNo,serialNo)) return BadRequest();
         if(customerId.HasValue && !await access.CanAsync("Customers","View")) return Forbid();
         page=Math.Clamp(page,1,100000);
-        var query=FilterHistory(invoiceNo,customerName,mobileNo).Where(x=>x.Number.StartsWith(q) || (x.CustomerName!=null && x.CustomerName.StartsWith(q)) ||
-            (x.CustomerMobile!=null && x.CustomerMobile.StartsWith(q)));
+        var query=FilterHistory(invoiceNo,customerName,mobileNo,from,to,partNo,serialNo).Where(x=>x.Number.Contains(q) || (x.CustomerName!=null && x.CustomerName.Contains(q)) ||
+            (x.CustomerMobile!=null && x.CustomerMobile.Contains(q)));
         if(customerId.HasValue) query=query.Where(x=>x.CustomerId==customerId);
         var listQuery=query.OrderByDescending(x=>x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
@@ -48,13 +48,13 @@ public partial class SalesController : Controller
         return View(new SaleHistory(q,page,rows.Count>10,rows.Take(10).ToList(),customerId));
     }
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
-    public async Task<IActionResult> PreviousInvoices(string? q,string? invoiceNo,string? customerName,string? mobileNo,int page=1,CancellationToken ct=default)
+    public async Task<IActionResult> PreviousInvoices(string? q,string? invoiceNo,string? customerName,string? mobileNo,int page=1,CancellationToken ct=default,DateOnly? from=null,DateOnly? to=null,string? partNo=null,string? serialNo=null)
     {
         q=q?.Trim()??"";
-        if(!ModelState.IsValid || invoiceNo?.Length>150 || customerName?.Length>150 || mobileNo?.Length>32 || q.Length>150 || page<1 || page>100000) return BadRequest();
-        var query=FilterHistory(invoiceNo,customerName,mobileNo).Where(x=>(x.Number.StartsWith(q) ||
-            (x.CustomerName!=null && x.CustomerName.StartsWith(q)) ||
-            (x.CustomerMobile!=null && x.CustomerMobile.StartsWith(q))));
+        if(!ModelState.IsValid || invoiceNo?.Length>150 || customerName?.Length>150 || mobileNo?.Length>32 || q.Length>150 || page<1 || page>100000 || !ValidInvoiceSearch(from,to,partNo,serialNo)) return BadRequest();
+        var query=FilterHistory(invoiceNo,customerName,mobileNo,from,to,partNo,serialNo).Where(x=>(x.Number.Contains(q) ||
+            (x.CustomerName!=null && x.CustomerName.Contains(q)) ||
+            (x.CustomerMobile!=null && x.CustomerMobile.Contains(q))));
         var listQuery=query.OrderByDescending(x=>x.Number==(invoiceNo??q)).ThenByDescending(x=>x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
@@ -504,15 +504,57 @@ public partial class SalesController : Controller
         var customer=settings.Customer && (setup.RequireCustomer || mobile || ViewData["PosMode"] as string=="customer");
         return new(input,settings,await access.CanAsync("Sales","Approve"),setup.Terminals,setup.Lookups.Where(x=>x.Kind==LookupKind.Tax).ToList(),setup.Lookups.Where(x=>x.Kind==LookupKind.PaymentType).ToList(),customer,mobile);
     }
-    private IQueryable<SaleInvoiceRow> FilterHistory(string? invoiceNo,string? customerName,string? mobileNo)
+    private static bool ValidInvoiceSearch(DateOnly? from,DateOnly? to,string? partNo,string? serialNo)
+        => (partNo?.Length??0)<=150 && (serialNo?.Length??0)<=80 &&
+           (!from.HasValue || from.Value.Year is >=1900 and <=9998) &&
+           (!to.HasValue || to.Value.Year is >=1900 and <=9998) &&
+           !(from.HasValue && to.HasValue && from>to);
+
+    private IQueryable<SaleInvoiceRow> FilterHistory(string? invoiceNo,string? customerName,string? mobileNo,
+        DateOnly? from,DateOnly? to,string? partNo,string? serialNo)
     {
         var rows=Invoices();
         var number=invoiceNo?.Trim();
         var name=customerName?.Trim();
         var mobile=mobileNo?.Trim();
-        if(!string.IsNullOrEmpty(number)) rows=rows.Where(x=>x.Number.StartsWith(number));
-        if(!string.IsNullOrEmpty(name)) rows=rows.Where(x=>x.CustomerName!=null && x.CustomerName.StartsWith(name));
-        if(!string.IsNullOrEmpty(mobile)) rows=rows.Where(x=>x.CustomerMobile!=null && x.CustomerMobile.StartsWith(mobile));
+        var part=partNo?.Trim()??"";
+        var serial=serialNo?.Trim()??"";
+        if(!string.IsNullOrEmpty(number))
+        {
+            // Numeric shorthand searches the trailing invoice sequence, not another branch
+            // or arbitrary digits embedded in the document prefix. Full/partial references remain searchable.
+            if(number.All(char.IsAsciiDigit) && long.TryParse(number,out var sequence))
+            {
+                var ids=db.Database.SqlQuery<int>($"""
+                    SELECT i.Id AS [Value] FROM dbo.SalesInvoices i
+                    WHERE i.BranchId={BranchId} AND
+                    TRY_CONVERT(bigint,NULLIF(RIGHT(i.Number,PATINDEX('%[^0-9]%',REVERSE(i.Number)+N'X')-1),N''))={sequence}
+                    """);
+                rows=rows.Where(x=>ids.Contains(x.Id));
+            }
+            else rows=rows.Where(x=>x.Number.Contains(number));
+        }
+        if(!string.IsNullOrEmpty(name)) rows=rows.Where(x=>x.CustomerName!=null && x.CustomerName.Contains(name));
+        if(!string.IsNullOrEmpty(mobile)) rows=rows.Where(x=>x.CustomerMobile!=null && x.CustomerMobile.Contains(mobile));
+        // Kuwait business dates; inclusive local end date via exclusive UTC next-day boundary.
+        if(from.HasValue){var start=from.Value.ToDateTime(TimeOnly.MinValue).AddHours(-3);rows=rows.Where(x=>x.PostedUtc>=start);}
+        if(to.HasValue){var end=to.Value.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);rows=rows.Where(x=>x.PostedUtc<end);}
+        if(part!="" || serial!="")
+        {
+            // Both item filters must match the same posted line. Read historical item names
+            // and primary / additional battery serials, not current mutable product data.
+            var ids=db.Database.SqlQuery<int>($"""
+                SELECT DISTINCT l.InvoiceId AS [Value]
+                FROM dbo.SalesLines l JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId
+                WHERE i.BranchId={BranchId}
+                AND ({part}=N'' OR CHARINDEX({part},l.ProductCode)>0
+                     OR CHARINDEX({part},l.ProductName)>0 OR CHARINDEX({part},COALESCE(l.ArabicName,N''))>0)
+                AND ({serial}=N'' OR CHARINDEX({serial},COALESCE(l.BatterySerial,N''))>0
+                     OR EXISTS(SELECT 1 FROM OPENJSON(CASE WHEN ISJSON(l.ExtraBatteryUnits)=1 THEN l.ExtraBatteryUnits ELSE N'[]' END)
+                        WITH(BatterySerial nvarchar(80) '$.BatterySerial') u WHERE CHARINDEX({serial},u.BatterySerial)>0))
+                """);
+            rows=rows.Where(x=>ids.Contains(x.Id));
+        }
         return rows;
     }
 
@@ -545,7 +587,7 @@ public partial class SalesController : Controller
             SELECT l.Id LineId,CONVERT(decimal(18,3),l.Quantity-COALESCE((SELECT SUM(r.Quantity) FROM dbo.SalesReturnLines r WHERE r.InvoiceId=l.InvoiceId AND r.LineId=l.Id),0)) RemainingQuantity,
             l.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(l.ArabicName,N''),l.ProductName) ELSE l.ProductName END ProductName,
             l.ProductName EnglishName,l.ArabicName,l.UnitCode,l.ProductDescription,u.Name UnitName,l.Quantity,l.Rate,l.Discount,l.TaxRate,l.NetAmount,l.TaxAmount,
-            b.Name BrandEnglish,b.ArabicName BrandArabic,l.ExtraBatteryUnits,l.BatterySerial,l.InstallationDate,l.WarrantyMonths,l.ExchangeCredit,
+            COALESCE(NULLIF(snap.PrintBrand,N''),b.Name) BrandEnglish,COALESCE(NULLIF(snap.PrintBrandArabic,N''),b.ArabicName) BrandArabic,l.ExtraBatteryUnits,l.BatterySerial,l.InstallationDate,l.WarrantyMonths,l.ExchangeCredit,
             core.[Identity] OldBatteryIdentity,core.Quantity OldBatteryQuantity
             FROM dbo.SalesLines l
             JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId
@@ -553,6 +595,8 @@ public partial class SalesController : Controller
             LEFT JOIN dbo.Products p ON p.Id=l.ProductId
             LEFT JOIN dbo.Lookups u ON u.Id=l.UnitId AND u.Kind=5
             LEFT JOIN dbo.Lookups b ON b.Id=p.BrandId
+            OUTER APPLY(SELECT TOP(1) m.PrintBrand,m.PrintBrandArabic FROM dbo.StockMovements m
+                WHERE m.VoucherId=i.StockVoucherId AND m.BranchId=i.BranchId AND m.ProductId=l.ProductId ORDER BY m.Id) snap
             WHERE l.InvoiceId={id}
             """).OrderBy(x=>x.ProductCode).ToListAsync(ct);
         var payments=await db.Database.SqlQuery<SalePaymentRow>($"""
