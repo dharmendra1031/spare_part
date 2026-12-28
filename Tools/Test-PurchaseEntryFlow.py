@@ -4,10 +4,10 @@ from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright
 import os
 root=Path(__file__).resolve().parent.parent
-css='\n'.join((root/'wwwroot/css'/x).read_text() for x in ('site.css','direct-purchase-premium.css'))
-js=(root/'wwwroot/js/direct-purchase-lookup.js').read_text()
+css='\n'.join((root/'wwwroot/css'/x).read_text(encoding='utf-8') for x in ('site.css','direct-purchase-premium.css'))
+js=(root/'wwwroot/js/direct-purchase-lookup.js').read_text(encoding='utf-8')
 for path,action in [('Views/Purchase/Receive.cshtml','Receive'),('Views/PurchaseBilling/Invoice.cshtml','Invoice'),('Views/PurchaseBilling/Pay.cshtml','Pay')]:
-    view=(root/path).read_text()
+    view=(root/path).read_text(encoding='utf-8')
     for term in ('direct-purchase-premium','direct-purchase-header','_PurchaseEntryHeader','_PurchaseLookupDialog','direct-purchase-footer','data-save-print','_PurchaseEntryActions','disabled="@(!ready)"'):
         assert term in view,(path,term)
 
