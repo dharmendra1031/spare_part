@@ -34,7 +34,7 @@ void CheckPortrait(byte[] file)
         throw new Exception("Customer payment receipt must be a single portrait A4 page.");
 }
 var company=new CompanyProfile{Name="Sample only",ArabicName="شركة اختبار",Phone="12345678"};
-var branch=new Branch{Name="Branch",ArabicName="فرع",Code="TEST"};
+var branch=new Branch{Name="Sample Branch",ArabicName="فرع الاختبار",Code="TEST",Address="Shop 207",Phone="12345678"};
 int count=0;
 foreach(var language in new[]{"en-KW","ar-KW"})
 {
@@ -43,7 +43,7 @@ foreach(var language in new[]{"en-KW","ar-KW"})
     foreach(var scenario in new[]{"receipt","reversed","reversal","returned"})
     {
         var row=new CustomerReceiptPrintRow{Id=1,Number="RECEIPT-TEST",InvoiceNumber="INVOICE-TEST",Amount=2.123m,
-            CustomerName=language=="ar-KW"?"عميل اختبار":"Sample customer",CustomerMobile="12345678",
+            CustomerName=language=="ar-KW"?"عميل اختبار":"Sample customer",CustomerMobile="12345678",CustomerCode="C001",CustomerAddress="Kuwait City",
             PaymentCode="KNET",Reference="Sample reference",PostedBy="Test",PostedUtc=new DateTime(2026,12,7,8,0,0,DateTimeKind.Utc),
             IsReversal=scenario=="reversal",OriginalNumber=scenario=="reversal"?"ORIGINAL-TEST":null,
             ReversalNumber=scenario=="reversed"?"REVERSAL-TEST":null,ReturnNumber=scenario=="returned"?"RETURN-TEST":null};
@@ -62,7 +62,8 @@ foreach(var language in new[]{"en-KW","ar-KW"})
         var longRow=new CustomerReceiptPrintRow{Id=2,Number="RECEIPT-LONG",InvoiceNumber="INVOICE-LONG",Amount=18.375m,
             CustomerName="Sample Customer Trading and Commercial Services Company with a long registered customer name",CustomerMobile="12345678",
             PaymentCode="CASH",Reference="Sample long payment reference to verify all information is visible in the receipt",PostedBy="Test",PostedUtc=new DateTime(2026,12,7,8,0,0,DateTimeKind.Utc)};
-        var bytes=CustomerReceiptPdf.Render(longRow,longCompany,branch,"Tester");
+        var longBranch=new Branch{Name=longCompany.Name,ArabicName=longCompany.ArabicName,Code="TEST-LONG",Address="Shop 207",Phone="12345678"};
+        var bytes=CustomerReceiptPdf.Render(longRow,longCompany,longBranch,"Tester");
         CheckPortrait(bytes);
         File.WriteAllBytes(Path.Combine(output,$"{language}-long-{(hasLogo?"logo":"no-logo")}-customer-receipt.pdf"),bytes);
         count++;

@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='UTF-8'?>
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" id="CustomerReceiptDataSet">
   <xs:element name="CustomerReceiptDataSet" msdata:IsDataSet="true">
     <xs:complexType>
@@ -27,7 +27,7 @@
               <xs:element name="PostedBy" type="xs:string" minOccurs="0"/>
               <xs:element name="PrintedBy" type="xs:string" minOccurs="0"/>
               <xs:element name="PrintedOn" type="xs:dateTime" minOccurs="0"/>
-            </xs:sequence>
+            <xs:element name="BranchCode" type="xs:string" minOccurs="0"/><xs:element name="CustomerCode" type="xs:string" minOccurs="0"/><xs:element name="CustomerAddress" type="xs:string" minOccurs="0"/></xs:sequence>
           </xs:complexType>
         </xs:element>
       </xs:choice>

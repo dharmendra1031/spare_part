@@ -25,6 +25,8 @@ public sealed class ReplacementLineInput
 
 public sealed class ReplacementHeader
 {
+    public string? CustomerCode { get; set; }
+    public string? CustomerAddress { get; set; }
     public int Id {get;set;}
     public string Number {get;set;}="";
     public DateTime PostedUtc {get;set;}

@@ -17,7 +17,6 @@ public static class ReplacementPdf
         using var data=new DataSet();
         data.ReadXmlSchema(schema);
         static string Display(string? value)=>string.IsNullOrWhiteSpace(value)?"—":value;
-        static string Two(string? a,string? b)=>string.Join("\n",new[]{a,b}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct());
         static string PartSerial(string part,string? serial)=>string.IsNullOrWhiteSpace(serial)?Display(part):Display(part)+"\nS/N: "+serial;
         var lines=data.Tables["ReplacementLines"]!;
         for(var i=0;i<detail.Lines.Count;i++)
@@ -28,13 +27,16 @@ public static class ReplacementPdf
         }
         var h=detail.Header;
         var header=data.Tables["ReplacementHeader"]!.NewRow();
-        header["CompanyName"]=string.IsNullOrWhiteSpace(company?.Name)?branch.Name:company.Name;
-        header["CompanyArabic"]=string.IsNullOrWhiteSpace(company?.ArabicName)?branch.ArabicName??"":company.ArabicName;
-        header["BranchName"]=branch.Code+" — "+Two(branch.Name,branch.ArabicName);
-        header["BranchAddress"]=branch.Address??company?.Address??"";
-        header["BranchPhone"]=branch.Phone??company?.Phone??"";
-        header["CustomerName"]=Display(h.CustomerName);
-        header["CustomerMobile"]=Display(h.CustomerMobile);
+        header["CompanyName"]=branch.Name;
+        header["CompanyArabic"]=branch.ArabicName??"";
+        header["BranchName"]=branch.Name;
+        header["BranchCode"]=branch.Code;
+        header["CustomerCode"]=h.CustomerCode??"";
+        header["CustomerAddress"]=h.CustomerAddress??"";
+        header["BranchAddress"]=branch.Address??"";
+        header["BranchPhone"]=branch.Phone??"";
+        header["CustomerName"]=h.CustomerName??"";
+        header["CustomerMobile"]=h.CustomerMobile??"";
         header["OriginalInvoice"]=Display(h.InvoiceNumber);
         header["TransactionNo"]=h.Number;
         header["TransactionDate"]=h.PostedUtc.AddHours(3);
@@ -44,6 +46,7 @@ public static class ReplacementPdf
         header["CreatedBy"]=Display(h.CreatedBy);
         header["PrintedBy"]=user;
         header["TotalCharge"]=h.Charge;
+        header["TotalQuantity"]=detail.Lines.Sum(l=>l.Quantity);
         header["WordsEn"]=DinarWords.Format(h.Charge,false);
         header["WordsAr"]=DinarWords.Format(h.Charge,true);
         header["Note"]=Display(h.Note);

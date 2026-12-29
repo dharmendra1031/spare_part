@@ -217,6 +217,8 @@ public static class SaleText
 
 public class CustomerReceiptPrintRow
 {
+    public string? CustomerCode { get; set; }
+    public string? CustomerAddress { get; set; }
     public int Id { get; set; }
     public string Number { get; set; }="";
     public string InvoiceNumber { get; set; }="";
