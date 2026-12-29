@@ -98,7 +98,7 @@ h1 { font-size: clamp(23px, 3vw, 32px); line-height: 1.2; margin-block-end: 6px;
 .form-grid, .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--gap); }
 .field { display: grid; gap: 4px; margin-block-end: 8px; min-width: 0; }
 .field label { font-size: 13px; font-weight: 650; }
-.field input:not([type=checkbox]):not([type=radio]), .field textarea, .field select, .search-bar input { width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid #b9c5d1; border-radius: 5px; color: var(--ink); background: #fff; }
+.field input:not([type=checkbox]):not([type=radio]), .field textarea, .field select, .search-bar input, #replacement-form .br-table :is(input,select), #replacement-form #br-query { width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid #b9c5d1; border-radius: 5px; color: var(--ink); background: #fff; }
 .field textarea { resize: vertical; }
 .field input:focus, .field textarea:focus, .field select:focus { outline: 2px solid var(--amber); outline-offset: 1px; }
 .field.wide { grid-column: 1 / -1; }
@@ -508,11 +508,11 @@ img, video, canvas { max-inline-size: 100%; }
 #sales-form .pos-summary { grid-template-columns:repeat(4,minmax(0,1fr)); gap:.3rem .45rem; padding:.45rem; background:#f8fafc; }
 #sales-form .pos-summary strong { font-size:.73rem; }
 #sales-form .pos-summary p { font-size:.9rem; }
-#sales-form .pos-summary .pos-grand-total { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:.5rem; background:#e8eef6; border:0; border-radius:5px; padding:.35rem .55rem; }
-#sales-form .pos-grand-total label { font-weight:750; margin:0; }
-#sales-form #sale-total { background:transparent; border:0; padding:0; min-height:0; width:55%; text-align:end; font-size:clamp(1.3rem,2vw,1.8rem); font-weight:800; }
+:is(#sales-form,#replacement-form) .pos-summary .pos-grand-total { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:.5rem; background:#e8eef6; border:0; border-radius:5px; padding:.35rem .55rem; }
+:is(#sales-form,#replacement-form) .pos-grand-total label { font-weight:750; margin:0; }
+:is(#sales-form #sale-total,#replacement-form #br-total) { background:transparent; border:0; padding:0; min-height:0; width:55%; text-align:end; font-size:clamp(1.3rem,2vw,1.8rem); font-weight:800; }
 #sales-form .pos-summary > div:nth-last-child(-n+2) { grid-column:span 2; display:flex; justify-content:space-between; align-items:center; }
-#sales-form .pos-payment-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr)); gap:.35rem; }
+:is(#sales-form,#replacement-form) .pos-payment-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr)); gap:.35rem; }
 #sales-form .pos-payment-choice { padding:.5rem .35rem; min-block-size:2.5rem; font-weight:650; }
 #sales-form .pos-payment-choice[aria-pressed=true] { background:#dcfce7; color:#166534; border-color:#16a34a; outline:1px solid #16a34a; }
 #sales-form .pos-payment-details > summary { cursor:pointer; font-weight:650; font-size:.8rem; color:var(--steel); padding:.35rem .15rem; }

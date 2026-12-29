@@ -16,12 +16,11 @@
 .br-entry label,.br-bottom label,.br-payment legend{display:block;color:#112c46;font-size:.76rem;line-height:1.2;font-weight:700;margin:0 0 .15rem}
 .br-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.35rem;align-items:end}
 .br-grid .field,.br-bottom .field{min-width:0;margin:0;gap:.12rem}
-.br-grid :is(input,select),.br-bottom input,.br-search-bar input{min-height:32px;padding:.2rem .35rem;border:1px solid #8194a6;border-radius:.3rem;background:#fff}
 .br-grid .select2-container .select2-selection--single,.br-product .select2-container .select2-selection--single{min-height:32px;border-color:#8194a6}
 .br-search{display:flex;flex-direction:column;gap:.12rem}
 .br-search-bar{display:flex;gap:.25rem;align-items:stretch}
 .br-search-bar input{min-width:0;flex:1}
-#br-search{min-height:32px;padding:.25rem .55rem;background:#075e50;color:#fff;border-color:#075e50;font-weight:750;white-space:nowrap}
+#br-search{min-height:32px;padding:.25rem .55rem;white-space:nowrap}
 .br-panel{min-width:0;border:1px solid #8a9aab;border-radius:.45rem;background:#fff;overflow:hidden}
 .br-panel>h2,.br-table-header h2{font-size:.92rem;margin:0;color:#fff;background:#123653;padding:.33rem .5rem;font-weight:750}
 .br-items{display:flex;flex-direction:column;min-block-size:0}
@@ -33,7 +32,7 @@
 .br-table td,.br-table th{padding:.3rem .35rem;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
 .br-table th{background:#e7eef4;color:#143451;font-weight:700;position:sticky;inset-block-start:0;z-index:1;font-size:.77rem}
 .br-table th:nth-child(1){width:28%}.br-table th:nth-child(2){width:28%}.br-table th:nth-child(3){width:20%}.br-table th:nth-child(4){width:8%}.br-table th:nth-child(5){width:12%}.br-table th:nth-child(6){width:4%;text-align:center;white-space:nowrap}
-.br-table input,.br-table select{width:100%;min-width:0;min-height:30px;padding:.2rem .3rem;font-size:.83rem}
+.br-table input,.br-table select{width:100%;min-width:0;font-size:.83rem}
 .br-table td .select2-container{min-width:0}
 .br-product-caption{display:flex;align-items:baseline;flex-wrap:wrap;gap:.15rem .35rem;margin-block-end:.2rem}
 .br-product strong{font-size:.85rem;color:#122d42}
@@ -43,20 +42,18 @@
 .br-table td:nth-child(4),.br-table td:nth-child(5){font-variant-numeric:tabular-nums}
 .br-table [data-remove]{min-width:1.55rem;min-height:29px;padding:.15rem .3rem;font-size:1rem}
 .br-bottom{display:grid;grid-template-columns:minmax(0,1fr);gap:.45rem;padding:.45rem}
-.br-total{display:flex;flex-direction:column;gap:.12rem;padding:.35rem .5rem;border-radius:.3rem;background:#07563e;color:#fff;font-size:.8rem;min-width:0}
-.br-total strong{display:block;text-align:end;font-size:clamp(1.35rem,2vw,1.85rem);font-variant-numeric:tabular-nums;white-space:nowrap;overflow-x:auto;line-height:1.15}
+.br-bottom .pos-summary{min-width:0;padding:0;margin:0}
+.br-bottom .pos-grand-total label{color:inherit;white-space:normal}
+#br-total{min-width:0;box-shadow:none;appearance:none}
 .br-payment{border:0;margin:0;padding:0;min-width:0}
 .br-payment legend{padding:0}
-.br-payment-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem}
-.br-payment-options .br-payment-choice{position:relative;display:flex;align-items:center;justify-content:center;min-block-size:2.2rem;padding:.2rem .35rem;margin:0;background:#fff;color:#102a43;border:1px solid #123653;border-radius:.3rem;font-size:.82rem;cursor:pointer;font-weight:750}
+#replacement-form .br-payment-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+.br-payment-options .br-payment-choice{position:relative;display:flex;align-items:center;justify-content:center;margin:0;cursor:pointer}
 .br-payment-choice input{position:absolute;inline-size:1px;block-size:1px;opacity:0;margin:0}
-.br-payment-choice:has(input:checked){background:#075e50;color:#fff;border-color:#075e50}
 .br-payment-choice:has(input:focus-visible){outline:2px solid #087e77;outline-offset:2px}
 .br-panel .validation{margin:.25rem .45rem}
 .br-actions{display:flex;align-items:stretch;justify-content:flex-start;flex-wrap:wrap;gap:.35rem;background:#081f36;border-block-start:1px solid #1d4560;border-radius:.3rem;padding:.35rem .55rem}
-.br-actions .button{flex:0 1 10rem;min-inline-size:0;min-block-size:2.45rem;font-weight:750;background:#fff;color:#122d42;border-color:#d5e0e8}
-.br-actions .br-save{background:#174c80;color:#fff;border-color:#174c80}
-.br-actions .br-save-print{background:#06522f;color:#fff;border-color:#06522f}
+.br-actions .button{flex:0 1 12rem}
 .br-actions a{margin-inline-start:auto}
 .br-workspace [hidden]{display:none!important}
 .br-empty{text-align:center;color:#64748b}
@@ -67,7 +64,7 @@
  .br-time strong{white-space:nowrap;font-size:.8rem}
  .br-entry{grid-area:entry;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
  .br-entry>.br-search{border-inline-start:1px solid #b6c8d9;padding-inline-start:.45rem}
- .br-items{grid-area:items}.br-summary{grid-area:summary}.br-actions{grid-area:actions}
+ .br-items{grid-area:items}.br-summary{grid-area:summary;align-self:start}.br-actions{grid-area:actions}
 }
 @media(min-width:75rem) and (min-height:38rem){
  body:has(#replacement-form){overflow:hidden}
@@ -77,7 +74,7 @@
  #main-content:has(#replacement-form){display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;overflow:hidden;padding:.4rem .55rem}
  #replacement-form.br-workspace{flex:1 1 0;min-block-size:0;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
  .br-items .table-scroll{min-block-size:0;max-block-size:none}
- .br-summary{overflow:auto;align-self:stretch}
+ .br-summary{align-self:start}
 }
 @media(max-width:75rem){.br-items .table-scroll{max-block-size:55vh}}
-@media(max-width:32rem){.br-meta>div{flex-wrap:wrap}.br-meta strong{font-size:.8rem}.br-actions .button{flex:1 1 auto}.br-actions a{margin-inline-start:0}.br-search-bar{flex-wrap:wrap}}
+@media(max-width:32rem){.br-meta>div{flex-wrap:wrap}.br-meta strong{font-size:.8rem}#replacement-form.br-workspace .br-actions .button{flex:1 1 auto}.br-actions a{margin-inline-start:0}.br-search-bar{flex-wrap:wrap}}

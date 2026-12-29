@@ -60,7 +60,7 @@
             stock.classList.toggle("br-short",remaining<quantity(item));
             const amount=fils(value(item,"Charge"));if(amount!==null)sum+=amount;
         }
-        by("br-count").textContent=items.length;by("br-total").textContent=money(sum);
+        by("br-count").textContent=items.length;by("br-total").value=money(sum);
         paymentWrap.hidden=sum===0n;
         for(const payment of paymentChoices){payment.disabled=sum===0n;if(sum===0n&&!restoring)payment.checked=false;}
     }
