@@ -41,7 +41,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
  var many=Enumerable.Range(1,40).Select(i=>new ReplacementDetailLine{OldBrand="Amaron",OldPart=$"OLD-{i:000}",OldSerial=$"OS-{i:000}",NewBrand="Bosch",NewPart=$"NEW-{i:000}",NewSerial=$"NS-{i:000}",Quantity=1,Reason=2,Charge=1.25m}).ToArray();
  var multi=ReplacementPdf.Render(new(new ReplacementHeader{Number="BR-2-000002",PostedUtc=new DateTime(2026,12,28,12,0,0),Charge=many.Sum(x=>x.Charge),PaymentCode="CASH",StockNumber="OUT-2-000004",CreatedBy="Sample cashier"},many,true),company,branch,"Sample operator");
  using(var doc=PdfReader.Open(new MemoryStream(multi),PdfDocumentOpenMode.Import))
-    if(doc.PageCount<2||doc.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-210)>1||Math.Abs(p.Height.Millimeter-297)>1))
+    if(doc.PageCount!=2||doc.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-210)>1||Math.Abs(p.Height.Millimeter-297)>1))
         throw new Exception("Replacement multipage portrait layout failed.");
  File.WriteAllBytes(Path.Combine(args[0],lang+"-replacement-multipage.pdf"),multi);
  Console.WriteLine("Replacement multipage PDF PASS "+lang);

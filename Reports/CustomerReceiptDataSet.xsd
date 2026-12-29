@@ -1,5 +1,36 @@
-<?xml version="1.0" encoding="utf-8"?>
-<xs:schema id="CustomerReceiptDataSet" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
-<xs:element name="CustomerReceiptDataSet" msdata:IsDataSet="true"><xs:complexType><xs:choice minOccurs="0" maxOccurs="unbounded">
-<xs:element name="ReceiptHeader"><xs:complexType><xs:sequence><xs:element name="Logo" type="xs:base64Binary" minOccurs="0"/><xs:element name="Amount" type="xs:decimal"/></xs:sequence></xs:complexType></xs:element>
-</xs:choice></xs:complexType></xs:element></xs:schema>
+<?xml version='1.0' encoding='utf-8'?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" id="CustomerReceiptDataSet">
+  <xs:element name="CustomerReceiptDataSet" msdata:IsDataSet="true">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="ReceiptHeader">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Logo" type="xs:base64Binary" minOccurs="0"/>
+              <xs:element name="CompanyName" type="xs:string" minOccurs="0"/>
+              <xs:element name="CompanyArabic" type="xs:string" minOccurs="0"/>
+              <xs:element name="BranchName" type="xs:string" minOccurs="0"/>
+              <xs:element name="Contact" type="xs:string" minOccurs="0"/>
+              <xs:element name="CustomerName" type="xs:string" minOccurs="0"/>
+              <xs:element name="CustomerMobile" type="xs:string" minOccurs="0"/>
+              <xs:element name="ReceiptNumber" type="xs:string" minOccurs="0"/>
+              <xs:element name="TransactionDate" type="xs:dateTime" minOccurs="0"/>
+              <xs:element name="OriginalInvoice" type="xs:string" minOccurs="0"/>
+              <xs:element name="PaymentMethod" type="xs:string" minOccurs="0"/>
+              <xs:element name="Reference" type="xs:string" minOccurs="0"/>
+              <xs:element name="Title" type="xs:string" minOccurs="0"/>
+              <xs:element name="Status" type="xs:string" minOccurs="0"/>
+              <xs:element name="AmountLabel" type="xs:string" minOccurs="0"/>
+              <xs:element name="Amount" type="xs:decimal" minOccurs="0"/>
+              <xs:element name="WordsEn" type="xs:string" minOccurs="0"/>
+              <xs:element name="WordsAr" type="xs:string" minOccurs="0"/>
+              <xs:element name="PostedBy" type="xs:string" minOccurs="0"/>
+              <xs:element name="PrintedBy" type="xs:string" minOccurs="0"/>
+              <xs:element name="PrintedOn" type="xs:dateTime" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:choice>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
