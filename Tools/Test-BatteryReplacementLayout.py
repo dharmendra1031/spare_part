@@ -35,7 +35,7 @@ def setup(page):
 def pick(page,q="123456"):
     page.locator("#br-query").fill(q)
     page.locator("#br-search").click()
-    page.wait_for_function("document.querySelector('dialog').open && document.querySelectorAll('.pos-product-card').length>0")
+    page.wait_for_function("document.querySelector('dialog').open && document.querySelectorAll('.pos-product-card,.pos-compare-pick').length>0")
     page.locator("#pos-product-query").press("Enter")
     page.wait_for_function("!document.querySelector('dialog').open")
 def field(page,key,i=0):return page.locator('#br-lines [data-field="'+key+'"]').nth(i)
@@ -76,6 +76,11 @@ with sync_playwright() as p:
         page.locator("#br-search").click()
         page.wait_for_function("document.querySelectorAll('.pos-product-card').length===3")
         assert page.locator(".pos-product-card[data-product-id='3']").is_disabled()
+        if not rtl:
+            out=Path(os.environ.get("RUNNER_TEMP","."))/"quotation-layout"
+            out.mkdir(parents=True,exist_ok=True)
+            page.locator("[data-catalog-view=list]").click()
+            page.screenshot(path=str(out/"battery-replacement-shared-pos-popup.png"))
         page.select_option("#pos-dialog-brand","2")
         page.wait_for_function("document.querySelectorAll('.pos-product-card').length===1")
         page.locator("[data-catalog-view=list]").click()
