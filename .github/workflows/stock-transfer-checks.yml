@@ -3,6 +3,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Data/ReportAggregates.cs'
       - 'wwwroot/js/fils.js'
       - 'Data/FixedRdlc.cs'
       - '.github/workflows/stock-transfer-checks.yml'

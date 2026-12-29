@@ -3,6 +3,8 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Garage_spare_parts.csproj'
+      - 'Data/ReportAggregates.cs'
       - 'wwwroot/js/fils.js'
       - '.github/workflows/opening-stock-checks.yml'
       - 'Controllers/InventoryController*.cs'

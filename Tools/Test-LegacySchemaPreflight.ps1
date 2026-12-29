@@ -2272,7 +2272,7 @@ try {
     ProductProfitRow? productProfit=null;
     for(var pageNo=1;pageNo<=100;pageNo++)
     {
-        if(await AnalysisCost(b1.Id).Profit(brReportDate,brReportDate,pageNo) is not ViewResult result||result.Model is not ProductProfitPage profitPage)
+        if(await AnalysisCost(b1.Id).Profit(brReportDate,brReportDate,pageNo) is not ViewResult profitView||profitView.Model is not ProductProfitPage profitPage)
             throw new Exception("Product profit page query failed.");
         productProfit=profitPage.Rows.FirstOrDefault(r=>r.ProductId==replacementOld.Id)??productProfit;
         if(!profitPage.HasNext)break;
@@ -2284,8 +2284,8 @@ try {
         ProductMovementReportRow? movedOld=null,movedNew=null;
         for(var pageNo=1;pageNo<=100;pageNo++)
         {
-            if(await AnalysisMovement(b1.Id).ProductMovement(mode,brReportDate,brReportDate,"PCS",pageNo) is not ViewResult result||
-               result.Model is not ProductMovementReportPage movementPage||movementPage.Rows.Any(r=>r.DisplayUnit!="PCS")||
+            if(await AnalysisMovement(b1.Id).ProductMovement(mode,brReportDate,brReportDate,"PCS",pageNo) is not ViewResult movementView||
+               movementView.Model is not ProductMovementReportPage movementPage||movementPage.Rows.Any(r=>r.DisplayUnit!="PCS")||
                movementPage.Totals.Any(t=>t.Unit!="PCS"||t.Net!=t.Sold-t.Returned))
                 throw new Exception("Movement PCS filter, unit labels or total failed.");
             movedOld=movementPage.Rows.FirstOrDefault(r=>r.Id==replacementOld.Id)??movedOld;

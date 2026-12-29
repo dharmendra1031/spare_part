@@ -4,6 +4,8 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Garage_spare_parts.csproj'
+      - 'Data/ReportAggregates.cs'
       - 'Data/FixedRdlc.cs'
       - '.github/workflows/barcode-label-checks.yml'
       - 'Data/BarcodeLabelPdf.cs'

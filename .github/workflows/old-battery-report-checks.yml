@@ -3,6 +3,7 @@ on:
   push:
     branches: [development]
     paths:
+      - 'Data/ReportAggregates.cs'
       - 'Data/SalesDetailReport*.cs'
       - 'Models/SalesDetailReportModels.cs'
       - 'Reports/SalesDetail*'
