@@ -28,7 +28,7 @@ foreach(var (layout,columns) in new (string,int)[]{
     var xml=System.Xml.Linq.XDocument.Load(definition);var ns=xml.Root!.Name.Namespace;
     if(xml.Descendants(ns+"TablixColumn").Count()!=columns || xml.Descendants(ns+"TablixCells").Any(c=>c.Elements(ns+"TablixCell").Count()!=columns))throw new Exception("Static RDLC columns mismatch "+layout);
 }
-// Product analysis uses a first-page body heading and a repeating table header.
+// Product analysis uses a first-page body heading and a compact physical continuation header.
 using(var schema=assembly.GetManifestResourceStream("Garage_spare_parts.Reports.ProductAnalysisA4DataSet.xsd")??throw new Exception("ProductAnalysis schema missing."))
 using(var definition=assembly.GetManifestResourceStream("Garage_spare_parts.Reports.ProductAnalysisA4.rdlc")??throw new Exception("ProductAnalysis template missing."))
 using(var analysisData=new System.Data.DataSet())
@@ -39,7 +39,8 @@ using(var analysisData=new System.Data.DataSet())
     var xml=System.Xml.Linq.XDocument.Load(definition);var ns=xml.Root!.Name.Namespace;
     var body=xml.Descendants(ns+"Body").Single();
     var items=body.Element(ns+"ReportItems")!;
-    if(xml.Descendants(ns+"PageHeader").Any()||!new[]{"Company","Title","Contact"}.All(name=>items.Elements(ns+"Textbox").Any(x=>x.Attribute("Name")?.Value==name)))
+    var continuation=xml.Descendants(ns+"PageHeader").Single();
+    if(continuation.Element(ns+"PrintOnFirstPage")?.Value!="false" || continuation.Element(ns+"PrintOnLastPage")?.Value!="true" || continuation.Descendants(ns+"Textbox").Count()!=7 || !new[]{"Company","Title","Contact"}.All(name=>items.Elements(ns+"Textbox").Any(x=>x.Attribute("Name")?.Value==name)))
         throw new Exception("Company identity and title must occur once in the report body.");
     var table=items.Element(ns+"Tablix")!;
     var rows=table.Descendants(ns+"TablixRow").ToList();
@@ -47,8 +48,8 @@ using(var analysisData=new System.Data.DataSet())
     var member=table.Element(ns+"TablixRowHierarchy")!.Element(ns+"TablixMembers")!.Elements(ns+"TablixMember").First();
     if(rows.Count!=2||header.Count!=7||table.Descendants(ns+"TablixColumn").Count()!=7||
        header.Where((x,i)=>x.Attribute("Name")?.Value!="Column"+i+"Header").Any()||
-       member.Element(ns+"RepeatOnNewPage")?.Value!="true"||member.Element(ns+"KeepWithGroup")?.Value!="After")
-        throw new Exception("Repeating seven-column analysis table header missing.");
+       member.Element(ns+"RepeatOnNewPage")?.Value!="false"||member.Element(ns+"KeepWithGroup")?.Value!="After")
+        throw new Exception("First-page seven-column analysis table header missing.");
 }
 var renderType=assembly.GetType("Garage_spare_parts.Data.SeparatedReportPdf")!;
 var layoutType=assembly.GetType("Garage_spare_parts.Data.ReportLayout")!;

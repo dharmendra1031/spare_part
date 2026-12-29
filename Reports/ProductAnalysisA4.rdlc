@@ -855,10 +855,11 @@
           <TablixMembers>
             <TablixMember>
               <KeepWithGroup>After</KeepWithGroup>
-              <RepeatOnNewPage>true</RepeatOnNewPage>
+              <RepeatOnNewPage>false</RepeatOnNewPage>
             </TablixMember>
             <TablixMember>
               <Group Name="Detail" />
+              <KeepTogether>true</KeepTogether>
             </TablixMember>
           </TablixMembers>
         </TablixRowHierarchy>
@@ -876,6 +877,308 @@
   </Body>
   <Width>10.5in</Width>
   <Page>
+    <PageHeader>
+      <Height>0.30in</Height>
+      <PrintOnFirstPage>false</PrintOnFirstPage>
+      <PrintOnLastPage>true</PrintOnLastPage>
+      <ReportItems>
+        <Textbox Name="ContinuationColumn0">
+          <CanGrow>false</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=Parameters!Column0.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>8.3pt</FontSize>
+                    <Color>#FFFFFF</Color>
+                    <FontWeight>Bold</FontWeight>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>0in</Top>
+          <Left>0.000in</Left>
+          <Height>0.30in</Height>
+          <Width>1.100in</Width>
+          <Visibility>
+            <Hidden>=Globals!PageNumber = 1</Hidden>
+          </Visibility>
+          <Style>
+            <Border>
+              <Color>#CBD5E1</Color>
+              <Style>Solid</Style>
+              <Width>0.5pt</Width>
+            </Border>
+            <BackgroundColor>#143451</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <VerticalAlign>Middle</VerticalAlign>
+            <PaddingLeft>4pt</PaddingLeft>
+            <PaddingRight>4pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+          </Style>
+        </Textbox>
+        <Textbox Name="ContinuationColumn1">
+          <CanGrow>false</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=Parameters!Column1.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>8.3pt</FontSize>
+                    <Color>#FFFFFF</Color>
+                    <FontWeight>Bold</FontWeight>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>0in</Top>
+          <Left>1.100in</Left>
+          <Height>0.30in</Height>
+          <Width>1.590in</Width>
+          <Visibility>
+            <Hidden>=Globals!PageNumber = 1</Hidden>
+          </Visibility>
+          <Style>
+            <Border>
+              <Color>#CBD5E1</Color>
+              <Style>Solid</Style>
+              <Width>0.5pt</Width>
+            </Border>
+            <BackgroundColor>#143451</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <VerticalAlign>Middle</VerticalAlign>
+            <PaddingLeft>4pt</PaddingLeft>
+            <PaddingRight>4pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+          </Style>
+        </Textbox>
+        <Textbox Name="ContinuationColumn2">
+          <CanGrow>false</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=Parameters!Column2.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>8.3pt</FontSize>
+                    <Color>#FFFFFF</Color>
+                    <FontWeight>Bold</FontWeight>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>0in</Top>
+          <Left>2.690in</Left>
+          <Height>0.30in</Height>
+          <Width>2.560in</Width>
+          <Visibility>
+            <Hidden>=Globals!PageNumber = 1</Hidden>
+          </Visibility>
+          <Style>
+            <Border>
+              <Color>#CBD5E1</Color>
+              <Style>Solid</Style>
+              <Width>0.5pt</Width>
+            </Border>
+            <BackgroundColor>#143451</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <VerticalAlign>Middle</VerticalAlign>
+            <PaddingLeft>4pt</PaddingLeft>
+            <PaddingRight>4pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+          </Style>
+        </Textbox>
+        <Textbox Name="ContinuationColumn3">
+          <CanGrow>false</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=Parameters!Column3.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>8.3pt</FontSize>
+                    <Color>#FFFFFF</Color>
+                    <FontWeight>Bold</FontWeight>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>0in</Top>
+          <Left>5.250in</Left>
+          <Height>0.30in</Height>
+          <Width>0.750in</Width>
+          <Visibility>
+            <Hidden>=Globals!PageNumber = 1</Hidden>
+          </Visibility>
+          <Style>
+            <Border>
+              <Color>#CBD5E1</Color>
+              <Style>Solid</Style>
+              <Width>0.5pt</Width>
+            </Border>
+            <BackgroundColor>#143451</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <VerticalAlign>Middle</VerticalAlign>
+            <PaddingLeft>4pt</PaddingLeft>
+            <PaddingRight>4pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+          </Style>
+        </Textbox>
+        <Textbox Name="ContinuationColumn4">
+          <CanGrow>false</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=Parameters!Column4.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>8.3pt</FontSize>
+                    <Color>#FFFFFF</Color>
+                    <FontWeight>Bold</FontWeight>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>0in</Top>
+          <Left>6.000in</Left>
+          <Height>0.30in</Height>
+          <Width>1.500in</Width>
+          <Visibility>
+            <Hidden>=Globals!PageNumber = 1</Hidden>
+          </Visibility>
+          <Style>
+            <Border>
+              <Color>#CBD5E1</Color>
+              <Style>Solid</Style>
+              <Width>0.5pt</Width>
+            </Border>
+            <BackgroundColor>#143451</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <VerticalAlign>Middle</VerticalAlign>
+            <PaddingLeft>4pt</PaddingLeft>
+            <PaddingRight>4pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+          </Style>
+        </Textbox>
+        <Textbox Name="ContinuationColumn5">
+          <CanGrow>false</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=Parameters!Column5.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>8.3pt</FontSize>
+                    <Color>#FFFFFF</Color>
+                    <FontWeight>Bold</FontWeight>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>0in</Top>
+          <Left>7.500in</Left>
+          <Height>0.30in</Height>
+          <Width>1.500in</Width>
+          <Visibility>
+            <Hidden>=Globals!PageNumber = 1</Hidden>
+          </Visibility>
+          <Style>
+            <Border>
+              <Color>#CBD5E1</Color>
+              <Style>Solid</Style>
+              <Width>0.5pt</Width>
+            </Border>
+            <BackgroundColor>#143451</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <VerticalAlign>Middle</VerticalAlign>
+            <PaddingLeft>4pt</PaddingLeft>
+            <PaddingRight>4pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+          </Style>
+        </Textbox>
+        <Textbox Name="ContinuationColumn6">
+          <CanGrow>false</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=Parameters!Column6.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>8.3pt</FontSize>
+                    <Color>#FFFFFF</Color>
+                    <FontWeight>Bold</FontWeight>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>0in</Top>
+          <Left>9.000in</Left>
+          <Height>0.30in</Height>
+          <Width>1.500in</Width>
+          <Visibility>
+            <Hidden>=Globals!PageNumber = 1</Hidden>
+          </Visibility>
+          <Style>
+            <Border>
+              <Color>#CBD5E1</Color>
+              <Style>Solid</Style>
+              <Width>0.5pt</Width>
+            </Border>
+            <BackgroundColor>#143451</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <VerticalAlign>Middle</VerticalAlign>
+            <PaddingLeft>4pt</PaddingLeft>
+            <PaddingRight>4pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+          </Style>
+        </Textbox>
+      </ReportItems>
+      <Style />
+    </PageHeader>
     <PageFooter>
       <Height>0.31in</Height>
       <PrintOnFirstPage>true</PrintOnFirstPage>
