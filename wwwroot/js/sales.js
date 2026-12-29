@@ -148,7 +148,7 @@
             master.value=found.rate;
             rate.min=row.querySelector("[data-discount]")?"0.001":found.rate;
         }
-        if(!keepRate){rate.value=found.rate;delete row.dataset.negotiatedRate;}
+        if(!keepRate)rate.value=found.rate;
         row.dataset.batteryEligible=String(wholeQty(row));
         const battery=row.querySelector("[data-battery-line]");
         if(battery){
@@ -224,7 +224,7 @@
     }
     function sync(){
         if(form.isConnected===false || form.dataset.historyBound==="true")return;
-        let ok=true,validLines=false,calculated=false,duplicate=false,invalidWholeQty=false,insufficient=false,missingPrice=false,belowMaster=false,invalidAutoDiscount=false,invalidExchange=false;
+        let ok=true,validLines=false,calculated=false,duplicate=false,invalidWholeQty=false,insufficient=false,missingPrice=false,belowMaster=false,invalidExchange=false;
         total=0n;paid=0n;
         let subtotal=0n,discountTotal=0n,exchangeTotal=0n,taxable=0n,vat=0n;
         const ids=new Set();
@@ -240,36 +240,18 @@
                 const master=row.querySelector("[data-master-rate]");
                 if(id&&id!=="0"&&rate<=0n)missingPrice=true;
                 const discountField=row.querySelector("[data-discount]");
-                let discount=milli(discountField?.value??"0");
+                const discount=milli(discountField?.value??"0");
                 const tax=milli(row.querySelector("[data-tax]")?.selectedOptions[0]?.dataset.rate||"0");
-                let gross=round(qty*rate,1000n);
-                if(id&&id!=="0"&&master&&rate>0n&&qty>0n){
-                    const masterRate=milli(master.value);
-                    if(masterRate>rate&&!discountField)belowMaster=true;
-                    if(discountField){
-                        // Rate reductions are discounts against the master selling rate.
-                        // The existing discount field holds the total (automatic + additional).
-                        const effectiveRate=row.dataset.negotiatedRate!=null && rate===masterRate
-                            ?milli(row.dataset.negotiatedRate):rate;
-                        const automatic=masterRate>effectiveRate
-                            ?round(qty*masterRate,1000n)-round(qty*effectiveRate,1000n):0n;
-                        const previous=row.dataset.autoDiscount==null?(discount>=automatic?automatic:0n):BigInt(row.dataset.autoDiscount);
-                        if(automatic!==previous){
-                            discount=automatic+(discount>previous?discount-previous:0n);
-                            discountField.value=format(discount);
-                        }
-                        row.dataset.autoDiscount=String(automatic);
-                        if(discount<automatic)invalidAutoDiscount=true;
-                        if(automatic>0n)gross=round(qty*masterRate,1000n);
-                    }
-                }
+                const gross=round(qty*rate,1000n);
+                // A negotiated rate is the actual rate; only the entered Discount is a discount.
+                if(id&&id!=="0"&&master&&rate>0n&&qty>0n&&!discountField&&milli(master.value)>rate)belowMaster=true;
                 const exchangeOnLine=exchange?.id===id ? exchange.amount : 0n;
                 if(exchangeOnLine>gross-discount || (exchange?.id===id && qty<1000n))invalidExchange=true;
                 const net=gross-discount-exchangeOnLine;
                 if(id&&ids.has(id)) duplicate=true;
                 if(wholeQty(row)&&qty%1000n!==0n)invalidWholeQty=true;
                 if(id&&id!=="0"&&stockCheck&&row.dataset.loading!=="true"&&(available(row)===null||qty>available(row)))insufficient=true;
-                if(!id||id==="0"||duplicate||qty<=0n||qty>999999999000n||invalidWholeQty||insufficient||missingPrice||belowMaster||invalidAutoDiscount||invalidExchange||net<0n||row.dataset.loading==="true") ok=false;
+                if(!id||id==="0"||duplicate||qty<=0n||qty>999999999000n||invalidWholeQty||insufficient||missingPrice||belowMaster||invalidExchange||net<0n||row.dataset.loading==="true") ok=false;
                 ids.add(id);
                 const lineTax=net<0n?0n:round(net*tax,100000n);
                 const amount=net<0n?0n:net+lineTax;
@@ -334,7 +316,6 @@
         if(insufficient)issue=form.dataset.stockError||form.dataset.invalid;
         else if(missingPrice)issue=form.dataset.priceError||form.dataset.invalid;
         else if(belowMaster)issue=form.dataset.priceFloor||form.dataset.invalid;
-        else if(invalidAutoDiscount)issue=form.dataset.discountMinimum||form.dataset.invalid;
         else if(invalidExchange)issue=form.dataset.exchangeError||form.dataset.invalid;
         else if(invalidWholeQty)issue=form.dataset.wholeQty||form.dataset.invalid;
         else if(duplicate)issue=form.dataset.duplicate||form.dataset.invalid;
@@ -560,40 +541,9 @@
     });
     window.jQuery(form).on("change","select",sync);
     form.addEventListener("change",event=>{
-        if(!event.target?.matches?.("[data-rate]"))return;
-        const row=event.target.closest?.("[data-sale-line]");
-        const rate=row?.querySelector("[data-rate]"),master=row?.querySelector("[data-master-rate]");
-        if(!rate||!master||!row.querySelector("[data-discount]"))return;
-        try{
-            if(milli(rate.value)>0n&&milli(rate.value)<milli(master.value)){
-                // After the operator finishes entering a lower rate, present the
-                // canonical list rate and discount; retain the negotiated unit rate
-                // only to recalculate the automatic discount when quantity changes.
-                row.dataset.negotiatedRate=rate.value;
-                rate.value=master.value;
-            }
-        }catch{}
-        sync();
+        if(event.target?.matches?.("[data-rate]"))sync();
     });
     form.addEventListener("input",event=>{
-        const target=event?.target;
-        const priceRow=target?.closest?.("[data-sale-line]");
-        if(priceRow&&target.matches?.("[data-rate]")){
-            delete priceRow.dataset.negotiatedRate;
-            // Explicitly entering a new unit rate replaces an earlier line discount;
-            // otherwise an old manual discount would silently reduce the intended rate.
-            const previousDiscount=priceRow.querySelector("[data-discount]");
-            if(previousDiscount){
-                try{priceRow.dataset.autoDiscount=String(milli(previousDiscount.value));}
-                catch{previousDiscount.value="0.000";priceRow.dataset.autoDiscount="0";}
-            }
-        }
-        if(priceRow&&target.matches?.("[data-discount]")&&priceRow.dataset.negotiatedRate!=null){
-            // Editing the total discount explicitly restores ordinary line-level
-            // discount behavior; it remains subject to the same SQL cost floor.
-            delete priceRow.dataset.negotiatedRate;
-            priceRow.dataset.autoDiscount="0";
-        }
         const panel=event?.target?.closest?.("[data-unit]");
         if(panel){
             if(event.target?.matches?.('input[name$=".BatterySerial"]') && event.target.value.trim() && !panel.dataset.warrantySeeded){

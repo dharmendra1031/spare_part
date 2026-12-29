@@ -384,27 +384,27 @@ async function run(source) {
 
             s.els["pos-exchange-rate"].value="44.000";s.sync();eq(s.submit.disabled,true);
         },
-        "Counter reduction is recorded as discount, with quantity and additional discount":async()=>{
+        "Counter negotiated price stays the invoice rate, not a discount":async()=>{
             const s=setup(false,false,"",false,false,true);s.scan.value="111";s.enter();
             s.complete(0,true,"8.000","35.000");await s.flush();
-            s.rate.value="36.000";s.tender.value="36.000";s.sync();eq(s.els["sale-total"].value,"36.000");eq(s.submit.disabled,false);
-            s.rate.value="34.000";s.tender.value="34.000";s.sync();
-            eq(s.discount.value,"1.000");eq(s.els["sale-subtotal"].textContent,"35.000");eq(s.els["sale-discount-total"].textContent,"1.000");eq(s.els["sale-total"].value,"34.000");eq(s.submit.disabled,false);
-            s.qty.value="2";s.tender.value="68.000";s.sync();eq(s.discount.value,"2.000");eq(s.els["sale-total"].value,"68.000");eq(s.submit.disabled,false);
-            s.discount.value="3.000";s.tender.value="67.000";s.sync();eq(s.els["sale-total"].value,"67.000");eq(s.submit.disabled,false);
-            s.rate.value="35.000";s.tender.value="69.000";s.sync();eq(s.discount.value,"1.000");eq(s.els["sale-total"].value,"69.000");
-            s.rate.value="34.000";s.tender.value="67.000";s.sync();eq(s.discount.value,"3.000");
-            s.discount.value="1.000";s.tender.value="69.000";s.sync();eq(s.submit.disabled,true);
+            s.rate.value="36.000";s.tender.value="36.000";s.rateInput();s.rateCommit();
+            eq(s.rate.value,"36.000");eq(s.els["sale-total"].value,"36.000");eq(s.submit.disabled,false);
+            s.rate.value="30.000";s.tender.value="30.000";s.rateInput();s.rateCommit();
+            eq(s.rate.value,"30.000");eq(Number(s.discount.value),0);eq(s.els["sale-subtotal"].textContent,"30.000");eq(s.els["sale-discount-total"].textContent,"0.000");eq(s.els["sale-total"].value,"30.000");eq(s.submit.disabled,false);
+            s.qty.value="2";s.tender.value="60.000";s.sync();
+            eq(s.rate.value,"30.000");eq(Number(s.discount.value),0);eq(s.els["sale-subtotal"].textContent,"60.000");eq(s.els["sale-discount-total"].textContent,"0.000");eq(s.els["sale-total"].value,"60.000");eq(s.submit.disabled,false);
         },
-        "Committed rate displays master plus discount and explicit discount stays editable":async()=>{
+        "Only manually entered discount is deducted after negotiated rate and quantity":async()=>{
             const s=setup(false,false,"",false,false,true);s.scan.value="111";s.enter();
             s.complete(0,true,"8.000","35.000");await s.flush();
             s.rate.value="30.000";s.tender.value="30.000";s.rateInput();s.rateCommit();
-            eq(s.rate.value,"35.000");eq(s.discount.value,"5.000");eq(s.els["sale-total"].value,"30.000");
-            s.qty.value="2";s.tender.value="60.000";s.sync();eq(s.discount.value,"10.000");eq(s.els["sale-total"].value,"60.000");
-            s.discount.value="8.000";s.tender.value="62.000";s.discountInput();eq(s.submit.disabled,false);eq(s.els["sale-total"].value,"62.000");
-            s.qty.value="3";s.tender.value="97.000";s.sync();eq(s.discount.value,"8.000");eq(s.els["sale-total"].value,"97.000");
-            s.rate.value="32.000";s.tender.value="96.000";s.rateInput();s.rateCommit();eq(s.rate.value,"35.000");eq(s.discount.value,"9.000");eq(s.els["sale-total"].value,"96.000");
+            s.qty.value="2";s.discount.value="2.000";s.tender.value="58.000";s.discountInput();
+            eq(s.rate.value,"30.000");eq(s.discount.value,"2.000");eq(s.els["sale-subtotal"].textContent,"60.000");eq(s.els["sale-discount-total"].textContent,"2.000");eq(s.els["sale-total"].value,"58.000");eq(s.submit.disabled,false);
+            s.rate.value="32.000";s.tender.value="62.000";s.rateInput();s.rateCommit();
+            eq(s.rate.value,"32.000");eq(s.discount.value,"2.000");eq(s.els["sale-total"].value,"62.000");
+            s.qty.value="3";s.tender.value="94.000";s.sync();eq(s.discount.value,"2.000");eq(s.els["sale-total"].value,"94.000");
+            s.discount.value="0.000";s.tender.value="96.000";s.discountInput();
+            eq(s.rate.value,"32.000");eq(s.discount.value,"0.000");eq(s.els["sale-discount-total"].textContent,"0.000");eq(s.els["sale-total"].value,"96.000");eq(s.submit.disabled,false);
         },
         "Counter rate reduction requires existing discount permission":async()=>{
             const s=setup(false,false,"",false,false,true,false,0,false,false,false);s.scan.value="111";s.enter();

@@ -528,6 +528,10 @@ foreach(var marker in new[]{"PostSalesInvoice","i.Rate<p.SellingPrice","p.Purcha
 var directFloorSql=db.GetService<IMigrator>().GenerateScript("20261224120000_PosCostPriceFloor","20261224130000_PosCostFloorAllDirectSales",MigrationsSqlGenerationOptions.Idempotent);
 foreach(var marker in new[]{"PostSalesInvoice","All directly entered sales","p.PurchasePrice","THROW 51713","Unexpected POS cost-floor validation anchor"})
     if(!directFloorSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Direct-sales cost floor contract missing "+marker);
+var explicitDiscountSql=db.GetService<IMigrator>().GenerateScript("20261229153000_BatteryReplacementTerminal","20261229170000_PosExplicitDiscount",MigrationsSqlGenerationOptions.Idempotent);
+foreach(var marker in new[]{"PostSalesInvoice","Rate=p.SellingPrice","i.Discount<d.Amount","@normalize,N'","@oldApproval","@newApproval","i.Rate<p.SellingPrice","ROUND(i.Quantity*i.Rate,3)-i.Discount","Unexpected POS rate or approval anchor"})
+    if(!explicitDiscountSql.Contains(marker,StringComparison.Ordinal))throw new Exception("Explicit discount contract missing "+marker);
+
 Console.WriteLine("PASS: historical migration and active retail contracts; no SQL connection or external messaging.");
 
 sealed class OfflineRoleManager(IServiceProvider services) : UserManager<AppUser>(
