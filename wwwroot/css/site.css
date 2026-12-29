@@ -1281,3 +1281,16 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .report-workspace-tabs a:focus-visible{outline:2px solid #e4792d;outline-offset:-3px}
 .report-workspace-selector{min-width:min(100%,220px);flex:1 1 240px}
 @media(max-width:640px){.report-workspace-tabs{gap:8px}.report-workspace-tabs a{padding-inline:8px}.report-workspace-meta{gap:8px}}
+
+/* Report view selection: one native, keyboard-accessible filter. */
+.report-view-toggle{display:flex;align-items:center;gap:0;border:0;padding:0;margin:0;flex:0 0 auto;min-inline-size:0}
+.report-view-label{font-size:.82rem;color:var(--muted,#526178);margin-block-end:5px}
+.report-view-toggle label{position:relative;cursor:pointer;margin:0}
+.report-view-toggle input{position:absolute;opacity:0;inline-size:1px;block-size:1px}
+.report-view-toggle span{display:block;padding:.62rem .85rem;border:1px solid #cbd5e1;background:#fff;color:#17243a;font-weight:600}
+.report-view-toggle label:first-of-type span{border-start-start-radius:6px;border-end-start-radius:6px}
+.report-view-toggle label:last-of-type span{border-start-end-radius:6px;border-end-end-radius:6px;border-inline-start:0}
+.report-view-toggle input:checked+span{background:#ffb020;border-color:#e59a0c;color:#17243a}
+.report-view-toggle input:focus-visible+span{outline:2px solid #385c9e;outline-offset:2px}
+.report-result-heading{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:12px 0}
+.report-result-heading h2{margin:0;font-size:1.25rem}

@@ -7,7 +7,7 @@
 }
 @await Html.PartialAsync("_ReportWorkspace", "item-print")
 <section class="form-panel report-flow">
-    <form asp-action="Index" method="get" id="item-printing-filters" data-keyboard-native class="report-filter-form">
+    <form asp-action="Index" method="get" id="item-printing-filters" data-keyboard-native class="report-filter-form" data-report-auto>
         <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px">
 @await Html.PartialAsync("_ReportSelector", "item-print")
             @if (await Access.CanAsync("Lookup.Brand", "View"))
@@ -29,7 +29,7 @@
                 </div>
             }
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-                <button type="submit" class="button primary">@UiText.Get("Search")</button>
+
                 <a class="button secondary" asp-action="Index">@UiText.Pick("All Items", "جميع الأصناف")</a>
                 @if (await Access.CanAsync("Reports", "Print"))
                 {

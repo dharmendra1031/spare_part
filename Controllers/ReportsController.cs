@@ -109,10 +109,10 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(string kind="purchase",DateOnly? from=null,DateOnly? to=null,int page=1,bool pdf=false,CancellationToken ct=default,bool csv=false)
+    public async Task<IActionResult> Index(string kind="purchase",DateOnly? from=null,DateOnly? to=null,int page=1,bool pdf=false,CancellationToken ct=default,bool csv=false,string view="summary")
     {
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
-        var first=from??today.AddDays(1-today.Day);
+        var first=from??(kind=="daily-sales"?today:today.AddDays(1-today.Day));
         var last=to??today;
         if(!ModelState.IsValid || first.Year<1900 || last>today || first>last || last.DayNumber-first.DayNumber>366) return BadRequest();
         if(pdf && csv) return BadRequest();
@@ -122,6 +122,11 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         // Defense in depth: All is not a physical branch. Only explicit consolidated
         // report kinds may proceed in that scope.
         if(branch==BranchContext.AllBranches && (!ReportText.Consolidated(kind) || !await access.IsAdminAsync()))return Forbid();
+        if(kind=="daily-sales")
+        {
+            if(!await access.CanAsync("Sales","View") || view is not ("summary" or "details"))return Forbid();
+            return await DailySales(first,last,branch,view=="details",page,pdf,csv,ct);
+        }
         var dateStart=first.ToDateTime(TimeOnly.MinValue);
         var dateEnd=last.ToDateTime(TimeOnly.MinValue).AddDays(1);
         var includeAccountCash=await access.CanAsync("CustomerAccounts","View");
@@ -437,4 +442,48 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
                 UiText.Pick("Up to 6 largest groups by absolute net value · whole date filter","حتى ٦ مجموعات حسب أكبر قيمة صافية مطلقة · كامل نطاق التاريخ")
         });
     }
+    private async Task<IActionResult> DailySales(DateOnly first,DateOnly last,int branch,bool details,int page,bool pdf,bool csv,CancellationToken ct)
+    {
+        var source=DailySalesRead.Documents(db,branch,first,last);
+        var allGroups=await DailySalesRead.Groups(source).OrderBy(x=>x.Date).ToListAsync(ct);
+        var invoices=allGroups.Sum(x=>x.Invoices);var returns=allGroups.Sum(x=>x.Returns);var replacements=allGroups.Sum(x=>x.Replacements);
+        var count=invoices+returns+replacements;
+        var gross=allGroups.Sum(x=>x.Gross);
+        var returned=allGroups.Sum(x=>x.Returned);
+        var ordered=source.OrderBy(x=>x.PostedUtc).ThenBy(x=>x.Kind).ThenBy(x=>x.Id);
+        IReadOnlyList<DailySalesDocument> documents=[];
+        IReadOnlyList<DailySalesGroup> groups=allGroups;
+        if(pdf || csv)
+        {
+            var limit=pdf?500:10000;
+            if(details)
+            {
+                documents=await ordered.Take(limit+1).ToListAsync(ct);
+                if(documents.Count>limit)return BadRequest(UiText.Pick("Narrow the date range before exporting.","ضيّق نطاق التاريخ قبل التصدير."));
+            }
+            var model=new DailySalesWorkspace(first,last,details,groups,documents,count,gross,returned){Invoices=invoices,Returns=returns,Replacements=replacements};
+            Response.Headers.CacheControl="no-store";
+            if(pdf)
+            {
+                var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+                var printBranch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branch,ct);
+                return File(DailySalesPrint.Pdf(model,company,printBranch,User.Identity?.Name??""),"application/pdf");
+            }
+            db.AccessAudits.Add(new AccessAudit{ActorId=access.UserId,TargetType="Report",Action="Report CSV exported",
+                Details=System.Text.Json.JsonSerializer.Serialize(new{kind="daily-sales",first,last,branch,details,Rows=details?documents.Count:groups.Count}),ChangedUtc=DateTime.UtcNow});
+            await db.SaveChangesAsync(ct);
+            return File(DailySalesPrint.Csv(model),"text/csv; charset=utf-8",$"daily-sales-{(details?"details":"summary")}-{first:yyyyMMdd}-{last:yyyyMMdd}.csv");
+        }
+        page=ListPaging.Prepare(this,details?count:allGroups.Count,page);
+        if(details)documents=await ordered.Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize).ToListAsync(ct);
+        else groups=allGroups.Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize).ToList();
+        return View("DailySales",new DailySalesWorkspace(first,last,details,groups,documents,count,gross,returned)
+        {
+            Invoices=invoices,Returns=returns,Replacements=replacements,
+            ChartPoints=VisualCharts.DatePoints(first,last,allGroups.Select(g=>new ReportSummaryRow{
+                Id=DateOnly.FromDateTime(g.Date).DayNumber-new DateOnly(2000,1,1).DayNumber,NetAmount=g.Net
+            }).ToList())
+        });
+    }
+
 }

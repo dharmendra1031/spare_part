@@ -69,3 +69,43 @@ with sync_playwright() as p:
                 page.close()
                 print("PASS",label)
     browser.close()
+# Report filter behavior with the real shared JS (no production database).
+from urllib.parse import urlparse, parse_qs
+sitejs=(root/"wwwroot/js/site.js").read_text(encoding="utf-8")
+daily=(root/"Views/Reports/DailySales.cshtml").read_text(encoding="utf-8")
+assert 'data-report-auto' in daily and 'name="view" value="summary"' in daily and 'name="view" value="details"' in daily
+assert 'UiText.Get("Search")' not in daily
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.environ["TEST_CHROMIUM"],headless=True,args=["--no-sandbox"]) if os.environ.get("TEST_CHROMIUM") else p.chromium.launch(channel="msedge" if os.name=="nt" else "chromium",headless=True)
+    page=browser.new_page()
+    def serve(route):
+        q=parse_qs(urlparse(route.request.url).query)
+        current=q.get("view",["summary"])[0]
+        first=q.get("from",["2026-12-26"])[0]
+        last=q.get("to",["2026-12-28"])[0]
+        route.fulfill(content_type="text/html",body=f"""<!doctype html><html><body><main>
+        <form data-report-auto method="get" action="/Reports">
+        <input name="kind" type="hidden" value="daily-sales">
+        <input type="date" name="from" value="{first}" required>
+        <input type="date" name="to" value="{last}" required>
+        <input type="radio" name="view" value="summary" {'checked' if current=='summary' else ''}>
+        <input type="radio" name="view" value="details" {'checked' if current=='details' else ''}>
+        <button name="pdf" value="true" type="submit" formtarget="_blank">Print</button>
+        </form></main><script>{sitejs}</script></body></html>""")
+    page.route("https://report-fixture.invalid/**",serve)
+    page.goto("https://report-fixture.invalid/Reports")
+    page.locator('[name="from"]').fill("2026-12-27")
+    page.wait_for_url("**from=2026-12-27**")
+    assert "pdf=" not in page.url
+    page.locator('[name="view"][value="details"]').check()
+    page.wait_for_url("**view=details")
+    assert "from=2026-12-27" in page.url and "to=2026-12-28" in page.url
+    previous=page.url
+    page.locator('[name="from"]').fill("2026-12-29")
+    page.wait_for_timeout(450)
+    assert page.url==previous
+    page.locator('[name="to"]').fill("2026-12-29")
+    page.wait_for_url("**from=2026-12-29**")
+    assert "view=details" in page.url and "pdf=" not in page.url
+    browser.close()
+    print("PASS Auto-load, invalid range guard, Summary/Details and no accidental print")

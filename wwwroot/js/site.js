@@ -452,7 +452,59 @@ if (menuSearch && menuNav && menuEmpty) {
     }
 })();
 
-// Report selection is navigation; existing GET filter forms remain unchanged.
-document.addEventListener("change", event => {
-    if (event.target.matches("#report-workspace-select") && event.target.value) location.assign(event.target.value);
-});
+// Report filters submit their existing GET action automatically. Export/print
+// remain explicit submitters and never run during a filter change.
+(() => {
+    const forms = [...document.querySelectorAll("form")].filter(f =>
+        f.method.toLowerCase() === "get" && (f.hasAttribute("data-report-auto") || f.querySelector("#report-workspace-select")));
+    const html = document.documentElement;
+    const rtl = html.dir === "rtl";
+    for (const form of forms) {
+        let timer;
+        const from = form.elements.namedItem("from"), to = form.elements.namedItem("to");
+        const valid = () => {
+            if (from && to) {
+                to.setCustomValidity(from.value && to.value && from.value > to.value
+                    ? (rtl ? "تاريخ النهاية يجب ألا يسبق البداية" : "To date must not precede From date.") : "");
+            }
+            return form.checkValidity();
+        };
+        const load = () => {
+            clearTimeout(timer);
+            if (!valid()) { form.reportValidity(); return; }
+            // Native submit without a submitter cannot trigger PDF / CSV.
+            HTMLFormElement.prototype.submit.call(form);
+        };
+        const queue = () => { clearTimeout(timer); timer = setTimeout(load, 350); };
+        form.addEventListener("change", e => {
+            const el = e.target;
+            if (el.matches("#report-workspace-select")) {
+                clearTimeout(timer);
+                if (el.value) location.assign(el.value);
+            } else if (el.matches("input[type=date],select,input[type=checkbox],input[type=radio]")) {
+                load();
+            } else if (el.matches("input:not([type=hidden])")) queue();
+        });
+        form.addEventListener("input", e => {
+            if (e.target === from || e.target === to) { to?.setCustomValidity(""); return; }
+            if (!e.isComposing && e.target.matches("input[type=search],input[type=text],input:not([type])")) queue();
+        });
+        form.addEventListener("compositionend", queue);
+        // Select2 emits jQuery events instead of native bubbling change events.
+        if (window.jQuery) window.jQuery(form).on("select2:select select2:clear", "select", load);
+        form.addEventListener("keydown", e => {
+            if (e.key === "Enter" && e.target.matches("input")) {
+                e.preventDefault(); load();
+            }
+        });
+        form.addEventListener("submit", e => {
+            clearTimeout(timer);
+            if (!valid()) { e.preventDefault(); form.reportValidity(); }
+        });
+        window.addEventListener("pagehide", () => clearTimeout(timer));
+        // A keyboard user can apply without an extra visible Search button.
+        const fallback = document.createElement("button");
+        fallback.type = "submit"; fallback.hidden = true;
+        form.prepend(fallback);
+    }
+})();

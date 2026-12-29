@@ -43,6 +43,16 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     var daily=FinancialSummaryPdf.Render("daily-sales",date,date,"QA Company",19.5m,[new ReportSummaryRow{Code="26-12-2026",Name="Sample branch",DocumentCount=3,GrossAmount=22.5m,ReversalAmount=3m,NetAmount=19.5m}],company,branch,"Sample operator");
     using(var d=PdfReader.Open(new MemoryStream(daily),PdfDocumentOpenMode.Import))if(d.PageCount!=1)throw new Exception("Daily sales layout unexpected page count");
     File.WriteAllBytes(Path.Combine(args[0],lang+"-daily-sales.pdf"),daily);
+    var workspace=new DailySalesWorkspace(date,date,false,[new DailySalesGroup{Date=date.ToDateTime(TimeOnly.MinValue),Invoices=1,Returns=1,Replacements=1,Gross=22.5m,Returned=3m}],[],3,22.5m,3m){Invoices=1,Returns=1,Replacements=1};
+    foreach(var detail in new[]{false,true})
+    {
+        var current=workspace with {Details=detail,Documents=[new DailySalesDocument{Number="INV-2-000123",PostedDate=date.ToDateTime(TimeOnly.MinValue),Customer="QA customer",Gross=22.5m,Cash=22.5m},new DailySalesDocument{Number="SRET-2-000001",PostedDate=date.ToDateTime(TimeOnly.MinValue),Kind=1,Returned=3m,Cash=-3m},new DailySalesDocument{Number="BR-2-000001",PostedDate=date.ToDateTime(TimeOnly.MinValue),Kind=2}]};
+        var bytes=DailySalesPrint.Pdf(current,company,branch,"Sample operator");
+        using(var d=PdfReader.Open(new MemoryStream(bytes),PdfDocumentOpenMode.Import))if(d.PageCount!=1)throw new Exception("Daily workspace layout unexpected page count");
+        File.WriteAllBytes(Path.Combine(args[0],lang+(detail?"-daily-documents":"-daily-summary")+".pdf"),bytes);
+        var csv=System.Text.Encoding.UTF8.GetString(DailySalesPrint.Csv(current));
+        if(detail&&!csv.Contains("BR-2-000001")||!detail&&!csv.Contains("26-12-2026"))throw new Exception("Daily selected view CSV missing.");
+    }
     Render(lang+"-sales-empty-expenses",Array.Empty<SalesDetailReportRow>(),true);
     Render(lang+"-sales-multipage",Enumerable.Range(1,65).Select(Row).ToArray(),true,true);
 }

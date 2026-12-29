@@ -7,7 +7,7 @@
 }
 @await Html.PartialAsync("_ReportWorkspace", Model.Kind)
 <section class="form-panel report-flow">
-<form method="get" asp-action="Index" data-enter-next class="report-filter-form">
+<form method="get" asp-action="Index" data-enter-next class="report-filter-form" data-report-auto>
 <div class="form-grid">
 @await Html.PartialAsync("_ReportSelector", Model.Kind)
 <input type="hidden" name="kind" value="@Model.Kind">
@@ -15,7 +15,7 @@
 <div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required></div>
 </div>
 <div class="form-actions">
-    <button class="button primary" type="submit">@UiText.Get("Search")</button>
+
     <a class="button secondary" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Get("Clear")</a>
     @if(await Access.CanAsync("Reports","Export")){<button class="button secondary" type="submit" name="csv" value="true">@UiText.Pick("Export CSV","تصدير CSV")</button>}
     @if(await Access.CanAsync("Reports","Print"))

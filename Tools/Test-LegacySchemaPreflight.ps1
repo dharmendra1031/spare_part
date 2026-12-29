@@ -2244,6 +2244,14 @@ try {
     if(otherReport.Other!=1.25m||otherReport.Cash!=0m||otherReport.Knet!=0m||otherReport.Total!=1.25m||
        dailyRows.Sum(x=>x.NetAmount)!=allReportTotals.Sales||dailyRows.Sum(x=>x.DocumentCount)!=documentCount)
         throw new Exception("Sales detail/daily total or other actual tender reconciliation failed.");
+    var workspaceDocs=await DailySalesRead.Documents(db,b1.Id,brFrom,brTo).ToListAsync();
+    var workspaceGroups=await DailySalesRead.Groups(DailySalesRead.Documents(db,b1.Id,brFrom,brTo)).ToListAsync();
+    if(workspaceDocs.Count!=documentCount||workspaceDocs.Sum(x=>x.Net)!=allReportTotals.Sales||
+       workspaceDocs.Sum(x=>x.Cash)!=allReportTotals.Cash||workspaceDocs.Sum(x=>x.Knet)!=allReportTotals.Knet||workspaceDocs.Sum(x=>x.Other)!=allReportTotals.Other||
+       workspaceGroups.Sum(x=>x.Net)!=allReportTotals.Sales||workspaceGroups.Sum(x=>x.Invoices+x.Returns+x.Replacements)!=documentCount||
+       workspaceDocs.Single(x=>x.Kind==2&&x.Id==zeroId).Net!=0m||await DailySalesRead.Documents(db,b2.Id,brFrom,brTo).AnyAsync(x=>x.Kind==2))
+        throw new Exception("Daily Sales Summary/Details mismatch, duplicated tender, or branch scope changed.");
+    Console.WriteLine("DAILY SUMMARY DETAILS SQL PASS");
     Console.WriteLine("CATEGORY AND DAILY SALES SQL PASS: mixed-category signed totals; actual other tender, explicit daily document count.");
     Console.WriteLine("BATTERY REPLACEMENT SALES REPORT SQL PASS: Cash/KNET once, zero, multi-line, branch and deductions.");
     Console.WriteLine("BATTERY REPLACEMENT SQL PASS: zero and paid, same token replay, branch isolation, defective custody, stock, original invoice, filtered serials, actual payment and separate reversal guards.");

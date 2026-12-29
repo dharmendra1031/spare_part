@@ -20,7 +20,7 @@ else{<a class="button secondary" asp-action="Aging" asp-route-supplierId="@Model
 <div class="field"><label for="purchase-part">@UiText.Pick("Part no.","رقم القطعة")</label><input id="purchase-part" type="search" name="partNo" value="@Context.Request.Query["partNo"].ToString()" maxlength="150"></div>
 <div class="field"><label for="purchase-from">@UiText.Pick("From date","من تاريخ")</label><input id="purchase-from" type="date" name="from" value="@Context.Request.Query["from"].ToString()"></div>
 <div class="field"><label for="purchase-to">@UiText.Pick("To date","إلى تاريخ")</label><input id="purchase-to" type="date" name="to" value="@Context.Request.Query["to"].ToString()"></div>
-</div><div class="form-actions"><button type="submit" class="button primary">@UiText.Get("Search")</button><a class="button secondary" asp-action="@action" asp-route-workflow="@workflow">@UiText.Get("Clear")</a></div></form>
+</div><div class="form-actions">@if(!Model.Payables || workflow=="payment"){<button type="submit" class="button primary">@UiText.Get("Search")</button>}<a class="button secondary" asp-action="@action" asp-route-workflow="@workflow">@UiText.Get("Clear")</a></div></form>
 @if(Model.Payables){
     <p class="muted">@UiText.Pick("Current branch · all suppliers when none selected · open invoice balances across all matching pages. Paid includes allocated advances; linked purchase returns reduce the invoice total.","الفرع الحالي · جميع الموردين عند عدم التحديد · أرصدة الفواتير المستحقة في جميع صفحات النتائج. يشمل المدفوع السلف المخصصة وتخفض المرتجعات المرتبطة إجمالي الفاتورة.")</p>
     <div class="visual-report-totals" aria-label="@UiText.Pick("Outstanding summary","ملخص المستحقات")">

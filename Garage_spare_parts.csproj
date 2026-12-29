@@ -23,6 +23,10 @@
     <EmbeddedResource Include="Reports/BarcodeLabel.rdlc" />
     <EmbeddedResource Include="Reports/BarcodeLabelDataSet.xsd" />
     <EmbeddedResource Include="Reports/FinancialSummary.rdlc" />
+    <EmbeddedResource Include="Reports/DailySalesSummaryA4.rdlc" />
+    <EmbeddedResource Include="Reports/DailySalesSummaryA4DataSet.xsd" />
+    <EmbeddedResource Include="Reports/DailySalesDetailsA4.rdlc" />
+    <EmbeddedResource Include="Reports/DailySalesDetailsA4DataSet.xsd" />
     <EmbeddedResource Include="Reports/ReturnSummaryA4.rdlc" />
     <EmbeddedResource Include="Reports/ReturnSummaryA4DataSet.xsd" />
     <EmbeddedResource Include="Reports/CustomerStatementA4.rdlc" />

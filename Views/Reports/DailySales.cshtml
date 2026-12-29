@@ -1,0 +1,64 @@
+@model DailySalesWorkspace
+@inject Garage_spare_parts.Data.AccessControl Access
+@{
+    ViewData["Title"]=ReportText.Title("daily-sales");
+    ViewData["InlineListPager"]=true;
+    ViewData["VisualCharts"]=true;
+    var first=Model.From.ToString("yyyy-MM-dd"); var last=Model.To.ToString("yyyy-MM-dd");
+}
+@await Html.PartialAsync("_ReportWorkspace","daily-sales")
+<section class="form-panel report-flow">
+    <form method="get" asp-action="Index" class="report-filter-form" data-report-auto>
+        <div class="form-grid">
+            @await Html.PartialAsync("_ReportSelector","daily-sales")
+            <input type="hidden" name="kind" value="daily-sales">
+            <div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@first" required max="@DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd")"></div>
+            <div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@last" required max="@DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd")"></div>
+            <fieldset class="report-view-toggle"><legend class="report-view-label">@UiText.Pick("View","عرض")</legend>
+                <label><input type="radio" name="view" value="summary" checked="@(!Model.Details)"><span>@UiText.Pick("Summary","ملخص")</span></label>
+                <label><input type="radio" name="view" value="details" checked="@Model.Details"><span>@UiText.Pick("Details","التفاصيل")</span></label>
+            </fieldset>
+        </div>
+        <div class="form-actions">
+            <a class="button secondary" asp-action="Index" asp-route-kind="daily-sales">@UiText.Get("Clear")</a>
+            @if(await Access.CanAsync("Reports","Export")){<button class="button secondary" type="submit" name="csv" value="true">@UiText.Pick("Export CSV","تصدير CSV")</button>}
+            @if(await Access.CanAsync("Reports","Print")){<button class="button secondary" type="submit" name="pdf" value="true" formtarget="_blank">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}
+        </div>
+    </form>
+    <div class="report-result-heading"><h2>@ViewData["Title"]</h2><span class="muted"><bdi>@Model.From.ToString("dd-MM-yyyy") – @Model.To.ToString("dd-MM-yyyy")</bdi></span></div>
+    <div class="visual-report-totals">
+        <article class="visual-total blue"><span>@ReportText.Gross("daily-sales")</span><strong><bdi>@Model.Gross.ToString("N3")</bdi></strong></article>
+        <article class="visual-total red"><span>@UiText.Pick("Returns (KD)","المرتجعات (د.ك)")</span><strong><bdi>@Model.Returned.ToString("N3")</bdi></strong></article>
+        <article class="visual-total @(Model.Net<0?"red":"green")"><span>@UiText.Pick("Net Sales (KD)","صافي المبيعات (د.ك)")</span><strong><bdi>@Model.Net.ToString("N3")</bdi></strong></article>
+    </div>
+    <details class="report-chart-disclosure"><summary>@UiText.Pick("Chart","الرسم البياني")</summary>@await Html.PartialAsync("_VisualChart",new VisualChart(ReportText.Net("daily-sales"),UiText.Pick("Whole selected period","كامل الفترة"),"KD",Model.ChartPoints))</details>
+    <div class="table-scroll"><table class="data-table">
+        <thead><tr>@foreach(var h in Garage_spare_parts.Data.DailySalesPrint.Headers(Model.Details)){<th>@h</th>}</tr></thead>
+        <tbody>
+        @if(Model.Details)
+        {
+            @foreach(var d in Model.Documents)
+            {
+                <tr><td><bdi>@d.PostedDate.ToString("dd-MM-yyyy")</bdi></td>
+                    <td>@if(d.Kind==2){<a asp-controller="BatteryReplacement" asp-action="Details" asp-route-id="@d.Id"><bdi>@d.Number</bdi></a>}else{<a asp-controller="Sales" asp-action="Details" asp-route-id="@d.InvoiceId"><bdi>@d.Number</bdi></a>}</td>
+                    <td>@d.Type</td><td dir="auto">@d.Customer</td><td class="amount-cell">@d.Cash.ToString("N3")</td><td class="amount-cell">@d.Knet.ToString("N3")</td><td class="amount-cell">@d.Other.ToString("N3")</td><td class="amount-cell">@d.Net.ToString("N3")</td></tr>
+            }
+        }
+        else
+        {
+            @foreach(var g in Model.Groups)
+            {
+                <tr><td><bdi>@g.Date.ToString("dd-MM-yyyy")</bdi></td><td class="amount-cell">@g.Invoices</td><td class="amount-cell">@g.Returns</td><td class="amount-cell">@g.Replacements</td><td class="amount-cell">@g.Gross.ToString("N3")</td><td class="amount-cell">@g.Returned.ToString("N3")</td><td class="amount-cell">@g.Net.ToString("N3")</td></tr>
+            }
+        }
+        @if(Model.Count==0){<tr><td colspan="@(Model.Details?8:7)">@UiText.Get("No records found.")</td></tr>}
+        </tbody>
+        <tfoot><tr>
+            @if(Model.Details){<th colspan="7">@UiText.Pick("Grand total (full period)","الإجمالي للفترة") · @Model.Count @UiText.Pick("documents","مستندات")</th>}
+            else{<th>@UiText.Pick("Total","الإجمالي")</th><th class="amount-cell">@Model.Invoices</th><th class="amount-cell">@Model.Returns</th><th class="amount-cell">@Model.Replacements</th><th class="amount-cell">@Model.Gross.ToString("N3")</th><th class="amount-cell">@Model.Returned.ToString("N3")</th>}
+            <th class="amount-cell">@Model.Net.ToString("N3")</th>
+        </tr></tfoot>
+    </table></div>
+    @if(ViewData["ListPages"] is int){<partial name="_ListPager" />}
+    <details class="report-info"><summary>@UiText.Pick("Report information","معلومات التقرير")</summary><p class="muted">@UiText.Pick("Posted invoice amounts + replacement charges − returns. Cash, KNET and other show actual tender only, not later receipts. Zero-charge replacements count as documents. Totals cover the full selected period.","الفواتير المرحلة ورسوم الاستبدال ناقص المرتجعات. النقد وكي نت وطرق الدفع الأخرى هي المدفوعات الفعلية فقط. الاستبدالات المجانية ضمن عدد المستندات. الإجمالي لكامل الفترة.")</p></details>
+</section>

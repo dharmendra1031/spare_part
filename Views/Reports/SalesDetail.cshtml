@@ -10,13 +10,13 @@
 }
 @await Html.PartialAsync("_ReportWorkspace", Model.WithExpenses?"sales-expenses":"sales-detail")
 <section class="form-panel sales-detail-report">
-    <form method="get" asp-action="SalesDetail" class="sales-detail-filters" data-enter-next>
+    <form method="get" asp-action="SalesDetail" class="sales-detail-filters" data-enter-next data-report-auto>
         @await Html.PartialAsync("_ReportSelector", Model.WithExpenses?"sales-expenses":"sales-detail")
         <input type="hidden" name="withExpenses" value="@(Model.WithExpenses?"true":"false")">
         <div class="field sales-report-date"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@from" required></div>
         <div class="field sales-report-date"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@to" required></div>
         <div class="sales-report-actions">
-            <button type="submit" class="button primary">@UiText.Get("Search")</button>
+
             @if(canPrint){<button type="submit" name="pdf" value="true" formtarget="_blank" class="button secondary">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}
         </div>
     </form>

@@ -8,7 +8,7 @@ namespace Garage_spare_parts.Data;
 internal enum ReportLayout
 {
     FinancialSummary,ReturnSummaryA4,CustomerStatementA4,SupplierStatementDetailedA4,
-    StockLedgerA4,PurchaseBillA4,SupplierPriceComparisonA4,SalesReturnA4,BusinessProfitA4,BatteryReplacementA4
+    DailySalesSummaryA4,DailySalesDetailsA4,StockLedgerA4,PurchaseBillA4,SupplierPriceComparisonA4,SalesReturnA4,BusinessProfitA4,BatteryReplacementA4
 }
 
 // Each page and its column widths are authored in a fixed embedded RDLC.
@@ -23,9 +23,9 @@ internal static class SeparatedReportPdf
         {
             ReportLayout.FinancialSummary=>6,
             ReportLayout.ReturnSummaryA4=>4,
-            ReportLayout.CustomerStatementA4 or ReportLayout.SupplierStatementDetailedA4=>8,
+            ReportLayout.CustomerStatementA4 or ReportLayout.SupplierStatementDetailedA4 or ReportLayout.DailySalesDetailsA4=>8,
             ReportLayout.StockLedgerA4=>9,
-            ReportLayout.PurchaseBillA4 or ReportLayout.SalesReturnA4 or ReportLayout.BatteryReplacementA4=>7,
+            ReportLayout.PurchaseBillA4 or ReportLayout.SalesReturnA4 or ReportLayout.BatteryReplacementA4 or ReportLayout.DailySalesSummaryA4=>7,
             ReportLayout.SupplierPriceComparisonA4=>14,
             ReportLayout.BusinessProfitA4=>2,
             _=>throw new ArgumentOutOfRangeException(nameof(layout))
@@ -46,7 +46,7 @@ internal static class SeparatedReportPdf
             if(row.Length!=columns)throw new ArgumentException("Report row/column mismatch.");
             statementRows.Rows.Add(row.Select(value=>(object)(value switch {null=>"—",DBNull _=>"—",decimal amount=>amount.ToString("N3"),_=>Convert.ToString(value,CultureInfo.CurrentCulture)??""})).ToArray());
         }
-        var daily=layout==ReportLayout.FinancialSummary&&title==ReportText.Title("daily-sales");
+        var daily=(layout==ReportLayout.FinancialSummary&&title==ReportText.Title("daily-sales")) || layout is ReportLayout.DailySalesSummaryA4 or ReportLayout.DailySalesDetailsA4;
         var logo=daily?CompanyLogoFiles.ReadPath(branch?.LogoPath)??CompanyLogoFiles.Read(company):CompanyLogoFiles.Read(company);
         data.Tables["StatementHeader"]!.Rows.Add((object?)logo??DBNull.Value);
         using var report=FixedRdlc.Bind(template,data);
