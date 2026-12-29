@@ -12,6 +12,7 @@
 </header>
 <div class="form-panel responsive-grid">
     <div><strong>@UiText.Get("Date")</strong><p>@KuwaitTime.Format(h.PostedUtc)</p></div>
+    <div><strong>@UiText.Pick("POS No.","رقم نقطة البيع")</strong><p>@(h.PosNo??"—")</p></div>
     <div><strong>@UiText.Pick("Original Invoice","الفاتورة الأصلية")</strong><p>@(h.InvoiceNumber??"—")</p></div>
     <div><strong>@UiText.Get("Customer")</strong><p>@(h.CustomerName??"—") @h.CustomerMobile</p></div>
     <div><strong>@UiText.Pick("Stock voucher","سند المخزون")</strong><p>@(h.StockNumber??"—")</p></div>

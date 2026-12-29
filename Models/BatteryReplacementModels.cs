@@ -5,6 +5,7 @@ namespace Garage_spare_parts.Models;
 public sealed class ReplacementInput
 {
     public Guid Token { get; set; }
+    [Range(1,int.MaxValue)] public int TerminalId { get; set; }
     [Range(1,int.MaxValue)] public int? InvoiceId { get; set; }
     [StringLength(150)] public string? CustomerName { get; set; }
     [StringLength(30)] public string? CustomerMobile { get; set; }
@@ -25,7 +26,7 @@ public sealed class ReplacementLineInput
 
 public sealed class ReplacementHeader
 {
-    public string? InvoicePosNo { get; set; }
+    public string? PosNo { get; set; }
     public string? CustomerCode { get; set; }
     public string? CustomerAddress { get; set; }
     public int Id {get;set;}
@@ -79,7 +80,7 @@ public sealed class ReplacementOriginalLine
     public decimal Remaining {get;set;}
 }
 public record ReplacementEditor(ReplacementInput Input,string BranchCode,string NextNumber,
-    IReadOnlyList<LookupItem> Payments,IReadOnlyList<ReplacementLineLabel> Labels,bool CanPrint);
+    IReadOnlyList<LookupItem> Payments,IReadOnlyList<ReplacementLineLabel> Labels,bool CanPrint,IReadOnlyList<PosTerminal> Terminals);
 public record ReplacementLineLabel(int ProductId,string Text,decimal Available);
 public record ReplacementHistory(string Search,int Page,bool HasNext,IReadOnlyList<ReplacementHeader> Rows,bool CanCreate,bool CanPrint);
 public record ReplacementDetail(ReplacementHeader Header,IReadOnlyList<ReplacementDetailLine> Lines,bool CanPrint);

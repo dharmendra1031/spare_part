@@ -17,10 +17,10 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
     private IQueryable<ReplacementHeader> History()=>db.Database.SqlQuery<ReplacementHeader>($"""
         SELECT h.Id,h.Number,h.PostedUtc,i.Number InvoiceNumber,h.CustomerName,h.CustomerMobile,
         h.PaymentCode,h.Charge,h.Note,v.Number StockNumber,u.UserName CreatedBy,
-        c.Code CustomerCode,c.Address CustomerAddress,t.Code InvoicePosNo
+        c.Code CustomerCode,c.Address CustomerAddress,t.Code PosNo
         FROM dbo.BatteryReplacements h LEFT JOIN dbo.SalesInvoices i ON i.Id=h.InvoiceId
         LEFT JOIN dbo.Customers c ON c.Id=i.CustomerId
-        LEFT JOIN dbo.PosTerminals t ON t.Id=i.TerminalId AND t.BranchId=i.BranchId
+        LEFT JOIN dbo.PosTerminals t ON t.Id=h.TerminalId AND t.BranchId=h.BranchId
         LEFT JOIN dbo.StockVouchers v ON v.Id=h.StockVoucherId LEFT JOIN dbo.Users u ON u.UserId=h.UserId
         WHERE h.BranchId={BranchId}
         """);
@@ -41,12 +41,14 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
     }
 
     [HttpGet]
-    public async Task<IActionResult> Create(CancellationToken ct)=>View(await Editor(new ReplacementInput{Token=Guid.NewGuid()},ct));
+    public async Task<IActionResult> Create(CancellationToken ct)=>View(await Editor(new ReplacementInput{Token=Guid.NewGuid()},ct,selectDefault:true));
 
     [HttpPost]
     public async Task<IActionResult> Create(ReplacementInput input,bool print,CancellationToken ct)
     {
         if(print&&!await access.CanAsync("Sales","Print"))return Forbid();
+        if(!await db.PosTerminals.AsNoTracking().AnyAsync(t=>t.Id==input.TerminalId&&t.BranchId==BranchId&&t.Active,ct))
+            ModelState.AddModelError(nameof(input.TerminalId),UiText.Pick("Select an active POS terminal for this branch.","اختر نقطة بيع نشطة لهذا الفرع."));
         if(input.Token==Guid.Empty||input.Lines.Count is <1 or >100||input.Lines.Any(x=>x.Charge!=decimal.Round(x.Charge,3)))
             ModelState.AddModelError("",UiText.Pick("Check replacement items and charge.","تحقق من أصناف الاستبدال والمبلغ."));
         if(input.Lines.Any(x=>!string.IsNullOrWhiteSpace(x.OldSerial)&&string.IsNullOrWhiteSpace(x.NewSerial)))
@@ -67,12 +69,14 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
                     cmd.Parameters.Add(p);
                 }
                 Add("@BranchId",SqlDbType.Int,BranchId);Add("@UserId",SqlDbType.Int,access.UserId!.Value);
+                Add("@TerminalId",SqlDbType.Int,input.TerminalId);
                 Add("@Token",SqlDbType.UniqueIdentifier,input.Token);Add("@InvoiceId",SqlDbType.Int,input.InvoiceId);
                 Add("@CustomerName",SqlDbType.NVarChar,input.CustomerName,150);Add("@CustomerMobile",SqlDbType.NVarChar,input.CustomerMobile,30);
                 Add("@Note",SqlDbType.NVarChar,input.Note,250);Add("@PaymentTypeId",SqlDbType.Int,input.PaymentTypeId);
                 Add("@Lines",SqlDbType.NVarChar,JsonSerializer.Serialize(input.Lines),-1);
                 var id=Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
                 if(id<=0)throw new InvalidOperationException("Replacement was not confirmed.");
+                HttpContext.Session.SetInt32("PosTerminalId",input.TerminalId);
                 return SavedDocumentNotice.Complete(this,RedirectToAction(nameof(Create)),"BatteryReplacement",
                     nameof(Print),id,input.Token,await access.CanAsync("Sales","Print"),print,pdfQuery:false);
             }
@@ -87,9 +91,15 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
         }
     }
 
-    private async Task<ReplacementEditor> Editor(ReplacementInput input,CancellationToken ct)
+    private async Task<ReplacementEditor> Editor(ReplacementInput input,CancellationToken ct,bool selectDefault=false)
     {
         var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+        var terminals=await db.PosTerminals.AsNoTracking().Where(t=>t.BranchId==BranchId&&t.Active).OrderBy(t=>t.Code).Take(100).ToListAsync(ct);
+        if(selectDefault)
+        {
+            var remembered=HttpContext.Session.GetInt32("PosTerminalId");
+            input.TerminalId=terminals.FirstOrDefault(t=>t.Id==remembered)?.Id??(terminals.Count==1?terminals[0].Id:0);
+        }
         var series=await db.DocumentSeries.AsNoTracking().SingleOrDefaultAsync(x=>x.BranchId==BranchId&&x.Kind==DocumentKind.BatteryReplacement,ct);
         var number=series is null?"—":series.Prefix+series.NextNumber.ToString("D"+series.Digits);
         var payments=await db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.PaymentType&&x.Active&&
@@ -100,7 +110,7 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
             from b in brands.DefaultIfEmpty() join s in balances on p.Id equals s.ProductId into stock from s in stock.DefaultIfEmpty()
             where ids.Contains(p.Id)
             select new ReplacementLineLabel(p.Id,(b==null?"":b.Name+" · ")+p.Name,(decimal?)s.Quantity??0m)).ToListAsync(ct);
-        return new(input,branch.Code,number,payments,labels,await access.CanAsync("Sales","Print"));
+        return new(input,branch.Code,number,payments,labels,await access.CanAsync("Sales","Print"),terminals);
     }
 
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]

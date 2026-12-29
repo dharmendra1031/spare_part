@@ -25,7 +25,7 @@
               <xs:element name="WordsEn" type="xs:string" minOccurs="0"/>
               <xs:element name="WordsAr" type="xs:string" minOccurs="0"/>
               <xs:element name="Note" type="xs:string" minOccurs="0"/>
-            <xs:element name="BranchCode" type="xs:string" minOccurs="0"/><xs:element name="CustomerCode" type="xs:string" minOccurs="0"/><xs:element name="CustomerAddress" type="xs:string" minOccurs="0"/><xs:element name="TotalQuantity" type="xs:int" minOccurs="0"/><xs:element name="InvoicePosNo" type="xs:string" minOccurs="0"/></xs:sequence>
+            <xs:element name="BranchCode" type="xs:string" minOccurs="0"/><xs:element name="CustomerCode" type="xs:string" minOccurs="0"/><xs:element name="CustomerAddress" type="xs:string" minOccurs="0"/><xs:element name="TotalQuantity" type="xs:int" minOccurs="0"/><xs:element name="PosNo" type="xs:string" minOccurs="0"/></xs:sequence>
           </xs:complexType>
         </xs:element>
         <xs:element name="ReplacementLines">

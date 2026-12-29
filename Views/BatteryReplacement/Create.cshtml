@@ -39,6 +39,21 @@
         <div><span>@UiText.Pick("Branch No.","رقم الفرع")</span><strong dir="ltr">@Model.BranchCode</strong></div>
         <div><span>@UiText.Pick("Kuwait date / time","تاريخ ووقت الكويت")</span><strong dir="ltr">@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")</strong></div>
         <div><span>@UiText.Pick("Cashier","أمين الصندوق")</span><strong>@User.Identity?.Name</strong></div>
+        <div>
+            <label for="br-terminal">@UiText.Pick("POS No.","رقم نقطة البيع")</label>
+            @if(Model.Terminals.Count==1)
+            {
+                <input type="hidden" id="br-terminal" name="TerminalId" value="@Model.Terminals[0].Id">
+                <strong dir="ltr">@Model.Terminals[0].Code</strong>
+            }
+            else
+            {
+                <select id="br-terminal" name="TerminalId" required data-native-select>
+                    <option value="">@UiText.Pick("Select POS","اختر نقطة البيع")</option>
+                    @foreach(var terminal in Model.Terminals){<option value="@terminal.Id" selected="@(input.TerminalId==terminal.Id)">@terminal.Code</option>}
+                </select>
+            }
+        </div>
     </div>
     <section class="br-panel br-customer" aria-labelledby="br-customer-title">
         <h2 id="br-customer-title">@UiText.Pick("Customer information (optional)","بيانات العميل (اختيارية)")</h2>

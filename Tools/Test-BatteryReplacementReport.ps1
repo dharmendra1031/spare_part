@@ -30,7 +30,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
  CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("en-KW");
  foreach(var amount in new[]{0m,2.5m})
  {
-    var h=new ReplacementHeader{Id=1,Number="BR-2-000001",PostedUtc=new DateTime(2026,12,28,12,0,0),InvoiceNumber=amount>0?"INV-2-000003":null,Charge=amount,PaymentCode=amount>0?"KNET":null,CustomerName=amount>0?"Sample customer":null,CustomerMobile=amount>0?"12345678":null,CustomerCode=amount>0?"C001":null,InvoicePosNo=amount>0?"201":null,CustomerAddress=amount>0?"Kuwait City":null,StockNumber="OUT-2-000003",CreatedBy="Sample cashier",Note=amount>0?"Sample note":null};
+    var h=new ReplacementHeader{Id=1,Number="BR-2-000001",PostedUtc=new DateTime(2026,12,28,12,0,0),InvoiceNumber=amount>0?"INV-2-000003":null,Charge=amount,PaymentCode=amount>0?"KNET":null,CustomerName=amount>0?"Sample customer":null,CustomerMobile=amount>0?"12345678":null,CustomerCode=amount>0?"C001":null,PosNo="201",CustomerAddress=amount>0?"Kuwait City":null,StockNumber="OUT-2-000003",CreatedBy="Sample cashier",Note=amount>0?"Sample note":null};
     var line=new ReplacementDetailLine{OldBrand="Amaron",OldPart="AM-60L",OldSerial="OLD-01",NewBrand="Bosch",NewPart="S4-60L",NewSerial="NEW-01",Quantity=1,Reason=1,Charge=amount};
     var pdf=ReplacementPdf.Render(new(h,new[]{line},true),company,branch,"Sample operator");
     using var doc=PdfReader.Open(new MemoryStream(pdf),PdfDocumentOpenMode.Import);
@@ -39,7 +39,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     Console.WriteLine("Replacement RDLC PDF PASS "+lang+" "+amount);
  }
  var many=Enumerable.Range(1,40).Select(i=>new ReplacementDetailLine{OldBrand="Amaron",OldPart=$"OLD-{i:000}",OldSerial=$"OS-{i:000}",NewBrand="Bosch",NewPart=$"NEW-{i:000}",NewSerial=$"NS-{i:000}",Quantity=1,Reason=2,Charge=1.25m}).ToArray();
- var multi=ReplacementPdf.Render(new(new ReplacementHeader{Number="BR-2-000002",PostedUtc=new DateTime(2026,12,28,12,0,0),Charge=many.Sum(x=>x.Charge),PaymentCode="CASH",StockNumber="OUT-2-000004",CreatedBy="Sample cashier"},many,true),company,branch,"Sample operator");
+ var multi=ReplacementPdf.Render(new(new ReplacementHeader{Number="BR-2-000002",PostedUtc=new DateTime(2026,12,28,12,0,0),Charge=many.Sum(x=>x.Charge),PaymentCode="CASH",PosNo="201",StockNumber="OUT-2-000004",CreatedBy="Sample cashier"},many,true),company,branch,"Sample operator");
  using(var doc=PdfReader.Open(new MemoryStream(multi),PdfDocumentOpenMode.Import))
     if(doc.PageCount!=2||doc.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-210)>1||Math.Abs(p.Height.Millimeter-297)>1))
         throw new Exception("Replacement multipage portrait layout failed.");

@@ -2154,6 +2154,7 @@ try {
     var replacementNew=new Product{Code="QA-BR-NEW",Barcode="990012345702",Name="Replacement new battery",CategoryId=replacementCategory.Id,UnitId=unit.Id,PurchasePrice=10,SellingPrice=15};
     db.Products.AddRange(replacementOld,replacementNew);await db.SaveChangesAsync();
     string brCommon=$"@BranchId={b1.Id},@UserId={pickerAdmin.Id}";
+    string brPostCommon=brCommon+$",@TerminalId={terminal.Id}";
     string brOpening=Q(JsonSerializer.Serialize(new[]{new{ProductId=replacementOld.Id,Quantity=3,CostAmount=30},new{ProductId=replacementNew.Id,Quantity=5,CostAmount=50}}));
     Exec($"EXEC dbo.PostStockVoucher {brCommon},@Kind=1,@Token={Token()},@Note=N'Replacement fixture opening',@Lines={brOpening}");
     decimal BrStock(int productId)=>Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={productId}"));
@@ -2163,14 +2164,16 @@ try {
     var cashBeforeBr=BrCash();var brSalesBefore=Id("SELECT COUNT(*) FROM dbo.SalesInvoices");var brCoresBefore=Id("SELECT COUNT(*) FROM dbo.BatteryCores");
     var zeroToken=Token();var zeroLines=BrLines(replacementOld.Id,replacementNew.Id,"SCRAP-01","NEW-01",1,0);
     var zeroSql=$"EXEC dbo.PostBatteryReplacement {brCommon},@Token={zeroToken},@Lines={zeroLines}";
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@TerminalId={dueTerminal2.Id},@Token={Token()},@Lines={zeroLines}",53201);
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@TerminalId=0,@Token={Token()},@Lines={zeroLines}",53201);
     var zeroId=Id(zeroSql);
     if(Id(zeroSql)!=zeroId||BrStock(replacementOld.Id)!=3||BrStock(replacementNew.Id)!=4||BrCash()!=cashBeforeBr||
         Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=brSalesBefore||Id("SELECT COUNT(*) FROM dbo.BatteryCores")!=brCoresBefore||
-        Id($"SELECT COUNT(*) FROM dbo.BatteryReplacements WHERE Id={zeroId} AND Charge=0 AND PaymentTypeId IS NULL AND InvoiceId IS NULL AND StockVoucherId IS NOT NULL")!=1)
+        Id($"SELECT COUNT(*) FROM dbo.BatteryReplacements WHERE Id={zeroId} AND TerminalId={terminal.Id} AND Charge=0 AND PaymentTypeId IS NULL AND InvoiceId IS NULL AND StockVoucherId IS NOT NULL")!=1)
         throw new Exception("Zero replacement, custody, stock, payment or replay failed.");
-    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@Lines={zeroLines}",53201);
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brPostCommon},@Token={Token()},@Lines={zeroLines}",53201);
     var oversell=BrLines(replacementOld.Id,replacementNew.Id,null,null,10,0);
-    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@Lines={oversell}",51010);
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brPostCommon},@Token={Token()},@Lines={oversell}",51010);
     if(BrStock(replacementNew.Id)!=4||Id("SELECT COUNT(*) FROM dbo.BatteryReplacements")!=1)throw new Exception("Rejected replacement changed stock or history.");
     var brInstallDate=DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd");
     var soldLines=Q(JsonSerializer.Serialize(new[]{new{ProductId=replacementOld.Id,Quantity=2,Rate=15,Discount=0,MasterRate=15,BatterySerial="SOLD-01",InstallationDate=brInstallDate,WarrantyMonths=12,
@@ -2182,6 +2185,16 @@ try {
         return new BatteryReplacementController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions))
             {ControllerContext=new ControllerContext{HttpContext=http}};
     }
+    if(await Br(b1.Id).Create(default) is not ViewResult counterForm || counterForm.Model is not ReplacementEditor counterEditor ||
+       counterEditor.Terminals.Count!=1 || counterEditor.Input.TerminalId!=terminal.Id)
+        throw new Exception("Single replacement POS was not auto-selected.");
+    var brSecondTerminal=new PosTerminal{BranchId=b1.Id,Code="9102",Name="Replacement second POS"};
+    db.PosTerminals.Add(brSecondTerminal);await db.SaveChangesAsync();
+    if(await Br(b1.Id).Create(default) is not ViewResult multipleForm || multipleForm.Model is not ReplacementEditor multipleEditor ||
+       multipleEditor.Terminals.Count!=2 || multipleEditor.Input.TerminalId!=0)
+        throw new Exception("Multiple POS terminals must require selection.");
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@Lines={BrLines(replacementOld.Id,replacementNew.Id,"UNPOSTED-OLD","UNPOSTED-NEW",1,0)}",53201);
+    string linkedBrCommon=brCommon+$",@TerminalId={brSecondTerminal.Id}";
     var brInfo=PickerJson(await Br(b1.Id).InvoiceInfo(brSource,default));
     if(brInfo.GetProperty("lines")[0].GetProperty("units").GetArrayLength()!=2||brInfo.GetProperty("lines")[0].GetProperty("units")[0].GetProperty("serial").GetString()!="SOLD-01" ||
        !brInfo.GetProperty("lines")[0].GetProperty("requiresSerial").GetBoolean()||!brInfo.GetProperty("lines")[0].GetProperty("text").GetString()!.Contains("Replacement old battery")||
@@ -2192,21 +2205,24 @@ try {
     var chargeBefore=BrCash();
     var paidLines=BrLines(replacementOld.Id,replacementNew.Id,"SOLD-01","NEW-02",1,2.5m);
     var missingNewSerial=BrLines(replacementOld.Id,replacementNew.Id,"SOLD-01",null,1,2.5m);
-    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@InvoiceId={brSource},@PaymentTypeId={cash.Id},@Lines={missingNewSerial}",53201);
-    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@InvoiceId={brSource},@Lines={paidLines}",53201);
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brPostCommon},@Token={Token()},@InvoiceId={brSource},@PaymentTypeId={cash.Id},@Lines={missingNewSerial}",53201);
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brPostCommon},@Token={Token()},@InvoiceId={brSource},@Lines={paidLines}",53201);
     if(BrStock(replacementNew.Id)!=4||BrCash()!=chargeBefore)throw new Exception("Missing serial or actual tender changed stock or cash.");
-    var paidBr=Id($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@InvoiceId={brSource},@PaymentTypeId={cash.Id},@Lines={paidLines}");
+    var paidBr=Id($"EXEC dbo.PostBatteryReplacement {linkedBrCommon},@Token={Token()},@InvoiceId={brSource},@PaymentTypeId={cash.Id},@Lines={paidLines}");
+    if(await Br(b1.Id).Details(paidBr,default) is not ViewResult postedReplacement ||
+       postedReplacement.Model is not ReplacementDetail postedReplacementDetail || postedReplacementDetail.Header.PosNo!=brSecondTerminal.Code)
+        throw new Exception("Replacement detail lost its actual POS or printed the original sale terminal instead.");
     var remainingBr=PickerJson(await Br(b1.Id).InvoiceInfo(brSource,default)).GetProperty("lines")[0];
     if(remainingBr.GetProperty("remaining").GetDecimal()!=1||remainingBr.GetProperty("units").GetArrayLength()!=1||
        remainingBr.GetProperty("units")[0].GetProperty("serial").GetString()!="SOLD-02")
         throw new Exception("Previously replaced serial still offered or remaining serial missing.");
     if(BrStock(replacementOld.Id)!=1||BrStock(replacementNew.Id)!=3||BrCash()!=chargeBefore+2.5m||
-       Id($"SELECT COUNT(*) FROM dbo.BatteryReplacements WHERE Id={paidBr} AND Charge=2.5 AND PaymentCode=N'CASH' AND InvoiceId={brSource}")!=1||
+       Id($"SELECT COUNT(*) FROM dbo.BatteryReplacements WHERE Id={paidBr} AND TerminalId={brSecondTerminal.Id} AND Charge=2.5 AND PaymentCode=N'CASH' AND InvoiceId={brSource}")!=1||
        Id($"SELECT COUNT(*) FROM dbo.BatteryReplacementLines WHERE ReplacementId={paidBr} AND OriginalLineId IS NOT NULL")!=1||
        Id($"SELECT COUNT(*) FROM dbo.SalesPayments WHERE InvoiceId={brSource}")!=1||
        Convert.ToDecimal(Scalar($"SELECT Amount FROM dbo.SalesPayments WHERE InvoiceId={brSource}"))!=30)
         throw new Exception("Linked replacement did not preserve invoice, cash, custody and stock.");
-    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@InvoiceId={brSource},@PaymentTypeId={cash.Id},@Lines={paidLines}",53201);
+    RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brPostCommon},@Token={Token()},@InvoiceId={brSource},@PaymentTypeId={cash.Id},@Lines={paidLines}",53201);
     RequireRejectWhole($"EXEC dbo.PostBatteryReplacement @BranchId={b2.Id},@UserId={pickerAdmin.Id},@Token={Token()},@InvoiceId={brSource},@Lines={zeroLines}",53201);
     var brVoucher=Id($"SELECT StockVoucherId FROM dbo.BatteryReplacements WHERE Id={paidBr}");
     RequireRejectWhole($"EXEC dbo.PostStockVoucher {brCommon},@Kind=8,@OriginalId={brVoucher},@Token={Token()},@Note=N'Invalid separate reversal',@Lines=N'[]'",51006);
@@ -2219,7 +2235,7 @@ try {
     var brKnetType=await db.Lookups.FirstAsync(x=>x.Kind==LookupKind.PaymentType&&x.Code=="KNET");
     Exec($"UPDATE dbo.Lookups SET Active=1 WHERE Id={brKnetType.Id}");
     var multiBrLines=Q(JsonSerializer.Serialize(new[]{new{OldProductId=replacementOld.Id,NewProductId=replacementNew.Id,OldSerial="SCRAP-03",NewSerial="NEW-03",Reason=1,Quantity=1,Charge=2m},new{OldProductId=replacementOld.Id,NewProductId=replacementNew.Id,OldSerial="SCRAP-04",NewSerial="NEW-04",Reason=1,Quantity=1,Charge=2.5m}}));
-    var reportBrKnetId=Id($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@PaymentTypeId={brKnetType.Id},@Lines={multiBrLines}");
+    var reportBrKnetId=Id($"EXEC dbo.PostBatteryReplacement {brPostCommon},@Token={Token()},@PaymentTypeId={brKnetType.Id},@Lines={multiBrLines}");
     var brReportDate=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
     var brFrom=brReportDate.AddDays(-1);var brTo=brReportDate.AddDays(1);
     var reportBrRows=SalesDetailReport.PostedRows(db,b1.Id,brFrom,brTo);
@@ -2235,7 +2251,7 @@ try {
     var reportWamd=await db.Lookups.FirstOrDefaultAsync(x=>x.Kind==LookupKind.PaymentType&&x.Code=="WAMD");
     if(reportWamd is null){reportWamd=new LookupItem{Kind=LookupKind.PaymentType,Code="WAMD",Name="WAMD"};db.Lookups.Add(reportWamd);await db.SaveChangesAsync();}
     Exec($"UPDATE dbo.Lookups SET Active=1 WHERE Id={reportWamd.Id}");
-    var brOther=Id($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@PaymentTypeId={reportWamd.Id},@Lines={BrLines(replacementOld.Id,replacementNew.Id,"SCRAP-05","NEW-05",1,1.25m)}");
+    var brOther=Id($"EXEC dbo.PostBatteryReplacement {brPostCommon},@Token={Token()},@PaymentTypeId={reportWamd.Id},@Lines={BrLines(replacementOld.Id,replacementNew.Id,"SCRAP-05","NEW-05",1,1.25m)}");
     var otherReport=await reportBrRows.Where(x=>x.IsReplacement&&x.DocumentId==brOther).SingleAsync();
     var dailyStart=brFrom.ToDateTime(TimeOnly.MinValue).AddHours(-3);var dailyEnd=brTo.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
     var dailyRows=await SalesDetailReport.DailyRows(db,b1.Id,dailyStart,dailyEnd,false).ToListAsync();

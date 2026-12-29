@@ -32,7 +32,7 @@ public static class ReplacementPdf
         header["BranchName"]=branch.Name;
         header["BranchCode"]=branch.Code;
         header["CustomerCode"]=h.CustomerCode??"";
-        header["InvoicePosNo"]=h.InvoicePosNo??"";
+        header["PosNo"]=h.PosNo??"";
         header["CustomerAddress"]=h.CustomerAddress??"";
         header["BranchAddress"]=branch.Address??"";
         header["BranchPhone"]=branch.Phone??"";
