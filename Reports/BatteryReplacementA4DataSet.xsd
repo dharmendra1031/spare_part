@@ -1,17 +1,48 @@
-<?xml version="1.0" encoding="utf-8"?>
-<xs:schema id="BatteryReplacementA4DataSet" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+<?xml version='1.0' encoding='utf-8'?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" id="BatteryReplacementA4DataSet">
   <xs:element name="BatteryReplacementA4DataSet" msdata:IsDataSet="true">
-    <xs:complexType><xs:choice minOccurs="0" maxOccurs="unbounded">
-      <xs:element name="StatementRows"><xs:complexType><xs:sequence>
-        <xs:element name="Column0" type="xs:string" />
-        <xs:element name="Column1" type="xs:string" />
-        <xs:element name="Column2" type="xs:string" />
-        <xs:element name="Column3" type="xs:string" />
-        <xs:element name="Column4" type="xs:string" />
-        <xs:element name="Column5" type="xs:string" />
-        <xs:element name="Column6" type="xs:string" />
-      </xs:sequence></xs:complexType></xs:element>
-      <xs:element name="StatementHeader"><xs:complexType><xs:sequence><xs:element name="Logo" type="xs:base64Binary" minOccurs="0" /></xs:sequence></xs:complexType></xs:element>
-    </xs:choice></xs:complexType>
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="ReplacementHeader">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="CompanyName" type="xs:string" minOccurs="0"/>
+              <xs:element name="CompanyArabic" type="xs:string" minOccurs="0"/>
+              <xs:element name="BranchName" type="xs:string" minOccurs="0"/>
+              <xs:element name="BranchAddress" type="xs:string" minOccurs="0"/>
+              <xs:element name="BranchPhone" type="xs:string" minOccurs="0"/>
+              <xs:element name="CustomerName" type="xs:string" minOccurs="0"/>
+              <xs:element name="CustomerMobile" type="xs:string" minOccurs="0"/>
+              <xs:element name="OriginalInvoice" type="xs:string" minOccurs="0"/>
+              <xs:element name="TransactionNo" type="xs:string" minOccurs="0"/>
+              <xs:element name="TransactionDate" type="xs:dateTime" minOccurs="0"/>
+              <xs:element name="PrintedOn" type="xs:dateTime" minOccurs="0"/>
+              <xs:element name="StockVoucher" type="xs:string" minOccurs="0"/>
+              <xs:element name="PaymentMethod" type="xs:string" minOccurs="0"/>
+              <xs:element name="CreatedBy" type="xs:string" minOccurs="0"/>
+              <xs:element name="PrintedBy" type="xs:string" minOccurs="0"/>
+              <xs:element name="TotalCharge" type="xs:decimal" minOccurs="0"/>
+              <xs:element name="WordsEn" type="xs:string" minOccurs="0"/>
+              <xs:element name="WordsAr" type="xs:string" minOccurs="0"/>
+              <xs:element name="Note" type="xs:string" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="ReplacementLines">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Serial" type="xs:int" minOccurs="0"/>
+              <xs:element name="OldBrand" type="xs:string" minOccurs="0"/>
+              <xs:element name="OldPartSerial" type="xs:string" minOccurs="0"/>
+              <xs:element name="NewBrand" type="xs:string" minOccurs="0"/>
+              <xs:element name="NewPartSerial" type="xs:string" minOccurs="0"/>
+              <xs:element name="Quantity" type="xs:int" minOccurs="0"/>
+              <xs:element name="Reason" type="xs:string" minOccurs="0"/>
+              <xs:element name="Charge" type="xs:decimal" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:choice>
+    </xs:complexType>
   </xs:element>
 </xs:schema>

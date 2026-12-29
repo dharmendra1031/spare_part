@@ -35,6 +35,7 @@ public sealed class ReplacementHeader
     public decimal Charge {get;set;}
     public string? Note {get;set;}
     public string? StockNumber {get;set;}
+    public string? CreatedBy {get;set;}
 }
 public sealed class ReplacementDetailLine
 {
