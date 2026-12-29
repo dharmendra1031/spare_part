@@ -2275,7 +2275,7 @@ try {
     // Each grouped financial report must reconcile to its own underlying rows,
     // including consolidated branch permissions, returns and actual cash movements.
     var financialSettings=await db.BusinessSettings.SingleAsync();await db.Entry(financialSettings).ReloadAsync();
-    var priorVat=financialSettings.Vat;financialSettings.Vat=true;await db.SaveChangesAsync();
+    var priorVat=financialSettings.Vat;var priorReports=financialSettings.Reports;financialSettings.Vat=true;financialSettings.Reports=true;await db.SaveChangesAsync();
     foreach(var kind in new[]{"sales","sales-return","sales-vat","purchase","purchase-return","purchase-vat","expense","refund","supplier-payment","collection","cashier-collection","branch-sales","branch-purchase","branch-collection","branch-expense"})
     {
         var summaryController=AnalysisMovement(b1.Id);var detailController=AnalysisMovement(b1.Id);
@@ -2287,7 +2287,6 @@ try {
            dp.Rows.Any(x=>x.DocumentCount!=1))
             throw new Exception("Financial summary/details reconciliation failed: "+kind+" "+summaryResult.GetType().Name+" / "+detailResult.GetType().Name);
     }
-    financialSettings.Vat=priorVat;await db.SaveChangesAsync();
     Console.WriteLine("ALL GROUPED FINANCIAL SUMMARY DETAILS SQL PASS");
     if(await AnalysisCost(b1.Id).Valuation("QA Analysis Brand") is not ViewResult oneVal||oneVal.Model is not StockValuePage val||
        val.Rows.Count!=1||val.Rows.Any(r=>r.ProductId!=replacementOld.Id||r.Unit!="PCS"||r.Brand!="QA Analysis Brand"||r.CostValue!=10m)||
@@ -2340,6 +2339,7 @@ try {
        !stdp.FilteredTotals.Select(x=>(x.UnitCode,x.First,x.Second,x.Net)).SequenceEqual(stsp.FilteredTotals.Select(x=>(x.UnitCode,x.First,x.Second,x.Net))))
         throw new Exception("Supplier balance or physical stock receipt details mismatch.");
     Console.WriteLine("ACCOUNTS REPORT SUMMARY DETAILS SQL PASS");
+    financialSettings.Vat=priorVat;financialSettings.Reports=priorReports;await db.SaveChangesAsync();
 
     ProductProfitRow? productProfit=null;
     for(var pageNo=1;pageNo<=100;pageNo++)
