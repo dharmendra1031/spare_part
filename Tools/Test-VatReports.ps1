@@ -30,7 +30,7 @@ foreach(var (layout,columns) in new (string,int)[]{
 }
 // Report-only templates must keep the full company heading on page one and repeat only column labels.
 // Invoice/receipt/voucher definitions are deliberately excluded from this check.
-foreach(var (name,count) in new (string,int)[]{
+foreach(var (name,headerCount) in new (string,int)[]{
  ("BusinessProfitA4",2),("CustomerStatementA4",8),("DailySalesDetailsA4",8),("DailySalesSummaryA4",7),
  ("FinancialSummary",6),("ReturnSummaryA4",4),("StockBalance",10),("StockLedgerA4",9),
  ("SupplierPriceComparisonA4",14),("SupplierStatementReport",6),("SupplierStatementDetailedA4",8),
@@ -44,7 +44,7 @@ foreach(var (name,count) in new (string,int)[]{
     var labels=page.Descendants(ns+"Textbox").ToArray();
     if(heading.Element(ns+"CanGrow")?.Value!="true" || heading.Descendants(ns+"TextAlign").Single().Value!="Center" ||
        page.Element(ns+"PrintOnFirstPage")?.Value!="false" || page.Element(ns+"PrintOnLastPage")?.Value!="true" ||
-       labels.Length!=count || labels.Any(x=>!x.Attribute("Name")!.Value.StartsWith("Continuation")))
+       labels.Length!=headerCount || labels.Any(x=>!x.Attribute("Name")!.Value.StartsWith("Continuation")))
         throw new Exception("Report-only header layout mismatch "+name);
     var logo=body.Elements(ns+"Image").SingleOrDefault(x=>x.Attribute("Name")?.Value=="CompanyLogo");
     if(logo!=null && logo.Element(ns+"Visibility")!=null)
