@@ -2,7 +2,8 @@
     const form=document.getElementById("replacement-form");
     if(!form)return;
     const $=window.jQuery,by=id=>document.getElementById(id);
-    const invoice=by("br-invoice"),rows=by("br-lines"),error=by("br-error"),payment=by("br-payment"),paymentWrap=by("br-payment-wrap");
+    const invoice=by("br-invoice"),rows=by("br-lines"),error=by("br-error"),paymentWrap=by("br-payment-wrap");
+    const paymentChoices=[...paymentWrap.querySelectorAll('input[name="PaymentTypeId"]')];
     const query=by("br-query"),dialog=by("pos-product-search-dialog"),searchBox=by("pos-product-query"),results=by("sale-catalog-grid"),status=by("sale-catalog-status"),template=by("br-row");
     const brand=by("pos-dialog-brand"),comparison=by("pos-compare-mode"),first=by("sale-catalog-first"),prev=by("sale-catalog-prev"),next=by("sale-catalog-next"),last=by("sale-catalog-last"),pageLabel=by("sale-catalog-page");
     const viewButtons=[...dialog.querySelectorAll("[data-catalog-view]")];
@@ -49,7 +50,7 @@
         if(items.length)empty?.remove();
         else if(!empty){
             const tr=document.createElement("tr"),td=document.createElement("td");
-            tr.className="br-empty-row";td.colSpan=8;td.className="br-empty";td.textContent=form.dataset.empty;tr.append(td);rows.append(tr);
+            tr.className="br-empty-row";td.colSpan=6;td.className="br-empty";td.textContent=form.dataset.empty;tr.append(td);rows.append(tr);
         }
         let sum=0n;
         for(const item of items){
@@ -60,8 +61,8 @@
             const amount=fils(value(item,"Charge"));if(amount!==null)sum+=amount;
         }
         by("br-count").textContent=items.length;by("br-total").textContent=money(sum);
-        paymentWrap.hidden=sum===0n;payment.disabled=sum===0n;payment.setAttribute("aria-required",String(sum>0n));
-        if(sum===0n&&!restoring)payment.value="";
+        paymentWrap.hidden=sum===0n;
+        for(const payment of paymentChoices){payment.disabled=sum===0n;if(sum===0n&&!restoring)payment.checked=false;}
     }
     function addRow(data,focus=false){
         if(items.length>=100){say(form.dataset.error);return;}
@@ -219,7 +220,7 @@
             }
             sum+=amount;
         }
-        if(sum>0n&&!payment.value)return form.dataset.paymentError;
+        if(sum>0n&&!paymentChoices.some(p=>p.checked&&!p.disabled))return form.dataset.paymentError;
         return "";
     }
     form.addEventListener("submit",e=>{
