@@ -17,7 +17,7 @@ public static class ReportGridPdf
         {
             4=>ReportLayout.ReturnSummaryA4,
             6=>ReportLayout.FinancialSummary,
-            7=>ReportLayout.SalesReturnA4,
+            7=>ReportLayout.SevenColumnSummary,
             8=>ReportLayout.SupplierStatementDetailedA4,
             9=>ReportLayout.StockLedgerA4,
             _=>throw new ArgumentException("Unsupported fixed report columns")

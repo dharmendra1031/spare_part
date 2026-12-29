@@ -28,6 +28,29 @@ foreach(var (layout,columns) in new (string,int)[]{
     var xml=System.Xml.Linq.XDocument.Load(definition);var ns=xml.Root!.Name.Namespace;
     if(xml.Descendants(ns+"TablixColumn").Count()!=columns || xml.Descendants(ns+"TablixCells").Any(c=>c.Elements(ns+"TablixCell").Count()!=columns))throw new Exception("Static RDLC columns mismatch "+layout);
 }
+// Report-only templates must keep the full company heading on page one and repeat only column labels.
+// Invoice/receipt/voucher definitions are deliberately excluded from this check.
+foreach(var (name,count) in new (string,int)[]{
+ ("BusinessProfitA4",2),("CustomerStatementA4",8),("DailySalesDetailsA4",8),("DailySalesSummaryA4",7),
+ ("FinancialSummary",6),("ReturnSummaryA4",4),("StockBalance",10),("StockLedgerA4",9),
+ ("SupplierPriceComparisonA4",14),("SupplierStatement",6),("SupplierStatementDetailedA4",8),
+ ("SalesDetailA4",11),("ItemPrinting",5),("OldBatteryReportA4",6)})
+{
+    using var definition=assembly.GetManifestResourceStream("Garage_spare_parts.Reports."+name+".rdlc")??throw new Exception("Missing report RDLC "+name);
+    var xml=System.Xml.Linq.XDocument.Load(definition);var ns=xml.Root!.Name.Namespace;
+    var body=xml.Descendants(ns+"Body").Single().Element(ns+"ReportItems")!;
+    var heading=body.Elements(ns+"Textbox").Single(x=>new[]{"Company","CompanyName","BranchName"}.Contains(x.Attribute("Name")?.Value));
+    var page=xml.Descendants(ns+"PageHeader").Single();
+    var labels=page.Descendants(ns+"Textbox").ToArray();
+    if(heading.Element(ns+"CanGrow")?.Value!="true" || heading.Descendants(ns+"TextAlign").Single().Value!="Center" ||
+       page.Element(ns+"PrintOnFirstPage")?.Value!="false" || page.Element(ns+"PrintOnLastPage")?.Value!="true" ||
+       labels.Length!=count || labels.Any(x=>!x.Attribute("Name")!.Value.StartsWith("Continuation")))
+        throw new Exception("Report-only header layout mismatch "+name);
+    var logo=body.Elements(ns+"Image").SingleOrDefault(x=>x.Attribute("Name")?.Value=="CompanyLogo");
+    if(logo!=null && logo.Element(ns+"Visibility")!=null)
+        throw new Exception("Optional logo slot can collapse "+name);
+}
+Console.WriteLine("PASS: 14 fixed report-only centered headings and physical continuation rows.");
 // Product analysis uses a first-page body heading and a compact physical continuation header.
 using(var schema=assembly.GetManifestResourceStream("Garage_spare_parts.Reports.ProductAnalysisA4DataSet.xsd")??throw new Exception("ProductAnalysis schema missing."))
 using(var definition=assembly.GetManifestResourceStream("Garage_spare_parts.Reports.ProductAnalysisA4.rdlc")??throw new Exception("ProductAnalysis template missing."))
@@ -74,6 +97,28 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     }
 }
 Console.WriteLine("PASS 9 fixed generic RDLC schemas, operating profit and consolidated print without a physical branch.");
+// Render long identity lines in both generic report widths, with and without a logo.
+foreach(var lang in new[]{"en-KW","ar-KW"})
+{
+    CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
+    foreach(var hasLogo in new[]{false,true})
+    foreach(var (layout,columns) in new[]{("FinancialSummary",6),("CustomerStatementA4",8)})
+    {
+        var company=new CompanyProfile{Name="Sample Auto Spare Parts and Battery Distribution Company for Commercial Vehicles and Industrial Equipment with Regional Wholesale Service Center",
+            ArabicName="شركة اختبار لقطع غيار السيارات وتوزيع البطاريات للمركبات التجارية والمعدات الصناعية وخدمات التوريد والمبيعات الإقليمية",
+            Address="Long name test address",Phone="22222222",
+            LogoPng=hasLogo?Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ABQ0Uf8CkgGZeIl7vwAAAABJRU5ErkJggg=="):null};
+        var branch=new Branch{Code="B1",Name="Sample Regional Branch",ArabicName="الفرع الإقليمي التجريبي"};
+        var headers=Enumerable.Range(1,columns).Select(i=>"Column "+i).ToArray();
+        var values=Enumerable.Range(1,columns).Select(i=>(object?)("Sample "+i)).ToArray();
+        var bytes=(byte[])render.Invoke(null,new object?[]{Enum.Parse(layoutType,layout),"Sample header test","Test period","Test total","",headers,new object?[][]{values},company,branch,"Tester",null,null})!;
+        using var doc=PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(bytes),PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        if(doc.PageCount!=1)throw new Exception("Long report identity should wrap on one page.");
+        File.WriteAllBytes(Path.Combine(args[0],$"{lang}-{layout}-long-{(hasLogo?"logo":"no-logo")}.pdf"),bytes);
+    }
+}
+Console.WriteLine("PASS 8 bilingual long company-name cases with optional logo for portrait and landscape reports.");
+
 int count=0;
 foreach(var language in new[]{"en-KW","ar-KW"})
 {

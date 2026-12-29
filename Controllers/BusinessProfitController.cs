@@ -62,7 +62,7 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
    if(output=="pdf")
    {
     var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
-    return File(SeparatedReportPdf.Render(ReportLayout.SalesReturnA4,UiText.Pick("Business operating profit · Details","الربح التشغيلي · التفاصيل"),ReportPeriod.Range(first,last),
+    return File(SeparatedReportPdf.Render(ReportLayout.SevenColumnSummary,UiText.Pick("Business operating profit · Details","الربح التشغيلي · التفاصيل"),ReportPeriod.Range(first,last),
       UiText.Pick("Operating net profit (KD)","صافي الربح التشغيلي (د.ك)")+" "+(net?.ToString("N3")??UiText.Pick("Unknown","مجهول")),result.Scope,grid.Headers,grid.Rows,company,branches.Single(b=>b.Id==id),User.Identity?.Name??""),"application/pdf");
    }
    return View(result with{Detail=grid});

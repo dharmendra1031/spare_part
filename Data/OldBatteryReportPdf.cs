@@ -14,7 +14,7 @@ public static class OldBatteryReportPdf
         if(receipt && (!cashPurchase || archive || rows.Count!=1))throw new ArgumentException("An individual cash purchase receipt requires one purchase.");
         const string prefix="Garage_spare_parts.Reports.";
         var assembly=typeof(OldBatteryReportPdf).Assembly;
-        using var layout=assembly.GetManifestResourceStream(prefix+"OldBatteryReturnA4.rdlc")
+        using var layout=assembly.GetManifestResourceStream(prefix+(receipt?"OldBatteryReturnA4.rdlc":"OldBatteryReportA4.rdlc"))
             ??throw new InvalidOperationException("Old battery RDLC missing.");
         using var schema=assembly.GetManifestResourceStream(prefix+"OldBatteryReturnDataSet.xsd")
             ??throw new InvalidOperationException("Old battery report dataset missing.");

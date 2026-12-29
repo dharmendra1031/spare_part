@@ -33,7 +33,8 @@ summary=[p for p in pages if "Sales after deductions" in p]
 assert len(summary)==1 and "Grand total" in summary[0] and "Less: expenses" in summary[0] and "Less: old battery cash purchase" in summary[0] and "POS exchange credit (already adjusted)" in summary[0], pages
 for page in pages:
     if "INV-2-000123" in page:
-        assert "Document no." in page and "Part no." in page and "KNET" in page and "Sample Branch Address" in page,(page,pages)
+        assert "Document no." in page and "Part no." in page and "KNET" in page,(page,pages)
+assert "Sample Branch Address" in pages[0] and all("Sample Branch Address" not in p for p in pages[1:]),pages
 joined=" ".join(pages)
 assert joined.count("Subtotal (KD)")==2 and joined.count("766.000")==1 and "778.000" in summary[0] and "773.000" in summary[0],pages
 # The physical header must also repeat in the Arabic PDF (Latin tender labels are unchanged).

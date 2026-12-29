@@ -34,3 +34,14 @@ for language in ("en-KW", "ar-KW"):
             assert report_only in report and report_only not in receipt, (report_only, report, receipt)
         assert "Paid (KD)" in receipt, receipt
     print(f"PASS {language}: individual receipt vs cash purchase report PDF")
+
+multi = list(root.rglob("en-KW-multipage.pdf"))
+assert len(multi) == 1, multi
+pages = [" ".join(p.extract_text().replace("\x03", " ").split()) for p in PdfReader(multi[0]).pages]
+assert len(pages) > 1
+assert "Sample automotive company" in pages[0] and all("Sample automotive company" not in p for p in pages[1:]), pages
+assert all("Received date" in page and "Qty" in page for page in pages), pages
+joined = " ".join(pages)
+for index in range(1, 76):
+    assert joined.count(f"INV-2-{index:06d}") == 1, (index, joined)
+print("PASS multipage old battery history headings, all 75 records, original receipt unchanged.")

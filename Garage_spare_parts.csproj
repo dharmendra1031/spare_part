@@ -51,6 +51,7 @@
     <EmbeddedResource Include="Reports/SalesDetailA4.rdlc" />
     <EmbeddedResource Include="Reports/SalesDetailDataSet.xsd" />
     <EmbeddedResource Include="Reports/OldBatteryReturnA4.rdlc" />
+    <EmbeddedResource Include="Reports/OldBatteryReportA4.rdlc" />
     <EmbeddedResource Include="Reports/OldBatteryReturnDataSet.xsd" />
     <EmbeddedResource Include="Reports/BusinessProfitA4DataSet.xsd" />
     <EmbeddedResource Include="Reports/StockBalanceDataSet.xsd" />

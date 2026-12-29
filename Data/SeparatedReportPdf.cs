@@ -8,7 +8,7 @@ namespace Garage_spare_parts.Data;
 internal enum ReportLayout
 {
     FinancialSummary,ReturnSummaryA4,CustomerStatementA4,SupplierStatementDetailedA4,
-    DailySalesSummaryA4,DailySalesDetailsA4,StockLedgerA4,PurchaseBillA4,SupplierPriceComparisonA4,SalesReturnA4,BusinessProfitA4,BatteryReplacementA4
+    DailySalesSummaryA4,DailySalesDetailsA4,StockLedgerA4,PurchaseBillA4,SupplierPriceComparisonA4,SalesReturnA4,BusinessProfitA4,BatteryReplacementA4,SevenColumnSummary
 }
 
 // Each page and its column widths are authored in a fixed embedded RDLC.
@@ -25,13 +25,16 @@ internal static class SeparatedReportPdf
             ReportLayout.ReturnSummaryA4=>4,
             ReportLayout.CustomerStatementA4 or ReportLayout.SupplierStatementDetailedA4 or ReportLayout.DailySalesDetailsA4=>8,
             ReportLayout.StockLedgerA4=>9,
-            ReportLayout.PurchaseBillA4 or ReportLayout.SalesReturnA4 or ReportLayout.BatteryReplacementA4 or ReportLayout.DailySalesSummaryA4=>7,
+            ReportLayout.PurchaseBillA4 or ReportLayout.SalesReturnA4 or ReportLayout.BatteryReplacementA4 or ReportLayout.DailySalesSummaryA4 or ReportLayout.SevenColumnSummary=>7,
             ReportLayout.SupplierPriceComparisonA4=>14,
             ReportLayout.BusinessProfitA4=>2,
             _=>throw new ArgumentOutOfRangeException(nameof(layout))
         };
         if(headers.Length!=columns) throw new ArgumentException("Report header/column mismatch.");
-        var prefix="Garage_spare_parts.Reports."+layout;
+        // The seven-column summary and daily sales share identical fixed report layouts.
+        // Keep the SalesReturn voucher template and its dataset unchanged.
+        var definition=layout==ReportLayout.SevenColumnSummary?ReportLayout.DailySalesSummaryA4:layout;
+        var prefix="Garage_spare_parts.Reports."+definition;
         var assembly=typeof(SeparatedReportPdf).Assembly;
         using var template=assembly.GetManifestResourceStream(prefix+".rdlc")
             ??throw new InvalidOperationException("Fixed RDLC missing: "+layout);
