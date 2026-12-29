@@ -1,0 +1,29 @@
+@model string
+@inject Garage_spare_parts.Data.AccessControl Access
+@using Garage_spare_parts.Data
+@{
+    var entries=await ReportWorkspace.EntriesAsync(Access,BranchContext.IsAll(Context.Session));
+    var current=entries.FirstOrDefault(x=>x.Key==Model);
+}
+@if(current is null)
+{
+    <div class="page-heading"><h1>@ViewData["Title"]</h1></div>
+}
+else
+{
+    <div class="page-heading report-workspace-heading">
+        <h1>@UiText.Pick("Reports","التقارير")</h1>
+        <div class="report-workspace-meta">
+            <span>@UiText.Get("Branch"): <strong>@(await Access.CurrentBranchAsync())</strong></span>
+            <bdi>@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")</bdi>
+        </div>
+    </div>
+    <nav class="report-workspace-tabs" aria-label="@UiText.Pick("Report categories","فئات التقارير")">
+        @foreach(var category in new[]{"Sales","Inventory","Purchase","Accounts"})
+        {
+            var entry=entries.FirstOrDefault(x=>x.Category==category);
+            if(entry is null){continue;}
+            <a href="@Url.Action(entry.Action,entry.Controller,entry.Route)" class="@(current.Category==category?"is-current":null)" aria-current="@(current.Category==category?"page":null)">@ReportWorkspace.CategoryTitle(category)</a>
+        }
+    </nav>
+}

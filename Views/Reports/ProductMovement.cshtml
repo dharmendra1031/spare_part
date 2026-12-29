@@ -1,9 +1,9 @@
 @model ProductMovementReportPage
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["InlineListPager"]=true;ViewData["VisualCharts"]=true;ViewData["Title"]=Model.Title;}
-<div class="page-heading"><h1>@Model.Title</h1></div>
+@await Html.PartialAsync("_ReportWorkspace", "movement-"+Model.Mode)
 <section class="form-panel report-flow">
-<form method="get" asp-action="ProductMovement" data-enter-next class="report-filter-form"><div class="form-grid"><div class="field"><label for="mode">@UiText.Pick("Type","النوع")</label><select id="mode" name="mode"><option value="fast" selected="@(Model.Mode=="fast")">@UiText.Pick("Fast moving","سريعة الحركة")</option><option value="slow" selected="@(Model.Mode=="slow")">@UiText.Pick("Slow moving","بطيئة الحركة")</option></select></div>
+<form method="get" asp-action="ProductMovement" data-enter-next class="report-filter-form"><div class="form-grid">@await Html.PartialAsync("_ReportSelector", "movement-"+Model.Mode)<input type="hidden" name="mode" value="@Model.Mode">
 <div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input id="from" name="from" type="date" value="@Model.From.ToString("yyyy-MM-dd")" required></div>
 <div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input id="to" name="to" type="date" value="@Model.To.ToString("yyyy-MM-dd")" required></div>
 <div class="field"><label for="unit">@UiText.Pick("Unit name/code (optional)","اسم أو رمز الوحدة (اختياري)")</label><input id="unit" name="unit" value="@Model.Unit" maxlength="30" placeholder="PCS"></div>

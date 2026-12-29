@@ -1,10 +1,10 @@
 @model SupplierActivityPage
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["VisualCharts"]=true;ViewData["InlineListPager"]=true;ViewData["Title"]=Model.Title;var headers=Model.Headers;}
-<div class="page-heading"><h1>@Model.Title</h1></div>
+@await Html.PartialAsync("_ReportWorkspace", Model.Stock?"stock-purchases":"supplier-balance")
 <section class="form-panel report-flow">
 <form method="get" asp-action="@Model.Action" data-enter-next class="report-filter-form">
-<div class="form-grid">
+<div class="form-grid">@await Html.PartialAsync("_ReportSelector", Model.Stock?"stock-purchases":"supplier-balance")
 <partial name="_ReferenceField" model='new ReferenceField("supplierId","Supplier",Model.Stock?"PurchaseSupplier":"AccountSupplier",Model.SupplierId,Model.Stock)' />
 <div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input id="from" name="from" type="date" value="@Model.From.ToString("yyyy-MM-dd")" required></div>
 <div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input id="to" name="to" type="date" value="@Model.To.ToString("yyyy-MM-dd")" required></div>

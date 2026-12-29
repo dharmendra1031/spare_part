@@ -1240,7 +1240,7 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .sales-detail-report{padding:14px;display:grid;gap:10px}
 .sales-detail-filters{display:flex;flex-wrap:wrap;align-items:end;gap:8px 10px;margin:0}
 .sales-detail-filters .field{margin:0;min-inline-size:0}
-.sales-report-kind{flex:0 1 15rem;min-inline-size:min(100%,12rem)}
+.sales-report-kind,.sales-detail-filters .report-workspace-selector{flex:0 1 15rem;min-inline-size:min(100%,12rem)}
 .sales-report-date{flex:0 1 10rem;min-inline-size:min(100%,9rem)}
 .sales-report-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .sales-detail-filters .field label{font-size:.75rem}
@@ -1269,3 +1269,15 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .sales-detail-table .sales-category-total th{background:#eaf1f7;color:#17354d;font-weight:700;text-align:end}
 
 .invoice-battery-detail{display:block;overflow-wrap:anywhere;line-height:1.35}
+
+
+/* Shared report workspace; existing report forms and tables keep their own layout. */
+.report-workspace-heading{margin-bottom:10px}
+.report-workspace-meta{display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:var(--muted,#64748b);font-size:.85rem}
+.report-workspace-meta span{background:#f1f5f9;border-radius:6px;padding:6px 10px}
+.report-workspace-tabs{display:flex;gap:20px;overflow-x:auto;border-bottom:1px solid #dce3eb;margin:0 0 16px;white-space:nowrap}
+.report-workspace-tabs a{display:block;padding:11px 10px 9px;border-bottom:3px solid transparent;color:inherit;text-decoration:none;font-weight:600}
+.report-workspace-tabs a.is-current{border-bottom-color:#e4792d;color:#a64a11}
+.report-workspace-tabs a:focus-visible{outline:2px solid #e4792d;outline-offset:-3px}
+.report-workspace-selector{min-width:min(100%,220px);flex:1 1 240px}
+@media(max-width:640px){.report-workspace-tabs{gap:8px}.report-workspace-tabs a{padding-inline:8px}.report-workspace-meta{gap:8px}}

@@ -81,7 +81,7 @@
 .report-flow .report-filter-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:10px}
 .report-filter-form>.form-grid{display:flex;flex:1 1 520px;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0}
 .report-filter-form>.field,.report-filter-form>.form-grid>.field{flex:1 1 150px;min-width:min(140px,100%);margin:0}
-.report-filter-form>.form-grid>.field:has(#kind){flex:2 1 260px}
+.report-filter-form>.form-grid>.report-workspace-selector{flex:2 1 260px}
 .report-filter-form>.form-actions{display:flex;flex-wrap:wrap;gap:7px;margin:0;align-items:center}
 .report-flow .table-scroll,.visual-report-table{width:100%;min-width:0}
 .report-chart-disclosure{border:1px solid #d5e1ed;border-radius:10px;margin:8px 0 12px;background:#fff}

@@ -9,9 +9,10 @@
     var source=Model.IsArchive?"archive":Model.IsCashPurchase?"cash":"pos";
     var summary=new OldBatterySummary(Model.Totals,Model.IsArchive,UiText.Pick("Selected period","الفترة المحددة"),Model.IsCashPurchase);
 }
+@await Html.PartialAsync("_ReportWorkspace", "old-battery")
 <div class="ob-workspace">
     <header class="page-heading ob-heading">
-        <div class="ob-title-block"><div class="ob-title-line"><h1>@ViewData["Title"]</h1></div><div class="ob-heading-meta"><span><strong>@UiText.Get("Branch"):</strong> @Model.Branch</span><span class="ob-meta-divider" aria-hidden="true"></span><bdi>@Model.From.ToString("dd-MM-yyyy") – @Model.To.ToString("dd-MM-yyyy")</bdi></div></div>
+        <div class="ob-title-block"><div class="ob-title-line"><h2>@ViewData["Title"]</h2></div><div class="ob-heading-meta"><span><strong>@UiText.Get("Branch"):</strong> @Model.Branch</span><span class="ob-meta-divider" aria-hidden="true"></span><bdi>@Model.From.ToString("dd-MM-yyyy") – @Model.To.ToString("dd-MM-yyyy")</bdi></div></div>
         <partial name="_OldBatteryActions" />
     </header>
     <div class="ob-archive"><span>@UiText.Pick("Source","المصدر"):</span>
@@ -26,6 +27,7 @@
             <a class="ob-period-tab @(Model.Period=="year"?"is-current":null)" aria-current="@(Model.Period=="year"?"page":null)" asp-route-period="year" asp-route-source="@source">@UiText.Pick("This year","هذا العام")</a>
         </div>
         <form method="get" class="ob-date-form" data-enter-next>
+@await Html.PartialAsync("_ReportSelector", "old-battery")
             <input name="period" type="hidden" value="range">
             <input name="source" type="hidden" value="@source">
             <div class="field"><label for="old-battery-from">@UiText.Pick("From date","من تاريخ")</label><input id="old-battery-from" name="from" type="date" value="@fromText" required></div>

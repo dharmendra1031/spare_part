@@ -7,10 +7,12 @@
     var to=Model.To?.ToString("yyyy-MM-dd")??"";
     var start=(Model.Page-1)*Garage_spare_parts.Data.ListPaging.PageSize;
 }
-<div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="History" asp-route-kind="Opening">@UiText.Pick("Opening stock history","سجل الرصيد الافتتاحي")</a></div>
+@await Html.PartialAsync("_ReportWorkspace", "opening-value")
+<div class="form-actions"><a class="button secondary" asp-action="History" asp-route-kind="Opening">@UiText.Pick("Opening stock history","سجل الرصيد الافتتاحي")</a></div>
 <section class="form-panel report-flow">
     <p><strong>@UiText.Pick("Store","المخزن"):</strong> @(await Access.CurrentBranchAsync())</p>
     <form asp-action="OpeningStockValue" method="get" class="report-filter-form">
+@await Html.PartialAsync("_ReportSelector", "opening-value")
         <div class="field"><label for="opening-from">@UiText.Pick("From","من")</label><input id="opening-from" type="date" name="from" value="@from"></div>
         <div class="field"><label for="opening-to">@UiText.Pick("To","إلى")</label><input id="opening-to" type="date" name="to" value="@to"></div>
         <button class="button primary" type="submit">@UiText.Pick("Search","بحث")</button>

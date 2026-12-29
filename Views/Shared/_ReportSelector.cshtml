@@ -1,0 +1,19 @@
+@model string
+@inject Garage_spare_parts.Data.AccessControl Access
+@using Garage_spare_parts.Data
+@{
+    var entries=await ReportWorkspace.EntriesAsync(Access,BranchContext.IsAll(Context.Session));
+    var current=entries.FirstOrDefault(x=>x.Key==Model);
+}
+@if(current is not null)
+{
+    <div class="field report-workspace-selector">
+        <label for="report-workspace-select">@UiText.Pick("Report","التقرير")</label>
+        <select id="report-workspace-select" data-native-select>
+            @foreach(var entry in entries.Where(x=>x.Category==current.Category))
+            {
+                <option value="@Url.Action(entry.Action,entry.Controller,entry.Route)" selected="@(entry.Key==Model)">@entry.Title</option>
+            }
+        </select>
+    </div>
+}

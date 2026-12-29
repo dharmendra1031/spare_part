@@ -1,13 +1,20 @@
 @model PurchaseInvoiceList
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["InlineListPager"]=true;ViewData["VisualCharts"]=Model.Payables;var workflow=Context.Request.Query["workflow"].ToString();ViewData["Title"]=Model.Payables?(workflow=="payment"?UiText.Pick("Supplier Payment — Select Invoice","دفعة المورد — اختر الفاتورة"):UiText.Pick("Supplier outstanding","مستحقات الموردين")):(workflow=="return"?UiText.Pick("Purchase Return — Select Invoice","مرتجع شراء — اختر الفاتورة"):UiText.Pick("Purchase Invoice History","سجل فواتير الشراء"));var returning=!Model.Payables && workflow=="return";var action=Model.Payables?"Payables":"Index";var canDetails=await Access.CanAsync("Purchase","View");var canPrint=canDetails&&await Access.CanAsync("Purchase","Print");}
+@if(Model.Payables && workflow!="payment"){
+@await Html.PartialAsync("_ReportWorkspace", "supplier-outstanding")
+}
+else{
 <div class="page-heading"><h1>@ViewData["Title"]</h1>
 @if(!Model.Payables){<div class="transaction-actions">
 @if(!returning && await Garage_spare_parts.Data.PermissionFilter.CanDirectPurchaseAsync(Access)){<a class="button primary" asp-controller="Purchase" asp-action="Direct">@UiText.Pick("New Direct Purchase","شراء مباشر جديد")</a>}
 </div>}
 else{<a class="button secondary" asp-action="Aging" asp-route-supplierId="@Model.SupplierId">@UiText.Pick("Payable aging","أعمار المستحقات")</a>}</div>
+}
+@if(Model.Payables && workflow!="payment"){<div class="form-actions"><a class="button secondary" asp-action="Aging" asp-route-supplierId="@Model.SupplierId">@UiText.Pick("Payable aging","أعمار المستحقات")</a></div>}
 <section class="form-panel">
 <form method="get" asp-action="@action" asp-route-workflow="@workflow"><input type="hidden" name="workflow" value="@workflow"><div class="form-grid">
+@if(Model.Payables && workflow!="payment"){@await Html.PartialAsync("_ReportSelector", "supplier-outstanding")}
 <div class="field"><label for="q">@UiText.Pick("Invoice / supplier reference / supplier name","الفاتورة / مرجع المورد / اسم المورد")</label><input id="q" name="q" value="@Model.Search" maxlength="150" placeholder="@UiText.Pick("Invoice no., reference or supplier","رقم الفاتورة أو المرجع أو المورد")"></div>
 <partial name="_ReferenceField" model='new ReferenceField("supplierId","Supplier",Model.Payables?"AccountSupplier":"PurchaseSupplier",Model.SupplierId,false)' />
 <div class="field"><label for="purchase-part">@UiText.Pick("Part no.","رقم القطعة")</label><input id="purchase-part" type="search" name="partNo" value="@Context.Request.Query["partNo"].ToString()" maxlength="150"></div>

@@ -17,8 +17,11 @@ for term in ('direct-purchase-premium','_PurchaseEntryHeader','_PurchaseEntryAct
 assert '_PurchaseLookupDialog' not in invoice_view and 'EntrySourceTitle' not in invoice_view
 sidebar=(root/'Views/Shared/_Sidebar.cshtml').read_text(encoding='utf-8')
 assert 'UiText.Pick("Purchase Invoice",' not in sidebar
-for label in ('Administration','Sales','Customer Accounts','Inventory','Purchase','Supplier Accounts','Cash Book','Expense Management','Reports','Consolidated Reports'):
+for label in ('Administration','Sales','Customer Accounts','Inventory','Purchase','Supplier Accounts','Cash Book','Expense Management','Reports'):
     assert f'UiText.Pick("{label}",' in sidebar,label
+assert sidebar.count('data-report-workspace-link')==1
+report_catalog=(root/'Data/ReportWorkspace.cs').read_text(encoding='utf-8')
+assert 'CanAsync("Reports","Consolidated")' in report_catalog and '(!allScope || await access.IsAdminAsync())' in report_catalog
 assert 'UiText.Pick("Purchase quotations",' not in sidebar and 'UiText.Pick("Supplier price comparison",' not in sidebar
 assert 'New purchase invoice' not in (root/'Views/PurchaseBilling/Index.cshtml').read_text(encoding='utf-8')
 

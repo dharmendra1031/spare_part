@@ -5,12 +5,11 @@
     ViewData["InlineListPager"] = true;
     var serial = (Model.Page - 1) * Garage_spare_parts.Data.ListPaging.PageSize;
 }
-<div class="page-heading">
-    <h1>@ViewData["Title"]</h1>
-</div>
+@await Html.PartialAsync("_ReportWorkspace", "item-print")
 <section class="form-panel report-flow">
     <form asp-action="Index" method="get" id="item-printing-filters" data-keyboard-native class="report-filter-form">
         <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px">
+@await Html.PartialAsync("_ReportSelector", "item-print")
             @if (await Access.CanAsync("Lookup.Brand", "View"))
             {
                 <div style="flex:1 1 190px;min-width:160px;max-width:300px">

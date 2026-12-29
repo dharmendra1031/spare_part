@@ -1,9 +1,10 @@
 @model SupplierAgingPage
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["VisualCharts"]=true;ViewData["InlineListPager"]=true;ViewData["Title"]=UiText.Pick("Supplier Payable Aging Report","تقرير أعمار مستحقات الموردين");}
-<div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="Payables" asp-route-supplierId="@Model.SupplierId">@UiText.Pick("Outstanding invoices","الفواتير المستحقة")</a></div>
+@await Html.PartialAsync("_ReportWorkspace", "supplier-aging")
+@if(!await Access.CanAsync("Reports","View")){<div class="form-actions"><a class="button secondary" asp-action="Payables" asp-route-supplierId="@Model.SupplierId">@UiText.Pick("Outstanding invoices","الفواتير المستحقة")</a></div>}
 <section class="form-panel report-flow">
-<form method="get" asp-action="Aging" data-enter-next class="report-filter-form"><div class="form-grid">
+<form method="get" asp-action="Aging" data-enter-next class="report-filter-form"><div class="form-grid">@await Html.PartialAsync("_ReportSelector", "supplier-aging")
 <partial name="_ReferenceField" model='new ReferenceField("supplierId","Supplier","AccountSupplier",Model.SupplierId,false)' />
 </div><div class="form-actions"><button type="submit" class="button primary">@UiText.Get("Search")</button><a class="button secondary" asp-action="Aging">@UiText.Get("Clear")</a>@if(await Access.CanAsync("Reports","View")&&await Access.CanAsync("Reports","Print")){<button type="submit" name="pdf" value="true" formtarget="_blank" class="button secondary">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}</div></form>
 <p class="muted">@UiText.Pick("Current branch, current Kuwait date:","الفرع الحالي، تاريخ الكويت الحالي:") @Model.Date.ToString("dd-MM-yyyy") · KD</p>

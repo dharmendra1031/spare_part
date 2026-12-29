@@ -287,6 +287,9 @@ if (menuSearch && menuNav && menuEmpty) {
         const n = matchScore(link);
         if (n > score || n >= 0 && n === score && sectionOf(link)===preferredGroup && sectionOf(best)!==preferredGroup) { best = link; score = n; }
     }
+    if (document.querySelector(".report-workspace-heading")) {
+        best = document.querySelector("[data-report-workspace-link]") || best;
+    }
     let opened = best ? sectionOf(best) : null;
     if (!best) {
         // Keep the parent section open when visiting an edit/detail screen.
@@ -448,3 +451,8 @@ if (menuSearch && menuNav && menuEmpty) {
         window.addEventListener("pagehide", cancel);
     }
 })();
+
+// Report selection is navigation; existing GET filter forms remain unchanged.
+document.addEventListener("change", event => {
+    if (event.target.matches("#report-workspace-select") && event.target.value) location.assign(event.target.value);
+});
