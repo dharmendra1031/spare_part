@@ -191,13 +191,14 @@ public partial class SalesController
         if(!ModelState.IsValid || id<=0 || customerId<=0) return BadRequest();
         var receipt=await db.Database.SqlQuery<CustomerReceiptPrintRow>($"""
             SELECT p.Id,p.ReceiptNumber Number,i.Number InvoiceNumber,i.CustomerName,i.CustomerMobile,
-                c.Code CustomerCode,c.Address CustomerAddress,
+                c.Code CustomerCode,c.Address CustomerAddress,t.Code InvoicePosNo,
                 p.PaymentCode,p.Amount,p.Reference,p.PostedUtc,u.UserName PostedBy,
                 CONVERT(bit,CASE WHEN p.OriginalId IS NOT NULL THEN 1 ELSE 0 END) IsReversal,
                 COALESCE(o.ReceiptNumber,CASE WHEN p.OriginalId IS NOT NULL THEN i.Number END) OriginalNumber,
                 v.ReceiptNumber ReversalNumber,r.Number ReturnNumber
             FROM dbo.SalesPayments p JOIN dbo.SalesInvoices i ON i.Id=p.InvoiceId
             LEFT JOIN dbo.Customers c ON c.Id=i.CustomerId
+            LEFT JOIN dbo.PosTerminals t ON t.Id=i.TerminalId AND t.BranchId=i.BranchId
             JOIN dbo.Users u ON u.UserId=p.UserId
             LEFT JOIN dbo.SalesPayments o ON o.Id=p.OriginalId
             LEFT JOIN dbo.SalesPayments v ON v.OriginalId=p.Id

@@ -17,9 +17,10 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
     private IQueryable<ReplacementHeader> History()=>db.Database.SqlQuery<ReplacementHeader>($"""
         SELECT h.Id,h.Number,h.PostedUtc,i.Number InvoiceNumber,h.CustomerName,h.CustomerMobile,
         h.PaymentCode,h.Charge,h.Note,v.Number StockNumber,u.UserName CreatedBy,
-        c.Code CustomerCode,c.Address CustomerAddress
+        c.Code CustomerCode,c.Address CustomerAddress,t.Code InvoicePosNo
         FROM dbo.BatteryReplacements h LEFT JOIN dbo.SalesInvoices i ON i.Id=h.InvoiceId
         LEFT JOIN dbo.Customers c ON c.Id=i.CustomerId
+        LEFT JOIN dbo.PosTerminals t ON t.Id=i.TerminalId AND t.BranchId=i.BranchId
         LEFT JOIN dbo.StockVouchers v ON v.Id=h.StockVoucherId LEFT JOIN dbo.Users u ON u.UserId=h.UserId
         WHERE h.BranchId={BranchId}
         """);

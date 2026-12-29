@@ -25,6 +25,7 @@ public sealed class ReplacementLineInput
 
 public sealed class ReplacementHeader
 {
+    public string? InvoicePosNo { get; set; }
     public string? CustomerCode { get; set; }
     public string? CustomerAddress { get; set; }
     public int Id {get;set;}

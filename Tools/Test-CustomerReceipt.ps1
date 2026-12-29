@@ -43,7 +43,7 @@ foreach(var language in new[]{"en-KW","ar-KW"})
     foreach(var scenario in new[]{"receipt","reversed","reversal","returned"})
     {
         var row=new CustomerReceiptPrintRow{Id=1,Number="RECEIPT-TEST",InvoiceNumber="INVOICE-TEST",Amount=2.123m,
-            CustomerName=language=="ar-KW"?"عميل اختبار":"Sample customer",CustomerMobile="12345678",CustomerCode="C001",CustomerAddress="Kuwait City",
+            CustomerName=language=="ar-KW"?"عميل اختبار":"Sample customer",CustomerMobile="12345678",CustomerCode="C001",CustomerAddress="Kuwait City",InvoicePosNo="201",
             PaymentCode="KNET",Reference="Sample reference",PostedBy="Test",PostedUtc=new DateTime(2026,12,7,8,0,0,DateTimeKind.Utc),
             IsReversal=scenario=="reversal",OriginalNumber=scenario=="reversal"?"ORIGINAL-TEST":null,
             ReversalNumber=scenario=="reversed"?"REVERSAL-TEST":null,ReturnNumber=scenario=="returned"?"RETURN-TEST":null};

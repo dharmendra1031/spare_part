@@ -30,6 +30,7 @@ public static class CustomerReceiptPdf
         row["BranchCode"]=branch.Code;
         row["Contact"]=string.Join(" | ",new[]{branch.Address,branch.Phone}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         row["CustomerCode"]=receipt.CustomerCode??"";
+        row["InvoicePosNo"]=receipt.InvoicePosNo??"";
         row["CustomerAddress"]=receipt.CustomerAddress??"";
         row["CustomerName"]=receipt.CustomerName??"";
         row["CustomerMobile"]=receipt.CustomerMobile??"";
