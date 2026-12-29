@@ -24,6 +24,11 @@
     const usedOld=(id,except)=>items.filter(x=>x!==except&&value(x,"OldProductId")===String(id)).reduce((n,x)=>n+quantity(x),0);
     const usedSerials=except=>new Set(items.filter(x=>x!==except).flatMap(x=>[serialKey(value(x,"OldSerial")),serialKey(value(x,"NewSerial"))]).filter(Boolean));
     const original=item=>invoiceData?.lines?.find(x=>String(x.productId)===value(item,"OldProductId"));
+    function showRate(element,label,rate){
+        const amount=rate===null||rate===undefined||rate===""?null:fils(rate);
+        element.hidden=amount===null;
+        element.textContent=amount===null?"":label+": "+money(amount)+" KD";
+    }
     function setOld(item,id,label){
         const select=field(item,"OldProductId"),key=String(id);
         if(![...select.options].some(x=>x.value===key))select.add(new Option(label,key));
@@ -35,6 +40,7 @@
             if(eligible.length===1)setOld(item,eligible[0].productId,eligible[0].text);
         }
         const line=original(item),used=usedSerials(item),serial=field(item,"OldSerial"),list=item.row.querySelector("datalist");
+        showRate(item.row.querySelector("[data-old-rate]"),form.dataset.invoiceRate,line?.rate);
         list.replaceChildren();
         const units=(line?.units??[]).filter(u=>u.serial&&!used.has(serialKey(u.serial)));
         for(const unit of units){const opt=document.createElement("option");opt.value=unit.serial;list.append(opt);}
@@ -69,6 +75,7 @@
         item.NewProductId=Number(data.NewProductId)||0;
         item.Available=Number(data.Available)||0;
         item.row.querySelector("[data-new-label]").textContent=data.NewLabel||form.dataset.selectNew;
+        showRate(item.row.querySelector("[data-new-rate]"),form.dataset.saleRate,item.NewProductId?data.NewRate:null);
         field(item,"NewSerial").disabled=!item.NewProductId;
     }
     function focusRow(item){
@@ -109,7 +116,7 @@
         const pending=items.find(x=>!x.NewProductId);
         if(!pending&&items.length>=100){say(form.dataset.error);return false;}
         selected=true;dialog.close();query.value="";say("");
-        const data={NewProductId:product.id,NewLabel:product.text,Available:Number(product.available),Quantity:1};
+        const data={NewProductId:product.id,NewLabel:product.text,NewRate:product.rate,Available:Number(product.available),Quantity:1};
         if(pending){setNew(pending,data);refresh();focusRow(pending);}
         else addRow(data,true);
         return true;

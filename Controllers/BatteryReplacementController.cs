@@ -109,7 +109,7 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
         var labels=await (from p in db.Products.AsNoTracking() join b in db.Lookups.AsNoTracking() on p.BrandId equals (int?)b.Id into brands
             from b in brands.DefaultIfEmpty() join s in balances on p.Id equals s.ProductId into stock from s in stock.DefaultIfEmpty()
             where ids.Contains(p.Id)
-            select new ReplacementLineLabel(p.Id,(b==null?"":b.Name+" · ")+p.Name,(decimal?)s.Quantity??0m)).ToListAsync(ct);
+            select new ReplacementLineLabel(p.Id,(b==null?"":b.Name+" · ")+p.Name,(decimal?)s.Quantity??0m,p.SellingPrice)).ToListAsync(ct);
         ViewData["PosFilterOptions"]=await db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Brand&&x.Active)
             .OrderBy(x=>x.Name).Select(x=>new PosFilterOption(x.Id,x.Kind,x.Name)).ToListAsync(ct);
         return new(input,branch.Code,number,payments,labels,await access.CanAsync("Sales","Print"),terminals);
@@ -157,7 +157,7 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
         var lines=await db.Database.SqlQuery<ReplacementOriginalLine>($"""
             SELECT l.ProductId,CONCAT(COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(b.ArabicName,N'') END,b.Name,N''),N' · ',
                 CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END) Text,
-            l.BatterySerial,l.InstallationDate,l.WarrantyMonths,l.ExtraBatteryUnits,
+            l.BatterySerial,l.InstallationDate,l.WarrantyMonths,l.ExtraBatteryUnits,l.Rate,
             CONVERT(decimal(18,3),l.Quantity-COALESCE((SELECT SUM(r.Quantity) FROM dbo.SalesReturnLines r WHERE r.LineId=l.Id AND r.InvoiceId=l.InvoiceId),0)
             -COALESCE((SELECT SUM(r.Quantity) FROM dbo.BatteryReplacementLines r WHERE r.OriginalLineId=l.Id),0)) Remaining
             FROM dbo.SalesLines l JOIN dbo.Products p ON p.Id=l.ProductId
@@ -172,7 +172,7 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
                 units.Add(new(){BatterySerial=x.BatterySerial,InstallationDate=x.InstallationDate,WarrantyMonths=x.WarrantyMonths});
             if(!string.IsNullOrWhiteSpace(x.ExtraBatteryUnits))
                 try{units.AddRange(JsonSerializer.Deserialize<List<BatteryUnitInput>>(x.ExtraBatteryUnits)??[]);}catch(JsonException){}
-            return new{x.ProductId,x.Text,x.Remaining,Units=units};
+            return new{x.ProductId,x.Text,x.Remaining,x.Rate,Units=units};
         }).ToList();
         // Only query the source invoice's serialized units, never the whole custody register.
         var serials=available.SelectMany(x=>x.Units).Where(x=>!string.IsNullOrWhiteSpace(x.BatterySerial)).Select(x=>x.BatterySerial!).Distinct().ToArray();
@@ -182,7 +182,7 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
             FROM dbo.BatteryReplacementLines l JOIN dbo.BatteryReplacements h ON h.Id=l.ReplacementId
             WHERE h.BranchId={BranchId} AND l.OldSerial IS NOT NULL
             """).Where(x=>productIds.Contains(x.ProductId)&&serials.Contains(x.Serial)).ToListAsync(ct);
-        var result=available.Select(x=>new{x.ProductId,x.Text,x.Remaining,
+        var result=available.Select(x=>new{x.ProductId,x.Text,x.Remaining,rate=x.Rate.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),
             requiresSerial=x.Units.Any(u=>!string.IsNullOrWhiteSpace(u.BatterySerial)),
             units=x.Units.Where(u=>!used.Any(r=>r.ProductId==x.ProductId&&string.Equals(r.Serial,u.BatterySerial,StringComparison.OrdinalIgnoreCase)))
                 .Select(u=>new{serial=u.BatterySerial,expiry=Expiry(u.InstallationDate,u.WarrantyMonths)}).ToArray()

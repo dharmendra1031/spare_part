@@ -78,10 +78,11 @@ public sealed class ReplacementOriginalLine
     public short? WarrantyMonths {get;set;}
     public string? ExtraBatteryUnits {get;set;}
     public decimal Remaining {get;set;}
+    public decimal Rate {get;set;}
 }
 public record ReplacementEditor(ReplacementInput Input,string BranchCode,string NextNumber,
     IReadOnlyList<LookupItem> Payments,IReadOnlyList<ReplacementLineLabel> Labels,bool CanPrint,IReadOnlyList<PosTerminal> Terminals);
-public record ReplacementLineLabel(int ProductId,string Text,decimal Available);
+public record ReplacementLineLabel(int ProductId,string Text,decimal Available,decimal Rate);
 public record ReplacementHistory(string Search,int Page,bool HasNext,IReadOnlyList<ReplacementHeader> Rows,bool CanCreate,bool CanPrint);
 public record ReplacementDetail(ReplacementHeader Header,IReadOnlyList<ReplacementDetailLine> Lines,bool CanPrint);
 public static class ReplacementText

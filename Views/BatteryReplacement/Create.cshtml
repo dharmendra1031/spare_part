@@ -36,6 +36,7 @@
       data-duplicate-serial="@UiText.Pick("Select distinct battery serials.","اختر أرقاماً تسلسلية مختلفة.")"
       data-no-warranty="@UiText.Pick("Not recorded","غير مسجل")"
       data-no-serial="@UiText.Pick("No eligible battery remains on this invoice.","لا توجد بطارية مؤهلة متبقية في هذه الفاتورة.")"
+      data-invoice-rate="@UiText.Pick("Invoice rate","سعر الفاتورة")" data-sale-rate="@UiText.Pick("Sale price","سعر البيع")"
       data-select-new="@UiText.Pick("Search new battery (F2)","ابحث عن البطارية الجديدة (F2)")"
       data-empty="@UiText.Pick("No replacement items yet.","لم تتم إضافة أصناف استبدال بعد.")">
     <input type="hidden" name="Token" value="@input.Token">
@@ -89,7 +90,7 @@
     </section>
     </div>
     <section class="br-panel br-items">
-        <div class="br-table-header"><h2>@UiText.Pick("Replacement Items","أصناف الاستبدال") <span id="br-count">0</span></h2></div>
+        <div class="br-table-header"><h2>@UiText.Pick("Replacement Items","أصناف الاستبدال") <span class="pos-count" id="br-count">0</span></h2></div>
         <div class="table-scroll">
             <table class="data-table br-table"><thead><tr>
                 <th>@UiText.Pick("New battery / serial","البطارية الجديدة / التسلسلي")</th>
@@ -102,12 +103,12 @@
         </div>
         <template id="br-row">
             <tr>
-                <td class="br-product"><div class="br-product-caption"><strong data-new-label></strong><small data-stock class="br-available"></small></div>
+                <td class="br-product"><div class="br-product-caption"><strong data-new-label></strong><small data-stock class="br-available"></small><small data-new-rate class="muted" hidden></small></div>
                     <input data-field="NewSerial" maxlength="80" placeholder="@UiText.Pick("New serial (if tracked)","التسلسلي الجديد (إن وجد)")" aria-label="@UiText.Pick("New serial (if tracked)","التسلسلي الجديد (اختياري)")">
                 </td>
                 <td class="br-product"><div data-reference="ReplacementBattery" data-url="@Url.Action("Products")" data-parent="br-invoice">
                     <select data-field="OldProductId" data-enter-native data-search-clear aria-label="@UiText.Pick("Old battery","البطارية القديمة")"><option value="">@UiText.Pick("Search battery","بحث عن بطارية")</option></select>
-                </div><input data-field="OldSerial" maxlength="80" placeholder="@UiText.Pick("Old serial (if available)","التسلسلي القديم (إن وجد)")" aria-label="@UiText.Pick("Old serial (if available)","التسلسلي القديم (اختياري)")"><datalist></datalist><small data-warranty class="muted"></small></td>
+                </div><input data-field="OldSerial" maxlength="80" placeholder="@UiText.Pick("Old serial (if available)","التسلسلي القديم (إن وجد)")" aria-label="@UiText.Pick("Old serial (if available)","التسلسلي القديم (اختياري)")"><datalist></datalist><div class="br-product-caption"><small data-old-rate class="muted" hidden></small><small data-warranty class="muted"></small></div></td>
                 <td><select data-field="Reason" data-native-select aria-label="@UiText.Pick("Reason","السبب")"><option value="">@UiText.Pick("Select reason","اختر السبب")</option>
                     @for(var i=1;i<=3;i++){<option value="@i">@ReplacementText.Reason(i)</option>}
                 </select></td>
@@ -124,7 +125,7 @@
         <div class="br-bottom">
             <div class="pos-summary"><div class="field pos-grand-total"><label for="br-total">@UiText.Pick("Extra charge (KD)","المبلغ الإضافي (د.ك)")</label><input id="br-total" type="text" value="0.000" readonly dir="ltr"></div></div>
             <fieldset id="br-payment-wrap" class="br-payment">
-                <legend>@UiText.Pick("Payment mode","طريقة الدفع")</legend>
+                <legend class="pos-payment-heading">@UiText.Pick("Payment mode","طريقة الدفع")</legend>
                 <div class="pos-payment-options br-payment-options">
                     @foreach(var p in Model.Payments)
                     {
@@ -150,5 +151,6 @@
         l.OldProductId,l.NewProductId,l.OldSerial,l.NewSerial,l.Quantity,Charge=l.Charge.ToString("0.000",culture),l.Reason,
         OldLabel=Model.Labels.FirstOrDefault(x=>x.ProductId==l.OldProductId)?.Text??l.OldProductId.ToString(culture),
         NewLabel=Model.Labels.FirstOrDefault(x=>x.ProductId==l.NewProductId)?.Text??l.NewProductId.ToString(culture),
-        Available=Model.Labels.FirstOrDefault(x=>x.ProductId==l.NewProductId)?.Available??0m})))</script>
+        Available=Model.Labels.FirstOrDefault(x=>x.ProductId==l.NewProductId)?.Available??0m,
+        NewRate=Model.Labels.FirstOrDefault(x=>x.ProductId==l.NewProductId)?.Rate.ToString("0.000",culture)})))</script>
 </form>
