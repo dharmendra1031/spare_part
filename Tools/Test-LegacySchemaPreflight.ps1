@@ -2282,19 +2282,32 @@ try {
     foreach(var mode in new[]{"fast","slow"})
     {
         ProductMovementReportRow? movedOld=null,movedNew=null;
-        for(var pageNo=1;pageNo<=100;pageNo++)
+        // The 2,000+ active catalogue from the earlier bulk fixture is intentionally
+        // retained. Slow ranking places its zero-sales records before a sold item.
+        // Use the controller's actual page count, looking from both ends so the
+        // test doesn't stop at an arbitrary 100 pages or scan every zero-sales row.
+        async Task<int> ReadMovementPage(int pageNo)
         {
-            if(await AnalysisMovement(b1.Id).ProductMovement(mode,brReportDate,brReportDate,"PCS",pageNo) is not ViewResult movementView||
+            var controller=AnalysisMovement(b1.Id);
+            if(await controller.ProductMovement(mode,brReportDate,brReportDate,"PCS",pageNo) is not ViewResult movementView||
                movementView.Model is not ProductMovementReportPage movementPage||movementPage.Rows.Any(r=>r.DisplayUnit!="PCS")||
-               movementPage.Totals.Any(t=>t.Unit!="PCS"||t.Net!=t.Sold-t.Returned))
+               movementPage.Totals.Any(t=>t.Unit!="PCS"||t.Net!=t.Sold-t.Returned)||
+               controller.ViewData["ListPages"] is not int pages)
                 throw new Exception("Movement PCS filter, unit labels or total failed.");
             movedOld=movementPage.Rows.FirstOrDefault(r=>r.Id==replacementOld.Id)??movedOld;
             movedNew=movementPage.Rows.FirstOrDefault(r=>r.Id==replacementNew.Id)??movedNew;
-            if(!movementPage.HasNext)break;
+            return pages;
+        }
+        var movementPages=await ReadMovementPage(1);
+        var lowPage=2;var highPage=movementPages;
+        while((movedOld is null||movedNew is null)&&lowPage<=highPage)
+        {
+            if(mode=="slow")await ReadMovementPage(highPage--);
+            if((movedOld is null||movedNew is null)&&lowPage<=highPage)await ReadMovementPage(lowPage++);
         }
         if(movedOld is null||movedOld.Brand!="QA Analysis Brand"||movedOld.Sold!=2m||movedOld.Returned!=0m||
            movedNew is null||movedNew.Sold!=0m||movedNew.Net!=0m)
-            throw new Exception("Movement sales-only ranking or brand information failed.");
+            throw new Exception($"Movement {mode} sales-only ranking or brand information failed: {movementPages} pages, old={movedOld?.Brand}/{movedOld?.Sold}/{movedOld?.Returned}, new={movedNew?.Sold}/{movedNew?.Net}.");
     }
     Console.WriteLine("PRODUCT ANALYSIS SQL PASS: actual valuation, brand search, PCS from non-PCS code, product COGS, branch scope, fast/slow unit totals and sales-only quantity.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");

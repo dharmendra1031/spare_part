@@ -33,8 +33,17 @@ summary=[p for p in pages if "Sales after deductions" in p]
 assert len(summary)==1 and "Grand total" in summary[0] and "Less: expenses" in summary[0] and "Less: old battery cash purchase" in summary[0] and "POS exchange credit (already adjusted)" in summary[0], pages
 for page in pages:
     if "INV-2-000123" in page:
-        assert "Document no." in page and "Part no." in page and "KNET" in page,(page,pages)
-print("PASS multipage repeated headers and grouped subtotal, expenses and final total remain together.")
+        assert "Document no." in page and "Part no." in page and "KNET" in page and "Sample Branch Address" in page,(page,pages)
+joined=" ".join(pages)
+assert joined.count("Subtotal (KD)")==2 and joined.count("766.000")==1 and "778.000" in summary[0] and "773.000" in summary[0],pages
+# The physical header must also repeat in the Arabic PDF (Latin tender labels are unchanged).
+ar=list(root.rglob("ar-KW-sales-multipage.pdf"))
+assert len(ar)==1,ar
+ar_pages=[normalize(p.extract_text()) for p in PdfReader(ar[0]).pages]
+for page in ar_pages:
+    if "INV-2-000123" in page:
+        assert "KNET" in page and "Cash" in page,(page,ar_pages)
+print("PASS multipage physical headers, exact category subtotals and final total remain together.")
 
 
 replacement=report("sales-replacements")

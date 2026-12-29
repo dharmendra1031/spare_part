@@ -27,15 +27,19 @@ public static class SalesDetailReportPdf
         var branchName=(UiText.Arabic?branch.ArabicName:branch.Name)??branch.Name;
         var contact=string.Join(" · ",new[]{branch.Address,branch.Phone,company?.Email}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         var logo=CompanyLogoFiles.ReadPath(branch.LogoPath)??CompanyLogoFiles.Read(company);
-        data.Tables["SalesDetailHeader"]!.Rows.Add((object?)logo??DBNull.Value,companyText,contact,
-            branch.Code+" — "+branchName,page.From.ToDateTime(TimeOnly.MinValue),page.To.ToDateTime(TimeOnly.MinValue),
-            page.Totals.Cash,page.Totals.Knet,page.Totals.Sales,page.Deductions.Expenses,page.Deductions.ExchangeCredit,page.Deductions.OldBatteryCash,page.SalesAfterDeductions,page.Totals.Other,page.Totals.NonTenderBalance);
+        // Only numeric totals are data-bound in the body. Repeated page-header text
+        // and logo are fixed RDLC parameters, so no page-specific dataset or layout.
+        data.Tables["SalesDetailHeader"]!.Rows.Add(page.Totals.Cash,page.Totals.Knet,page.Totals.Sales,page.Deductions.Expenses,page.Deductions.ExchangeCredit,page.Deductions.OldBatteryCash,page.SalesAfterDeductions,page.Totals.Other,page.Totals.NonTenderBalance);
         using var report=FixedRdlc.Bind(layout,data);
         string T(string en,string ar)=>UiText.Pick(en,ar);
         report.SetParameters([
             new("Title",page.Title),new("NoRows",UiText.Get("No records found.")),new("Direction",UiText.Arabic?"RTL":"LTR"),
             new("PrintInfo",T("Printed by","طبع بواسطة")+": "+printedBy+" | "+DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")),
             new("BranchLabel",T("Branch","الفرع")),new("PeriodLabel",T("Period","الفترة")),
+            new("HeaderCompany",string.IsNullOrWhiteSpace(companyText)?" ":companyText),
+            new("HeaderContact",contact.Length==0?" ":contact),new("HeaderBranch",branch.Code+" — "+branchName),
+            new("HeaderPeriod",page.From.ToString("dd-MM-yyyy")+(page.From==page.To?"":" – "+page.To.ToString("dd-MM-yyyy"))),
+            new("HeaderLogo",logo is { Length: > 0 }?Convert.ToBase64String(logo):""),
             new("Scope",T("Tender once per document, not by category. Other includes WAMD/LINK. Later receipts excluded. BR charges only. Returns negative.","الدفع مرة لكل مستند لا حسب الفئة. أخرى تشمل WAMD/LINK. لا تشمل الدفعات اللاحقة. رسوم BR فقط. المرتجعات سالبة.")),
             new("CategorySubtotalLabel",T("Subtotal (KD)","المجموع (د.ك)")),
             new("ReconciliationLabel",T("Net sales less recorded tender (credit / advance / adjustments)","فرق صافي المبيعات والمدفوعات (آجل / سلف / تسويات)")),

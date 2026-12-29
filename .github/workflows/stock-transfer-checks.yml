@@ -79,6 +79,7 @@ jobs:
       - name: Transfer browser UI fixture
         run: |
           python Tools/Test-StockTransferLayout.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python Tools/Test-TransferAlertLayout.py
       - name: Build and render actual transfer voucher report
         if: ${{ !cancelled() }}
