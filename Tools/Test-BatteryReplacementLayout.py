@@ -109,6 +109,11 @@ with sync_playwright() as p:
         assert page.locator('input[name="PaymentTypeId"]:checked').count()==0
         page.locator(".br-payment-choice").filter(has_text="Cash").click()
         assert page.locator('input[name="PaymentTypeId"]:checked').input_value()=="1"
+        assert page.locator(".br-payment-choice").filter(has_text="Cash").evaluate("e=>getComputedStyle(e).backgroundColor")=="rgb(7, 94, 80)"
+        assert page.locator("#save").evaluate("e=>getComputedStyle(e).backgroundColor")=="rgb(23, 76, 128)"
+        assert page.locator("#save-print").evaluate("e=>getComputedStyle(e).backgroundColor")=="rgb(6, 82, 47)"
+        field(page,"NewSerial").focus()
+        assert field(page,"NewSerial").evaluate("e=>getComputedStyle(e).outlineOffset")=="-2px"
         pick(page)
         page.wait_for_function("document.querySelectorAll('#br-lines tr:not(.br-empty-row)').length===2")
         field(page,"OldProductId",1).select_option("1")
