@@ -51,6 +51,7 @@
 .br-payment-options .br-payment-choice{position:relative;display:flex;align-items:center;justify-content:center;margin:0;cursor:pointer}
 .br-payment-choice input{position:absolute;inline-size:1px;block-size:1px;opacity:0;margin:0}
 .br-payment-choice:has(input:focus-visible){outline:2px solid #087e77;outline-offset:2px}
+.br-payment-choice:has(input:disabled){opacity:.5;cursor:not-allowed}
 .br-panel .validation{margin:.25rem .45rem}
 .br-actions{display:flex;align-items:stretch;justify-content:flex-start;flex-wrap:wrap;gap:.35rem;background:#081f36;border-block-start:1px solid #1d4560;border-radius:.3rem;padding:.35rem .55rem}
 .br-actions .button{flex:0 1 12rem}

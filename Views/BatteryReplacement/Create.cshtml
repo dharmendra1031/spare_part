@@ -36,6 +36,7 @@
       data-duplicate-serial="@UiText.Pick("Select distinct battery serials.","اختر أرقاماً تسلسلية مختلفة.")"
       data-no-warranty="@UiText.Pick("Not recorded","غير مسجل")"
       data-no-serial="@UiText.Pick("No eligible battery remains on this invoice.","لا توجد بطارية مؤهلة متبقية في هذه الفاتورة.")"
+      data-select-new="@UiText.Pick("Search new battery (F2)","ابحث عن البطارية الجديدة (F2)")"
       data-empty="@UiText.Pick("No replacement items yet.","لم تتم إضافة أصناف استبدال بعد.")">
     <input type="hidden" name="Token" value="@input.Token">
     <div asp-validation-summary="All" class="validation-summary-errors"></div>
@@ -122,13 +123,13 @@
         <h2>@UiText.Pick("Summary","الملخص")</h2>
         <div class="br-bottom">
             <div class="pos-summary"><div class="field pos-grand-total"><label for="br-total">@UiText.Pick("Extra charge (KD)","المبلغ الإضافي (د.ك)")</label><input id="br-total" type="text" value="0.000" readonly dir="ltr"></div></div>
-            <fieldset id="br-payment-wrap" class="br-payment" hidden>
-                <legend>@UiText.Pick("Payment mode","طريقة الدفع") *</legend>
+            <fieldset id="br-payment-wrap" class="br-payment">
+                <legend>@UiText.Pick("Payment mode","طريقة الدفع")</legend>
                 <div class="pos-payment-options br-payment-options">
                     @foreach(var p in Model.Payments)
                     {
                         <label class="button secondary pos-payment-choice br-payment-choice">
-                            <input type="radio" name="PaymentTypeId" value="@p.Id" checked="@(input.PaymentTypeId==p.Id)" data-enter-native disabled>
+                            <input type="radio" name="PaymentTypeId" value="@p.Id" data-code="@p.Code" checked="@(input.PaymentTypeId==p.Id)" data-enter-native disabled>
                             <span>@(p.Code=="CASH"?UiText.Pick("Cash","نقدي"):p.Code)</span>
                         </label>
                     }

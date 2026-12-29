@@ -3,7 +3,7 @@
     if(!form)return;
     const $=window.jQuery,by=id=>document.getElementById(id);
     const invoice=by("br-invoice"),rows=by("br-lines"),error=by("br-error"),paymentWrap=by("br-payment-wrap");
-    const paymentChoices=[...paymentWrap.querySelectorAll('input[name="PaymentTypeId"]')];
+    const paymentChoices=[...paymentWrap.querySelectorAll('input[name="PaymentTypeId"]')],cash=paymentChoices.find(p=>p.dataset.code==="CASH");
     const query=by("br-query"),dialog=by("pos-product-search-dialog"),searchBox=by("pos-product-query"),results=by("sale-catalog-grid"),status=by("sale-catalog-status"),template=by("br-row");
     const brand=by("pos-dialog-brand"),comparison=by("pos-compare-mode"),first=by("sale-catalog-first"),prev=by("sale-catalog-prev"),next=by("sale-catalog-next"),last=by("sale-catalog-last"),pageLabel=by("sale-catalog-page");
     const viewButtons=[...dialog.querySelectorAll("[data-catalog-view]")];
@@ -56,18 +56,34 @@
         for(const item of items){
             const remaining=item.Available-usedStock(item.NewProductId,item);
             const stock=item.row.querySelector("[data-stock]");
-            stock.textContent=form.dataset.stockLabel+": "+remaining+" PCS";
-            stock.classList.toggle("br-short",remaining<quantity(item));
+            stock.hidden=!item.NewProductId;
+            stock.textContent=item.NewProductId?form.dataset.stockLabel+": "+remaining+" PCS":"";
+            stock.classList.toggle("br-short",Boolean(item.NewProductId)&&remaining<quantity(item));
             const amount=fils(value(item,"Charge"));if(amount!==null)sum+=amount;
         }
         by("br-count").textContent=items.length;by("br-total").value=money(sum);
-        paymentWrap.hidden=sum===0n;
         for(const payment of paymentChoices){payment.disabled=sum===0n;if(sum===0n&&!restoring)payment.checked=false;}
+        if(sum>0n&&!paymentChoices.some(p=>p.checked)&&cash)cash.checked=true;
+    }
+    function setNew(item,data){
+        item.NewProductId=Number(data.NewProductId)||0;
+        item.Available=Number(data.Available)||0;
+        item.row.querySelector("[data-new-label]").textContent=data.NewLabel||form.dataset.selectNew;
+        field(item,"NewSerial").disabled=!item.NewProductId;
+    }
+    function focusRow(item){
+        const old=field(item,"OldProductId");
+        if(!old.value){if($(old).hasClass("select2-hidden-accessible"))$(old).select2("open");else old.focus();}
+        else field(item,serialKey(value(item,"OldSerial"))?"NewSerial":"Reason").focus();
+    }
+    function removeRow(item){
+        const select=$(field(item,"OldProductId"));if(select.hasClass("select2-hidden-accessible"))select.select2("destroy");
+        items.splice(items.indexOf(item),1);item.row.remove();
     }
     function addRow(data,focus=false){
         if(items.length>=100){say(form.dataset.error);return;}
-        const row=template.content.firstElementChild.cloneNode(true),item={row,NewProductId:Number(data.NewProductId),Available:Number(data.Available)};
-        item.row.querySelector("[data-new-label]").textContent=data.NewLabel;
+        const row=template.content.firstElementChild.cloneNode(true),item={row};
+        setNew(item,data);
         const list=row.querySelector("datalist");list.id="br-serials-"+(++sequence);field(item,"OldSerial").setAttribute("list",list.id);
         for(const key of ["OldSerial","NewSerial","Quantity","Charge","Reason"])field(item,key).value=data[key]??(key==="Quantity"?"1":"");
         if(data.OldProductId)setOld(item,data.OldProductId,data.OldLabel||String(data.OldProductId));
@@ -78,15 +94,10 @@
         field(item,"NewSerial").addEventListener("input",()=>{for(const x of items)autofill(x);});
         for(const key of ["Charge","Quantity"])field(item,key).addEventListener("input",refresh);
         row.querySelector("[data-remove]").addEventListener("click",()=>{
-            const select=$(field(item,"OldProductId"));if(select.hasClass("select2-hidden-accessible"))select.select2("destroy");
-            items.splice(items.indexOf(item),1);row.remove();for(const x of items)autofill(x);refresh();
+            removeRow(item);for(const x of items)autofill(x);refresh();
         });
         refresh();
-        if(focus){
-            const old=field(item,"OldProductId");
-            if(!old.value){if($(old).hasClass("select2-hidden-accessible"))$(old).select2("open");else old.focus();}
-            else field(item,serialKey(value(item,"OldSerial"))?"NewSerial":"Reason").focus();
-        }
+        if(focus)focusRow(item);
     }
     function showStatus(message){status.textContent=message;status.hidden=!message;}
     const available=p=>Number(p.available)-usedStock(p.id);
@@ -95,9 +106,12 @@
     function choose(product){
         if(!Number.isFinite(Number(product.available))||available(product)<1){say(form.dataset.stockError);return false;}
         if(loading||invoice.value&&!invoiceData){say(form.dataset.invoiceError);return false;}
-        if(items.length>=100){say(form.dataset.error);return false;}
+        const pending=items.find(x=>!x.NewProductId);
+        if(!pending&&items.length>=100){say(form.dataset.error);return false;}
         selected=true;dialog.close();query.value="";say("");
-        addRow({NewProductId:product.id,NewLabel:product.text,Available:Number(product.available),Quantity:1},true);
+        const data={NewProductId:product.id,NewLabel:product.text,Available:Number(product.available),Quantity:1};
+        if(pending){setNew(pending,data);refresh();focusRow(pending);}
+        else addRow(data,true);
         return true;
     }
     function render(){
@@ -191,15 +205,19 @@
             invoiceData=data;
             by("br-customer").value=data.customerName||"";by("br-mobile").value=data.customerMobile||"";
             by("br-purchase-date").value=data.purchaseDate||"";
-            for(const item of items)autofill(item);
+            if(!items.length&&data.lines?.length)addRow({Quantity:1});
+            else for(const item of items)autofill(item);
             say(data.lines?.length?"":form.dataset.noSerial);
         }catch{if(version===invoiceVersion)say(form.dataset.invoiceError);}
         finally{if(version===invoiceVersion)loading=false;}
     }
-    $(invoice).on("select2:selecting select2:clearing",e=>{if(items.length){e.preventDefault();say(form.dataset.sourceError);}});
+    const hasSelectedNew=()=>items.some(x=>x.NewProductId);
+    $(invoice).on("select2:selecting select2:clearing",e=>{if(hasSelectedNew()){e.preventDefault();say(form.dataset.sourceError);}});
     $(invoice).on("change",()=>{
         if(invoice.value===priorInvoice)return;
-        if(items.length){$(invoice).val(priorInvoice).trigger("change.select2");say(form.dataset.sourceError);return;}
+        if(hasSelectedNew()){ $(invoice).val(priorInvoice).trigger("change.select2");say(form.dataset.sourceError);return;}
+        for(const item of [...items])removeRow(item);
+        refresh();
         if(priorInvoice){by("br-customer").value="";by("br-mobile").value="";}
         priorInvoice=invoice.value;loadInvoice();
     });
@@ -210,7 +228,7 @@
         for(const item of items){
             const old=value(item,"OldProductId"),reason=value(item,"Reason"),qty=quantity(item),amount=fils(value(item,"Charge"));
             const oldSerial=value(item,"OldSerial").trim(),newSerial=value(item,"NewSerial").trim(),source=original(item);
-            if(!old||!reason||!Number.isInteger(qty)||qty<1||qty>1000||amount===null||(qty!==1&&(oldSerial||newSerial)))return form.dataset.error;
+            if(!item.NewProductId||!old||!reason||!Number.isInteger(qty)||qty<1||qty>1000||amount===null||(qty!==1&&(oldSerial||newSerial)))return form.dataset.error;
             if(!Number.isFinite(item.Available)||item.Available-usedStock(item.NewProductId,item)<qty)return form.dataset.stockError;
             if(invoice.value&&(!source||Number(source.remaining)-usedOld(old,item)<qty||(source.requiresSerial&&!source.units?.some(u=>serialKey(u.serial)===serialKey(oldSerial)&&u.serial))))return form.dataset.error;
             if(oldSerial&&!newSerial)return form.dataset.serialError;
