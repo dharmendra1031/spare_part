@@ -30,7 +30,7 @@ public static class SupplierStatementPdf
             throw new ArgumentException("A complete filtered report is required.",nameof(model));
         return RenderTable(model.Title,(model.Supplier is null?"":model.Supplier+" | ")+ReportPeriod.Range(model.From,model.To),
             model.Totals(UiText.Get("Total")),model.Scope,model.Headers,model.Rows.Select(row=>new object[]{row.Code,row.Name,
-                model.Stock?row.UnitCode??"":row.Opening.ToString("N3"),row.First,row.Second,row.Net}),company,branch,printedBy);
+                model.Stock?row.UnitCode??"":row.Opening.ToString("N3"),row.First,row.Second,row.Net}),company,branch,printedBy,reportFormat:true);
     }
 
     public static byte[] RenderAging(DateOnly date,IReadOnlyList<SupplierAgingRow> rows,CompanyProfile? company,Branch branch,string printedBy)
@@ -48,17 +48,17 @@ public static class SupplierStatementPdf
             UiText.Pick("Current branch; unpaid posted invoices only. Opening balances and advances excluded.","الفرع الحالي؛ الفواتير المرحلة غير المسددة فقط. تستثنى الأرصدة الافتتاحية والسلف."),
             [UiText.Pick("Supplier ID","رقم المورد"),UiText.Get("Supplier"),UiText.Pick("Age band (days)","فترة التأخر (أيام)"),
              UiText.Pick("Undated / not overdue (KD)","بلا تاريخ / غير متأخر (د.ك)"),UiText.Pick("Overdue (KD)","المتأخر (د.ك)"),UiText.Pick("Outstanding (KD)","المستحق (د.ك)")],
-            detail,company,branch,printedBy);
+            detail,company,branch,printedBy,reportFormat:true);
     }
 
     // Reuse the existing landscape report, including logo, branch, repeating headers and page footer.
     internal static byte[] RenderTable(string title,string period,string total,string scope,string[] headers,IEnumerable<object[]> rows,
-        CompanyProfile? company,Branch branch,string printedBy,bool stockBalances=false)
+        CompanyProfile? company,Branch branch,string printedBy,bool stockBalances=false,bool reportFormat=false)
     {
         var assembly=typeof(SupplierStatementPdf).Assembly;
         const string prefix="Garage_spare_parts.Reports.SupplierStatement";
         using var schema=assembly.GetManifestResourceStream(stockBalances?"Garage_spare_parts.Reports.StockBalanceDataSet.xsd":prefix+"DataSet.xsd")??throw new InvalidOperationException("Statement dataset missing.");
-        using var template=assembly.GetManifestResourceStream(stockBalances?"Garage_spare_parts.Reports.StockBalance.rdlc":prefix+".rdlc")??throw new InvalidOperationException("Report RDLC missing.");
+        using var template=assembly.GetManifestResourceStream(stockBalances?"Garage_spare_parts.Reports.StockBalance.rdlc":reportFormat?prefix+"Report.rdlc":prefix+".rdlc")??throw new InvalidOperationException("Report RDLC missing.");
         using var data=new DataSet();
         data.ReadXmlSchema(schema);
         var statementRows=data.Tables["StatementRows"]!;

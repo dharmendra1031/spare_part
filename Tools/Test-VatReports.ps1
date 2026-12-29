@@ -33,7 +33,7 @@ foreach(var (layout,columns) in new (string,int)[]{
 foreach(var (name,count) in new (string,int)[]{
  ("BusinessProfitA4",2),("CustomerStatementA4",8),("DailySalesDetailsA4",8),("DailySalesSummaryA4",7),
  ("FinancialSummary",6),("ReturnSummaryA4",4),("StockBalance",10),("StockLedgerA4",9),
- ("SupplierPriceComparisonA4",14),("SupplierStatement",6),("SupplierStatementDetailedA4",8),
+ ("SupplierPriceComparisonA4",14),("SupplierStatementReport",6),("SupplierStatementDetailedA4",8),
  ("SalesDetailA4",11),("ItemPrinting",5),("OldBatteryReportA4",6)})
 {
     using var definition=assembly.GetManifestResourceStream("Garage_spare_parts.Reports."+name+".rdlc")??throw new Exception("Missing report RDLC "+name);

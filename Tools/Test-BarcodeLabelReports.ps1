@@ -60,6 +60,12 @@ foreach(var (barcode,format,width,height,margin,copies) in new[]{
     Check(document.PageCount==copies,"One page per requested label");
     Check(document.Pages.Cast<PdfSharp.Pdf.PdfPage>().All(p=>Math.Abs(p.Width.Millimeter-width)<0.05 && Math.Abs(p.Height.Millimeter-height)<0.05),"Physical label roll dimensions");
     Check(Regex.IsMatch(Encoding.Latin1.GetString(pdf),@"/Subtype\s*/Image\b"),"Rendered barcode contains a raster symbol");
+    var sampleDir=Environment.GetEnvironmentVariable("RDLC_SAMPLE_DIR");
+    if(!string.IsNullOrWhiteSpace(sampleDir))
+    {
+        Directory.CreateDirectory(sampleDir);
+        File.WriteAllBytes(Path.Combine(sampleDir,$"BarcodeLabel-{format}-{width}x{height}.pdf"),pdf);
+    }
 }
 Console.WriteLine("PASS: EAN-13 and Code128 reference bits; rendered PDF images, label dimensions and page copies.");
 '@ | Set-Content (Join-Path $temp 'Program.cs') -Encoding UTF8
