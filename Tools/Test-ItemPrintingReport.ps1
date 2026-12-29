@@ -14,6 +14,7 @@ New-Item -ItemType Directory -Path $temp | Out-Null
 using System.Globalization;
 using System.Reflection;
 using Garage_spare_parts.Models;
+using Garage_spare_parts.Data;
 using PdfSharp.Pdf.IO;
 var assembly=typeof(ItemPrintingRow).Assembly;
 foreach(var name in new[]{"ItemPrinting.rdlc","ItemPrintingDataSet.xsd"})
@@ -26,6 +27,23 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
 {
     CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("en-KW");
     CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
+    // The new shared summary exports bind the existing fixed A4 definitions
+    // with actual data, not a dynamically generated template or schema.
+    foreach(var columns in new[]{4,6,7,8,9})
+    {
+        var headers=Enumerable.Range(1,columns).Select(i=>lang=="ar-KW"?"عمود "+i:"Column "+i).ToArray();
+        var values=Enumerable.Range(1,columns).Select(i=>i==1?(object?)"Sample brand":i==2?null:(decimal)i+0.125m).ToArray();
+        foreach(var count in new[]{1,80})
+        {
+            var grid=new ReportGrid(headers,Enumerable.Range(1,count).Select(i=>values).ToList());
+            var pdf=ReportGridPdf.Render(grid,"Grouped report","26-12-2026","KD 123.456",null,branch,"QA");
+            using var doc=PdfReader.Open(new MemoryStream(pdf),PdfDocumentOpenMode.Import);
+            if((count==1?doc.PageCount!=1:doc.PageCount<2)||doc.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>
+                Math.Abs(Math.Min(p.Width.Millimeter,p.Height.Millimeter)-210)>0.5||Math.Abs(Math.Max(p.Width.Millimeter,p.Height.Millimeter)-297)>0.5))
+                throw new Exception($"Grouped fixed RDLC pagination: {lang} {columns} columns {count} records {doc.PageCount} pages");
+            File.WriteAllBytes(Path.Combine(args[0],$"{lang}-summary-{columns}-{count}.pdf"),pdf);
+        }
+    }
     foreach(var count in new[]{0,1,425})
     {
         var rows=Enumerable.Range(1,count).Select(i=>new ItemPrintingRow
