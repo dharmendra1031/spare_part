@@ -10,12 +10,11 @@ public static class CostReportsPdf
             r.CostValue.HasValue?ProductAnalysisPdf.Money(r.CostValue):ProductAnalysisPdf.Unknown)).ToList();
         if(rows.Count>0)
             rows.Add(new("","",p.ValueLabel,"","","",ProductAnalysisPdf.Money(p.KnownValue),true));
-        return ProductAnalysisPdf.Render(UiText.Pick("Current stock valuation","تقييم المخزون الحالي"),
-            DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")+
-            (p.Search.Length==0?"":" | "+UiText.Get("Search")+": "+p.Search)+
-            (p.UnknownOnly?" | "+UiText.Pick("Unknown cost only","التكلفة المجهولة فقط"):""),
-            p.ValueLabel+": "+p.KnownValue.ToString("N3")+" | "+UiText.Pick("Unknown items","أصناف مجهولة")+": "+p.UnknownCount,
-            p.Scope,[UiText.Pick("Serial No.","الرقم التسلسلي"),UiText.Pick("Brand","العلامة التجارية"),UiText.Pick("Part No.","رقم القطعة"),UiText.Get("Unit"),
+        var title=UiText.Pick("Current stock valuation","تقييم المخزون الحالي")+
+            (p.Search.Length==0?"":" · "+p.Search)+
+            (p.UnknownOnly?" · "+UiText.Pick("Unknown cost only","التكلفة المجهولة فقط"):"");
+        return ProductAnalysisPdf.Render(title,"","","",
+            [UiText.Pick("Serial No.","الرقم التسلسلي"),UiText.Pick("Brand","العلامة التجارية"),UiText.Pick("Part No.","رقم القطعة"),UiText.Get("Unit"),
                 UiText.Pick("Quantity","الكمية"),UiText.Pick("Average (KD)","المتوسط (د.ك)"),UiText.Pick("Value (KD)","القيمة (د.ك)")],
             rows,company,branch,user);
     }

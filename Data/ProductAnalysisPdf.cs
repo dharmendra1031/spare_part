@@ -30,12 +30,13 @@ internal static class ProductAnalysisPdf
         var contact=string.Join(" · ",new[]{branch.Address,branch.Phone,company?.Email}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         var logo=CompanyLogoFiles.ReadPath(branch.LogoPath)??CompanyLogoFiles.Read(company);
         using var report=FixedRdlc.Bind(template,data);
+        var periodLabel=string.IsNullOrWhiteSpace(period)?"":UiText.Pick("Branch","الفرع")+": "+branch.Code+" · "+period;
+        var metadata=string.Join("\n",new[]{periodLabel,summary,scope}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         var parameters=headers.Select((h,i)=>new ReportParameter("Column"+i,h)).ToList();
         parameters.AddRange([
             new("Title",title),new("Company",names),new("Contact",contact.Length==0?" ":contact),
             new("Logo",logo is {Length:>0}?Convert.ToBase64String(logo):""),
-            new("Period",UiText.Pick("Branch","الفرع")+": "+branch.Code+" · "+period),
-            new("Total",summary),new("Scope",scope),new("Direction",UiText.Arabic?"RTL":"LTR"),
+            new("Metadata",metadata),new("Direction",UiText.Arabic?"RTL":"LTR"),
             new("NoRows",UiText.Get("No records found.")),
             new("PrintInfo",UiText.Pick("Printed by","طبع بواسطة")+": "+printedBy+" | "+
                 UiText.Pick("Print date","تاريخ الطباعة")+": "+DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm"))

@@ -28,8 +28,7 @@ foreach(var (layout,columns) in new (string,int)[]{
     var xml=System.Xml.Linq.XDocument.Load(definition);var ns=xml.Root!.Name.Namespace;
     if(xml.Descendants(ns+"TablixColumn").Count()!=columns || xml.Descendants(ns+"TablixCells").Any(c=>c.Elements(ns+"TablixCell").Count()!=columns))throw new Exception("Static RDLC columns mismatch "+layout);
 }
-// The analysis report columns live in the physical PageHeader, not the old
-// supplier tablix body whose static header could disappear on page two.
+// Product analysis uses a first-page body heading and a repeating table header.
 using(var schema=assembly.GetManifestResourceStream("Garage_spare_parts.Reports.ProductAnalysisA4DataSet.xsd")??throw new Exception("ProductAnalysis schema missing."))
 using(var definition=assembly.GetManifestResourceStream("Garage_spare_parts.Reports.ProductAnalysisA4.rdlc")??throw new Exception("ProductAnalysis template missing."))
 using(var analysisData=new System.Data.DataSet())
@@ -38,12 +37,18 @@ using(var analysisData=new System.Data.DataSet())
     var columns=analysisData.Tables["ProductAnalysisRows"]!.Columns;
     if(columns.Count!=8||columns["IsTotal"]!.DataType!=typeof(bool))throw new Exception("Product analysis fixed dataset mismatch.");
     var xml=System.Xml.Linq.XDocument.Load(definition);var ns=xml.Root!.Name.Namespace;
-    var header=xml.Descendants(ns+"PageHeader").Single();
-    var pageColumns=header.Descendants(ns+"Textbox").Where(x=>x.Attribute("Name")?.Value.StartsWith("Column")==true).ToList();
-    var widths=xml.Descendants(ns+"TablixColumn").Select(x=>x.Element(ns+"Width")!.Value).ToList();
-    if(header.Element(ns+"PrintOnFirstPage")?.Value!="true"||header.Element(ns+"PrintOnLastPage")?.Value!="true"||
-       pageColumns.Count!=7||widths.Count!=7||!pageColumns.Select(x=>x.Element(ns+"Width")!.Value).SequenceEqual(widths))
-        throw new Exception("Physical repeating analysis column header missing or misaligned.");
+    var body=xml.Descendants(ns+"Body").Single();
+    var items=body.Element(ns+"ReportItems")!;
+    if(xml.Descendants(ns+"PageHeader").Any()||!new[]{"Company","Title","Contact"}.All(name=>items.Elements(ns+"Textbox").Any(x=>x.Attribute("Name")?.Value==name)))
+        throw new Exception("Company identity and title must occur once in the report body.");
+    var table=items.Element(ns+"Tablix")!;
+    var rows=table.Descendants(ns+"TablixRow").ToList();
+    var header=rows[0].Descendants(ns+"Textbox").ToList();
+    var member=table.Element(ns+"TablixRowHierarchy")!.Element(ns+"TablixMembers")!.Elements(ns+"TablixMember").First();
+    if(rows.Count!=2||header.Count!=7||table.Descendants(ns+"TablixColumn").Count()!=7||
+       header.Where((x,i)=>x.Attribute("Name")?.Value!="Column"+i+"Header").Any()||
+       member.Element(ns+"RepeatOnNewPage")?.Value!="true"||member.Element(ns+"KeepWithGroup")?.Value!="After")
+        throw new Exception("Repeating seven-column analysis table header missing.");
 }
 var renderType=assembly.GetType("Garage_spare_parts.Data.SeparatedReportPdf")!;
 var layoutType=assembly.GetType("Garage_spare_parts.Data.ReportLayout")!;
@@ -445,7 +450,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
         {
             if(doc.Item2.Length<100 || System.Text.Encoding.ASCII.GetString(doc.Item2,0,4)!="%PDF") throw new Exception("Invalid cost report PDF.");
             using var pdf=PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(doc.Item2),PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
-            if(pdf.PageCount<1 || n==120&&pdf.PageCount<2 || pdf.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-297)>0.5||Math.Abs(p.Height.Millimeter-210)>0.5))
+            if((n==120?pdf.PageCount<2:pdf.PageCount!=1) || pdf.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-297)>0.5||Math.Abs(p.Height.Millimeter-210)>0.5))
                 throw new Exception("Product analysis landscape A4 pagination failed.");
             File.WriteAllBytes(Path.Combine(args[0],$"{lang}-{doc.Item1}-{n}.pdf"),doc.Item2);costReportCases++;
         }
