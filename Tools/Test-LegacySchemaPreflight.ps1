@@ -2310,6 +2310,37 @@ try {
        sds.Model is not SalesDetailReportPage sdp||sdp.Summary is null)
         throw new Exception("Grouped inventory or sales summary query failed.");
     Console.WriteLine("INVENTORY COST AND SALES SUMMARY SQL PASS");
+    if(await SearchSales(b1.Id).Accounts(null,view:"summary") is not ViewResult customerSummary||customerSummary.Model is not SaleAccountsPage customerSummaryPage||customerSummaryPage.SummaryGrid is null||
+       await SearchSales(b1.Id).Accounts(null) is not ViewResult customerDetails||customerDetails.Model is not SaleAccountsPage customerDetailPage||customerSummaryPage.Outstanding!=customerDetailPage.Outstanding)
+        throw new Exception("Customer outstanding summary/details mismatch.");
+    foreach(var mode in new[]{"all","payments","refunds"})
+    {
+        if(await SearchSales(b1.Id).Statement(dueCustomer.Id,brFrom,brReportDate,mode,view:"summary") is not ViewResult csum||csum.Model is not CustomerStatementPage csp||csp.SummaryGrid is null||
+           await SearchSales(b1.Id).Statement(dueCustomer.Id,brFrom,brReportDate,mode) is not ViewResult cdet||cdet.Model is not CustomerStatementPage cdp||
+           csp.Debit!=cdp.Debit||csp.Credit!=cdp.Credit||csp.Opening!=cdp.Opening||csp.Closing!=cdp.Closing)
+            throw new Exception("Customer statement summary/details mismatch: "+mode);
+    }
+    if(await Sr().Payables(null,null,view:"summary") is not ViewResult psum||psum.Model is not PurchaseInvoiceList psp||psp.SummaryGrid is null||
+       await Sr().Payables(null,null) is not ViewResult pdet||pdet.Model is not PurchaseInvoiceList pdp||psp.Summary.Outstanding!=pdp.Summary.Outstanding||
+       await Sr().Aging(null,view:"details") is not ViewResult adetail||adetail.Model is not SupplierAgingPage adp||adp.DetailGrid is null||
+       await Sr().Aging(null) is not ViewResult asummary||asummary.Model is not SupplierAgingPage asp||asp.FilteredTotal!=adp.FilteredTotal)
+        throw new Exception("Supplier outstanding/aging detail reconciliation failed.");
+    foreach(var payments in new[]{false,true})
+    {
+        if(await Sr().Statement(directSupplier.Id,brFrom,brReportDate,paymentsOnly:payments,view:"summary") is not ViewResult ssum||ssum.Model is not SupplierStatementPage ssp||ssp.SummaryGrid is null||
+           await Sr().Statement(directSupplier.Id,brFrom,brReportDate,paymentsOnly:payments) is not ViewResult sdet||sdet.Model is not SupplierStatementPage sdp2||
+           ssp.Debit!=sdp2.Debit||ssp.Credit!=sdp2.Credit||ssp.Opening!=sdp2.Opening||ssp.Closing!=sdp2.Closing)
+            throw new Exception("Supplier statement summary/details mismatch.");
+    }
+    if(await Sr().BalanceSummary(directSupplier.Id,brFrom,brReportDate,view:"details") is not ViewResult bsDetails||bsDetails.Model is not SupplierActivityPage bdp||bdp.AlternateGrid is null||
+       await Sr().BalanceSummary(directSupplier.Id,brFrom,brReportDate) is not ViewResult bsSummary||bsSummary.Model is not SupplierActivityPage bsp||
+       bdp.FilteredTotals.Sum(r=>r.Net)!=bsp.FilteredTotals.Sum(r=>r.Net)||
+       await Sr().StockPurchases(directSupplier.Id,brFrom,brReportDate,view:"details") is not ViewResult spDetails||spDetails.Model is not SupplierActivityPage stdp||!stdp.ShowAlternate||
+       await Sr().StockPurchases(directSupplier.Id,brFrom,brReportDate) is not ViewResult spSummary||spSummary.Model is not SupplierActivityPage stsp||
+       !stdp.FilteredTotals.Select(x=>(x.UnitCode,x.First,x.Second,x.Net)).SequenceEqual(stsp.FilteredTotals.Select(x=>(x.UnitCode,x.First,x.Second,x.Net))))
+        throw new Exception("Supplier balance or physical stock receipt details mismatch.");
+    Console.WriteLine("ACCOUNTS REPORT SUMMARY DETAILS SQL PASS");
+
     ProductProfitRow? productProfit=null;
     for(var pageNo=1;pageNo<=100;pageNo++)
     {

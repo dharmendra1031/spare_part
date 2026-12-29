@@ -71,21 +71,21 @@ public static class ReportWorkspace
             }
             if (customers)
             {
-                Add("Accounts","customer-outstanding",UiText.Pick("Customer Outstanding","مستحقات العملاء"),"Sales","Accounts");
-                Add("Accounts","customer-all",UiText.Pick("Customer Statement","كشف حساب العميل"),"Sales","Statement",new { mode = "all" });
-                Add("Accounts","customer-payments",UiText.Pick("Customer Payment History","سجل دفعات العملاء"),"Sales","Statement",new { mode = "payments" });
-                Add("Accounts","customer-refunds",UiText.Pick("Customer Refund History","سجل مستردات العملاء"),"Sales","Statement",new { mode = "refunds" });
+                Add("Accounts","customer-outstanding",UiText.Pick("Customer Outstanding","مستحقات العملاء"),"Sales","Accounts",new { view = "summary" });
+                Add("Accounts","customer-all",UiText.Pick("Customer Statement","كشف حساب العميل"),"Sales","Statement",new { mode = "all", view = "summary" });
+                Add("Accounts","customer-payments",UiText.Pick("Customer Payment History","سجل دفعات العملاء"),"Sales","Statement",new { mode = "payments", view = "summary" });
+                Add("Accounts","customer-refunds",UiText.Pick("Customer Refund History","سجل مستردات العملاء"),"Sales","Statement",new { mode = "refunds", view = "summary" });
             }
             if (suppliers)
             {
-                Add("Accounts","supplier-outstanding",UiText.Pick("Supplier Outstanding","مستحقات الموردين"),"PurchaseBilling","Payables");
+                Add("Accounts","supplier-outstanding",UiText.Pick("Supplier Outstanding","مستحقات الموردين"),"PurchaseBilling","Payables",new { view = "summary" });
                 Add("Accounts","supplier-aging",UiText.Pick("Payable Aging","أعمار المستحقات"),"PurchaseBilling","Aging");
-                Add("Accounts","supplier-statement",UiText.Pick("Supplier Statement","كشف حساب المورد"),"PurchaseBilling","Statement");
-                Add("Accounts","supplier-payments",UiText.Pick("Supplier Payment History","سجل دفعات المورد"),"PurchaseBilling","Statement",new { paymentsOnly = true });
+                Add("Accounts","supplier-statement",UiText.Pick("Supplier Statement","كشف حساب المورد"),"PurchaseBilling","Statement",new { view = "summary" });
+                Add("Accounts","supplier-payments",UiText.Pick("Supplier Payment History","سجل دفعات المورد"),"PurchaseBilling","Statement",new { paymentsOnly = true, view = "summary" });
                 Add("Accounts","supplier-balance",UiText.Pick("Supplier Balance Summary","ملخص أرصدة الموردين"),"PurchaseBilling","BalanceSummary");
                 Summary("Accounts","supplier-payment");
             }
-            if (await access.CanAsync("CashBook","View")) Add("Accounts","daily-closing",UiText.Pick("Daily Closing / Cash Book","الإغلاق اليومي / دفتر النقد"),"CashBook","Index");
+            if (await access.CanAsync("CashBook","View")) Add("Accounts","daily-closing",UiText.Pick("Daily Closing / Cash Book","الإغلاق اليومي / دفتر النقد"),"CashBook","Index",new { view = "summary" });
             if (expenses) Summary("Accounts","expense");
             if (sales) { Summary("Accounts","collection"); Summary("Accounts","cashier-collection"); Summary("Accounts","refund"); }
         }

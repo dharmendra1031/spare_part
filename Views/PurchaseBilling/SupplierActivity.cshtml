@@ -8,7 +8,7 @@
 <partial name="_ReferenceField" model='new ReferenceField("supplierId","Supplier",Model.Stock?"PurchaseSupplier":"AccountSupplier",Model.SupplierId,Model.Stock)' />
 <div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input id="from" name="from" type="date" value="@Model.From.ToString("yyyy-MM-dd")" required></div>
 <div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input id="to" name="to" type="date" value="@Model.To.ToString("yyyy-MM-dd")" required></div>
-</div><div class="form-actions">
+@await Html.PartialAsync("_ReportViewToggle",Model.ShowAlternate)</div><div class="form-actions">
 @if(await Access.CanAsync("Reports","Print") && (!Model.Stock || Model.SupplierId.HasValue)){<button formtarget="_blank" type="submit" class="button secondary" name="pdf" value="true">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}
 </div></form>
 <details class="report-info"><summary>@UiText.Pick("Report information","معلومات التقرير")</summary><p>@Model.Scope</p></details>
@@ -32,7 +32,7 @@ else{
     }
     @if(Model.FilteredTotals.Count==0){<span class="muted">@UiText.Get("No records found.")</span>}
 </div>
-<div class="table-scroll"><table class="data-table">
+@if(Model.AlternateGrid is not null){@await Html.PartialAsync("_ReportGrid",Model.AlternateGrid)}else{<div class="table-scroll"><table class="data-table">
 <thead><tr>@foreach(var header in headers){<th>@header</th>}</tr></thead>
 <tbody>
 @foreach(var row in Model.Rows){
@@ -41,7 +41,7 @@ else{
 </td><td>@(Model.Stock?row.UnitCode:row.Opening.ToString("N3"))</td><td>@row.First.ToString("N3")</td><td>@row.Second.ToString("N3")</td><td>@row.Net.ToString("N3")</td></tr>
 }
 @if(Model.Rows.Count==0){<tr><td colspan="6">@UiText.Get("No records found.")</td></tr>}
-</tbody></table></div>
+</tbody></table></div>}
 @if(ViewData["ListPages"] is int){<partial name="_ListPager" />}
 }
 </section>

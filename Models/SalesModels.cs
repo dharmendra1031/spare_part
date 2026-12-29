@@ -159,7 +159,10 @@ public class SaleReceiptInput
     [StringLength(100)] public string? Reference { get; set; }
 }
 public record SaleReceiptEditor(SaleInvoiceRow Invoice,SaleReceiptInput Input,IReadOnlyList<LookupItem> PaymentTypes);
-public record SaleAccountsPage(int? CustomerId,int Page,bool HasNext,decimal Outstanding,IReadOnlyList<SaleInvoiceRow> Rows);
+public record SaleAccountsPage(int? CustomerId,int Page,bool HasNext,decimal Outstanding,IReadOnlyList<SaleInvoiceRow> Rows)
+{
+    public ReportGrid? SummaryGrid {get;init;}
+}
 public class CustomerLedgerRow
 {
     public int Id { get; set; }
@@ -179,9 +182,12 @@ public class CustomerLedgerRow
 public record CustomerLedgerPage(int? CustomerId,int Page,bool HasNext,IReadOnlyList<CustomerLedgerRow> Rows,bool CanReverse);
 public record CustomerStatementPage(int? CustomerId,DateOnly From,DateOnly To,string Mode,string? Customer,decimal Opening,IReadOnlyList<CustomerLedgerRow> Rows,bool TooMany)
 {
+    public ReportGrid? SummaryGrid {get;init;}
+    public decimal? SummaryDebit {get;init;}
+    public decimal? SummaryCredit {get;init;}
     public bool Full=>Mode=="all";
-    public decimal Debit=>Rows.Sum(x=>x.Debit);
-    public decimal Credit=>Rows.Sum(x=>x.Credit);
+    public decimal Debit=>SummaryDebit??Rows.Sum(x=>x.Debit);
+    public decimal Credit=>SummaryCredit??Rows.Sum(x=>x.Credit);
     public decimal Closing=>Opening+Debit-Credit;
     public string Title=>Mode switch
     {

@@ -491,7 +491,7 @@ if (menuSearch && menuNav && menuEmpty) {
         });
         form.addEventListener("compositionend", queue);
         // Select2 emits jQuery events instead of native bubbling change events.
-        if (window.jQuery) window.jQuery(form).on("select2:select select2:clear", "select", load);
+        if (window.jQuery) window.jQuery(form).on("select2:select select2:clear", "select", () => { clearTimeout(timer); timer=setTimeout(load,0); });
         form.addEventListener("keydown", e => {
             if (e.key === "Enter" && e.target.matches("input")) {
                 e.preventDefault(); load();

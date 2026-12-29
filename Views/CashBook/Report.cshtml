@@ -1,0 +1,28 @@
+@model CashBookPage
+@inject Garage_spare_parts.Data.AccessControl Access
+@{ViewData["Title"]=UiText.Pick("Daily Closing / Cash Book","الإغلاق اليومي / دفتر النقد");ViewData["VisualCharts"]=true;ViewData["InlineListPager"]=true;}
+@await Html.PartialAsync("_ReportWorkspace","daily-closing")
+<section class="form-panel report-flow">
+    <form method="get" asp-action="Index" data-report-auto class="report-filter-form">
+        <div class="form-grid">
+            @await Html.PartialAsync("_ReportSelector","daily-closing")
+            <div class="field"><label for="date">@UiText.Get("Date")</label><input type="date" id="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" max="@Model.Today.ToString("yyyy-MM-dd")" required></div>
+            @await Html.PartialAsync("_ReportViewToggle",Model.ReportDetails)
+        </div>
+        <div class="form-actions">
+            <a class="button secondary" asp-action="Index" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")">@UiText.Pick("Cash book entry","قيد النقد")</a>
+            @if(await Access.CanAsync("Reports","Print")&&await Access.CanAsync("CashBook","Print")){<button type="submit" name="pdf" value="true" class="button secondary" formtarget="_blank">PDF</button>}
+        </div>
+    </form>
+    <h2>@ViewData["Title"]</h2>
+    <div class="visual-report-totals">
+        <article class="visual-total blue"><span>@UiText.Pick("Opening (KD)","افتتاحي (د.ك)")</span><strong>@(Model.Day?.OpeningAmount.ToString("N3")??"—")</strong></article>
+        <article class="visual-total green"><span>@UiText.Pick("Cash in (KD)","وارد نقدي (د.ك)")</span><strong>@Model.Activity.InAmount.ToString("N3")</strong></article>
+        <article class="visual-total red"><span>@UiText.Pick("Cash out (KD)","صادر نقدي (د.ك)")</span><strong>@Model.Activity.OutAmount.ToString("N3")</strong></article>
+        <article class="visual-total"><span>@UiText.Pick("Expected cash (KD)","النقد المتوقع (د.ك)")</span><strong>@(Model.Expected?.ToString("N3")??"—")</strong></article>
+    </div>
+    @if(Model.Changed){<p class="muted">@UiText.Pick("Cash activity changed after the last closing.","تغيرت حركة النقد بعد الإغلاق الأخير.")</p>}
+    @if(Model.ReportRows is not null){@await Html.PartialAsync("_ReportGrid",Model.ReportRows)}
+    @if(ViewData["ListPages"] is int){<partial name="_ListPager"/>}
+    <details class="report-info"><summary>@UiText.Pick("Report information","معلومات التقرير")</summary><p>@UiText.Pick("Read-only daily closing report. Cash only; KNET, bank and card payments excluded. Details show actual saved closings and revisions, not invented cash entries.","تقرير إغلاق يومي للقراءة فقط. النقد فقط دون كي نت والبنك والبطاقة. التفاصيل تعرض الإغلاقات والمراجعات المحفوظة فعلياً.")</p></details>
+</section>

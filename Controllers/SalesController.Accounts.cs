@@ -46,13 +46,45 @@ public partial class SalesController
         return PartialView("_PosCustomerPopup",view.Model);
     }
     [HttpGet]
-    public async Task<IActionResult> Accounts(int? customerId,int page=1,CancellationToken ct=default)
+    public async Task<IActionResult> Accounts(int? customerId,int page=1,CancellationToken ct=default,string view="details",bool pdf=false)
     {
-        if(!ModelState.IsValid || customerId is <=0) return BadRequest();
+        if(!ModelState.IsValid || customerId is <=0 || view is not ("summary" or "details")) return BadRequest();
+        if((view=="summary"||pdf) && !await access.CanAsync("Reports","View"))return Forbid();
+        if(pdf&&(!await access.CanAsync("Reports","Print")||!await access.CanAsync("CustomerAccounts","Print")))return Forbid();
         page=Math.Clamp(page,1,100000);
         var query=Invoices().Where(x=>x.CustomerId!=null && x.Total-x.ReturnedAmount>x.Paid);
         if(customerId.HasValue) query=query.Where(x=>x.CustomerId==customerId);
         var outstanding=await query.SumAsync(x=>x.Total-x.ReturnedAmount-x.Paid,ct);
+        if(view=="summary")
+        {
+            var grouped=query.GroupBy(r=>r.CustomerId).Select(g=>new{CustomerId=g.Key,Count=g.Count(),Net=g.Sum(x=>x.Total-x.ReturnedAmount),Paid=g.Sum(x=>x.Paid),Due=g.Sum(x=>x.Total-x.ReturnedAmount-x.Paid)});
+            var names=from g in grouped join c in db.Customers.AsNoTracking() on g.CustomerId equals (int?)c.Id
+                select new{c.Id,c.Code,c.Name,g.Count,g.Net,g.Paid,g.Due};
+            var ordered=names.OrderBy(x=>x.Name).ThenBy(x=>x.Id);
+            page=pdf?1:await ListPaging.PrepareAsync(this,ordered,page,ct);
+            var data=await ordered.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
+            if(data.Count>1000)return BadRequest();
+            var grid=new ReportGrid([UiText.Get("Code"),UiText.Get("Customer"),UiText.Pick("Open invoices","الفواتير المفتوحة"),UiText.Pick("Net invoice (KD)","صافي الفاتورة (د.ك)"),UiText.Pick("Paid (KD)","المدفوع (د.ك)"),UiText.Pick("Due (KD)","المتبقي (د.ك)")],
+                data.Select(r=>new object?[]{r.Code,r.Name,r.Count,r.Net,r.Paid,r.Due}).ToList());
+            if(pdf)
+            {
+                var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+                var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+                return File(ReportGridPdf.Render(grid,UiText.Pick("Customer Outstanding","مستحقات العملاء"),DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy"),
+                    UiText.Pick("Outstanding (KD)","المستحق (د.ك)")+" "+outstanding.ToString("N3"),company,branch,User.Identity?.Name??""),"application/pdf");
+            }
+            return View(new SaleAccountsPage(customerId,page,false,outstanding,[]){SummaryGrid=grid});
+        }
+        if(pdf)
+        {
+            var data=await query.OrderByDescending(x=>x.Id).Take(1001).ToListAsync(ct);
+            if(data.Count>1000)return BadRequest();
+            var grid=new ReportGrid([UiText.Pick("Invoice","الفاتورة"),UiText.Get("Date"),UiText.Get("Customer"),UiText.Pick("Net (KD)","الصافي (د.ك)"),UiText.Pick("Paid (KD)","المدفوع (د.ك)"),UiText.Pick("Due (KD)","المتبقي (د.ك)")],
+                data.Select(r=>new object?[]{r.Number,r.PostedUtc.AddHours(3).ToString("dd-MM-yyyy"),r.CustomerName,r.Total-r.ReturnedAmount,r.Paid,r.Total-r.ReturnedAmount-r.Paid}).ToList());
+            var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+            var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+            return File(ReportGridPdf.Render(grid,UiText.Pick("Customer Outstanding","مستحقات العملاء"),DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy"),outstanding.ToString("N3")+" KD",company,branch,User.Identity?.Name??"",details:true),"application/pdf");
+        }
         var listQuery=query.OrderByDescending(x=>x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
@@ -107,15 +139,16 @@ public partial class SalesController
             """);
 
     [HttpGet]
-    public async Task<IActionResult> Statement(int? customerId,DateOnly? from,DateOnly? to,string mode="all",bool pdf=false,CancellationToken ct=default)
+    public async Task<IActionResult> Statement(int? customerId,DateOnly? from,DateOnly? to,string mode="all",bool pdf=false,CancellationToken ct=default,string view="details")
     {
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var first=from??new DateOnly(today.Year,today.Month,1);
         var last=to??today;
-        if(!ModelState.IsValid || customerId is <=0 || mode is not ("all" or "payments" or "refunds") ||
+        if(!ModelState.IsValid || customerId is <=0 || mode is not ("all" or "payments" or "refunds") || view is not ("summary" or "details") ||
             first.Year<1900 || last>today || last<first || last.DayNumber-first.DayNumber>365) return BadRequest();
         if(pdf && (!await access.CanAsync("CustomerAccounts","Print") || !await access.CanAsync("Reports","Print"))) return Forbid();
         var model=new CustomerStatementPage(customerId,first,last,mode,null,0m,[],false);
+        if(view=="summary")model=model with{SummaryGrid=new ReportGrid([],[])};
         if(customerId.HasValue)
         {
             var begin=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);
@@ -130,15 +163,26 @@ public partial class SalesController
             var period=entries.Where(x=>x.PostedUtc>=begin && x.PostedUtc<end);
             if(mode=="payments") period=period.Where(x=>x.EntryKind==2 || x.EntryKind==3 || x.EntryKind==8 || x.EntryKind==9 || x.EntryKind==10 || x.EntryKind==11);
             if(mode=="refunds") period=period.Where(x=>x.EntryKind==5);
+            if(view=="summary")
+            {
+                var groups=await period.GroupBy(x=>new{x.EntryKind,x.PaymentCode}).Select(g=>new{g.Key.EntryKind,g.Key.PaymentCode,Count=g.Count(),Debit=g.Sum(x=>x.Debit),Credit=g.Sum(x=>x.Credit)}).OrderBy(x=>x.EntryKind).ThenBy(x=>x.PaymentCode).ToListAsync(ct);
+                var grid=new ReportGrid([UiText.Pick("Entry type","نوع القيد"),UiText.Pick("Payment method","طريقة الدفع"),UiText.Pick("Entries","القيود"),UiText.Pick("Debit (KD)","مدين (د.ك)"),UiText.Pick("Credit (KD)","دائن (د.ك)"),UiText.Pick("Net movement (KD)","صافي الحركة (د.ك)")],
+                    groups.Select(g=>new object?[]{SaleText.Entry(g.EntryKind),g.PaymentCode,g.Count,g.Debit,g.Credit,g.Debit-g.Credit}).ToList());
+                await read.CommitAsync(ct);
+                model=new CustomerStatementPage(customerId,first,last,mode,customer,opening,[],false){SummaryGrid=grid,SummaryDebit=groups.Sum(x=>x.Debit),SummaryCredit=groups.Sum(x=>x.Credit)};
+            }
+            else
+            {
             var rows=await period.OrderBy(x=>x.PostedUtc).ThenBy(x=>x.EntryKind).ThenBy(x=>x.Id).Take(1001).ToListAsync(ct);
             await read.CommitAsync(ct);
             model=new(customerId,first,last,mode,customer,opening,rows.Count>1000?Array.Empty<CustomerLedgerRow>():rows,rows.Count>1000);
+            }
         }
         if(!pdf || model.Customer is null || model.TooMany) return View(model);
         var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
         var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
         Response.Headers.CacheControl="no-store";
-        return File(CustomerStatementPdf.Render(model,company,branch,User.Identity?.Name??""),"application/pdf");
+        return File(model.SummaryGrid is not null?ReportGridPdf.Render(model.SummaryGrid,model.Title+" · "+model.Customer,ReportPeriod.Range(first,last),model.Summary(),company,branch,User.Identity?.Name??""):CustomerStatementPdf.Render(model,company,branch,User.Identity?.Name??""),"application/pdf");
     }
 
     [HttpGet,HttpPost]

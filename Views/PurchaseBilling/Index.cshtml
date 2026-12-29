@@ -1,6 +1,6 @@
 @model PurchaseInvoiceList
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["InlineListPager"]=true;ViewData["VisualCharts"]=Model.Payables;var workflow=Context.Request.Query["workflow"].ToString();ViewData["Title"]=Model.Payables?(workflow=="payment"?UiText.Pick("Supplier Payment — Select Invoice","دفعة المورد — اختر الفاتورة"):UiText.Pick("Supplier outstanding","مستحقات الموردين")):(workflow=="return"?UiText.Pick("Purchase Return — Select Invoice","مرتجع شراء — اختر الفاتورة"):UiText.Pick("Purchase Invoice History","سجل فواتير الشراء"));var returning=!Model.Payables && workflow=="return";var action=Model.Payables?"Payables":"Index";var canDetails=await Access.CanAsync("Purchase","View");var canPrint=canDetails&&await Access.CanAsync("Purchase","Print");}
+@{ViewData["InlineListPager"]=true;ViewData["VisualCharts"]=Model.Payables;var workflow=Context.Request.Query["workflow"].ToString();ViewData["Title"]=Model.Payables?(workflow=="payment"?UiText.Pick("Supplier Payment — Select Invoice","دفعة المورد — اختر الفاتورة"):UiText.Pick("Supplier outstanding","مستحقات الموردين")):(workflow=="return"?UiText.Pick("Purchase Return — Select Invoice","مرتجع شراء — اختر الفاتورة"):UiText.Pick("Purchase Invoice History","سجل فواتير الشراء"));var returning=!Model.Payables && workflow=="return";var action=Model.Payables?"Payables":"Index";var canDetails=await Access.CanAsync("Purchase","View");var canPrint=canDetails&&await Access.CanAsync("Purchase","Print");var reportMode=Model.Payables&&workflow!="payment"&&await Access.CanAsync("Reports","View");}
 @if(Model.Payables && workflow!="payment"){
 @await Html.PartialAsync("_ReportWorkspace", "supplier-outstanding")
 }
@@ -20,7 +20,7 @@ else{<a class="button secondary" asp-action="Aging" asp-route-supplierId="@Model
 <div class="field"><label for="purchase-part">@UiText.Pick("Part no.","رقم القطعة")</label><input id="purchase-part" type="search" name="partNo" value="@Context.Request.Query["partNo"].ToString()" maxlength="150"></div>
 <div class="field"><label for="purchase-from">@UiText.Pick("From date","من تاريخ")</label><input id="purchase-from" type="date" name="from" value="@Context.Request.Query["from"].ToString()"></div>
 <div class="field"><label for="purchase-to">@UiText.Pick("To date","إلى تاريخ")</label><input id="purchase-to" type="date" name="to" value="@Context.Request.Query["to"].ToString()"></div>
-</div><div class="form-actions">@if(!Model.Payables || workflow=="payment"){<button type="submit" class="button primary">@UiText.Get("Search")</button>}<a class="button secondary" asp-action="@action" asp-route-workflow="@workflow">@UiText.Get("Clear")</a></div></form>
+@if(reportMode){@await Html.PartialAsync("_ReportViewToggle",Model.SummaryGrid is null)}</div><div class="form-actions">@if(!reportMode){<button type="submit" class="button primary">@UiText.Get("Search")</button>}@if(reportMode&&await Access.CanAsync("Reports","Print")){<button type="submit" name="pdf" value="true" class="button secondary" formtarget="_blank">PDF</button>}<a class="button secondary" asp-action="@action" asp-route-workflow="@workflow" asp-route-view="@(reportMode?(Model.SummaryGrid is null?"details":"summary"):null)">@UiText.Get("Clear")</a></div></form>
 @if(Model.Payables){
     <p class="muted">@UiText.Pick("Current branch · all suppliers when none selected · open invoice balances across all matching pages. Paid includes allocated advances; linked purchase returns reduce the invoice total.","الفرع الحالي · جميع الموردين عند عدم التحديد · أرصدة الفواتير المستحقة في جميع صفحات النتائج. يشمل المدفوع السلف المخصصة وتخفض المرتجعات المرتبطة إجمالي الفاتورة.")</p>
     <div class="visual-report-totals" aria-label="@UiText.Pick("Outstanding summary","ملخص المستحقات")">
@@ -30,7 +30,7 @@ else{<a class="button secondary" asp-action="Aging" asp-route-supplierId="@Model
         <article class="visual-total red"><span>@UiText.Pick("Total outstanding (KD)","إجمالي المستحق (د.ك)")</span><strong><bdi>@Model.Summary.Outstanding.ToString("N3")</bdi></strong></article>
     </div>
 }
-<div class="table-scroll"><table class="data-table purchase-payables-table">
+@if(Model.SummaryGrid is not null){@await Html.PartialAsync("_ReportGrid",Model.SummaryGrid)}else{<div class="table-scroll"><table class="data-table purchase-payables-table">
 <thead><tr><th>@UiText.Pick("Invoice no.","رقم الفاتورة")</th><th>@UiText.Pick("Supplier invoice no.","رقم فاتورة المورد")</th><th>@UiText.Get("Supplier")</th><th>@UiText.Pick("Invoice date","تاريخ الفاتورة")</th><th>@UiText.Pick("Due date","تاريخ الاستحقاق")</th><th>@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th>
 @if(!Model.Payables&&canPrint){<th>@UiText.Get("Actions")</th>}@if(returning){<th>@UiText.Get("Action")</th>}@if(Model.Payables){<th>@UiText.Pick("Returned (KD)","المرتجع (د.ك)")</th><th>@UiText.Pick("Paid / applied (KD)","المدفوع / المخصص (د.ك)")</th><th>@UiText.Pick("Outstanding (KD)","المستحق (د.ك)")</th><th>@UiText.Get("Actions")</th>}</tr></thead>
 <tbody>
@@ -40,5 +40,5 @@ else{<a class="button secondary" asp-action="Aging" asp-route-supplierId="@Model
 @if(Model.CanPay){<a class="button primary" asp-action="Pay" asp-route-id="@r.Id">@UiText.Pick("Pay","دفع")</a>}</div></td>}</tr>
 }
 @if(Model.Rows.Count==0){<tr><td colspan="@(Model.Payables?10:6+(returning?1:0)+(canPrint?1:0))">@UiText.Get("No records found.")</td></tr>}
-</tbody></table></div>
+</tbody></table></div>}
 @if(ViewData["ListPages"] is int){<partial name="_ListPager" />}</section>

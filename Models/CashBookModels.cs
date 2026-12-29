@@ -32,6 +32,8 @@ public sealed class CashClosureRow
 }
 public sealed record CashBookPage(DateOnly Date,DateOnly Today,CashDayRow? Day,CashActivity Activity,IReadOnlyList<CashClosureRow> Closures)
 {
+    public bool ReportDetails {get;init;}
+    public ReportGrid? ReportRows {get;init;}
     public CashClosureRow? Latest=>Closures.FirstOrDefault();
     public decimal? Expected=>Day is null?null:Day.OpeningAmount+Activity.InAmount-Activity.OutAmount;
     public bool Changed=>Latest is { } c && (c.ActivityCount!=Activity.ActivityCount || c.InAmount!=Activity.InAmount || c.OutAmount!=Activity.OutAmount);

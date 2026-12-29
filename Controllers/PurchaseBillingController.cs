@@ -68,13 +68,13 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
     public Task<IActionResult> Index(string? q,int? supplierId,int page=1,CancellationToken ct=default,DateOnly? from=null,DateOnly? to=null,string? partNo=null)=>List(false,q,supplierId,page,ct,from,to,partNo);
 
     [HttpGet]
-    public Task<IActionResult> Payables(string? q,int? supplierId,int page=1,CancellationToken ct=default,DateOnly? from=null,DateOnly? to=null,string? partNo=null)=>List(true,q,supplierId,page,ct,from,to,partNo);
+    public Task<IActionResult> Payables(string? q,int? supplierId,int page=1,CancellationToken ct=default,DateOnly? from=null,DateOnly? to=null,string? partNo=null,string view="details",bool pdf=false)=>List(true,q,supplierId,page,ct,from,to,partNo,view,pdf);
 
     // Current invoice aging, not a historical as-of balance or a full supplier statement.
     [HttpGet]
-    public async Task<IActionResult> Aging(int? supplierId,int page=1,CancellationToken ct=default,bool pdf=false)
+    public async Task<IActionResult> Aging(int? supplierId,int page=1,CancellationToken ct=default,bool pdf=false,string view="summary")
     {
-        if(!ModelState.IsValid || supplierId is <=0) return BadRequest();
+        if(!ModelState.IsValid || supplierId is <=0 || view is not ("summary" or "details")) return BadRequest();
         if(pdf && (!await access.CanAsync("Reports","View") || !await access.CanAsync("Reports","Print")))return Forbid();
         page=Math.Clamp(page,1,100000);
         var today=Today;
@@ -94,6 +94,33 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
                 Over90=g.Sum(x=>x.DueDate<day90?x.Total-x.Returned-x.Paid:0m)
             }).OrderBy(x=>x.SupplierName).ThenBy(x=>x.SupplierId)
             ; 
+        // All aging buckets use the full selected supplier filter, not the current page.
+        var buckets=await query.GroupBy(_=>1).Select(g=>new SupplierAgingRow{
+            Undated=g.Sum(x=>x.DueDate==null?x.Total-x.Returned-x.Paid:0m),
+            Current=g.Sum(x=>x.DueDate>=today?x.Total-x.Returned-x.Paid:0m),
+            Days1To30=g.Sum(x=>x.DueDate<today && x.DueDate>=day30?x.Total-x.Returned-x.Paid:0m),
+            Days31To60=g.Sum(x=>x.DueDate<day30 && x.DueDate>=day60?x.Total-x.Returned-x.Paid:0m),
+            Days61To90=g.Sum(x=>x.DueDate<day60 && x.DueDate>=day90?x.Total-x.Returned-x.Paid:0m),
+            Over90=g.Sum(x=>x.DueDate<day90?x.Total-x.Returned-x.Paid:0m)
+        }).SingleOrDefaultAsync(ct)??new SupplierAgingRow();
+        if(view=="details")
+        {
+            if(!await access.CanAsync("Reports","View"))return Forbid();
+            var ordered=query.OrderBy(x=>x.SupplierName).ThenBy(x=>x.DueDate).ThenBy(x=>x.Id);
+            page=pdf?1:await ListPaging.PrepareAsync(this,ordered,page,ct);
+            var detail=await ordered.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
+            if(detail.Count>1000)return BadRequest();
+            string Bucket(DateOnly? due)=>!due.HasValue?UiText.Pick("No due date","بلا تاريخ استحقاق"):due>=today?UiText.Pick("Not overdue","غير متأخر"):due>=day30?"1–30":due>=day60?"31–60":due>=day90?"61–90":"90+";
+            var grid=new ReportGrid([UiText.Get("Supplier"),UiText.Pick("Invoice","الفاتورة"),UiText.Pick("Due date","تاريخ الاستحقاق"),UiText.Pick("Age bucket","فئة العمر"),UiText.Pick("Overdue days","أيام التأخير"),UiText.Pick("Outstanding (KD)","المستحق (د.ك)")],
+                detail.Select(r=>new object?[]{r.SupplierName,r.Number,r.DueDate?.ToString("dd-MM-yyyy"),Bucket(r.DueDate),r.DueDate.HasValue?Math.Max(0,today.DayNumber-r.DueDate.Value.DayNumber):null,r.Outstanding}).ToList());
+            if(pdf)
+            {
+                var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+                var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+                return File(ReportGridPdf.Render(grid,UiText.Pick("Supplier aging","أعمار المستحقات"),today.ToString("dd-MM-yyyy"),buckets.Total.ToString("N3")+" KD",company,branch,User.Identity?.Name??"",details:true),"application/pdf");
+            }
+            return View(new SupplierAgingPage(supplierId,today,page,false,[]){DetailGrid=grid,FilteredTotal=buckets.Total,FilteredOverdue=buckets.Overdue,FilteredBuckets=buckets});
+        }
         if(pdf)
         {
             var export=await groups.Take(1001).ToListAsync(ct);
@@ -106,22 +133,15 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         var listQuery=groups;
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        // All aging buckets use the full selected supplier filter, not the current page.
-        var buckets=await query.GroupBy(_=>1).Select(g=>new SupplierAgingRow{
-            Undated=g.Sum(x=>x.DueDate==null?x.Total-x.Returned-x.Paid:0m),
-            Current=g.Sum(x=>x.DueDate>=today?x.Total-x.Returned-x.Paid:0m),
-            Days1To30=g.Sum(x=>x.DueDate<today && x.DueDate>=day30?x.Total-x.Returned-x.Paid:0m),
-            Days31To60=g.Sum(x=>x.DueDate<day30 && x.DueDate>=day60?x.Total-x.Returned-x.Paid:0m),
-            Days61To90=g.Sum(x=>x.DueDate<day60 && x.DueDate>=day90?x.Total-x.Returned-x.Paid:0m),
-            Over90=g.Sum(x=>x.DueDate<day90?x.Total-x.Returned-x.Paid:0m)
-        }).SingleOrDefaultAsync(ct)??new SupplierAgingRow();
         return View(new SupplierAgingPage(supplierId,today,page,rows.Count>10,rows.Take(10).ToList()){FilteredTotal=buckets.Total,FilteredOverdue=buckets.Overdue,FilteredBuckets=buckets});
     }
 
-    private async Task<IActionResult> List(bool payables,string? q,int? supplierId,int page,CancellationToken ct,DateOnly? from,DateOnly? to,string? partNo)
+    private async Task<IActionResult> List(bool payables,string? q,int? supplierId,int page,CancellationToken ct,DateOnly? from,DateOnly? to,string? partNo,string view="details",bool pdf=false)
     {
         q=q?.Trim()??"";
-        if(!ModelState.IsValid || q.Length>150 || supplierId is <=0 || !ValidPurchaseSearch(from,to,partNo)) return BadRequest();
+        if(!ModelState.IsValid || q.Length>150 || supplierId is <=0 || !ValidPurchaseSearch(from,to,partNo)||view is not ("summary" or "details")) return BadRequest();
+        if((view=="summary"||pdf) && (!payables || !await access.CanAsync("Reports","View") || HttpContext.Request.Query["workflow"]=="payment"))return Forbid();
+        if(pdf&&!await access.CanAsync("Reports","Print"))return Forbid();
         page=Math.Clamp(page,1,100000);
         var query=FilterPurchaseInvoices(from,to,partNo).Where(x=>x.Number.Contains(q)||x.SupplierName.Contains(q)||x.SupplierReference.Contains(q));
         if(supplierId.HasValue) query=query.Where(x=>x.SupplierId==supplierId.Value);
@@ -130,6 +150,36 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         var summary=payables?await query.GroupBy(_=>1).Select(g=>new SupplierOutstandingSummary{
             Count=g.Count(),Total=g.Sum(x=>x.Total),Returned=g.Sum(x=>x.Returned),Paid=g.Sum(x=>x.Paid)
         }).SingleOrDefaultAsync(ct)??new SupplierOutstandingSummary():new SupplierOutstandingSummary();
+        if(view=="summary")
+        {
+            var grouped=query.GroupBy(r=>new{r.SupplierId,r.SupplierName}).Select(g=>new{
+                g.Key.SupplierId,g.Key.SupplierName,Count=g.Count(),Gross=g.Sum(x=>x.Total),Returned=g.Sum(x=>x.Returned),Net=g.Sum(x=>x.Total-x.Returned),Paid=g.Sum(x=>x.Paid),Due=g.Sum(x=>x.Total-x.Returned-x.Paid)
+            }).OrderBy(x=>x.SupplierName).ThenBy(x=>x.SupplierId);
+            page=pdf?1:await ListPaging.PrepareAsync(this,grouped,page,ct);
+            var data=await grouped.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
+            if(data.Count>1000)return BadRequest();
+            var grid=new ReportGrid([UiText.Get("Supplier"),UiText.Pick("Open invoices","الفواتير المفتوحة"),UiText.Pick("Gross (KD)","الإجمالي (د.ك)"),UiText.Pick("Returns (KD)","المرتجعات (د.ك)"),UiText.Pick("Net invoice (KD)","صافي الفاتورة (د.ك)"),UiText.Pick("Paid (KD)","المدفوع (د.ك)"),UiText.Pick("Due (KD)","المتبقي (د.ك)")],
+                data.Select(r=>new object?[]{r.SupplierName,r.Count,r.Gross,r.Returned,r.Net,r.Paid,r.Due}).ToList());
+            if(pdf)
+            {
+                var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+                var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+                return File(ReportGridPdf.Render(grid,UiText.Pick("Supplier Outstanding","مستحقات الموردين"),DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")+" · "+q+" "+partNo,
+                    UiText.Pick("Outstanding (KD)","المستحق (د.ك)")+" "+summary.Outstanding.ToString("N3"),company,branch,User.Identity?.Name??""),"application/pdf");
+            }
+            return View("Index",new PurchaseInvoiceList(q,supplierId,page,false,true,false,[]){Summary=summary,SummaryGrid=grid});
+        }
+        if(pdf)
+        {
+            var data=await query.OrderByDescending(x=>x.Id).Take(1001).ToListAsync(ct);
+            if(data.Count>1000)return BadRequest();
+            var grid=new ReportGrid([UiText.Pick("Invoice","الفاتورة"),UiText.Get("Date"),UiText.Get("Supplier"),UiText.Pick("Net (KD)","الصافي (د.ك)"),UiText.Pick("Paid (KD)","المدفوع (د.ك)"),UiText.Pick("Due (KD)","المتبقي (د.ك)")],
+                data.Select(r=>new object?[]{r.Number,r.InvoiceDate.ToString("dd-MM-yyyy"),r.SupplierName,r.Total-r.Returned,r.Paid,r.Outstanding}).ToList());
+            var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+            var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+            return File(ReportGridPdf.Render(grid,UiText.Pick("Supplier Outstanding","مستحقات الموردين"),DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")+" · "+q+" "+partNo,
+                summary.Outstanding.ToString("N3")+" KD",company,branch,User.Identity?.Name??"",details:true),"application/pdf");
+        }
         var listQuery=query.OrderByDescending(x=>x.Id);
         page=payables?Garage_spare_parts.Data.ListPaging.Prepare(this,summary.Count,page):
             await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
@@ -556,9 +606,9 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
             """);
     
     [HttpGet]
-    public async Task<IActionResult> Statement(int? supplierId,DateOnly? from,DateOnly? to,bool pdf=false,bool paymentsOnly=false,CancellationToken ct=default)
+    public async Task<IActionResult> Statement(int? supplierId,DateOnly? from,DateOnly? to,bool pdf=false,bool paymentsOnly=false,CancellationToken ct=default,string view="details")
     {
-        if(!ModelState.IsValid || supplierId is <=0) return BadRequest();
+        if(!ModelState.IsValid || supplierId is <=0||view is not ("summary" or "details")) return BadRequest();
         var today=Today;
         var first=from??new DateOnly(today.Year,today.Month,1);
         var last=to??today;
@@ -566,6 +616,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
             return BadRequest(UiText.Pick("Select a valid statement period of up to 366 days.","حدد فترة كشف صحيحة لا تزيد عن ٣٦٦ يوماً."));
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
         var model=new SupplierStatementPage(supplierId,first,last,null,0m,[],false,paymentsOnly);
+        if(view=="summary")model=model with{SummaryGrid=new ReportGrid([],[])};
         if(supplierId.HasValue)
         {
             var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);
@@ -579,26 +630,37 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
                 .ThenByDescending(x=>x.EntryKind).ThenByDescending(x=>x.Id).Select(x=>(decimal?)x.Balance).FirstOrDefaultAsync(ct)??0m;
             var period=ledger.Where(x=>x.PostedUtc>=start && x.PostedUtc<end);
             if(paymentsOnly) period=period.Where(x=>x.EntryKind==2 || x.EntryKind==3 || x.EntryKind==5 || x.EntryKind==8 || x.EntryKind==9 || x.EntryKind==10 || x.EntryKind==11);
+            if(view=="summary")
+            {
+                var data=await period.GroupBy(x=>new{x.EntryKind,x.PaymentType}).Select(g=>new{g.Key.EntryKind,g.Key.PaymentType,Count=g.Count(),Debit=g.Sum(x=>x.Debit),Credit=g.Sum(x=>x.Credit)}).OrderBy(x=>x.EntryKind).ThenBy(x=>x.PaymentType).ToListAsync(ct);
+                var grid=new ReportGrid([UiText.Pick("Entry type","نوع القيد"),UiText.Pick("Payment method","طريقة الدفع"),UiText.Pick("Entries","القيود"),UiText.Pick("Debit (KD)","مدين (د.ك)"),UiText.Pick("Credit (KD)","دائن (د.ك)"),UiText.Pick("Net movement (KD)","صافي الحركة (د.ك)")],
+                    data.Select(g=>new object?[]{SupplierStatementPage.Entry(new SupplierLedgerRow{EntryKind=g.EntryKind}),g.PaymentType,g.Count,g.Debit,g.Credit,g.Debit-g.Credit}).ToList());
+                await read.CommitAsync(ct);
+                model=new SupplierStatementPage(supplierId,first,last,supplier.Code+" — "+supplier.Name,opening,[],false,paymentsOnly){SummaryGrid=grid,SummaryDebit=data.Sum(x=>x.Debit),SummaryCredit=data.Sum(x=>x.Credit)};
+            }
+            else
+            {
             var rows=await period.OrderBy(x=>x.PostedUtc)
                 .ThenBy(x=>x.EntryKind).ThenBy(x=>x.Id).Take(1001).ToListAsync(ct);
             await read.CommitAsync(ct);
             model=new(supplierId,first,last,supplier.Code+" — "+supplier.Name,opening,
                 rows.Count>1000?Array.Empty<SupplierLedgerRow>():rows,rows.Count>1000,paymentsOnly);
+            }
         }
         if(!pdf || model.Supplier is null || model.TooMany) return View(model);
         var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
         var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
         Response.Headers.CacheControl="no-store";
-        return File(SupplierStatementPdf.Render(model,company,branch,User.Identity?.Name??""),"application/pdf");
+        return File(model.SummaryGrid is not null?ReportGridPdf.Render(model.SummaryGrid,model.Title+" · "+model.Supplier,ReportPeriod.Range(first,last),paymentsOnly?UiText.Pick("Net paid (KD)","صافي المدفوع (د.ك)")+" "+model.NetPaid.ToString("N3"):UiText.Pick("Opening / Closing (KD)","افتتاحي / ختامي (د.ك)")+" "+model.Opening.ToString("N3")+" / "+model.Closing.ToString("N3"),company,branch,User.Identity?.Name??""):SupplierStatementPdf.Render(model,company,branch,User.Identity?.Name??""),"application/pdf");
     }
 
     [HttpGet]
-    public async Task<IActionResult> BalanceSummary(int? supplierId,DateOnly? from,DateOnly? to,int page=1,bool pdf=false,CancellationToken ct=default)
+    public async Task<IActionResult> BalanceSummary(int? supplierId,DateOnly? from,DateOnly? to,int page=1,bool pdf=false,CancellationToken ct=default,string view="summary")
     {
         var today=Today;
         var first=from??new DateOnly(today.Year,today.Month,1);
         var last=to??today;
-        if(!ModelState.IsValid || supplierId is <=0 || first.Year<1900 || last>today || last<first || last.DayNumber-first.DayNumber>365)
+        if(!ModelState.IsValid || supplierId is <=0 || view is not ("summary" or "details") || first.Year<1900 || last>today || last<first || last.DayNumber-first.DayNumber>365)
             return BadRequest();
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
         var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);
@@ -621,19 +683,40 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
                 .Select(x=>x.Code+" — "+x.Name).SingleOrDefaultAsync(ct);
             if(supplier is null) return NotFound();
         }
+        if(view=="details")
+        {
+            var filtered=from row in LedgerRows(supplierId??0).Where(x=>x.PostedUtc>=start&&x.PostedUtc<end)
+                         join party in db.Suppliers.AsNoTracking() on row.SupplierId equals party.Id
+                         select new{Row=row,Supplier=party.Name};
+            var ordered=filtered.OrderBy(x=>x.Row.PostedUtc).ThenBy(x=>x.Row.EntryKind).ThenBy(x=>x.Row.Id).ThenBy(x=>x.Supplier);
+            page=pdf?1:await ListPaging.PrepareAsync(this,ordered,page,ct);
+            var data=await ordered.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
+            if(data.Count>1000)return BadRequest();
+            var totals=await ReportAggregates.SupplierActivityAsync(query,false,ct);
+            var grid=new ReportGrid([UiText.Get("Date"),UiText.Pick("Document","المستند"),UiText.Get("Supplier"),UiText.Pick("Type","النوع"),UiText.Pick("Payment","الدفع"),UiText.Pick("Debit (KD)","مدين (د.ك)"),UiText.Pick("Credit (KD)","دائن (د.ك)"),UiText.Pick("Running balance (KD)","الرصيد الجاري (د.ك)")],
+                data.Select(x=>new object?[]{x.Row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy"),x.Row.Number,x.Supplier,SupplierStatementPage.Entry(x.Row),x.Row.PaymentType,x.Row.Debit,x.Row.Credit,x.Row.Balance}).ToList());
+            if(pdf)
+            {
+                var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+                var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+                return File(ReportGridPdf.Render(grid,UiText.Pick("Supplier balance","رصيد المورد"),ReportPeriod.Range(first,last),UiText.Pick("Closing (KD)","الرصيد الختامي (د.ك)")+" "+totals.Sum(x=>x.Net).ToString("N3"),company,branch,User.Identity?.Name??"",details:true),"application/pdf");
+            }
+            return View("SupplierActivity",new SupplierActivityPage("balance",supplierId,first,last,page,false,[],supplier){AlternateGrid=grid,ShowAlternate=true,FilteredTotals=totals});
+        }
         return await ActivityReport(query,"balance",supplierId,first,last,page,pdf,supplier,ct);
     }
 
     [HttpGet]
-    public async Task<IActionResult> StockPurchases(int? supplierId,DateOnly? from,DateOnly? to,int page=1,bool pdf=false,CancellationToken ct=default)
+    public async Task<IActionResult> StockPurchases(int? supplierId,DateOnly? from,DateOnly? to,int page=1,bool pdf=false,CancellationToken ct=default,string view="summary")
     {
         var today=Today;
         var first=from??new DateOnly(today.Year,today.Month,1);
         var last=to??today;
-        if(!ModelState.IsValid || supplierId is <=0 || first.Year<1900 || last>today || last<first || last.DayNumber-first.DayNumber>365)
+        if(!ModelState.IsValid || supplierId is <=0 || view is not ("summary" or "details") || first.Year<1900 || last>today || last<first || last.DayNumber-first.DayNumber>365)
             return BadRequest();
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
-        if(supplierId is null) return View("SupplierActivity",new SupplierActivityPage("stock",null,first,last,1,false,[],null));
+        var details=view=="details";
+        if(supplierId is null) return View("SupplierActivity",new SupplierActivityPage("stock",null,first,last,1,false,[],null){ShowAlternate=details});
         var supplier=await db.Suppliers.AsNoTracking().Where(x=>x.Id==supplierId.Value)
             .Select(x=>x.Code+" — "+x.Name).SingleOrDefaultAsync(ct);
         if(supplier is null) return NotFound();
@@ -642,13 +725,13 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         // Count the physical stock GRN once, whether invoiced or not. A full stock return
         // is counted on its own posting date, even when the original GRN predates the period.
         var query=db.Database.SqlQuery<SupplierActivityRow>($"""
-            SELECT x.ProductId Id,p.Code,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,
+            SELECT x.ProductId Id,CASE WHEN {details}=1 THEN x.Reference ELSE p.Code END Code,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,
                    x.UnitCode,CONVERT(decimal(28,3),0) Opening,
                    CONVERT(decimal(28,3),SUM(x.Received)) [First],
                    CONVERT(decimal(28,3),SUM(x.Returned)) [Second],
                    CONVERT(decimal(28,3),SUM(x.Received-x.Returned)) Net
             FROM (
-                SELECT l.ProductId,l.UnitCode,rl.Quantity Received,CONVERT(decimal(18,3),0) Returned
+                SELECT l.ProductId,l.UnitCode,rl.Quantity Received,CONVERT(decimal(18,3),0) Returned,CONCAT(CONVERT(nvarchar(10),DATEADD(hour,3,gr.PostedUtc),23),N' · ',gr.Number) Reference
                 FROM dbo.PurchaseReceipts gr JOIN dbo.PurchaseDocuments d ON d.Id=gr.OrderId
                 JOIN dbo.PurchaseReceiptLines rl ON rl.ReceiptId=gr.Id
                 JOIN dbo.PurchaseLines l ON l.Id=rl.OrderLineId AND l.DocumentId=d.Id
@@ -656,7 +739,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
                   AND gr.InventoryEnabled=1 AND gr.StockVoucherId IS NOT NULL
                   AND gr.PostedUtc>={start} AND gr.PostedUtc<{end}
                 UNION ALL
-                SELECT l.ProductId,l.UnitCode,CONVERT(decimal(18,3),0),rl.Quantity
+                SELECT l.ProductId,l.UnitCode,CONVERT(decimal(18,3),0),rl.Quantity,CONCAT(CONVERT(nvarchar(10),DATEADD(hour,3,ret.PostedUtc),23),N' · ',ret.Number)
                 FROM dbo.PurchaseReturns ret JOIN dbo.PurchaseInvoices i ON i.Id=ret.InvoiceId
                 JOIN dbo.PurchaseReceipts gr ON gr.Id=i.ReceiptId
                 JOIN dbo.PurchaseReturnLines rl ON rl.ReturnId=ret.Id
@@ -666,25 +749,25 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
                   AND gr.InventoryEnabled=1 AND gr.StockVoucherId IS NOT NULL
                   AND ret.PostedUtc>={start} AND ret.PostedUtc<{end}
                 UNION ALL
-                SELECT rl.ProductId,u.Code,CONVERT(decimal(18,3),0),rl.Quantity
+                SELECT rl.ProductId,u.Code,CONVERT(decimal(18,3),0),rl.Quantity,CONCAT(CONVERT(nvarchar(10),DATEADD(hour,3,ret.PostedUtc),23),N' · ',ret.Number)
                 FROM dbo.PurchaseReturns ret JOIN dbo.PurchaseReturnLines rl ON rl.ReturnId=ret.Id JOIN dbo.Lookups u ON u.Id=rl.UnitId
                 WHERE ret.BranchId={BranchId} AND ret.SupplierId={supplierId.Value} AND ret.InvoiceId IS NULL AND ret.StockVoucherId IS NOT NULL
                   AND ret.PostedUtc>={start} AND ret.PostedUtc<{end}
             ) x JOIN dbo.Products p ON p.Id=x.ProductId
-            GROUP BY x.ProductId,p.Code,p.Name,p.ArabicName,x.UnitCode
+            GROUP BY x.ProductId,CASE WHEN {details}=1 THEN x.Reference ELSE p.Code END,p.Name,p.ArabicName,x.UnitCode
             """);
-        return await ActivityReport(query,"stock",supplierId,first,last,page,pdf,supplier,ct);
+        return await ActivityReport(query,"stock",supplierId,first,last,page,pdf,supplier,ct,details);
     }
 
     private async Task<IActionResult> ActivityReport(IQueryable<SupplierActivityRow> query,string kind,int? supplierId,
-        DateOnly first,DateOnly last,int page,bool pdf,string? supplier,CancellationToken ct)
+        DateOnly first,DateOnly last,int page,bool pdf,string? supplier,CancellationToken ct,bool details=false)
     {
         var ordered=query.OrderBy(x=>x.Code).ThenBy(x=>x.Id).ThenBy(x=>x.UnitCode);
         if(pdf)
         {
             var rows=await ordered.Take(1001).ToListAsync(ct);
             if(rows.Count>1000) return BadRequest(UiText.Pick("More than 1,000 report groups. Narrow the filters.","أكثر من ١٠٠٠ مجموعة. ضيق نطاق البحث."));
-            var report=new SupplierActivityPage(kind,supplierId,first,last,1,false,rows,supplier);
+            var report=new SupplierActivityPage(kind,supplierId,first,last,1,false,rows,supplier){ShowAlternate=details};
             var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
             var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
             Response.Headers.CacheControl="no-store";
@@ -695,7 +778,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var items=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
         var totals=await ReportAggregates.SupplierActivityAsync(query,kind=="stock",ct);
-        return View("SupplierActivity",new SupplierActivityPage(kind,supplierId,first,last,page,items.Count>10,items.Take(10).ToList(),supplier){FilteredTotals=totals});
+        return View("SupplierActivity",new SupplierActivityPage(kind,supplierId,first,last,page,items.Count>10,items.Take(10).ToList(),supplier){FilteredTotals=totals,ShowAlternate=details});
     }
 
     private Task<PurchaseBillSource?> Source(int id,CancellationToken ct)=>db.Database.SqlQuery<PurchaseBillSource>($"""

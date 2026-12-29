@@ -71,6 +71,7 @@ public record PurchaseInvoiceDetail(PurchaseInvoiceRow Invoice,IReadOnlyList<Pur
 public record PurchaseInvoiceList(string Search,int? SupplierId,int Page,bool HasNext,bool Payables,bool CanPay,IReadOnlyList<PurchaseInvoiceRow> Rows)
 {
     public SupplierOutstandingSummary Summary {get;init;}=new();
+    public ReportGrid? SummaryGrid {get;init;}
 }
 public sealed class SupplierOutstandingSummary
 {
@@ -114,6 +115,7 @@ public class SupplierAgingRow
 }
 public record SupplierAgingPage(int? SupplierId,DateOnly Date,int Page,bool HasNext,IReadOnlyList<SupplierAgingRow> Rows)
 {
+    public ReportGrid? DetailGrid {get;init;}
     public decimal FilteredTotal {get;init;}
     public decimal FilteredOverdue {get;init;}
     public SupplierAgingRow FilteredBuckets {get;init;}=new();
@@ -123,8 +125,11 @@ public record SupplierAgingPage(int? SupplierId,DateOnly Date,int Page,bool HasN
 public sealed record SupplierStatementPage(int? SupplierId,DateOnly From,DateOnly To,string? Supplier,
     decimal Opening,IReadOnlyList<SupplierLedgerRow> Rows,bool TooMany,bool PaymentsOnly=false)
 {
-    public decimal Debit=>Rows.Sum(x=>x.Debit);
-    public decimal Credit=>Rows.Sum(x=>x.Credit);
+    public ReportGrid? SummaryGrid {get;init;}
+    public decimal? SummaryDebit {get;init;}
+    public decimal? SummaryCredit {get;init;}
+    public decimal Debit=>SummaryDebit??Rows.Sum(x=>x.Debit);
+    public decimal Credit=>SummaryCredit??Rows.Sum(x=>x.Credit);
     public decimal Closing=>Opening+Debit-Credit;
     public decimal NetPaid=>Credit-Debit;
     public string Title=>PaymentsOnly?UiText.Pick("Supplier payment history","سجل دفعات المورد"):UiText.Pick("Supplier statement","كشف حساب المورد للفترة");
@@ -165,6 +170,8 @@ public sealed class SupplierActivityTotal
 public sealed record SupplierActivityPage(string Kind,int? SupplierId,DateOnly From,DateOnly To,int Page,bool HasNext,
     IReadOnlyList<SupplierActivityRow> Rows,string? Supplier)
 {
+    public ReportGrid? AlternateGrid {get;init;}
+    public bool ShowAlternate {get;init;}
     public IReadOnlyList<SupplierActivityTotal> FilteredTotals {get;init;}=[];
     public bool Stock=>Kind=="stock";
     public string Action=>Stock?"StockPurchases":"BalanceSummary";
@@ -173,7 +180,7 @@ public sealed record SupplierActivityPage(string Kind,int? SupplierId,DateOnly F
         ?UiText.Pick("Physical stock receipts and full and partial stock returns on their posting dates. Includes uninvoiced GRNs; excludes non-stock receipts. Quantities are not added across units; no inventory valuation.","استلامات المخزون ومرتجعاته الكاملة حسب تاريخ الترحيل. يشمل الاستلام غير المفوتر دون الاستلام غير المخزني. لا تجمع كميات الوحدات المختلفة؛ ليس تقييماً للمخزون.")
         :UiText.Pick("Posted transactions only, by Kuwait posting date. Includes recorded opening balances, advances and adjustments.","المعاملات المرحلة فقط حسب تاريخ الترحيل في الكويت. يشمل الأرصدة الافتتاحية والسلف والتسويات المسجلة.");
     public string[] Headers=>Stock
-        ?[UiText.Get("Code"),UiText.Pick("Part Number","رقم القطعة"),UiText.Pick("Unit","الوحدة"),UiText.Pick("Received qty","الكمية المستلمة"),UiText.Pick("Returned qty","الكمية المرتجعة"),UiText.Pick("Net qty","صافي الكمية")]
+        ?[ShowAlternate?UiText.Pick("Date / document","التاريخ / المستند"):UiText.Get("Code"),UiText.Pick("Part Number","رقم القطعة"),UiText.Pick("Unit","الوحدة"),UiText.Pick("Received qty","الكمية المستلمة"),UiText.Pick("Returned qty","الكمية المرتجعة"),UiText.Pick("Net qty","صافي الكمية")]
         :[UiText.Get("Code"),UiText.Get("Supplier"),UiText.Pick("Opening posted (KD)","الرصيد السابق (د.ك)"),UiText.Pick("Debit (KD)","مدين (د.ك)"),UiText.Pick("Credit (KD)","دائن (د.ك)"),UiText.Pick("Closing posted (KD)","الرصيد الختامي (د.ك)")];
     public string Totals(string label)=>Stock
         ?UiText.Pick("Product / unit quantities only","الكميات حسب الصنف والوحدة فقط")

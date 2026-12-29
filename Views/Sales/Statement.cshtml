@@ -10,7 +10,8 @@
 <div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input id="from" name="from" type="date" value="@Model.From.ToString("yyyy-MM-dd")" required></div>
 <div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input id="to" name="to" type="date" value="@Model.To.ToString("yyyy-MM-dd")" required></div>
 <input type="hidden" name="mode" value="@Model.Mode">
-<div class="form-actions">@if(!Model.TooMany && Model.Customer is not null && await Access.CanAsync("CustomerAccounts","Print") && await Access.CanAsync("Reports","Print")){<a class="button secondary" asp-action="Statement" asp-route-customerId="@Model.CustomerId" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-mode="@Model.Mode" asp-route-pdf="true" target="_blank" rel="noopener">@UiText.Pick("A4 PDF / Print","طباعة A4 / PDF")</a>}</div>
+@await Html.PartialAsync("_ReportViewToggle",Model.SummaryGrid is null)
+<div class="form-actions">@if(!Model.TooMany && Model.Customer is not null && await Access.CanAsync("CustomerAccounts","Print") && await Access.CanAsync("Reports","Print")){<a class="button secondary" asp-action="Statement" asp-route-customerId="@Model.CustomerId" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-mode="@Model.Mode" asp-route-view="@(Model.SummaryGrid is null?"details":"summary")" asp-route-pdf="true" target="_blank" rel="noopener">@UiText.Pick("A4 PDF / Print","طباعة A4 / PDF")</a>}</div>
 </form>
 @if(Model.TooMany){<p class="validation" role="alert">@UiText.Pick("More than 1,000 entries. Narrow the period; incomplete totals are not displayed.","أكثر من ١٠٠٠ قيد. ضيق الفترة؛ لا تعرض إجماليات ناقصة.")</p>}
 else if(Model.Customer is not null){
@@ -18,9 +19,9 @@ else if(Model.Customer is not null){
 <details class="muted"><summary>@UiText.Pick("Report scope","نطاق التقرير")</summary><p>@Model.Scope</p></details>
 <p><strong>@Model.Summary()</strong></p>
 
-<div class="table-scroll"><table class="data-table"><thead><tr><th>@UiText.Pick("Posted date / time","تاريخ ووقت الترحيل")</th><th>@UiText.Pick("Document / type","المستند / النوع")</th><th>@UiText.Pick("Invoice / reference","الفاتورة / المرجع")</th><th>@UiText.Pick("Debit (KD)","مدين (د.ك)")</th><th>@UiText.Pick("Credit (KD)","دائن (د.ك)")</th><th>@UiText.Pick("Running balance (KD)","الرصيد الجاري (د.ك)")</th></tr></thead><tbody>
+@if(Model.SummaryGrid is not null){@await Html.PartialAsync("_ReportGrid",Model.SummaryGrid)}else{<div class="table-scroll"><table class="data-table"><thead><tr><th>@UiText.Pick("Posted date / time","تاريخ ووقت الترحيل")</th><th>@UiText.Pick("Document / type","المستند / النوع")</th><th>@UiText.Pick("Invoice / reference","الفاتورة / المرجع")</th><th>@UiText.Pick("Debit (KD)","مدين (د.ك)")</th><th>@UiText.Pick("Credit (KD)","دائن (د.ك)")</th><th>@UiText.Pick("Running balance (KD)","الرصيد الجاري (د.ك)")</th></tr></thead><tbody>
 @foreach(var r in Model.Rows){<tr><td>@r.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</td><td>@r.Number — @SaleText.Entry(r.EntryKind) @r.PaymentCode</td><td>@r.InvoiceNumber @r.Reference</td><td>@r.Debit.ToString("N3")</td><td>@r.Credit.ToString("N3")</td><td>@r.Balance.ToString("N3")</td></tr>}
 @if(Model.Rows.Count==0){<tr><td colspan="6">@UiText.Get("No records found.")</td></tr>}
-</tbody></table></div>
+</tbody></table></div>}
 }
 </section>
