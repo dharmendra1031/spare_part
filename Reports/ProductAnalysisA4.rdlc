@@ -116,22 +116,20 @@
   </ReportParameters>
   <Body>
     <ReportItems>
+      <!-- A transparent fallback preserves the logo slot when no logo is configured; hiding it shifts the company name left in PDF. -->
       <Image Name="Logo">
         <Source>Database</Source>
-        <Value>=System.Convert.FromBase64String(Parameters!Logo.Value)</Value>
+        <Value>=System.Convert.FromBase64String(IIf(Parameters!Logo.Value = "", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AAAAAAAABQABZHiVOAAAAABJRU5ErkJggg==", Parameters!Logo.Value))</Value>
         <MIMEType>image/png</MIMEType>
         <Sizing>FitProportional</Sizing>
         <Top>0.005in</Top>
         <Left>0.015in</Left>
-        <Height>0.54in</Height>
+        <Height>0.49in</Height>
         <Width>0.95in</Width>
-        <Visibility>
-          <Hidden>=Parameters!Logo.Value = ""</Hidden>
-        </Visibility>
         <Style />
       </Image>
       <Textbox Name="Company">
-        <CanGrow>false</CanGrow>
+        <CanGrow>true</CanGrow>
         <Paragraphs>
           <Paragraph>
             <TextRuns>

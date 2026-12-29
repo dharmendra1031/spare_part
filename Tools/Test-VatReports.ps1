@@ -42,6 +42,12 @@ using(var analysisData=new System.Data.DataSet())
     var continuation=xml.Descendants(ns+"PageHeader").Single();
     if(continuation.Element(ns+"PrintOnFirstPage")?.Value!="false" || continuation.Element(ns+"PrintOnLastPage")?.Value!="true" || continuation.Descendants(ns+"Textbox").Count()!=7 || !new[]{"Company","Title","Contact"}.All(name=>items.Elements(ns+"Textbox").Any(x=>x.Attribute("Name")?.Value==name)))
         throw new Exception("Company identity and title must occur once in the report body.");
+    var companyHeader=items.Elements(ns+"Textbox").Single(x=>x.Attribute("Name")?.Value=="Company");
+    var logo=items.Elements(ns+"Image").Single(x=>x.Attribute("Name")?.Value=="Logo");
+    if(companyHeader.Element(ns+"CanGrow")?.Value!="true" ||
+       companyHeader.Element(ns+"Left")?.Value!="1.000in" || companyHeader.Element(ns+"Width")?.Value!="8.500in" ||
+       companyHeader.Descendants(ns+"TextAlign").Single().Value!="Center" || logo.Element(ns+"Visibility")!=null)
+        throw new Exception("Company name must wrap in a centered, fixed-width region; the optional logo slot must not collapse.");
     var table=items.Element(ns+"Tablix")!;
     var rows=table.Descendants(ns+"TablixRow").ToList();
     var header=rows[0].Descendants(ns+"Textbox").ToList();
@@ -458,6 +464,28 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     }
 }
 Console.WriteLine($"PASS {costReportCases}/16 valuation and gross profit PDF cases including empty, unknown cost and multipage bilingual.");
+int alignmentCases=0;
+foreach(var lang in new[]{"en-KW","ar-KW"})
+{
+    CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
+    foreach(var hasLogo in new[]{false,true})
+    {
+        var branch=new Branch{Code="B1",
+            Name="Sample Auto Spare Parts and Battery Distribution Company for Commercial Vehicles and Industrial Equipment with Regional Wholesale Service Center",
+            ArabicName="شركة اختبار لقطع غيار السيارات وتوزيع البطاريات للمركبات التجارية والمعدات الصناعية وخدمات التوريد والمبيعات الإقليمية",
+            Address="Branch address",Phone="22222222"};
+        var company=new CompanyProfile{Name="Test",LogoPng=hasLogo?Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ABQ0Uf8CkgGZeIl7vwAAAABJRU5ErkJggg=="):null};
+        var rows=new List<StockValueRow>{new(){ProductId=1,Code="SN1",Brand="Test Brand",Name="Part 1",Unit="PCS",Quantity=3m,CostValue=1m}};
+        var valuation=new StockValuePage("",false,1,false,rows,1m,0);
+        var bytes=CostReportsPdf.Valuation(valuation,company,branch,"Tester");
+        using var pdf=PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(bytes),PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        if(pdf.PageCount!=1)throw new Exception("Long company identity should wrap on first page.");
+        File.WriteAllBytes(Path.Combine(args[0],$"{lang}-valuation-long-name-{(hasLogo?"logo":"no-logo")}.pdf"),bytes);
+        alignmentCases++;
+    }
+}
+Console.WriteLine($"PASS {alignmentCases}/4 long bilingual branch-name and optional-logo render cases.");
+
 foreach(var lang in new[]{"en-KW","ar-KW"})
 {
  CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
