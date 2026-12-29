@@ -73,7 +73,8 @@ with sync_playwright() as p:
 from urllib.parse import urlparse, parse_qs
 sitejs=(root/"wwwroot/js/site.js").read_text(encoding="utf-8")
 daily=(root/"Views/Reports/DailySales.cshtml").read_text(encoding="utf-8")
-assert 'data-report-auto' in daily and 'name="view" value="summary"' in daily and 'name="view" value="details"' in daily
+toggle=(root/'Views/Shared/_ReportViewToggle.cshtml').read_text(encoding='utf-8')
+assert 'data-report-auto' in daily and '_ReportViewToggle' in daily and 'name="view" value="summary"' in toggle and 'name="view" value="details"' in toggle
 assert 'UiText.Get("Search")' not in daily
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ["TEST_CHROMIUM"],headless=True,args=["--no-sandbox"]) if os.environ.get("TEST_CHROMIUM") else p.chromium.launch(channel="msedge" if os.name=="nt" else "chromium",headless=True)

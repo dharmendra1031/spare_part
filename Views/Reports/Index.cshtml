@@ -13,6 +13,7 @@
 <input type="hidden" name="kind" value="@Model.Kind">
 <div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required></div>
 <div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required></div>
+@await Html.PartialAsync("_ReportViewToggle", Model.Details)
 </div>
 <div class="form-actions">
 
@@ -47,7 +48,7 @@ else{<p class="muted">@(ReportText.IsVat(Model.Kind)?UiText.Pick("Current branch
 </details>
 <div class="visual-report-table">
 <div class="table-scroll"><table class="data-table">
-<thead><tr><th>@ReportText.Code(Model.Kind)</th><th>@ReportText.Party(Model.Kind)</th><th>@ReportText.Count(Model.Kind)</th>@if(!returnOnly){<th>@ReportText.Gross(Model.Kind)</th><th>@ReportText.Reversals(Model.Kind)</th>}<th>@ReportText.Net(Model.Kind)</th></tr></thead>
+<thead><tr><th>@(Model.Details?ReportText.DetailCode(Model.Kind):ReportText.Code(Model.Kind))</th><th>@ReportText.Party(Model.Kind)</th><th>@ReportText.Count(Model.Kind)</th>@if(!returnOnly){<th>@ReportText.Gross(Model.Kind)</th><th>@ReportText.Reversals(Model.Kind)</th>}<th>@ReportText.Net(Model.Kind)</th></tr></thead>
 <tbody>@foreach(var row in Model.Rows){<tr><td><bdi>@row.Code</bdi></td><td dir="auto">@row.Name</td><td class="amount-cell">@row.DocumentCount</td>@if(!returnOnly){<td class="amount-cell">@row.GrossAmount.ToString("N3")</td><td class="amount-cell">@row.ReversalAmount.ToString("N3")</td>}<td class="amount-cell">@row.NetAmount.ToString("N3")</td></tr>}
 @if(Model.Rows.Count==0){<tr><td colspan="@columnCount">@UiText.Get("No records found.")</td></tr>}</tbody><tfoot>@if(Model.Kind=="daily-sales"){<tr><th colspan="2">@UiText.Pick("Grand total (full period)","الإجمالي للفترة")</th><th class="amount-cell">@Model.DocumentTotal</th><th class="amount-cell">@Model.GrossTotal.ToString("N3")</th><th class="amount-cell">@Model.ReversalTotal.ToString("N3")</th><th class="amount-cell">@Model.NetTotal.ToString("N3")</th></tr>}else{<tr><th colspan="@(columnCount-1)">@ReportText.NetTotal(Model.Kind)</th><th class="amount-cell">@Model.NetTotal.ToString("N3")</th></tr>}</tfoot></table></div>
 @if(ViewData["ListPages"] is int){<partial name="_ListPager" />}

@@ -115,7 +115,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         var first=from??(kind=="daily-sales"?today:today.AddDays(1-today.Day));
         var last=to??today;
         if(!ModelState.IsValid || first.Year<1900 || last>today || first>last || last.DayNumber-first.DayNumber>366) return BadRequest();
-        if(pdf && csv) return BadRequest();
+        if(pdf && csv || view is not ("summary" or "details")) return BadRequest();
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
         if(csv && !await access.CanAsync("Reports","Export")) return Forbid();
         var branch=HttpContext.Session.GetInt32("BranchId")!.Value;
@@ -383,15 +383,21 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
                 """);
         }
         else return BadRequest();
-        var ordered=(kind is "daily-sales" or "sales-vat")?query.OrderBy(x=>x.Id):query.OrderBy(x=>x.Code).ThenBy(x=>x.Id);
+        var details=view=="details";
+        // All kind-specific permissions were checked above. The same filter
+        // selects posted source rows for the detail view, not the current page.
+        var summaryQuery=query;
+        if(details)query=FinancialReportDetailRead.Rows(db,kind,branch,first,last,
+            await access.IsAdminAsync(),access.UserId!.Value,includeAccountCash);
+        var ordered=(!details && kind is "sales-vat")?query.OrderBy(x=>x.Id):query.OrderBy(x=>x.Code).ThenBy(x=>x.Id).ThenBy(x=>x.Name).ThenBy(x=>x.GrossAmount).ThenBy(x=>x.ReversalAmount);
         if(csv)
         {
             const int limit=10000;
             var exportRows=await ordered.Take(limit+1).ToListAsync(ct);
             if(exportRows.Count>limit) return BadRequest(UiText.Pick("More than 10,000 groups. Narrow the dates.","أكثر من ١٠٠٠٠ مجموعة. ضيق التواريخ."));
-            var bytes=ReportCsv.Render(kind,exportRows);
+            var bytes=ReportCsv.Render(kind,exportRows,details);
             db.AccessAudits.Add(new AccessAudit{ActorId=access.UserId,TargetType="Report",Action="Report CSV exported",
-                Details=System.Text.Json.JsonSerializer.Serialize(new{kind,first,last,branch,Consolidated=ReportText.Consolidated(kind),Rows=exportRows.Count}),ChangedUtc=DateTime.UtcNow});
+                Details=System.Text.Json.JsonSerializer.Serialize(new{kind,first,last,branch,details,Consolidated=ReportText.Consolidated(kind),Rows=exportRows.Count}),ChangedUtc=DateTime.UtcNow});
             await db.SaveChangesAsync(ct);
             Response.Headers.CacheControl="no-store";
             return File(bytes,"text/csv; charset=utf-8",$"{kind}-{first:yyyyMMdd}-{last:yyyyMMdd}.csv");
@@ -406,13 +412,13 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
             Response.Headers.CacheControl="no-store";
             var profile=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
             var printBranch=ReportText.Consolidated(kind)?null:await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branch,ct);
-            return File(FinancialSummaryPdf.Render(kind,first,last,identity.CompanyName,exportRows.Sum(x=>x.NetAmount),exportRows,profile,printBranch,User.Identity?.Name??""),
+            return File(FinancialSummaryPdf.Render(kind,first,last,identity.CompanyName,exportRows.Sum(x=>x.NetAmount),exportRows,profile,printBranch,User.Identity?.Name??"",details),
                 "application/pdf");
         }
         page=Math.Clamp(page,1,100000);
         // Date series are bounded to one branch and at most 367 dates.
         // Read once, then use the same rows for totals, chart and table pagination.
-        var byDate=kind is "daily-sales" or "sales-vat";
+        var byDate=!details && kind=="sales-vat";
         ReportTotals totals;
         long documentTotal=0;
         List<ReportSummaryRow> rows;
@@ -432,12 +438,12 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
             totals=await ReportAggregates.SummaryAsync(query,ct);
             page=ListPaging.Prepare(this,totals.Count,page);
             rows=await ordered.Skip((page-1)*10).Take(11).ToListAsync(ct);
-            var groups=await query.OrderByDescending(x=>Math.Abs(x.NetAmount)).ThenBy(x=>x.Code).ThenBy(x=>x.Id).Take(6).ToListAsync(ct);
+            var groups=await summaryQuery.OrderByDescending(x=>Math.Abs(x.NetAmount)).ThenBy(x=>x.Code).ThenBy(x=>x.Id).Take(6).ToListAsync(ct);
             chart=groups.Select(x=>new ChartPoint(x.Name+" ("+x.Code+")",[new ChartValue("",x.NetAmount,"blue")])).ToList();
         }
         return View(new ReportSummaryPage(kind,first,last,page,rows.Count>10,rows.Take(10).ToList(),totals.Amount)
         {
-            DocumentTotal=documentTotal,GrossTotal=totals.Gross,ReversalTotal=totals.Reversals,ChartPoints=chart,
+            Details=details,DocumentTotal=documentTotal,GrossTotal=totals.Gross,ReversalTotal=totals.Reversals,ChartPoints=chart,
             ChartScope=byDate?UiText.Pick("Whole selected period · grouped when needed","كامل الفترة المحددة · مجمعة عند الحاجة"):
                 UiText.Pick("Up to 6 largest groups by absolute net value · whole date filter","حتى ٦ مجموعات حسب أكبر قيمة صافية مطلقة · كامل نطاق التاريخ")
         });

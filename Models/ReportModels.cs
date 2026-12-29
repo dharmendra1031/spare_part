@@ -32,6 +32,7 @@ public class ReportSummaryRow
 public record ReportSummaryPage(string Kind,DateOnly From,DateOnly To,int Page,bool HasNext,
     IReadOnlyList<ReportSummaryRow> Rows,decimal NetTotal)
 {
+    public bool Details {get;init;}
     public long DocumentTotal { get; init; }
     public decimal GrossTotal { get; init; }
     public decimal ReversalTotal { get; init; }
@@ -87,6 +88,7 @@ public static class ReportText
     };
     public static string Reversals(string kind)=>IsVat(kind)?UiText.Pick("Returned VAT (KD)","ضريبة المرتجعات (د.ك)"):UiText.Pick("Returns / reversals (KD)","المرتجعات / العكس (د.ك)");
     public static string Net(string kind)=>IsVat(kind) || kind is "purchase-return" or "sales-return" or "refund" or "supplier-payment"?NetTotal(kind):UiText.Pick("Net (KD)","الصافي (د.ك)");
+    public static string DetailCode(string kind)=>kind is "supplier-payment" or "collection" or "branch-collection" or "cashier-collection"?UiText.Pick("Posted date / time","وقت الترحيل"):UiText.Pick("Date / document","التاريخ / المستند");
     public static string Code(string kind)=>(kind is "daily-sales" or "sales-vat")?UiText.Get("Date"):kind=="cashier-collection"?UiText.Pick("Payment type","طريقة الدفع"):UiText.Get("Code");
     public static string Party(string kind)=>kind switch {
         "purchase" or "purchase-vat" or "purchase-return" or "supplier-payment"=>UiText.Pick("Supplier","المورد"),

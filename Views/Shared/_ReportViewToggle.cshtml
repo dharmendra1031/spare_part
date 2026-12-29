@@ -1,0 +1,5 @@
+@model bool
+<fieldset class="report-view-toggle"><legend class="report-view-label">@UiText.Pick("View","عرض")</legend>
+    <label><input type="radio" name="view" value="summary" checked="@(!Model)"><span>@UiText.Pick("Summary","ملخص")</span></label>
+    <label><input type="radio" name="view" value="details" checked="@Model"><span>@UiText.Pick("Details","التفاصيل")</span></label>
+</fieldset>

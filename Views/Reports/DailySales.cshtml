@@ -14,10 +14,7 @@
             <input type="hidden" name="kind" value="daily-sales">
             <div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@first" required max="@DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd")"></div>
             <div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@last" required max="@DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd")"></div>
-            <fieldset class="report-view-toggle"><legend class="report-view-label">@UiText.Pick("View","عرض")</legend>
-                <label><input type="radio" name="view" value="summary" checked="@(!Model.Details)"><span>@UiText.Pick("Summary","ملخص")</span></label>
-                <label><input type="radio" name="view" value="details" checked="@Model.Details"><span>@UiText.Pick("Details","التفاصيل")</span></label>
-            </fieldset>
+            @await Html.PartialAsync("_ReportViewToggle", Model.Details)
         </div>
         <div class="form-actions">
             <a class="button secondary" asp-action="Index" asp-route-kind="daily-sales">@UiText.Get("Clear")</a>

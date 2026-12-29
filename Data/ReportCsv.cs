@@ -12,16 +12,16 @@ public static class ReportCsv
         if((first.Length>0 && "=+-@".Contains(first[0])) || value.StartsWith('\t') || value.StartsWith('\r') || value.StartsWith('\n')) value="'"+value;
         return "\""+value.Replace("\"","\"\"")+"\"";
     }
-    public static byte[] Render(string kind,IReadOnlyList<ReportSummaryRow> rows)
+    public static byte[] Render(string kind,IReadOnlyList<ReportSummaryRow> rows,bool details=false)
     {
         var b=new StringBuilder();
         if(ReportText.ReturnOnly(kind))
         {
-            b.AppendLine(string.Join(",",new[]{ReportText.Code(kind),ReportText.Party(kind),ReportText.Count(kind),ReportText.Net(kind)}.Select(Cell)));
+            b.AppendLine(string.Join(",",new[]{(details?ReportText.DetailCode(kind):ReportText.Code(kind)),ReportText.Party(kind),ReportText.Count(kind),ReportText.Net(kind)}.Select(Cell)));
             foreach(var r in rows)b.AppendLine(string.Join(",",Cell(r.Code),Cell(r.Name),r.DocumentCount.ToString(CultureInfo.InvariantCulture),r.NetAmount.ToString("0.000",CultureInfo.InvariantCulture)));
             return new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(b.ToString())).ToArray();
         }
-        b.AppendLine(string.Join(",",new[]{ReportText.Code(kind),ReportText.Party(kind),ReportText.Count(kind),ReportText.Gross(kind),ReportText.Reversals(kind),ReportText.Net(kind)}.Select(Cell)));
+        b.AppendLine(string.Join(",",new[]{(details?ReportText.DetailCode(kind):ReportText.Code(kind)),ReportText.Party(kind),ReportText.Count(kind),ReportText.Gross(kind),ReportText.Reversals(kind),ReportText.Net(kind)}.Select(Cell)));
         foreach(var r in rows)
             b.AppendLine(string.Join(",",Cell(r.Code),Cell(r.Name),r.DocumentCount.ToString(CultureInfo.InvariantCulture),
                 r.GrossAmount.ToString("0.000",CultureInfo.InvariantCulture),r.ReversalAmount.ToString("0.000",CultureInfo.InvariantCulture),r.NetAmount.ToString("0.000",CultureInfo.InvariantCulture)));

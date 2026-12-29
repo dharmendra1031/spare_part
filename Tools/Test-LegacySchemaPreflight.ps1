@@ -2272,6 +2272,23 @@ try {
         return new ReportsController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions),
             new Branding(db,new ConfigurationBuilder().Build())){ControllerContext=new ControllerContext{HttpContext=http}};
     }
+    // Each grouped financial report must reconcile to its own underlying rows,
+    // including consolidated branch permissions, returns and actual cash movements.
+    var financialSettings=await db.BusinessSettings.SingleAsync();
+    var priorVat=financialSettings.Vat;financialSettings.Vat=true;await db.SaveChangesAsync();
+    foreach(var kind in new[]{"sales","sales-return","sales-vat","purchase","purchase-return","purchase-vat","expense","refund","supplier-payment","collection","cashier-collection","branch-sales","branch-purchase","branch-collection","branch-expense"})
+    {
+        var summaryController=AnalysisMovement(b1.Id);var detailController=AnalysisMovement(b1.Id);
+        var summaryResult=await summaryController.Index(kind,brFrom,brReportDate);
+        var detailResult=await detailController.Index(kind,brFrom,brReportDate,view:"details");
+        if(summaryResult is not ViewResult sv||sv.Model is not ReportSummaryPage sp||
+           detailResult is not ViewResult dv||dv.Model is not ReportSummaryPage dp||!dp.Details||
+           sp.NetTotal!=dp.NetTotal||sp.GrossTotal!=dp.GrossTotal||sp.ReversalTotal!=dp.ReversalTotal||
+           dp.Rows.Any(x=>x.DocumentCount!=1))
+            throw new Exception("Financial summary/details reconciliation failed: "+kind+" "+summaryResult.GetType().Name+" / "+detailResult.GetType().Name);
+    }
+    financialSettings.Vat=priorVat;await db.SaveChangesAsync();
+    Console.WriteLine("ALL GROUPED FINANCIAL SUMMARY DETAILS SQL PASS");
     if(await AnalysisCost(b1.Id).Valuation("QA Analysis Brand") is not ViewResult oneVal||oneVal.Model is not StockValuePage val||
        val.Rows.Count!=1||val.Rows.Any(r=>r.ProductId!=replacementOld.Id||r.Unit!="PCS"||r.Brand!="QA Analysis Brand"||r.CostValue!=10m)||
        val.KnownValue!=10m||val.UnknownCount!=0||
