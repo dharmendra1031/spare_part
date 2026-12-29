@@ -725,7 +725,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         // Count the physical stock GRN once, whether invoiced or not. A full stock return
         // is counted on its own posting date, even when the original GRN predates the period.
         var query=db.Database.SqlQuery<SupplierActivityRow>($"""
-            SELECT x.ProductId Id,CASE WHEN {details}=1 THEN x.Reference ELSE p.Code END Code,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,
+            SELECT x.ProductId Id,k.Code,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,
                    x.UnitCode,CONVERT(decimal(28,3),0) Opening,
                    CONVERT(decimal(28,3),SUM(x.Received)) [First],
                    CONVERT(decimal(28,3),SUM(x.Returned)) [Second],
@@ -754,7 +754,8 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
                 WHERE ret.BranchId={BranchId} AND ret.SupplierId={supplierId.Value} AND ret.InvoiceId IS NULL AND ret.StockVoucherId IS NOT NULL
                   AND ret.PostedUtc>={start} AND ret.PostedUtc<{end}
             ) x JOIN dbo.Products p ON p.Id=x.ProductId
-            GROUP BY x.ProductId,CASE WHEN {details}=1 THEN x.Reference ELSE p.Code END,p.Name,p.ArabicName,x.UnitCode
+            CROSS APPLY (SELECT CASE WHEN {details}=1 THEN x.Reference ELSE p.Code END Code) k
+            GROUP BY x.ProductId,k.Code,p.Name,p.ArabicName,x.UnitCode
             """);
         return await ActivityReport(query,"stock",supplierId,first,last,page,pdf,supplier,ct,details);
     }

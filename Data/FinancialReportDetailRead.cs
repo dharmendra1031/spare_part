@@ -26,22 +26,22 @@ public static class FinancialReportDetailRead
                     COUNT_BIG(*) DocumentCount,CONVERT(decimal(28,3),SUM(x.Gross)) GrossAmount,
                     CONVERT(decimal(28,3),SUM(x.Returned)) ReversalAmount,CONVERT(decimal(28,3),SUM(x.Gross-x.Returned)) NetAmount
                 FROM (
-                    SELECT i.Id,i.BranchId,i.Number,i.PostedUtc,CASE WHEN {product}=1 THEN l.ProductId ELSE 0 END ProductId,
-                        CASE WHEN {product}=1 THEN l.Id ELSE 0 END LineId,
+                    SELECT i.Id,i.BranchId,i.Number,i.PostedUtc,k.ProductId,k.LineId,
                         CONVERT(decimal(28,3),SUM(CONVERT(decimal(28,3),CASE WHEN {tax}=1 THEN l.TaxAmount ELSE l.NetAmount+l.TaxAmount END))) Gross,
                         CONVERT(decimal(28,3),0) Returned
                     FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
+                    CROSS APPLY (SELECT CASE WHEN {product}=1 THEN l.ProductId ELSE 0 END ProductId,CASE WHEN {product}=1 THEN l.Id ELSE 0 END LineId) k
                     WHERE {returned}=0 AND i.PostedUtc>={start} AND i.PostedUtc<{end}
-                    GROUP BY i.Id,i.BranchId,i.Number,i.PostedUtc,CASE WHEN {product}=1 THEN l.ProductId ELSE 0 END,CASE WHEN {product}=1 THEN l.Id ELSE 0 END
+                    GROUP BY i.Id,i.BranchId,i.Number,i.PostedUtc,k.ProductId,k.LineId
                     UNION ALL
-                    SELECT r.Id,r.BranchId,r.Number,r.PostedUtc,CASE WHEN {product}=1 THEN l.ProductId ELSE 0 END,
-                        CASE WHEN {product}=1 THEN l.LineId ELSE 0 END,
+                    SELECT r.Id,r.BranchId,r.Number,r.PostedUtc,k.ProductId,k.LineId,
                         CONVERT(decimal(28,3),SUM(CASE WHEN {returned}=1 THEN l.NetAmount+l.TaxAmount ELSE 0 END)),
                         CONVERT(decimal(28,3),SUM(CASE WHEN {returned}=1 THEN 0 WHEN {tax}=1 THEN l.TaxAmount ELSE l.NetAmount+l.TaxAmount END))
                     FROM dbo.SalesReturns r JOIN dbo.SalesReturnLines l ON l.ReturnId=r.Id
                     JOIN dbo.SalesInvoices i ON i.Id=r.InvoiceId
+                    CROSS APPLY (SELECT CASE WHEN {product}=1 THEN l.ProductId ELSE 0 END ProductId,CASE WHEN {product}=1 THEN l.LineId ELSE 0 END LineId) k
                     WHERE r.PostedUtc>={start} AND r.PostedUtc<{end} AND ({returned}=0 OR i.BranchId=r.BranchId)
-                    GROUP BY r.Id,r.BranchId,r.Number,r.PostedUtc,CASE WHEN {product}=1 THEN l.ProductId ELSE 0 END,CASE WHEN {product}=1 THEN l.LineId ELSE 0 END
+                    GROUP BY r.Id,r.BranchId,r.Number,r.PostedUtc,k.ProductId,k.LineId
                 ) x JOIN dbo.Branches b ON b.Id=x.BranchId
                 LEFT JOIN dbo.Products p ON p.Id=x.ProductId
                 WHERE (({consolidated}=0 AND x.BranchId={branch}) OR ({consolidated}=1 AND b.Active=1 AND ({admin}=1 OR EXISTS(SELECT 1 FROM dbo.UserBranches u WHERE u.UserId={userId} AND u.BranchId=b.Id))))
