@@ -51,11 +51,11 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
 
     [HttpGet]
     public async Task<IActionResult> Report(string period="day",DateOnly? from=null,DateOnly? to=null,
-        int page=1,bool csv=false,bool pdf=false,string source="pos",CancellationToken ct=default)
+        int page=1,bool csv=false,bool pdf=false,string source="pos",CancellationToken ct=default,string view="details")
     {
         if(!await Allowed(nameof(Report)))return Forbid();
         if(period is not ("day" or "month" or "year" or "range") || source is not ("pos" or "cash" or "archive") ||
-            (csv&&pdf)||!ModelState.IsValid)return BadRequest();
+            (csv&&pdf)||view is not ("summary" or "details")||!ModelState.IsValid)return BadRequest();
         var rights=await access.OldBatteryAsync();
         if((csv&&!rights.CanExport)||(pdf&&!rights.CanPrint))return Forbid();
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
@@ -75,6 +75,28 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
             .Where(x=>x.ReceivedUtc>=start && x.ReceivedUtc<end);
         var ordered=rows.OrderByDescending(x=>x.ReceivedUtc).ThenByDescending(x=>x.Id);
         var branchName=(await access.CurrentBranchAsync())!;
+        if(view=="summary")
+        {
+            var total=await OldBatteryHistory.TotalsAsync(rows,ct);
+            var groups=rows.GroupBy(r=>r.ReceivedUtc.AddHours(3).Date).Select(g=>new{
+                Date=g.Key,Receipts=g.Count(),Quantity=g.Sum(x=>(long)x.Quantity),
+                Returned=g.Sum(x=>x.ReturnedToCustomer?(long)x.Quantity:0L),Value=g.Sum(x=>x.TotalPrice)
+            }).OrderByDescending(g=>g.Date);
+            page=csv||pdf?1:await ListPaging.PrepareAsync(this,groups,page,ct);
+            var data=await groups.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:csv?5001:ListPaging.PageSize).ToListAsync(ct);
+            if(data.Count>(pdf?1000:5000))return BadRequest(UiText.Pick("Narrow the date range.","ضيّق نطاق التاريخ."));
+            var grid=new ReportGrid([UiText.Get("Date"),UiText.Pick("Receipts","الإيصالات"),UiText.Pick("Received qty","الكمية المستلمة"),UiText.Pick("Returned qty","الكمية المعادة"),UiText.Pick("Retained qty","الكمية المحتفظ بها"),UiText.Pick("Recorded value (KD)","القيمة المسجلة (د.ك)")],
+                data.Select(g=>new object?[]{g.Date.ToString("dd-MM-yyyy"),g.Receipts,g.Quantity,g.Returned,g.Quantity-g.Returned,g.Value}).ToList());
+            if(csv)return File(ReportGridPdf.Csv(grid),"text/csv; charset=utf-8","old-battery-summary.csv");
+            if(pdf)
+            {
+                var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+                var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+                var title=archive?UiText.Pick("Archived old batteries","البطاريات القديمة المؤرشفة"):cash?UiText.Pick("Old battery cash purchases","شراء البطاريات القديمة نقداً"):UiText.Pick("POS old battery exchange","استبدال البطاريات القديمة");
+                return File(ReportGridPdf.Render(grid,title,ReportPeriod.Range(from.Value,to.Value),UiText.Pick("Recorded value (KD)","القيمة المسجلة (د.ك)")+" "+total.Amount.ToString("N3"),company,branch,User.Identity?.Name??""),"application/pdf");
+            }
+            return View(new OldBatteryReturnReportPage(branchName,period,from.Value,to.Value,total,[],page,false,archive,hasArchive,cash){Summary=grid});
+        }
         if(csv||pdf)
         {
             var limit=pdf?1000:5000;

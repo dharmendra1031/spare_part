@@ -60,4 +60,7 @@ public sealed class OpeningStockValueUnitTotal
 }
 
 public sealed record OpeningStockValuePage(DateOnly? From,DateOnly? To,int Page,
-    IReadOnlyList<OpeningStockValueRow> Rows,IReadOnlyList<OpeningStockValueUnitTotal> Totals);
+    IReadOnlyList<OpeningStockValueRow> Rows,IReadOnlyList<OpeningStockValueUnitTotal> Totals)
+{
+    public ReportGrid? Summary {get;init;}
+}

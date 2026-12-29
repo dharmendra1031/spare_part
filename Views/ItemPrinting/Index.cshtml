@@ -28,6 +28,7 @@
                     <partial name="_ReferenceField" model='new ReferenceField("supplierId", "Supplier", "PurchaseSupplier", Model.SupplierId, false)' />
                 </div>
             }
+            @await Html.PartialAsync("_ReportViewToggle",Model.Summary is null)
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
 
                 <a class="button secondary" asp-action="Index">@UiText.Pick("All Items", "جميع الأصناف")</a>
@@ -39,6 +40,7 @@
         </div>
     </form>
     <p class="muted">@UiText.Pick("Total items", "إجمالي الأصناف"): @Model.TotalCount</p>
+    @if(Model.Summary is not null){@await Html.PartialAsync("_ReportGrid",Model.Summary)}else{
     <div class="table-scroll">
         <table class="data-table">
             <thead>
@@ -75,6 +77,7 @@
             </tfoot>
         </table>
     </div>
+    }
     @if(ViewData["ListPages"] is int){<partial name="_ListPager" />}
 </section>
 

@@ -11,10 +11,10 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
     private int BranchId=>HttpContext.Session.GetInt32("BranchId")!.Value;
     private async Task<bool> CanPrint()=>await access.CanAsync("Inventory","Print") && await access.CanAsync("Reports","Print");
     [HttpGet]
-    public async Task<IActionResult> Valuation(string? q,bool unknownOnly=false,int page=1,bool pdf=false,CancellationToken ct=default)
+    public async Task<IActionResult> Valuation(string? q,bool unknownOnly=false,int page=1,bool pdf=false,CancellationToken ct=default,string view="details")
     {
         q=q?.Trim()??"";
-        if(!ModelState.IsValid || q.Length>150) return BadRequest();
+        if(!ModelState.IsValid || q.Length>150 || view is not ("summary" or "details")) return BadRequest();
         if(pdf && !await CanPrint()) return Forbid();
         var query=db.Database.SqlQuery<StockValueRow>($"""
             SELECT p.Id ProductId,p.Code,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,
@@ -27,6 +27,28 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
             WHERE b.BranchId={BranchId} AND (b.Quantity<>0 OR b.CostValue IS NULL)
             """).Where(x=>x.Code.Contains(q)||x.Name.Contains(q)||x.Brand.Contains(q));
         if(unknownOnly) query=query.Where(x=>x.CostValue==null);
+        if(view=="summary")
+        {
+            var total=await ReportAggregates.ValuationAsync(query,ct);
+            var grouped=query.GroupBy(r=>new{r.Brand,r.Unit}).Select(g=>new{
+                g.Key.Brand,g.Key.Unit,Items=g.Count(),Quantity=g.Sum(x=>x.Quantity),
+                Value=g.Sum(x=>x.CostValue??0m),Unknown=g.LongCount(x=>x.CostValue==null)
+            }).OrderBy(x=>x.Brand).ThenBy(x=>x.Unit);
+            page=pdf?1:await ListPaging.PrepareAsync(this,grouped,page,ct);
+            var rows=await grouped.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
+            if(rows.Count>1000)return BadRequest(UiText.Pick("Narrow report filters.","ضيق مرشحات التقرير."));
+            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Items","الأصناف"),UiText.Pick("Quantity","الكمية"),UiText.Pick("Known value (KD)","القيمة المعروفة (د.ك)"),UiText.Pick("Unknown items","أصناف مجهولة")],
+                rows.Select(r=>new object?[]{r.Brand,r.Unit,r.Items,r.Quantity,r.Value,r.Unknown}).ToList());
+            if(pdf)
+            {
+                var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+                var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+                Response.Headers.CacheControl="no-store";
+                return File(ReportGridPdf.Render(grid,UiText.Pick("Stock valuation","تقييم المخزون"),DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")+ " · "+q,
+                    UiText.Pick("Known value (KD)","القيمة المعروفة (د.ك)")+" "+total.Amount.ToString("N3"),company,branch,User.Identity?.Name??""),"application/pdf");
+            }
+            return View(new StockValuePage(q,unknownOnly,page,false,[],total.Amount,total.UnknownCount){Summary=grid});
+        }
         var ordered=query.OrderBy(x=>x.Code).ThenBy(x=>x.ProductId);
         if(pdf)
         {
@@ -62,12 +84,12 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
         return RedirectToAction(nameof(Valuation));
     }
     [HttpGet]
-    public async Task<IActionResult> Profit(DateOnly? from,DateOnly? to,int page=1,bool pdf=false,CancellationToken ct=default)
+    public async Task<IActionResult> Profit(DateOnly? from,DateOnly? to,int page=1,bool pdf=false,CancellationToken ct=default,string view="details")
     {
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var first=from??today.AddDays(1-today.Day);
         var last=to??today;
-        if(!ModelState.IsValid || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>365) return BadRequest();
+        if(!ModelState.IsValid || view is not ("summary" or "details") || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>365) return BadRequest();
         if(pdf && (!await CanPrint() || !await access.CanAsync("Sales","Print"))) return Forbid();
         var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);var end=last.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
         var query=db.Database.SqlQuery<ProductProfitRow>($"""
@@ -93,6 +115,28 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
             LEFT JOIN dbo.Lookups u ON u.Id=x.UnitId AND u.Kind=5
             GROUP BY p.Id,p.Code,p.Name,p.ArabicName,br.Name,br.ArabicName,x.UnitId,x.UnitCode,u.Name
             """);
+        if(view=="summary")
+        {
+            var total=await ReportAggregates.ProfitAsync(query,ct);
+            var grouped=query.GroupBy(r=>new{r.Brand,r.Unit}).Select(g=>new{
+                g.Key.Brand,g.Key.Unit,Items=g.Count(),Revenue=g.Sum(x=>x.Revenue),
+                Cost=g.Sum(x=>x.Cost??0m),Profit=g.Sum(x=>x.Cost.HasValue?x.Revenue-x.Cost.Value:0m),Unknown=g.LongCount(x=>x.Cost==null)
+            }).OrderBy(x=>x.Brand).ThenBy(x=>x.Unit);
+            page=pdf?1:await ListPaging.PrepareAsync(this,grouped,page,ct);
+            var rows=await grouped.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
+            if(rows.Count>1000)return BadRequest(UiText.Pick("Narrow report filters.","ضيق مرشحات التقرير."));
+            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Items","الأصناف"),UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)"),UiText.Pick("Known COGS (KD)","التكلفة المعروفة (د.ك)"),UiText.Pick("Known profit (KD)","الربح المعروف (د.ك)"),UiText.Pick("Unknown groups","مجموعات مجهولة")],
+                rows.Select(r=>new object?[]{r.Brand,r.Unit,r.Items,r.Revenue,r.Cost,r.Profit,r.Unknown}).ToList());
+            if(pdf)
+            {
+                var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+                var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+                Response.Headers.CacheControl="no-store";
+                return File(ReportGridPdf.Render(grid,UiText.Pick("Product gross profit","إجمالي ربح الصنف"),ReportPeriod.Range(first,last),
+                    UiText.Pick("Known profit (KD)","الربح المعروف (د.ك)")+" "+total.Amount.ToString("N3"),company,branch,User.Identity?.Name??""),"application/pdf");
+            }
+            return View(new ProductProfitPage(first,last,page,false,[],total.Amount,total.UnknownCount){Summary=grid,RevenueTotal=total.Revenue,KnownCostTotal=total.KnownCost});
+        }
         var ordered=query.OrderBy(x=>x.Code).ThenBy(x=>x.Unit).ThenBy(x=>x.ProductId);
         if(pdf)
         {

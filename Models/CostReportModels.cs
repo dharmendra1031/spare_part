@@ -14,6 +14,7 @@ public sealed class StockValueRow
 }
 public sealed record StockValuePage(string Search,bool UnknownOnly,int Page,bool HasNext,IReadOnlyList<StockValueRow> Rows,decimal KnownValue,long UnknownCount)
 {
+    public ReportGrid? Summary {get;init;}
     public string ValueLabel=>UnknownCount>0 ? UiText.Pick("Known subtotal (KD)","المجموع المعروف (د.ك)")
         : UnknownOnly || !string.IsNullOrWhiteSpace(Search) ? UiText.Pick("Filtered stock value (KD)","قيمة المخزون المصفاة (د.ك)")
         : UiText.Pick("Total stock value (KD)","إجمالي قيمة المخزون (د.ك)");
@@ -41,6 +42,7 @@ public sealed class ProductProfitRow
 }
 public sealed record ProductProfitPage(DateOnly From,DateOnly To,int Page,bool HasNext,IReadOnlyList<ProductProfitRow> Rows,decimal KnownProfit,long UnknownCount)
 {
+    public ReportGrid? Summary {get;init;}
     public decimal RevenueTotal {get;init;}=Rows.Sum(r=>r.Revenue);
     public decimal KnownCostTotal {get;init;}=Rows.Sum(r=>r.Cost??0m);
     public decimal KnownRevenueTotal=>KnownProfit+KnownCostTotal;

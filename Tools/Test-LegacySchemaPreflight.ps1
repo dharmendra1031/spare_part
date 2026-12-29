@@ -2274,7 +2274,7 @@ try {
     }
     // Each grouped financial report must reconcile to its own underlying rows,
     // including consolidated branch permissions, returns and actual cash movements.
-    var financialSettings=await db.BusinessSettings.SingleAsync();
+    var financialSettings=await db.BusinessSettings.SingleAsync();await db.Entry(financialSettings).ReloadAsync();
     var priorVat=financialSettings.Vat;financialSettings.Vat=true;await db.SaveChangesAsync();
     foreach(var kind in new[]{"sales","sales-return","sales-vat","purchase","purchase-return","purchase-vat","expense","refund","supplier-payment","collection","cashier-collection","branch-sales","branch-purchase","branch-collection","branch-expense"})
     {
@@ -2294,6 +2294,22 @@ try {
        val.KnownValue!=10m||val.UnknownCount!=0||
        await AnalysisCost(b2.Id).Valuation("QA Analysis Brand") is not ViewResult twoVal||twoVal.Model is not StockValuePage otherVal||otherVal.Rows.Count!=0)
         throw new Exception("Stock valuation friendly unit, brand search, carrying value or branch scope failed.");
+    if(await AnalysisCost(b1.Id).Valuation("QA Analysis Brand",view:"summary") is not ViewResult vsummary||
+       vsummary.Model is not StockValuePage vs||vs.Summary?.Rows.Count!=1||vs.KnownValue!=10m||
+       await AnalysisCost(b1.Id).Profit(brReportDate,brReportDate,view:"summary") is not ViewResult psummary||
+       psummary.Model is not ProductProfitPage ps||ps.Summary is null||
+       await AnalysisMovement(b1.Id).ProductMovement("fast",brReportDate,brReportDate,"PCS",view:"summary") is not ViewResult msummary||
+       msummary.Model is not ProductMovementReportPage ms||ms.Summary is null||
+       await Picker(pickerAdmin,b1.Id).Index("QA Analysis Brand",null,null,view:"summary") is not ViewResult ssummary||
+       ssummary.Model is not StockPage<StockBalanceRow> ss||ss.Summary is null||
+       await Picker(pickerAdmin,b1.Id).Ledger(null,null,null,brReportDate,brReportDate,view:"summary") is not ViewResult lsummary||
+       lsummary.Model is not StockPage<StockMovementRow> ls||ls.Summary is null||
+       await Picker(pickerAdmin,b1.Id).OpeningStockValue(null,null,view:"summary") is not ViewResult osummary||
+       osummary.Model is not OpeningStockValuePage os||os.Summary is null||
+       await AnalysisMovement(b1.Id).SalesDetail(brReportDate,brReportDate,view:"summary") is not ViewResult sds||
+       sds.Model is not SalesDetailReportPage sdp||sdp.Summary is null)
+        throw new Exception("Grouped inventory or sales summary query failed.");
+    Console.WriteLine("INVENTORY COST AND SALES SUMMARY SQL PASS");
     ProductProfitRow? productProfit=null;
     for(var pageNo=1;pageNo<=100;pageNo++)
     {

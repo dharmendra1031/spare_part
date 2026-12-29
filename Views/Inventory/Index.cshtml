@@ -3,6 +3,7 @@
 @await Html.PartialAsync("_ReportWorkspace", Model.Filter?.Status is "low" or "out" or "over"?"stock-"+Model.Filter.Status:"stock-current")
 <section class="form-panel report-flow">
     <partial name="_Filters" model="Model.Pager" />
+    @if(Model.Summary is not null){@await Html.PartialAsync("_ReportGrid", Model.Summary)}else{
     <div class="table-scroll"><table class="data-table">
         <thead><tr><th>@UiText.Pick("SKU / item code","رمز الصنف")</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part Number","رقم القطعة")</th><th>@UiText.Pick("Barcode","الباركود")</th><th>@UiText.Get("Unit")</th><th>@UiText.Pick("Available quantity","الكمية المتاحة")</th><th>@UiText.Pick("Minimum stock","الحد الأدنى للمخزون")</th><th>@UiText.Pick("Maximum stock","الحد الأقصى للمخزون")</th><th>@UiText.Get("Status")</th></tr></thead>
         <tbody>
@@ -12,5 +13,6 @@
         @if(Model.Rows.Count==0){<tr><td colspan="9" class="empty">@UiText.Get("No records found.")</td></tr>}
         </tbody>
     </table></div>
+    }
     <partial name="_ListPager" />
 </section>

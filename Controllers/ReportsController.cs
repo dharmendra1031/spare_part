@@ -10,7 +10,7 @@ namespace Garage_spare_parts.Controllers;
 public class ReportsController(AppDbContext db,AccessControl access,Branding branding) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> SalesDetail(DateOnly? from=null,DateOnly? to=null,bool withExpenses=false,int page=1,bool pdf=false,CancellationToken ct=default)
+    public async Task<IActionResult> SalesDetail(DateOnly? from=null,DateOnly? to=null,bool withExpenses=false,int page=1,bool pdf=false,CancellationToken ct=default,string view="details")
     {
         if(!await access.CanAsync("Sales","View") || !await access.CanAsync("Reports","View") ||
             (withExpenses && !await access.CanAsync("Expenses","View")) || (pdf && !await access.CanAsync("Reports","Print")))
@@ -19,10 +19,34 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         if(branchId<=0 || !await access.CanUseBranchAsync(branchId))return Forbid();
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var first=from??today;var last=to??today;
-        if(!ModelState.IsValid || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>366)return BadRequest();
+        if(!ModelState.IsValid || view is not ("summary" or "details") || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>366)return BadRequest();
         var rows=SalesDetailReport.PostedRows(db,branchId,first,last);
         var ordered=rows.OrderBy(x=>x.Category).ThenBy(x=>x.CategoryId).ThenBy(x=>x.PostedUtc).ThenBy(x=>x.IsReturn).ThenBy(x=>x.IsReplacement).ThenBy(x=>x.DocumentId).ThenBy(x=>x.LineId);
         var deductions=withExpenses?await SalesDetailReport.DeductionsAsync(db,branchId,first,last,ct):new SalesDetailDeductions();
+        if(view=="summary")
+        {
+            var total=await SalesDetailReport.TotalsAsync(rows,ct);
+            var grouped=rows.GroupBy(r=>new{r.CategoryId,r.Category}).Select(g=>new{
+                g.Key.CategoryId,g.Key.Category,Lines=g.Count(),Gross=g.Sum(x=>x.IsReturn?0m:x.Total),
+                Returns=g.Sum(x=>x.IsReturn?-x.Total:0m),Net=g.Sum(x=>x.Total),Old=g.Count(x=>x.OldBattery)
+            }).OrderBy(x=>x.Category).ThenBy(x=>x.CategoryId);
+            page=pdf?1:await ListPaging.PrepareAsync(this,grouped,page,ct);
+            var data=await grouped.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
+            if(data.Count>1000)return BadRequest(UiText.Pick("Narrow the date range.","ضيّق نطاق التاريخ."));
+            var grid=new ReportGrid([UiText.Pick("Category","الفئة"),UiText.Pick("Lines","السطور"),UiText.Pick("Sales + BR (KD)","المبيعات والاستبدال (د.ك)"),UiText.Pick("Returns (KD)","المرتجعات (د.ك)"),UiText.Pick("Net (KD)","الصافي (د.ك)"),UiText.Pick("Old battery lines","سطور البطاريات القديمة")],
+                data.Select(r=>new object?[]{r.Category,r.Lines,r.Gross,r.Returns,r.Net,r.Old}).ToList());
+            var model=new SalesDetailReportPage(first,last,withExpenses,page,false,[],total,deductions){Summary=grid};
+            if(pdf)
+            {
+                var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+                var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branchId,ct);
+                Response.Headers.CacheControl="no-store";
+                var label=UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)")+" "+total.Sales.ToString("N3")+" · Cash "+total.Cash.ToString("N3")+" · KNET "+total.Knet.ToString("N3")+" · "+UiText.Pick("Other","أخرى")+" "+total.Other.ToString("N3");
+                if(withExpenses)label+=" · "+UiText.Pick("Expenses","المصروفات")+" "+deductions.Expenses.ToString("N3")+" · "+UiText.Pick("Old battery cash","شراء البطاريات نقداً")+" "+deductions.OldBatteryCash.ToString("N3")+" · "+UiText.Pick("After deductions","بعد الخصومات")+" "+model.SalesAfterDeductions.ToString("N3");
+                return File(ReportGridPdf.Render(grid,model.Title,ReportPeriod.Range(first,last),label,company,branch,User.Identity?.Name??""),"application/pdf");
+            }
+            return View(model);
+        }
         if(pdf)
         {
             var all=await ordered.Take(1001).ToListAsync(ct);
@@ -44,7 +68,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
     }
 
     [HttpGet]
-    public async Task<IActionResult> ProductMovement(string mode="fast",DateOnly? from=null,DateOnly? to=null,string? unit=null,int page=1,bool pdf=false,CancellationToken ct=default)
+    public async Task<IActionResult> ProductMovement(string mode="fast",DateOnly? from=null,DateOnly? to=null,string? unit=null,int page=1,bool pdf=false,CancellationToken ct=default,string view="details")
     {
         if(!(await access.SettingsAsync())!.SpareParts || !await access.CanAsync("Sales","View")) return Forbid();
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
@@ -52,7 +76,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         var first=from??today.AddDays(1-today.Day);
         var last=to??today;
         unit=unit?.Trim()??"";
-        if(!ModelState.IsValid || mode is not ("fast" or "slow") || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>365 || unit.Length>30) return BadRequest();
+        if(!ModelState.IsValid || mode is not ("fast" or "slow") || view is not ("summary" or "details") || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>365 || unit.Length>30) return BadRequest();
         var branchId=HttpContext.Session.GetInt32("BranchId")!.Value;
         var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);
         var end=last.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
@@ -82,6 +106,27 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
             WHERE ({unit}='' OR x.UnitCode={unit} OR display.UnitName={unit})
             GROUP BY p.Id,p.Code,p.Name,p.ArabicName,br.Name,br.ArabicName,x.UnitId,x.UnitCode,display.UnitName
             """);
+        if(view=="summary")
+        {
+            var grouped=query.GroupBy(r=>new{r.Brand,r.UnitCode,r.UnitName}).Select(g=>new{
+                g.Key.Brand,g.Key.UnitCode,g.Key.UnitName,Items=g.Count(),Sold=g.Sum(r=>r.Sold),Returned=g.Sum(r=>r.Returned),Net=g.Sum(r=>r.Net)
+            });
+            var ranked=(mode=="fast"?grouped.OrderBy(x=>x.UnitCode).ThenByDescending(x=>x.Net):grouped.OrderBy(x=>x.UnitCode).ThenBy(x=>x.Net)).ThenBy(x=>x.Brand);
+            page=pdf?1:await ListPaging.PrepareAsync(this,ranked,page,ct);
+            var rows=await ranked.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
+            if(rows.Count>1000)return BadRequest(UiText.Pick("Narrow report filters.","ضيق مرشحات التقرير."));
+            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Items","الأصناف"),UiText.Pick("Sold qty","الكمية المباعة"),UiText.Pick("Returned qty","الكمية المرتجعة"),UiText.Pick("Net qty","صافي الكمية")],
+                rows.Select(r=>new object?[]{r.Brand,r.UnitName,r.Items,r.Sold,r.Returned,r.Net}).ToList());
+            var model=new ProductMovementReportPage(mode,first,last,unit,page,false,[]){Summary=grid};
+            if(pdf)
+            {
+                var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+                var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branchId,ct);
+                Response.Headers.CacheControl="no-store";
+                return File(ReportGridPdf.Render(grid,model.Title,ReportPeriod.Range(first,last)+" · "+unit,UiText.Pick("Net quantity by unit","صافي الكمية حسب الوحدة"),company,branch,User.Identity?.Name??""),"application/pdf");
+            }
+            return View(model);
+        }
         // No artificial fast/slow threshold; descending or ascending rank inside each unit.
         var ordered=(mode=="fast"?query.OrderBy(x=>x.UnitCode).ThenByDescending(x=>x.Net):query.OrderBy(x=>x.UnitCode).ThenBy(x=>x.Net)).ThenBy(x=>x.Code).ThenBy(x=>x.Id);
         if(pdf)

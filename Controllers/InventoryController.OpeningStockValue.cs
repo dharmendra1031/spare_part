@@ -9,9 +9,9 @@ namespace Garage_spare_parts.Controllers;
 public partial class InventoryController
 {
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
-    public async Task<IActionResult> OpeningStockValue(DateOnly? from,DateOnly? to,bool excel=false,int page=1,CancellationToken ct=default)
+    public async Task<IActionResult> OpeningStockValue(DateOnly? from,DateOnly? to,bool excel=false,int page=1,CancellationToken ct=default,string view="details")
     {
-        if(!ModelState.IsValid || !DatesValid(from,to))return BadRequest();
+        if(!ModelState.IsValid || !DatesValid(from,to)||view is not ("summary" or "details"))return BadRequest();
         if(excel && !await access.CanAsync("Reports","Export"))return Forbid();
         var start=from is DateOnly a?KuwaitMidnight(a):(DateTime?)null;
         var end=to is DateOnly b?KuwaitMidnight(b.AddDays(1)):(DateTime?)null;
@@ -36,6 +36,31 @@ public partial class InventoryController
                 AND ({start} IS NULL OR v.PostedUtc>={start})
                 AND ({end} IS NULL OR v.PostedUtc<{end})
             """);
+        if(view=="summary")
+        {
+            var totals=await OpeningStockValueUnitTotal.Group(query).OrderBy(x=>x.Unit).ToListAsync(ct);
+            var grid=new ReportGrid([UiText.Get("Unit"),UiText.Pick("Rows","الصفوف"),UiText.Pick("Opening qty","الكمية الافتتاحية"),UiText.Pick("Reversed qty","الكمية المعكوسة"),UiText.Pick("Effective qty","الكمية الفعلية"),
+                UiText.Pick("Known opening (KD)","القيمة الافتتاحية المعروفة (د.ك)"),UiText.Pick("Known effective (KD)","القيمة الفعلية المعروفة (د.ك)"),UiText.Pick("Unknown costs","تكاليف مجهولة")],
+                totals.Select(t=>new object?[]{t.Unit,t.Count,t.OpeningQuantity,t.ReversedQuantity,t.EffectiveQuantity,t.KnownOpeningValue,t.KnownEffectiveValue,t.UnknownEffectiveCosts}).ToList());
+            if(excel)
+            {
+                using var summaryBook=new XLWorkbook();
+                var tab=summaryBook.AddWorksheet("Opening Stock Summary");
+                for(var i=0;i<grid.Headers.Length;i++)tab.Cell(1,i+1).Value=grid.Headers[i];
+                for(var r=0;r<grid.Rows.Count;r++)for(var c=0;c<grid.Headers.Length;c++)
+                {
+                    var value=grid.Rows[r][c];
+                    if(value is decimal amount)tab.Cell(r+2,c+1).Value=amount;
+                    else if(value is int count)tab.Cell(r+2,c+1).Value=count;
+                    else tab.Cell(r+2,c+1).Value=value?.ToString()??"";
+                }
+                tab.Row(1).Style.Font.Bold=true;tab.Columns(3,7).Style.NumberFormat.Format="0.000";tab.Columns().AdjustToContents();tab.SheetView.FreezeRows(1);
+                using var output=new MemoryStream();summaryBook.SaveAs(output);
+                return File(output.ToArray(),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Opening_Stock_Summary.xlsx");
+            }
+            ViewData["CanExport"]=await access.CanAsync("Reports","Export");
+            return View(new OpeningStockValuePage(from,to,1,[],totals){Summary=grid});
+        }
         var ordered=query.OrderBy(x=>x.PostedUtc).ThenBy(x=>x.VoucherId).ThenBy(x=>x.Brand).ThenBy(x=>x.PartNumber).ThenBy(x=>x.MovementId);
         if(!excel)
         {

@@ -5,7 +5,7 @@ public static class RetailMarginQuery
 {
  // Separate posting events: a later return must never rewrite an earlier profit period.
  public static IQueryable<RetailMarginRow> Query(AppDbContext db,int branch,DateTime start,DateTime end)=>db.Database.SqlQuery<RetailMarginRow>($"""
- SELECT i.Id InvoiceId,CONVERT(decimal(28,3),a.Revenue) Revenue,CONVERT(decimal(28,3),0) Returned,
+ SELECT i.Id InvoiceId,CONVERT(date,DATEADD(hour,3,i.PostedUtc)) PostedDate,CONVERT(decimal(28,3),a.Revenue) Revenue,CONVERT(decimal(28,3),0) Returned,
  CASE WHEN p.Expected<>p.Known THEN NULL ELSE CONVERT(decimal(28,3),COALESCE(p.Cost,0)) END PartsCost
  FROM dbo.SalesInvoices i
  CROSS APPLY(SELECT SUM(CONVERT(decimal(28,3),l.NetAmount)) Revenue FROM dbo.SalesLines l WHERE l.InvoiceId=i.Id) a
@@ -14,7 +14,7 @@ public static class RetailMarginQuery
        LEFT JOIN dbo.StockMovements m ON m.VoucherId=i.StockVoucherId AND m.BranchId=i.BranchId AND m.ProductId=l.ProductId) p
  WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
  UNION ALL
- SELECT rr.InvoiceId,CONVERT(decimal(28,3),0),CONVERT(decimal(28,3),a.Returned),
+ SELECT rr.InvoiceId,CONVERT(date,DATEADD(hour,3,rr.PostedUtc)),CONVERT(decimal(28,3),0),CONVERT(decimal(28,3),a.Returned),
  CASE WHEN x.Expected<>x.Known THEN NULL ELSE CONVERT(decimal(28,3),COALESCE(x.Cost,0)) END
  FROM dbo.SalesReturns rr
  CROSS APPLY(SELECT SUM(CONVERT(decimal(28,3),l.NetAmount)) Returned FROM dbo.SalesReturnLines l WHERE l.ReturnId=rr.Id) a
@@ -27,7 +27,7 @@ public static class RetailMarginQuery
  // Replacement is a separate posting event: only the collected surcharge
  // is revenue, while all issued replacement products carry their actual cost.
  public static IQueryable<RetailMarginRow> Replacements(AppDbContext db,int branch,DateTime start,DateTime end)=>db.Database.SqlQuery<RetailMarginRow>($"""
- SELECT h.Id InvoiceId,CONVERT(decimal(28,3),h.Charge) Revenue,CONVERT(decimal(28,3),0) Returned,
+ SELECT h.Id InvoiceId,CONVERT(date,DATEADD(hour,3,h.PostedUtc)) PostedDate,CONVERT(decimal(28,3),h.Charge) Revenue,CONVERT(decimal(28,3),0) Returned,
  CASE WHEN x.Expected<>x.Known THEN NULL ELSE CONVERT(decimal(28,3),COALESCE(x.Cost,0)) END PartsCost
  FROM dbo.BatteryReplacements h
  OUTER APPLY(SELECT COUNT_BIG(*) Expected,COUNT_BIG(CASE WHEN m.CostAmount IS NOT NULL AND m.Quantity=-l.Quantity THEN 1 END) Known,

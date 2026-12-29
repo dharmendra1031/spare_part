@@ -133,6 +133,7 @@ public record StockPage<T>(IReadOnlyList<T> Rows, string Search, int Page, bool 
 {
     public StockPager Pager => new(Page,HasNext,Search,Filter);
     public StockLedgerSummary? LedgerSummary { get; init; }
+    public ReportGrid? Summary {get;init;}
 }
 public sealed class StockLedgerAmounts
 {

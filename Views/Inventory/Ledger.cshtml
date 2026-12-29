@@ -23,6 +23,6 @@
             <div><span>@UiText.Pick("Closing balance","الرصيد الختامي")</span><strong>@Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(summary.Closing,summary.Unit)</strong></div>
         </section>
     }
-    <partial name="_Movements" model="Model.Rows" />
+    @if(Model.Summary is not null){@await Html.PartialAsync("_ReportGrid",Model.Summary)}else{<partial name="_Movements" model="Model.Rows" />}
     <partial name="_ListPager" />
 </section>

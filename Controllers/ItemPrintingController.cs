@@ -11,7 +11,7 @@ public sealed class ItemPrintingController(AppDbContext db, AccessControl access
 {
     [HttpGet]
     public async Task<IActionResult> Index(int? brandId = null, int? categoryId = null, int? supplierId = null,
-        int page = 1, bool pdf = false, string? mode = null, int? filterId = null, CancellationToken ct = default)
+        int page = 1, bool pdf = false, string? mode = null, int? filterId = null, CancellationToken ct = default,string view="details")
     {
         if ((await access.SettingsAsync())?.SpareParts != true ||
             !await access.CanAsync("Products", "View") ||
@@ -28,7 +28,7 @@ public sealed class ItemPrintingController(AppDbContext db, AccessControl access
             else supplierId = filterId;
         }
 
-        if (!ModelState.IsValid || brandId is <= 0 || categoryId is <= 0 || supplierId is <= 0)
+        if (!ModelState.IsValid || brandId is <= 0 || categoryId is <= 0 || supplierId is <= 0 || view is not ("summary" or "details"))
             return BadRequest(UiText.Pick("Invalid report filter.", "مرشح التقرير غير صالح."));
 
         if ((brandId.HasValue && !await access.CanAsync("Lookup.Brand", "View")) ||
@@ -96,6 +96,24 @@ public sealed class ItemPrintingController(AppDbContext db, AccessControl access
                       AND d.SupplierId={supplierFilter} AND l.ProductId=p.Id
                 ))
             """);
+        if(view=="summary")
+        {
+            var grouped=query.GroupBy(r=>r.BrandName).Select(g=>new{Brand=g.Key,Items=g.Count(),Sale=g.Sum(x=>x.SellingPrice),Cost=g.Sum(x=>x.CostPrice)}).OrderBy(x=>x.Brand);
+            page=pdf?1:await ListPaging.PrepareAsync(this,grouped,page,ct);
+            var data=await grouped.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
+            if(data.Count>1000)return BadRequest(UiText.Pick("Narrow the report filter.","ضيّق نطاق التقرير."));
+            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Pick("Items","الأصناف"),UiText.Pick("Sum of sale prices (KD)","مجموع أسعار البيع (د.ك)"),UiText.Pick("Sum of cost prices (KD)","مجموع أسعار التكلفة (د.ك)")],
+                data.Select(r=>new object?[]{r.Brand,r.Items,r.Sale,r.Cost}).ToList());
+            var summaryTotals=await query.GroupBy(r=>1).Select(g=>new{Items=g.Count(),Sale=g.Sum(x=>x.SellingPrice),Cost=g.Sum(x=>x.CostPrice)}).SingleOrDefaultAsync(ct);
+            if(pdf)
+            {
+                var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branchId,ct);
+                var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
+                return File(ReportGridPdf.Render(grid,UiText.Pick("Item Printing Report","تقرير طباعة الأصناف"),filterName,
+                    UiText.Pick("Items","الأصناف")+" "+(summaryTotals?.Items??0),company,branch,User.Identity?.Name??""),"application/pdf");
+            }
+            return View(new ItemPrintingPage(brandId,categoryId,supplierId,filterName,page,false,summaryTotals?.Items??0,[]){Summary=grid,TotalSalePrice=summaryTotals?.Sale??0m,TotalCostPrice=summaryTotals?.Cost??0m});
+        }
         var ordered = query.OrderBy(r => r.BrandName).ThenBy(r => r.PartNumber).ThenBy(r => r.Id);
 
         if (pdf)

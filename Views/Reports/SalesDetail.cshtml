@@ -15,12 +15,21 @@
         <input type="hidden" name="withExpenses" value="@(Model.WithExpenses?"true":"false")">
         <div class="field sales-report-date"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@from" required></div>
         <div class="field sales-report-date"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@to" required></div>
+        @await Html.PartialAsync("_ReportViewToggle",Model.Summary is null)
         <div class="sales-report-actions">
 
             @if(canPrint){<button type="submit" name="pdf" value="true" formtarget="_blank" class="button secondary">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}
         </div>
     </form>
     <div class="sales-detail-meta"><span>@UiText.Pick("Records","السجلات"): <strong>@count</strong></span><span><bdi>@Model.From.ToString("dd-MM-yyyy")@(Model.From==Model.To?"":" – "+Model.To.ToString("dd-MM-yyyy"))</bdi></span></div>
+    @if(Model.Summary is not null)
+    {
+        @await Html.PartialAsync("_ReportGrid",Model.Summary)
+        <div class="sales-detail-meta"><span>Cash <strong>@Model.Totals.Cash.ToString("N3")</strong></span><span>KNET <strong>@Model.Totals.Knet.ToString("N3")</strong></span><span>@UiText.Pick("Other","أخرى") <strong>@Model.Totals.Other.ToString("N3")</strong></span><span>@UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)") <strong>@Model.Totals.Sales.ToString("N3")</strong></span></div>
+        @if(Model.WithExpenses){<div class="sales-detail-meta"><span>@UiText.Pick("Expenses","المصروفات") <strong>@Model.Deductions.Expenses.ToString("N3")</strong></span><span>@UiText.Pick("Old battery cash purchase","شراء البطاريات القديمة نقداً") <strong>@Model.Deductions.OldBatteryCash.ToString("N3")</strong></span><span>@UiText.Pick("Sales after deductions","المبيعات بعد الخصومات") <strong>@Model.SalesAfterDeductions.ToString("N3")</strong></span></div>}
+    }
+    else
+    {
     <div class="table-scroll sales-detail-scroll">
         <table class="data-table sales-detail-table">
             <colgroup><col class="sales-col-serial"><col class="sales-col-invoice"><col class="sales-col-date"><col class="sales-col-brand"><col class="sales-col-part"><col class="sales-col-qty"><col class="sales-col-cash"><col class="sales-col-knet"><col class="sales-col-other"><col class="sales-col-total"><col class="sales-col-old"></colgroup>
@@ -67,8 +76,9 @@
             </tfoot>
         </table>
     </div>
+    }
     <div class="sales-detail-meta"><span>@UiText.Pick("Net sales less recorded tender (credit / advances / other non-tender adjustments)","فرق صافي المبيعات والمدفوعات المسجلة (آجل / سلف / تسويات أخرى)"): <strong><bdi>@Model.Totals.NonTenderBalance.ToString("N3")</bdi></strong> KD</span></div>
-    @if(Model.Page>1||Model.HasNext){<partial name="_ListPager" />}
+    @if(Model.Summary is not null || Model.Page>1||Model.HasNext){<partial name="_ListPager" />}
     <details class="report-info">
         <summary>@UiText.Pick("Report information","معلومات التقرير")</summary>
         <p class="muted">@UiText.Pick("Cash, KNET and other actual tender (such as WAMD/LINK) are shown once per document, not allocated to categories. Category subtotals are net sales only. Later receipts and advances are not tender in this report; the net sales/tender difference may include credit, advances and unpaid return adjustments. BR shows replacement charges only. Returns use their posting date and negative amounts. Category and sales brand use the current product master; BR uses posted brand. POS exchange credit is informational (not deducted twice). Sales after deductions is not profit.","النقد وكي نت وطرق الدفع الفعلية الأخرى (مثل WAMD/LINK) مرة لكل مستند دون توزيع على الفئات. مجموع الفئة لصافي المبيعات فقط. لا تشمل المدفوعات اللاحقة والسلف، وقد يشمل الفرق الآجل والسلف وتسويات المرتجعات غير المدفوعة. يعرض BR رسوم الاستبدال فقط. المرتجعات سالبة في تاريخ ترحيلها. الفئة وعلامة المبيعات من بيانات الصنف الحالية، وعلامة الاستبدال من المستند المرحّل. قيمة الاستبدال للعلم ولا تخصم مرتين. المبيعات بعد الخصومات ليست ربحاً.")</p>

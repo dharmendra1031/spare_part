@@ -43,6 +43,7 @@ public class ProductMovementReportRow
 public record ProductMovementUnitTotal(string Unit,decimal Sold,decimal Returned,decimal Net);
 public record ProductMovementReportPage(string Mode,DateOnly From,DateOnly To,string Unit,int Page,bool HasNext,IReadOnlyList<ProductMovementReportRow> Rows)
 {
+    public ReportGrid? Summary {get;init;}
     public IReadOnlyList<ProductMovementUnitTotal> Totals {get;init;}=Rows.GroupBy(r=>new {r.UnitCode,r.DisplayUnit})
         .Select(g=>new ProductMovementUnitTotal(g.Key.DisplayUnit,g.Sum(r=>r.Sold),g.Sum(r=>r.Returned),g.Sum(r=>r.Net))).ToList();
     public string Title=>Mode=="fast"?UiText.Pick("Fast moving products","الأصناف سريعة الحركة"):UiText.Pick("Slow moving products","الأصناف بطيئة الحركة");

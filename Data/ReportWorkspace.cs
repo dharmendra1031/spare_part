@@ -37,31 +37,31 @@ public static class ReportWorkspace
             if (sales)
             {
                 Summary("Sales","daily-sales");
-                Add("Sales","sales-detail",UiText.Pick("Sales Report","تقرير المبيعات"),"Reports","SalesDetail");
-                if (expenses) Add("Sales","sales-expenses",UiText.Pick("Sales with Expenses","المبيعات مع المصروفات"),"Reports","SalesDetail",new { withExpenses = true });
+                Add("Sales","sales-detail",UiText.Pick("Sales Report","تقرير المبيعات"),"Reports","SalesDetail",new { view = "summary" });
+                if (expenses) Add("Sales","sales-expenses",UiText.Pick("Sales with Expenses","المبيعات مع المصروفات"),"Reports","SalesDetail",new { withExpenses = true, view = "summary" });
                 if (spare) { Summary("Sales","sales"); Summary("Sales","sales-return"); }
                 if (vat) Summary("Sales","sales-vat");
-                if (inventory) Add("Sales","product-profit",UiText.Pick("Product Profit","إجمالي ربح الصنف"),"CostReports","Profit");
+                if (inventory) Add("Sales","product-profit",UiText.Pick("Product Profit","إجمالي ربح الصنف"),"CostReports","Profit",new { view = "summary" });
                 if (expenses && inventory && spare) Add("Sales","business-profit",UiText.Pick("Business Operating Profit Report","تقرير الربح التشغيلي"),"BusinessProfit","Index");
             }
             if ((await access.OldBatteryAsync()).CanReport)
-                Add("Sales","old-battery",UiText.Pick("Old Battery Report","تقرير البطاريات القديمة"),"OldBatteryReturns","Report");
+                Add("Sales","old-battery",UiText.Pick("Old Battery Report","تقرير البطاريات القديمة"),"OldBatteryReturns","Report",new { view = "summary" });
             if (inventory)
             {
-                Add("Inventory","stock-current",UiText.Pick("Stock Report","تقرير المخزون"),"Inventory","Index");
-                Add("Inventory","stock-low",UiText.Pick("Low Stock","المخزون المنخفض"),"Inventory","Index",new { status = "low" });
-                Add("Inventory","stock-out",UiText.Pick("Out of Stock","نفاد المخزون"),"Inventory","Index",new { status = "out" });
-                Add("Inventory","stock-over",UiText.Pick("Above Maximum Stock","مخزون فوق الحد الأقصى"),"Inventory","Index",new { status = "over" });
-                Add("Inventory","stock-ledger",UiText.Pick("Stock Ledger","دفتر المخزون"),"Inventory","Ledger");
-                Add("Inventory","stock-value",UiText.Pick("Stock Valuation","تقييم المخزون"),"CostReports","Valuation");
-                Add("Inventory","opening-value",UiText.Pick("Opening Stock Value","قيمة الرصيد الافتتاحي"),"Inventory","OpeningStockValue");
+                Add("Inventory","stock-current",UiText.Pick("Stock Report","تقرير المخزون"),"Inventory","Index",new { view = "summary" });
+                Add("Inventory","stock-low",UiText.Pick("Low Stock","المخزون المنخفض"),"Inventory","Index",new { status = "low", view = "summary" });
+                Add("Inventory","stock-out",UiText.Pick("Out of Stock","نفاد المخزون"),"Inventory","Index",new { status = "out", view = "summary" });
+                Add("Inventory","stock-over",UiText.Pick("Above Maximum Stock","مخزون فوق الحد الأقصى"),"Inventory","Index",new { status = "over", view = "summary" });
+                Add("Inventory","stock-ledger",UiText.Pick("Stock Ledger","دفتر المخزون"),"Inventory","Ledger",new { view = "summary" });
+                Add("Inventory","stock-value",UiText.Pick("Stock Valuation","تقييم المخزون"),"CostReports","Valuation",new { view = "summary" });
+                Add("Inventory","opening-value",UiText.Pick("Opening Stock Value","قيمة الرصيد الافتتاحي"),"Inventory","OpeningStockValue",new { view = "summary" });
             }
             if (await access.CanAsync("Products","View"))
-                Add("Inventory","item-print",UiText.Pick("Item Printing Report","تقرير طباعة الأصناف"),"ItemPrinting","Index");
+                Add("Inventory","item-print",UiText.Pick("Item Printing Report","تقرير طباعة الأصناف"),"ItemPrinting","Index",new { view = "summary" });
             if (sales && spare)
             {
-                Add("Inventory","movement-fast",UiText.Pick("Fast Moving Products","الأصناف سريعة الحركة"),"Reports","ProductMovement",new { mode = "fast" });
-                Add("Inventory","movement-slow",UiText.Pick("Slow Moving Products","الأصناف بطيئة الحركة"),"Reports","ProductMovement",new { mode = "slow" });
+                Add("Inventory","movement-fast",UiText.Pick("Fast Moving Products","الأصناف سريعة الحركة"),"Reports","ProductMovement",new { mode = "fast", view = "summary" });
+                Add("Inventory","movement-slow",UiText.Pick("Slow Moving Products","الأصناف بطيئة الحركة"),"Reports","ProductMovement",new { mode = "slow", view = "summary" });
             }
             if (purchase)
             {

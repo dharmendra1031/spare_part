@@ -7,6 +7,7 @@
 <div class="field"><label>@UiText.Pick("From date","من تاريخ")<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required></label></div>
 <div class="field"><label>@UiText.Pick("To date","إلى تاريخ")<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required></label></div>
 <div class="field"><label>@UiText.Get("Branch")<select name="branchId">@foreach(var b in Model.Branches){<option value="@b.Id" selected="@(b.Id==Model.BranchId)">@b.Name</option>}</select></label></div>
+@await Html.PartialAsync("_ReportViewToggle",Model.Detail is not null)
 <div class="form-actions">@if(await Access.CanAsync("Reports","Print")){<button formtarget="_blank" class="button secondary" name="output" value="pdf">PDF</button>}@if(await Access.CanAsync("Reports","Export")){<button class="button secondary" name="output" value="csv">CSV</button>}</div>
 </form><details class="report-info"><summary>@UiText.Pick("Report information","معلومات التقرير")</summary><p>@Model.Scope</p></details><p>@UiText.Pick("Sales or returns with incomplete costs","مبيعات أو مرتجعات بتكاليف غير مكتملة"): @Model.UnknownCosts</p>
 @{
@@ -15,5 +16,5 @@
 <details class="report-chart-disclosure"><summary>@UiText.Pick("Chart","الرسم البياني")</summary>
     @await Html.PartialAsync("_VisualChart",new VisualChart(UiText.Pick("Operating profit overview","نظرة عامة على الربح التشغيلي"),UiText.Pick("Unknown costs remain unknown; negative amounts indicate losses or reversals","التكاليف المجهولة تبقى مجهولة؛ تشير القيم السالبة إلى الخسائر أو العكس"),"KD",profitPoints))
 </details>
-<div class="table-scroll"><table class="data-table"><thead><tr><th>@UiText.Pick("Metric","المؤشر")</th><th>KD</th></tr></thead><tbody>
-@foreach(var m in Model.Metrics){<tr><td>@m.Label</td><td>@(m.Value?.ToString("N3")??UiText.Pick("Unknown","مجهول"))</td></tr>}</tbody></table></div></section>
+@if(Model.Detail is not null){@await Html.PartialAsync("_ReportGrid",Model.Detail)}else{<div class="table-scroll"><table class="data-table"><thead><tr><th>@UiText.Pick("Metric","المؤشر")</th><th>KD</th></tr></thead><tbody>
+@foreach(var m in Model.Metrics){<tr><td>@m.Label</td><td>@(m.Value?.ToString("N3")??UiText.Pick("Unknown","مجهول"))</td></tr>}</tbody></table></div>}</section>

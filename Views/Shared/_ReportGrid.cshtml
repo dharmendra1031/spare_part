@@ -1,0 +1,11 @@
+@model ReportGrid
+<div class="table-scroll"><table class="data-table">
+    <thead><tr>@foreach(var h in Model.Headers){<th>@h</th>}</tr></thead>
+    <tbody>
+    @foreach(var row in Model.Rows)
+    {
+        <tr>@foreach(var value in row){<td class="@(value is decimal or int or long?"amount-cell":null)"><bdi>@(value is decimal amount?amount.ToString("N3"):value?.ToString()??"—")</bdi></td>}</tr>
+    }
+    @if(Model.Rows.Count==0){<tr><td colspan="@Model.Headers.Length">@UiText.Get("No records found.")</td></tr>}
+    </tbody>
+</table></div>

@@ -44,6 +44,7 @@ public sealed class SalesDetailDeductions
 public sealed record SalesDetailReportPage(DateOnly From,DateOnly To,bool WithExpenses,int Page,bool HasNext,
     IReadOnlyList<SalesDetailReportRow> Rows,SalesDetailTotals Totals,SalesDetailDeductions Deductions)
 {
+    public ReportGrid? Summary {get;init;}
     public IReadOnlyList<SalesCategorySubtotal> CategoryTotals { get; init; } = [];
     public int? ContinuationCategoryId { get; init; }
     // Exchange credit was applied when the invoice was posted. Never deduct it again.

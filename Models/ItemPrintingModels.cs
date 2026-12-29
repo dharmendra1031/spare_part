@@ -13,6 +13,7 @@ public sealed record ItemPrintingPage(
     int? BrandId, int? CategoryId, int? SupplierId, string FilterName, int Page,
     bool HasNext, int TotalCount, IReadOnlyList<ItemPrintingRow> Rows)
 {
+    public ReportGrid? Summary {get;init;}
     public decimal TotalSalePrice { get; init; }
     public decimal TotalCostPrice { get; init; }
 }

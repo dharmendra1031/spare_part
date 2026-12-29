@@ -28,6 +28,9 @@ public sealed record OldBatteryHistoryPage(string Branch,string Search,int Page,
 
 public sealed record OldBatteryReturnReportPage(string Branch,string Period,DateOnly From,DateOnly To,
     OldBatteryReturnTotals Totals,IReadOnlyList<OldBatteryHistoryRow> Rows,int Page,bool HasNext,
-    bool IsArchive,bool HasArchive,bool IsCashPurchase=false);
+    bool IsArchive,bool HasArchive,bool IsCashPurchase=false)
+{
+    public ReportGrid? Summary {get;init;}
+}
 
 public sealed record OldBatterySummary(OldBatteryReturnTotals Totals,bool IsArchive,string ScopeLabel,bool IsCashPurchase=false,bool IsAll=false);

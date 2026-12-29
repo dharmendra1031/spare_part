@@ -16,10 +16,10 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
 
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? q, int? branch, string? status, int page=1, bool pdf=false, CancellationToken ct=default)
+    public async Task<IActionResult> Index(string? q, int? branch, string? status, int page=1, bool pdf=false, CancellationToken ct=default,string view="details")
     {
         q=q?.Trim() ?? "";
-        if(!ModelState.IsValid || q.Length>150 || status is not (null or "low" or "out" or "over")) return BadRequest();
+        if(!ModelState.IsValid || q.Length>150 || view is not ("summary" or "details") || status is not (null or "low" or "out" or "over")) return BadRequest();
         if(!await ReportBranchAllowed(branch)) return Forbid();
         page=Math.Clamp(page,1,100000);
         var query=db.Database.SqlQuery<StockBalanceRow>($"""
@@ -41,6 +41,29 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             "over" => query.Where(x => x.MaximumStock != null && x.Quantity > x.MaximumStock),
             _ => query
         };
+        if(view=="summary")
+        {
+            if(!await access.CanAsync("Reports","View"))return Forbid();
+            var grouped=query.GroupBy(r=>new{r.Brand,r.Unit}).Select(g=>new{
+                g.Key.Brand,g.Key.Unit,Items=g.Count(),Quantity=g.Sum(x=>x.Quantity),
+                Low=g.Count(x=>x.Quantity>0&&x.Quantity<=x.MinimumStock),Out=g.Count(x=>x.Quantity<=0),
+                Over=g.Count(x=>x.MaximumStock.HasValue&&x.Quantity>x.MaximumStock.Value)
+            }).OrderBy(x=>x.Brand).ThenBy(x=>x.Unit);
+            page=pdf?1:await ListPaging.PrepareAsync(this,grouped,page,ct);
+            var rows=await grouped.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
+            if(rows.Count>1000)return ExportLimit();
+            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Items","الأصناف"),UiText.Pick("Available qty","الكمية المتاحة"),UiText.Pick("Low stock","مخزون منخفض"),UiText.Pick("Out / negative","نافد / سالب"),UiText.Pick("Above maximum","فوق الحد الأقصى")],
+                rows.Select(r=>new object?[]{r.Brand,r.Unit,r.Items,r.Quantity,r.Low,r.Out,r.Over}).ToList());
+            if(pdf)
+            {
+                if(!await CanExport())return Forbid();
+                var identity=await ReportIdentity(branch??BranchId,ct);
+                Response.Headers.CacheControl="no-store";
+                return File(ReportGridPdf.Render(grid,UiText.Pick("Current stock","المخزون الحالي"),DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")+" · "+q+" "+status,
+                    UiText.Pick("Quantity by unit","الكمية حسب الوحدة"),identity.Company,identity.Branch,User.Identity?.Name??""),"application/pdf");
+            }
+            return View(new StockPage<StockBalanceRow>([],q,page,false,new(Branch:branch,Status:status)){Summary=grid});
+        }
         var ordered=query.OrderBy(x=>x.Code).ThenBy(x=>x.ProductId);
         if(pdf)
         {
@@ -350,10 +373,10 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
     }
 
     [HttpGet]
-    public async Task<IActionResult> Ledger(string? q,int? branch,int? product,DateOnly? from,DateOnly? to,int page=1,StockKind? kind=null,bool pdf=false,CancellationToken ct=default)
+    public async Task<IActionResult> Ledger(string? q,int? branch,int? product,DateOnly? from,DateOnly? to,int page=1,StockKind? kind=null,bool pdf=false,CancellationToken ct=default,string view="details")
     {
         q=q?.Trim()??"";
-        if(!ModelState.IsValid || q.Length>150 || product is <=0 || !DatesValid(from,to) || (kind.HasValue && !Enum.IsDefined(kind.Value))) return BadRequest();
+        if(!ModelState.IsValid || q.Length>150 || view is not ("summary" or "details") || product is <=0 || !DatesValid(from,to) || (kind.HasValue && !Enum.IsDefined(kind.Value))) return BadRequest();
         if(!await ReportBranchAllowed(branch)) return Forbid();
         page=Math.Clamp(page,1,100000);
         var reportBranch=branch ?? BranchId;
@@ -383,6 +406,30 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         if(kind.HasValue) query=query.Where(x=>x.Kind==kind.Value);
         if(from is DateOnly start) {var utc=KuwaitMidnight(start);query=query.Where(x=>x.PostedUtc>=utc);}
         if(to is DateOnly end) {var utc=KuwaitMidnight(end.AddDays(1));query=query.Where(x=>x.PostedUtc<utc);}
+        if(view=="summary")
+        {
+            if(!await access.CanAsync("Reports","View"))return Forbid();
+            var grouped=query.GroupBy(r=>new{r.Code,r.Name,r.Unit}).Select(g=>new{
+                g.Key.Code,g.Key.Name,g.Key.Unit,Count=g.Count(),
+                QuantityIn=g.Sum(x=>x.Quantity>0?x.Quantity:0m),
+                QuantityOut=g.Sum(x=>x.Quantity<0?-x.Quantity:0m),Net=g.Sum(x=>x.Quantity)
+            }).OrderBy(x=>x.Code).ThenBy(x=>x.Unit);
+            page=pdf?1:await ListPaging.PrepareAsync(this,grouped,page,ct);
+            var data=await grouped.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
+            if(data.Count>1000)return ExportLimit();
+            var grid=new ReportGrid([UiText.Get("Code"),UiText.Pick("Part No.","رقم القطعة"),UiText.Get("Unit"),UiText.Pick("Movements","الحركات"),UiText.Pick("Quantity in","الوارد"),UiText.Pick("Quantity out","الصادر"),UiText.Pick("Net movement","صافي الحركة")],
+                data.Select(r=>new object?[]{r.Code,r.Name,r.Unit,r.Count,r.QuantityIn,r.QuantityOut,r.Net}).ToList());
+            if(pdf)
+            {
+                if(!await CanExport())return Forbid();
+                var identity=await ReportIdentity(reportBranch,ct);
+                Response.Headers.CacheControl="no-store";
+                var scope=(from?.ToString("dd-MM-yyyy")??"—")+" – "+(to?.ToString("dd-MM-yyyy")??"—")+" · "+q+" "+(kind.HasValue?StockText.Name(kind.Value):"");
+                return File(ReportGridPdf.Render(grid,UiText.Pick("Stock ledger","دفتر المخزون"),scope,
+                    UiText.Pick("Filtered movements · quantities by unit","الحركات المصفاة حسب الوحدة"),identity.Company,identity.Branch,User.Identity?.Name??""),"application/pdf");
+            }
+            return View(new StockPage<StockMovementRow>([],q,page,false,new(branch,product,from,to,Kind:kind)){Summary=grid,LedgerSummary=summary});
+        }
         if(pdf)
         {
             if(!await CanExport()) return Forbid();
