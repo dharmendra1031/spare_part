@@ -436,7 +436,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     var company=new CompanyProfile{Name="Test"};
     var branch=new Branch{Code="B1",Name="Branch",ArabicName="الفرع التجريبي",Address="Branch address",Phone="22222222"};
     var date=new DateOnly(2026,12,9);
-    foreach(var n in new[]{0,3,120})
+    foreach(var n in new[]{0,3,60,120})
     {
         var valueRows=Enumerable.Range(1,n).Select(i=>new StockValueRow{ProductId=i,Code="SN"+i,Brand="Test Brand",Name="Part "+i,
             Unit=i%2==0?"PCS":"Set",Quantity=3m,CostValue=i%3==0?null:1m}).ToList();
@@ -451,13 +451,13 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
         {
             if(doc.Item2.Length<100 || System.Text.Encoding.ASCII.GetString(doc.Item2,0,4)!="%PDF") throw new Exception("Invalid cost report PDF.");
             using var pdf=PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(doc.Item2),PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
-            if((n==120?pdf.PageCount<2:pdf.PageCount!=1) || pdf.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-297)>0.5||Math.Abs(p.Height.Millimeter-210)>0.5))
+            if((n==120?pdf.PageCount<2:n==60?(doc.Item1=="valuation"?pdf.PageCount!=3:pdf.PageCount<2):pdf.PageCount!=1) || pdf.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-297)>0.5||Math.Abs(p.Height.Millimeter-210)>0.5))
                 throw new Exception("Product analysis landscape A4 pagination failed.");
             File.WriteAllBytes(Path.Combine(args[0],$"{lang}-{doc.Item1}-{n}.pdf"),doc.Item2);costReportCases++;
         }
     }
 }
-Console.WriteLine($"PASS {costReportCases}/12 valuation and gross profit PDF cases including empty, unknown cost and multipage bilingual.");
+Console.WriteLine($"PASS {costReportCases}/16 valuation and gross profit PDF cases including empty, unknown cost and multipage bilingual.");
 foreach(var lang in new[]{"en-KW","ar-KW"})
 {
  CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
