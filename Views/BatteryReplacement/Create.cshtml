@@ -3,9 +3,12 @@
     ViewData["Title"]=UiText.Pick("Battery Replacement","استبدال البطارية");
     var input=Model.Input;
     var culture=System.Globalization.CultureInfo.InvariantCulture;
+    ViewData["ReplacementProductPicker"]=true;
 }
 @section Scripts {
     <link rel="stylesheet" href="~/css/battery-replacement.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/battery-counter.css" asp-append-version="true">
+    <script src="~/js/pos-product-cards.js" asp-append-version="true" defer></script>
     <script src="~/js/battery-replacement.js" asp-append-version="true" defer></script>
 }
 <header class="page-heading">
@@ -16,11 +19,13 @@
     </div>
 </header>
 <form method="post" asp-action="Create" id="replacement-form" class="form-panel transaction-workspace br-workspace" data-enter-next data-save-print
-      data-info-url="@Url.Action("InvoiceInfo")" data-products-url="@Url.Action("Products")"
+      data-info-url="@Url.Action("InvoiceInfo")" data-products-url="@Url.Action("Catalog")"
       data-search-error="@UiText.Pick("Unable to load batteries. Try again.","تعذر تحميل البطاريات. حاول مرة أخرى.")"
       data-search-empty="@UiText.Pick("No matching batteries.","لا توجد بطاريات مطابقة.")"
       data-searching="@UiText.Pick("Searching…","جارٍ البحث…")"
       data-stock-label="@UiText.Pick("Available","المتاح")"
+      data-out-of-stock="@UiText.Pick("Out of stock","نفد المخزون")" data-price-not-set="@UiText.Pick("Price not set","السعر غير محدد")"
+      data-add-label="@UiText.Pick("Select","اختر")" data-barcode-label="@UiText.Pick("Barcode","الباركود")" data-oem-label="@UiText.Pick("OEM No.","رقم القطعة الأصلي")"
       data-select-label="@UiText.Pick("Select","اختر")" data-error="@UiText.Pick("Select both batteries, reason and valid quantity/charge.","اختر البطاريتين والسبب والكمية والمبلغ الصحيح.")"
       data-stock-error="@UiText.Pick("Insufficient available replacement battery stock.","المخزون المتاح للبطارية البديلة غير كافٍ.")"
       data-payment-error="@UiText.Pick("Select the actual payment mode.","اختر طريقة الدفع الفعلية.")"
@@ -76,10 +81,9 @@
             <input type="search" id="br-query" maxlength="150" autocomplete="off" data-enter-native
                 aria-label="@UiText.Pick("Search new battery","بحث البطارية الجديدة")"
                 placeholder="@UiText.Pick("Scan barcode or search Brand / Part No.","امسح الباركود أو ابحث بالعلامة / رقم القطعة")">
-            <button type="button" id="br-search" class="button secondary">@UiText.Get("Search")</button>
+            <button type="button" id="br-search" class="button secondary" aria-haspopup="dialog" aria-controls="pos-product-search-dialog">@UiText.Get("Search")</button>
         </div>
-        <div id="br-search-results" class="br-results" hidden></div>
-        <p id="br-search-status" class="muted br-hint" role="status" hidden></p>
+        <partial name="_PosProductSearchDialog" />
     </section>
     <section class="br-panel">
         <div class="br-table-header"><h2>@UiText.Pick("Replacement Items","أصناف الاستبدال") <span id="br-count">0</span></h2></div>

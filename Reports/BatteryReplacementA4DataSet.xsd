@@ -17,7 +17,6 @@
               <xs:element name="TransactionNo" type="xs:string" minOccurs="0"/>
               <xs:element name="TransactionDate" type="xs:dateTime" minOccurs="0"/>
               <xs:element name="PrintedOn" type="xs:dateTime" minOccurs="0"/>
-              <xs:element name="StockVoucher" type="xs:string" minOccurs="0"/>
               <xs:element name="PaymentMethod" type="xs:string" minOccurs="0"/>
               <xs:element name="CreatedBy" type="xs:string" minOccurs="0"/>
               <xs:element name="PrintedBy" type="xs:string" minOccurs="0"/>

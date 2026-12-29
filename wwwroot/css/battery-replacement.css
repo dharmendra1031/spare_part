@@ -5,16 +5,12 @@
 .br-meta>div{padding:.55rem .7rem;border:1px solid #d3dce8;border-radius:6px;background:#edf3f9;display:flex;justify-content:space-between;gap:.5rem;align-items:center}
 .br-meta span{font-size:.78rem;color:#475569}.br-meta strong{font-size:.87rem;overflow-wrap:anywhere}
 .br-panel{min-width:0;border:1px solid #d3dce8;border-radius:7px;background:#fff;overflow:hidden}
-.br-panel h2{font-size:.94rem;margin:0;color:#fff;background:#143451;padding:.55rem .7rem;font-weight:700}
+.br-panel > h2,.br-table-header h2{font-size:.94rem;margin:0;color:#fff;background:#143451;padding:.55rem .7rem;font-weight:700}
 .br-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.55rem;padding:.65rem}
 .br-grid .field,.br-bottom .field{min-width:0;margin:0}
 .br-search-bar{display:flex;gap:.5rem;padding:.65rem}
 .br-search-bar input{min-width:0;flex:1}
-.br-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.5rem;max-height:15rem;overflow:auto;padding:0 .65rem .65rem}
-.br-result{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;text-align:start;border:1px solid #d3dce8;border-radius:6px;background:#f7fafc;padding:.55rem .65rem;color:#143451;cursor:pointer;min-width:0}
-.br-result:hover:not(:disabled),.br-result:focus-visible{border-color:#047857;background:#e8f6ec}
-.br-result:disabled{opacity:.55;cursor:not-allowed}
-.br-result small,.br-product small,.br-table td small{display:block;font-size:.75rem;overflow-wrap:anywhere}
+.br-product small,.br-table td small{display:block;font-size:.75rem;overflow-wrap:anywhere}
 .br-available{color:#166534}.br-available.br-short{color:#b91c1c}
 .br-table-header{display:flex;align-items:center;justify-content:space-between;background:#143451;gap:.5rem;padding-inline-end:.5rem}
 .br-table-header h2{background:transparent}
@@ -34,3 +30,5 @@
 .br-workspace [hidden]{display:none!important}
 .br-empty{text-align:center;color:#64748b}
 @media(max-width:720px){.br-bottom{grid-template-columns:1fr}.br-meta>div{flex-wrap:wrap}.br-meta strong{font-size:.8rem}.br-actions>*{flex:1 1 auto}}
+
+#replacement-form .pos-product-card:disabled{opacity:.55;cursor:not-allowed}

@@ -110,6 +110,8 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
             from b in brands.DefaultIfEmpty() join s in balances on p.Id equals s.ProductId into stock from s in stock.DefaultIfEmpty()
             where ids.Contains(p.Id)
             select new ReplacementLineLabel(p.Id,(b==null?"":b.Name+" · ")+p.Name,(decimal?)s.Quantity??0m)).ToListAsync(ct);
+        ViewData["PosFilterOptions"]=await db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Brand&&x.Active)
+            .OrderBy(x=>x.Name).Select(x=>new PosFilterOption(x.Id,x.Kind,x.Name)).ToListAsync(ct);
         return new(input,branch.Code,number,payments,labels,await access.CanAsync("Sales","Print"),terminals);
     }
 
@@ -198,15 +200,45 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
         try{return date.Value.AddMonths(months.Value).ToString("yyyy-MM-dd");}catch(ArgumentOutOfRangeException){return null;}
     }
 
+    private IQueryable<int> BatteryIds()
+    {
+        var categoryIds=db.Lookups.Where(x=>x.Kind==LookupKind.ProductCategory&&x.Active&&x.Code=="BATTERY").Select(x=>x.Id);
+        return db.Products.Where(p=>categoryIds.Contains(p.CategoryId)&&db.Lookups.Any(u=>u.Id==p.UnitId&&u.Active&&
+            u.Kind==LookupKind.Unit&&(u.Code=="PCS"||u.Name=="PCS"||u.Name=="PIECE"||u.Name=="PIECES"))).Select(p=>p.Id);
+    }
+
+    [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
+    public async Task<IActionResult> Catalog(string? q,int page,CancellationToken ct,
+        [FromServices] Microsoft.AspNetCore.Hosting.IWebHostEnvironment env,int? brandId=null)
+    {
+        q=q?.Trim()??"";
+        if(!ModelState.IsValid||q.Length>150||page<1||page>10000||brandId is <=0)return BadRequest();
+        var terms=PosProductSearch.Terms(q);
+        if(terms.Length>PosProductSearch.MaxTerms)return BadRequest();
+        const int size=30;
+        var batteryIds=BatteryIds();
+        var items=PosProductSearch.Items(db,q,terms,UiText.Arabic,brandId).Where(x=>batteryIds.Contains(x.Id));
+        var count=await items.CountAsync(ct);
+        var last=Math.Max(1,(int)(((long)count+size-1)/size));page=Math.Min(page,last);
+        var rows=await PosProductSearch.Order(items,q,terms).Skip((page-1)*size).Take(size).ToListAsync(ct);
+        var ids=rows.Select(x=>x.Id).ToArray();
+        var balances=await db.Database.SqlQuery<ReplacementStock>($"SELECT ProductId,Quantity FROM dbo.StockBalances WHERE BranchId={BranchId}")
+            .Where(x=>ids.Contains(x.ProductId)).ToDictionaryAsync(x=>x.ProductId,x=>x.Quantity,ct);
+        return Json(new{Page=page,LastPage=last,HasMore=page<last,Items=rows.Select(x=>new{
+            x.Id,x.Code,x.Barcode,x.Name,x.Unit,x.Brand,PartNumber=x.Name,x.OemNumber,Text=string.Join(" · ",new[]{x.Brand,x.Name}.Where(v=>!string.IsNullOrWhiteSpace(v))),
+            Rate=x.Rate.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),
+            Available=balances.GetValueOrDefault(x.Id).ToString("0.###",System.Globalization.CultureInfo.InvariantCulture),
+            Image=Url.Content(ProductImages.Resolve(env.WebRootPath,x.Id,x.ImageUrl))
+        })});
+    }
+
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
     public async Task<IActionResult> Products(string? q,int? selectedId,int? parentId,CancellationToken ct)
     {
         q=q?.Trim()??"";
         if(!ModelState.IsValid||q.Length>150||selectedId is <=0||parentId is <=0)return BadRequest();
         // Reuse POS word/brand/part/barcode matching. Battery+PCS and branch checks apply to both sides.
-        var categoryIds=db.Lookups.Where(x=>x.Kind==LookupKind.ProductCategory&&x.Active&&x.Code=="BATTERY").Select(x=>x.Id);
-        var batteryIds=db.Products.Where(p=>categoryIds.Contains(p.CategoryId)&&db.Lookups.Any(u=>u.Id==p.UnitId&&u.Active&&
-            u.Kind==LookupKind.Unit&&(u.Code=="PCS"||u.Name=="PCS"||u.Name=="PIECE"||u.Name=="PIECES"))).Select(p=>p.Id);
+        var batteryIds=BatteryIds();
         var terms=PosProductSearch.Terms(q);
         if(terms.Length>PosProductSearch.MaxTerms)return Json(Array.Empty<ReplacementProductOption>());
         var items=PosProductSearch.Items(db,q,terms,UiText.Arabic).Where(x=>batteryIds.Contains(x.Id));

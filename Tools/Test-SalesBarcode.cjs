@@ -610,7 +610,7 @@ async function run(source) {
 const fs=require("node:fs");
 const path=require("node:path");
 const posSaveSource=fs.readFileSync(path.join(__dirname,"..","wwwroot","js","pos-save.js"),"utf8");
-run(fs.readFileSync(path.join(__dirname,"..","wwwroot","js","sales.js"),"utf8")).then(results=>{
+run(fs.readFileSync(path.join(__dirname,"..","wwwroot","js","pos-product-cards.js"),"utf8")+"\n"+fs.readFileSync(path.join(__dirname,"..","wwwroot","js","sales.js"),"utf8")).then(results=>{
     for(const r of results)console.log((r.pass?"PASS ":"FAIL ")+r.name+(r.error?": "+r.error:""));
     console.log(results.filter(r=>r.pass).length+"/"+results.length+" barcode lookup checks passed");
     if(results.some(r=>!r.pass))process.exitCode=1;

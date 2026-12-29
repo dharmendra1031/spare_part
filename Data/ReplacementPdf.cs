@@ -42,7 +42,6 @@ public static class ReplacementPdf
         header["TransactionNo"]=h.Number;
         header["TransactionDate"]=h.PostedUtc.AddHours(3);
         header["PrintedOn"]=DateTime.UtcNow.AddHours(3);
-        header["StockVoucher"]=Display(h.StockNumber);
         header["PaymentMethod"]=h.Charge==0?"No payment / بدون دفع":Display(h.PaymentCode);
         header["CreatedBy"]=Display(h.CreatedBy);
         header["PrintedBy"]=user;

@@ -174,7 +174,7 @@ function run(source) {
 }
 const fs = require("node:fs");
 const path = require("node:path");
-const source = fs.readFileSync(path.join(__dirname,"..","wwwroot","js","sales.js"),"utf8");
+const source = fs.readFileSync(path.join(__dirname,"..","wwwroot","js","pos-product-cards.js"),"utf8")+"\n"+fs.readFileSync(path.join(__dirname,"..","wwwroot","js","sales.js"),"utf8");
 const results = run(source);
 for (const result of results)
     console.log((result.pass?"PASS ":"FAIL ")+result.name+(result.error?": "+result.error:""));

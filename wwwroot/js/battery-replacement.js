@@ -3,7 +3,11 @@
     if(!form)return;
     const $=window.jQuery,by=id=>document.getElementById(id);
     const invoice=by("br-invoice"),rows=by("br-lines"),error=by("br-error"),payment=by("br-payment"),paymentWrap=by("br-payment-wrap");
-    const query=by("br-query"),results=by("br-search-results"),status=by("br-search-status"),template=by("br-row");
+    const query=by("br-query"),dialog=by("pos-product-search-dialog"),searchBox=by("pos-product-query"),results=by("sale-catalog-grid"),status=by("sale-catalog-status"),template=by("br-row");
+    const brand=by("pos-dialog-brand"),comparison=by("pos-compare-mode"),first=by("sale-catalog-first"),prev=by("sale-catalog-prev"),next=by("sale-catalog-next"),last=by("sale-catalog-last"),pageLabel=by("sale-catalog-page");
+    const viewButtons=[...dialog.querySelectorAll("[data-catalog-view]")];
+    let currentItems=[],currentPage=1,lastPage=1,request,selected=false;
+    const resultLabels={...form.dataset,available:form.dataset.stockLabel,negativeStockLabel:form.dataset.outOfStock};
     const items=[],initial=JSON.parse(by("br-initial").textContent||"[]");
     let restoring=true,invoiceData=null,invoiceVersion=0,priorInvoice=invoice.value,loading=false,searchVersion=0,timer,sequence=0;
     const say=message=>{
@@ -84,41 +88,94 @@
         }
     }
     function showStatus(message){status.textContent=message;status.hidden=!message;}
-    function clearSearch(){clearTimeout(timer);searchVersion++;query.value="";results.replaceChildren();results.hidden=true;showStatus("");}
+    const available=p=>Number(p.available)-usedStock(p.id);
+    const balance=p=>Number.isFinite(available(p))?BigInt(Math.round(available(p)*1000)):null;
+    const cardOptions={balance,stockTracked:true,stockCheck:true,labels:resultLabels,currency:"KD",add:true,format:money,milli:v=>ErpFils.pos(v)??0n};
     function choose(product){
-        const available=Number(product.available);
-        if(!Number.isFinite(available)||available-usedStock(product.id)<1){say(form.dataset.stockError);return;}
-        if(loading||invoice.value&&!invoiceData){say(form.dataset.invoiceError);return;}
-        clearSearch();say("");addRow({NewProductId:product.id,NewLabel:product.text,Available:available,Quantity:1},true);
+        if(!Number.isFinite(Number(product.available))||available(product)<1){say(form.dataset.stockError);return false;}
+        if(loading||invoice.value&&!invoiceData){say(form.dataset.invoiceError);return false;}
+        if(items.length>=100){say(form.dataset.error);return false;}
+        selected=true;dialog.close();query.value="";say("");
+        addRow({NewProductId:product.id,NewLabel:product.text,Available:Number(product.available),Quantity:1},true);
+        return true;
     }
-    async function search(enter=false){
-        clearTimeout(timer);
-        const version=++searchVersion,q=query.value.trim();
-        results.replaceChildren();results.hidden=true;
-        if(!q){showStatus("");return;}
-        showStatus(form.dataset.searching);
-        try{
-            const response=await fetch(form.dataset.productsUrl+"?q="+encodeURIComponent(q),{headers:{Accept:"application/json"},cache:"no-store"});
-            if(!response.ok)throw Error();
-            const list=await response.json();
-            if(version!==searchVersion||query.value.trim()!==q)return;
-            showStatus(list.length?"":form.dataset.searchEmpty);
-            const exact=list.filter(x=>x.barcode&&serialKey(x.barcode)===serialKey(q));
-            if(enter&&(exact.length===1||list.length===1)){choose(exact[0]??list[0]);return;}
-            for(const product of list){
-                const button=document.createElement("button"),name=document.createElement("strong"),detail=document.createElement("small");
-                button.type="button";button.className="br-result";name.textContent=product.text;
-                const available=Number(product.available)-usedStock(product.id);
-                detail.textContent=[product.barcode,form.dataset.stockLabel+": "+available+" PCS"].filter(Boolean).join(" · ");
-                button.append(name,detail);button.disabled=available<1;
-                button.addEventListener("click",()=>choose(product));results.append(button);
+    function render(){
+        const list=results.classList.contains("is-list"),compare=!!comparison?.checked;
+        results.classList.toggle("is-comparison",compare);
+        if(compare&&currentItems.length){
+            const panel=window.PosProductCards.comparisonResults(currentItems,{...cardOptions,compareLabels:comparison.dataset});
+            for(const row of panel.querySelectorAll("tr[data-product-id]")){
+                const product=currentItems.find(p=>String(p.id)===row.dataset.productId),button=row.querySelector("button");
+                button.disabled=available(product)<1;
+                row.addEventListener("click",()=>{if(!button.disabled)choose(product);});
             }
-            results.hidden=!list.length;
-        }catch{if(version===searchVersion)showStatus(form.dataset.searchError);}
+            results.replaceChildren(panel);
+        }else{
+            const cards=currentItems.map(product=>{
+                const card=window.PosProductCards.card(product,list,cardOptions);
+                card.disabled=balance(product)===null||available(product)<1;card.addEventListener("click",()=>choose(product));return card;
+            });
+            const heading=window.PosProductCards.listHeading([dialog.dataset.photoLabel,dialog.dataset.partLabel,dialog.dataset.brandLabel,
+                form.dataset.barcodeLabel,dialog.dataset.stockLabel,dialog.dataset.priceLabel]);
+            results.replaceChildren(...(list&&cards.length?[heading,...cards]:cards));
+        }
+        results.scrollTop=0;
     }
-    query.addEventListener("input",()=>{searchVersion++;clearTimeout(timer);results.replaceChildren();results.hidden=true;timer=setTimeout(()=>search(),250);});
-    query.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();search(true);}else if(e.key==="Escape"){e.preventDefault();clearSearch();}});
-    by("br-search").addEventListener("click",()=>search());
+    comparison?.addEventListener("change",render);
+    function setView(mode){
+        const list=mode==="list";results.classList.toggle("is-list",list);
+        for(const button of viewButtons)button.setAttribute("aria-pressed",String(button.dataset.catalogView===(list?"list":"grid")));
+        try{localStorage.setItem("erp.pos.catalogView",list?"list":"grid");}catch{}
+        render();
+    }
+    for(const button of viewButtons)button.addEventListener("click",()=>setView(button.dataset.catalogView));
+    try{setView(localStorage.getItem("erp.pos.catalogView")||"list");}catch{setView("grid");}
+    function pageState(busy){
+        first.disabled=prev.disabled=busy||currentPage<=1;next.disabled=last.disabled=busy||currentPage>=lastPage;
+        pageLabel.textContent=currentPage+" / "+lastPage;
+    }
+    async function search(wanted=1,enter=false){
+        clearTimeout(timer);request?.abort();request=new AbortController();
+        const version=++searchVersion,q=searchBox.value.trim();
+        currentItems=[];render();pageState(true);showStatus(form.dataset.searching);
+        try{
+            const url=new URL(form.dataset.productsUrl,location.origin);
+            url.searchParams.set("q",q);url.searchParams.set("page",String(wanted));
+            if(brand.value)url.searchParams.set("brandId",brand.value);
+            const response=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",signal:request.signal});
+            if(!response.ok)throw Error();
+            const data=await response.json();if(version!==searchVersion||!dialog.open)return;
+            currentItems=data.items;currentPage=data.page;lastPage=data.lastPage;
+            showStatus(currentItems.length?"":form.dataset.searchEmpty);
+            const exact=currentItems.filter(x=>x.barcode&&serialKey(x.barcode)===serialKey(q));
+            if(enter&&q&&(exact.length===1||(currentItems.length===1&&lastPage===1))&&choose(exact[0]??currentItems[0]))return;
+            render();
+        }catch(e){if(version===searchVersion&&e.name!=="AbortError")showStatus(form.dataset.searchError);}
+        finally{if(version===searchVersion)pageState(false);}
+    }
+    function openSearch(){
+        if(dialog.open)return;
+        selected=false;searchBox.value=query.value.trim();dialog.showModal();searchBox.focus();searchBox.select();search(1);
+    }
+    query.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();openSearch();}});
+    by("br-search").addEventListener("click",openSearch);
+    by("pos-close-product-search").addEventListener("click",()=>dialog.close());
+    dialog.addEventListener("close",()=>{clearTimeout(timer);request?.abort();searchVersion++;if(!selected)query.focus();});
+    searchBox.addEventListener("input",()=>{clearTimeout(timer);request?.abort();searchVersion++;currentItems=[];render();pageState(true);timer=setTimeout(()=>search(1),150);});
+    searchBox.addEventListener("keydown",e=>{
+        if(e.key==="Enter"&&!e.isComposing){e.preventDefault();search(1,true);}
+        else if(e.key==="ArrowDown"){const card=results.querySelector("button:not(:disabled)");if(card){e.preventDefault();card.focus();}}
+    });
+    results.addEventListener("keydown",e=>{
+        if(!["ArrowDown","ArrowUp","ArrowLeft","ArrowRight"].includes(e.key))return;
+        const buttons=[...results.querySelectorAll("button:not(:disabled)")],i=buttons.indexOf(document.activeElement);
+        if(i<0)return;
+        e.preventDefault();buttons[(i+((e.key==="ArrowDown"||e.key==="ArrowRight")?1:-1)+buttons.length)%buttons.length]?.focus();
+    });
+    brand.addEventListener("change",()=>search(1));
+    first.addEventListener("click",()=>search(1));prev.addEventListener("click",()=>search(currentPage-1));
+    next.addEventListener("click",()=>search(currentPage+1));last.addEventListener("click",()=>search(lastPage));
+    document.addEventListener("keydown",e=>{if(e.key==="F2"&&!e.repeat){e.preventDefault();openSearch();}});
     async function loadInvoice(){
         const version=++invoiceVersion,id=invoice.value;
         invoiceData=null;by("br-purchase-date").value="";

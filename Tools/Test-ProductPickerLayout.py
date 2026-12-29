@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parent.parent
 css=(root/'wwwroot/css/site.css').read_text(encoding='utf-8')+(root/'wwwroot/css/battery-counter.css').read_text(encoding='utf-8')
-source=(root/'Views/Sales/Create.cshtml').read_text(encoding='utf-8')
+source=(root/'Views/Shared/_PosProductSearchDialog.cshtml').read_text(encoding='utf-8')
 assert all(x in source for x in ('pos-search-controls','pos-dialog-brand','pos-dialog-category','data-dialog-filter="brandId"','data-dialog-filter="categoryId"','pos-compare-mode'))
 sales=(root/'wwwroot/js/fils.js').read_text(encoding='utf-8')+'\n'+(root/'wwwroot/js/sales.js').read_text(encoding='utf-8')
 renderer=sales[sales.index('        function catalogQuantity('):sales.index('        // Compare is a presentation-only')]
@@ -45,6 +45,7 @@ with sync_playwright() as p:
   for direction in ('ltr','rtl'):
    page=b.new_page(viewport={'width':width,'height':height})
    page.set_content(f'<!doctype html><html dir="{direction}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>{css}</style></head><body>{markup}</body></html>')
+   page.add_script_tag(path=str(root/'wwwroot/js/pos-product-cards.js'))
    page.evaluate(fixture_script)
    page.locator('dialog').evaluate('el=>el.showModal()')
    for mode in ('grid','list'):

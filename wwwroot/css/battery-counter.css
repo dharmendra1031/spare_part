@@ -234,224 +234,224 @@ body:has(#sales-form.pos-simple-counter) .workspace>.footer{display:none}
 }
 
 /* Product picker: fixed header, controls and pagination; only results scroll. */
-#sales-form .pos-view-label{display:none}
-#sales-form .pos-product-search-dialog[open]{
+:is(#sales-form,#replacement-form) .pos-view-label{display:none}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog[open]{
  display:flex;flex-direction:column;gap:0;box-sizing:border-box;inline-size:min(74rem,calc(100vw - 1.5rem));
  block-size:min(46rem,90dvh);max-block-size:90dvh;padding:0;overflow:hidden;isolation:isolate;
  background:#fff;color:#172b43;border:1px solid #c6d2df;border-radius:.85rem;box-shadow:0 22px 70px #071d3859
 }
-#sales-form .pos-product-search-dialog::backdrop{background:#0b203a99}
-#sales-form .pos-product-search-dialog .pos-dialog-heading{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog::backdrop{background:#0b203a99}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-dialog-heading{
  flex:0 0 auto;flex-wrap:nowrap;background:#123653;color:#fff;padding:.65rem 1rem;min-block-size:0;gap:.65rem
 }
-#sales-form .pos-product-search-dialog .pos-dialog-heading h2{font-size:1.15rem;letter-spacing:.01em;color:#fff;font-weight:750}
-#sales-form .pos-product-search-dialog #pos-close-product-search{background:#fff;color:#123653;border-color:#fff;border-radius:.4rem;font-weight:700;min-block-size:2rem;padding:.35rem .7rem}
-#sales-form .pos-product-search-dialog .pos-search-controls{flex:0 0 auto;background:#fff;padding:.65rem 1rem .45rem;border-block-end:1px solid #d4dfe9;min-inline-size:0}
-#sales-form .pos-product-search-dialog .pos-search-controls label{font-size:.76rem;font-weight:700;color:#253f59;line-height:1.2}
-#sales-form .pos-product-search-dialog #pos-product-query{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-dialog-heading h2{font-size:1.15rem;letter-spacing:.01em;color:#fff;font-weight:750}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog #pos-close-product-search{background:#fff;color:#123653;border-color:#fff;border-radius:.4rem;font-weight:700;min-block-size:2rem;padding:.35rem .7rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-search-controls{flex:0 0 auto;background:#fff;padding:.65rem 1rem .45rem;border-block-end:1px solid #d4dfe9;min-inline-size:0}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-search-controls label{font-size:.76rem;font-weight:700;color:#253f59;line-height:1.2}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog #pos-product-query{
  box-sizing:border-box;width:100%;min-block-size:2.35rem;margin:.2rem 0 .45rem;border:1px solid #8196ae;border-radius:.42rem;
  background:#fff;color:#172b43;padding:.42rem .65rem;font-size:.9rem
 }
-#sales-form .pos-product-search-dialog #pos-product-query:focus,#sales-form .pos-product-search-dialog select:focus{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog #pos-product-query:focus,:is(#sales-form,#replacement-form) .pos-product-search-dialog select:focus{
  outline:2px solid #087e77;outline-offset:1px;border-color:#087e77
 }
-#sales-form.pos-simple-counter .pos-product-search-dialog .pos-dialog-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin:0}
-#sales-form .pos-product-search-dialog .pos-dialog-filters :is(.field,select){min-inline-size:0;max-inline-size:100%}
-#sales-form .pos-product-search-dialog .pos-dialog-filters :is(select,.select2-selection--single){border:1px solid #8196ae;border-radius:.4rem;background:#fff;color:#172b43;min-block-size:2.2rem}
-#sales-form .pos-product-search-dialog .select2-container--focus .select2-selection--single,#sales-form .pos-product-search-dialog .select2-container--open .select2-selection--single{border-color:#087e77;outline:2px solid #087e77;outline-offset:0}
-#sales-form .pos-product-search-dialog .pos-catalog-view-options:not([hidden]){
+:is(#sales-form.pos-simple-counter,#replacement-form) .pos-product-search-dialog .pos-dialog-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin:0}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-dialog-filters :is(.field,select){min-inline-size:0;max-inline-size:100%}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-dialog-filters :is(select,.select2-selection--single){border:1px solid #8196ae;border-radius:.4rem;background:#fff;color:#172b43;min-block-size:2.2rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .select2-container--focus .select2-selection--single,:is(#sales-form,#replacement-form) .pos-product-search-dialog .select2-container--open .select2-selection--single{border-color:#087e77;outline:2px solid #087e77;outline-offset:0}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-view-options:not([hidden]){
  display:flex;align-items:center;gap:.35rem;flex:0 0 auto;padding:.35rem 1rem;background:#f0f4f8;border-block-end:1px solid #d4dfe9
 }
-#sales-form .pos-product-search-dialog .pos-view-label{display:inline;font-size:.78rem;margin-inline-start:.2rem}
-#sales-form .pos-product-search-dialog .pos-icon-btn{min-block-size:1.85rem;padding:.2rem .55rem;border-color:#aebdcd;background:#fff;color:#123653;font-weight:700}
-#sales-form .pos-product-search-dialog .pos-icon-btn[aria-pressed=true]{background:#123653;color:#fff;border-color:#123653}
-#sales-form .pos-product-search-dialog .pos-catalog-status:not([hidden]){flex:0 0 auto;padding:.35rem 1rem;background:#f0f4f8;color:#253f59}
-#sales-form .pos-product-search-dialog .pos-catalog-grid{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-view-label{display:inline;font-size:.78rem;margin-inline-start:.2rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-icon-btn{min-block-size:1.85rem;padding:.2rem .55rem;border-color:#aebdcd;background:#fff;color:#123653;font-weight:700}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-icon-btn[aria-pressed=true]{background:#123653;color:#fff;border-color:#123653}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-status:not([hidden]){flex:0 0 auto;padding:.35rem 1rem;background:#f0f4f8;color:#253f59}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid{
  flex:1 1 0;min-block-size:0;max-block-size:none;align-content:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,10rem),1fr));
  grid-auto-rows:max-content;gap:.6rem;padding:.65rem 1rem;overflow:auto;overscroll-behavior:contain;background:#f0f4f8;scrollbar-gutter:stable
 }
-#sales-form .pos-product-search-dialog .pos-product-card{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-product-card{
  display:flex;flex-direction:column;align-items:stretch;text-align:start;gap:.25rem;min-block-size:0;padding:.55rem;
  border:1px solid #cbd7e3;border-radius:.55rem;background:#fff;box-shadow:0 2px 4px #1236530d;color:#172b43
 }
-#sales-form .pos-product-search-dialog .pos-product-card:is(:hover,:focus-visible){
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-product-card:is(:hover,:focus-visible){
  background:#fff;border-color:#087e77;outline:2px solid #087e77;outline-offset:-2px;box-shadow:0 4px 12px #0a4d4630
 }
-#sales-form .pos-product-search-dialog .pos-product-picture{aspect-ratio:unset;block-size:5.25rem;max-block-size:none;background:#fff;border-radius:.35rem}
-#sales-form .pos-product-search-dialog .pos-product-name{font-size:.86rem;line-height:1.25;font-weight:750;color:#172b43;overflow-wrap:anywhere;min-block-size:2.5em}
-#sales-form .pos-product-search-dialog .pos-product-meta{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.12rem .3rem}
-#sales-form .pos-product-search-dialog .pos-product-code{color:#425b73;font-size:.72rem;font-weight:600}
-#sales-form .pos-product-search-dialog .pos-product-barcode{grid-column:1/-1;font-size:.70rem;color:#405771}
-#sales-form .pos-product-search-dialog .pos-product-price{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-product-picture{aspect-ratio:unset;block-size:5.25rem;max-block-size:none;background:#fff;border-radius:.35rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-product-name{font-size:.86rem;line-height:1.25;font-weight:750;color:#172b43;overflow-wrap:anywhere;min-block-size:2.5em}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-product-meta{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.12rem .3rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-product-code{color:#425b73;font-size:.72rem;font-weight:600}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-product-barcode{grid-column:1/-1;font-size:.70rem;color:#405771}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-product-price{
  text-align:start;margin-block-start:auto;padding:.35rem .45rem;background:#e6f2ec;color:#075b36;font-size:1rem;font-weight:800;border-radius:.3rem
 }
-#sales-form .pos-product-search-dialog .pos-product-stock{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-product-stock{
  text-align:start;border-radius:.3rem;border:1px solid #b0d4c0;background:#fff;color:#075b36;padding:.23rem .4rem;font-size:.72rem
 }
-#sales-form .pos-product-search-dialog .is-out-of-stock .pos-product-stock{color:#a02230;border-color:#e2b0b4;background:#fff0f1}
-#sales-form .pos-product-search-dialog .pos-product-add{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .is-out-of-stock .pos-product-stock{color:#a02230;border-color:#e2b0b4;background:#fff0f1}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-product-add{
  display:block;text-align:center;line-height:1.2;color:#fff;background:#075e50;border-radius:.32rem;padding:.4rem .2rem;font-size:.77rem;font-weight:750
 }
-#sales-form .pos-product-search-dialog .is-out-of-stock .pos-product-add{background:#718096}
-#sales-form .pos-product-search-dialog .pos-catalog-pages:not([hidden]){
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .is-out-of-stock .pos-product-add{background:#718096}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-pages:not([hidden]){
  flex:0 0 auto;padding:.45rem .8rem;gap:.4rem;background:#fff;border-block-start:1px solid #cbd7e3;color:#123653;min-block-size:2.6rem
 }
-#sales-form .pos-product-search-dialog .pos-catalog-pages .button:not(:disabled){background:#123653;border-color:#123653;color:#fff}
-#sales-form .pos-product-search-dialog #sale-catalog-page{font-weight:750;padding-inline:.35rem;white-space:nowrap}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-pages .button:not(:disabled){background:#123653;border-color:#123653;color:#fff}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog #sale-catalog-page{font-weight:750;padding-inline:.35rem;white-space:nowrap}
 @media(max-width:560px){
- #sales-form .pos-product-search-dialog[open]{inline-size:calc(100vw - 1rem);block-size:94dvh;max-block-size:94dvh}
- #sales-form .pos-product-search-dialog .pos-dialog-heading,#sales-form .pos-product-search-dialog .pos-search-controls{padding-inline:.65rem}
- #sales-form .pos-product-search-dialog .pos-dialog-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
- #sales-form .pos-product-search-dialog .pos-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:.5rem;gap:.4rem}
- #sales-form .pos-product-search-dialog .pos-product-card{padding:.4rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog[open]{inline-size:calc(100vw - 1rem);block-size:94dvh;max-block-size:94dvh}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-dialog-heading,:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-search-controls{padding-inline:.65rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-dialog-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:.5rem;gap:.4rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-product-card{padding:.4rem}
 }
 
 /* Center all card text without changing the list view's readable columns. */
-#sales-form .pos-product-search-dialog .pos-catalog-grid:not(.is-list) .pos-product-card{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid:not(.is-list) .pos-product-card{
  text-align:center
 }
-#sales-form .pos-product-search-dialog .pos-catalog-grid:not(.is-list) .pos-product-meta{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid:not(.is-list) .pos-product-meta{
  display:flex;flex-flow:row wrap;justify-content:center;align-items:center;gap:.12rem .43rem;text-align:center
 }
-#sales-form .pos-product-search-dialog .pos-catalog-grid:not(.is-list) .pos-product-code + .pos-product-code::before{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid:not(.is-list) .pos-product-code + .pos-product-code::before{
  content:"·";margin-inline-end:.43rem;color:#8196ae
 }
-#sales-form .pos-product-search-dialog .pos-catalog-grid:not(.is-list) .pos-product-barcode{flex:0 0 100%;text-align:center}
-#sales-form .pos-product-search-dialog .pos-catalog-grid:not(.is-list) :is(.pos-product-name,.pos-product-price,.pos-product-stock,.pos-product-add){text-align:center}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid:not(.is-list) .pos-product-barcode{flex:0 0 100%;text-align:center}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid:not(.is-list) :is(.pos-product-name,.pos-product-price,.pos-product-stock,.pos-product-add){text-align:center}
 
 /* F2 comparison is opt-in; do not change the current card/list view. */
-#sales-form .pos-product-search-dialog .pos-compare-option{display:flex;align-items:center;gap:.35rem;margin-block:.35rem 0;color:#1b405e;font-weight:700;font-size:.8rem;cursor:pointer;inline-size:fit-content;max-inline-size:100%}
-#sales-form .pos-product-search-dialog .pos-compare-option input{margin:0;flex:none}
-#sales-form .pos-product-search-dialog:has(#pos-compare-mode:checked) .pos-catalog-view-options{display:none}
-#sales-form .pos-product-search-dialog .pos-catalog-grid.is-comparison{display:block;overflow:auto;min-inline-size:0;min-block-size:0;padding:.45rem .65rem}
-#sales-form .pos-product-search-dialog .pos-compare-table{width:100%;table-layout:fixed;min-inline-size:0;border-collapse:collapse;font-size:.83rem;border:1px solid #b9c9d9;background:#fff}
-#sales-form .pos-product-search-dialog .pos-compare-table th{position:sticky;inset-block-start:0;z-index:1;white-space:normal;text-align:center;background:#20374e;color:#fff;padding:.4rem .25rem;line-height:1.2}
-#sales-form .pos-product-search-dialog .pos-compare-table th:nth-child(1){width:22%}
-#sales-form .pos-product-search-dialog .pos-compare-table th:nth-child(2){width:40%}
-#sales-form .pos-product-search-dialog .pos-compare-table th:nth-child(3){width:20%}
-#sales-form .pos-product-search-dialog .pos-compare-table th:nth-child(4){width:18%}
-#sales-form .pos-product-search-dialog .pos-compare-table td{padding:.3rem .35rem;vertical-align:middle;overflow-wrap:anywhere}
-#sales-form .pos-product-search-dialog .pos-compare-table tbody tr{cursor:pointer}
-#sales-form .pos-product-search-dialog .pos-compare-table tbody tr:hover,#sales-form .pos-product-search-dialog .pos-compare-table tbody tr:focus-within{background:#eaf3fc}
-#sales-form .pos-product-search-dialog .pos-compare-pick{display:block;background:none;border:0;padding:.25rem 0;margin:0;text-align:start;font:inherit;font-weight:700;color:#134a81;cursor:pointer;overflow-wrap:anywhere;width:100%}
-#sales-form .pos-product-search-dialog .pos-compare-table .pos-compare-number{text-align:center;font-variant-numeric:tabular-nums;font-weight:650}
-#sales-form .pos-product-search-dialog .pos-compare-table .pos-compare-zero{color:#9f1239;background:#fff1f2}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-option{display:flex;align-items:center;gap:.35rem;margin-block:.35rem 0;color:#1b405e;font-weight:700;font-size:.8rem;cursor:pointer;inline-size:fit-content;max-inline-size:100%}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-option input{margin:0;flex:none}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog:has(#pos-compare-mode:checked) .pos-catalog-view-options{display:none}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid.is-comparison{display:block;overflow:auto;min-inline-size:0;min-block-size:0;padding:.45rem .65rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table{width:100%;table-layout:fixed;min-inline-size:0;border-collapse:collapse;font-size:.83rem;border:1px solid #b9c9d9;background:#fff}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table th{position:sticky;inset-block-start:0;z-index:1;white-space:normal;text-align:center;background:#20374e;color:#fff;padding:.4rem .25rem;line-height:1.2}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table th:nth-child(1){width:22%}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table th:nth-child(2){width:40%}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table th:nth-child(3){width:20%}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table th:nth-child(4){width:18%}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table td{padding:.3rem .35rem;vertical-align:middle;overflow-wrap:anywhere}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table tbody tr{cursor:pointer}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table tbody tr:hover,:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table tbody tr:focus-within{background:#eaf3fc}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-pick{display:block;background:none;border:0;padding:.25rem 0;margin:0;text-align:start;font:inherit;font-weight:700;color:#134a81;cursor:pointer;overflow-wrap:anywhere;width:100%}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table .pos-compare-number{text-align:center;font-variant-numeric:tabular-nums;font-weight:650}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table .pos-compare-zero{color:#9f1239;background:#fff1f2}
 @media(max-width:40rem){
- #sales-form .pos-product-search-dialog .pos-compare-table{font-size:.72rem}
- #sales-form .pos-product-search-dialog .pos-catalog-grid.is-comparison{padding:.35rem .3rem}
- #sales-form .pos-product-search-dialog .pos-compare-table td{padding:.25rem .2rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table{font-size:.72rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid.is-comparison{padding:.35rem .3rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table td{padding:.25rem .2rem}
 }
 
 /* Comparison chart uses the current Catalog page only; the default picker is untouched. */
-#sales-form .pos-product-search-dialog .pos-compare-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start;gap:.65rem;min-inline-size:0}
-#sales-form .pos-product-search-dialog :is(.pos-compare-panel,.pos-compare-chart){min-inline-size:0;background:#fff;border:1px solid #cbd8e4;border-radius:.5rem}
-#sales-form .pos-product-search-dialog .pos-compare-panel{overflow:visible}
-#sales-form .pos-product-search-dialog .pos-compare-heading{display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.6rem .65rem}
-#sales-form .pos-product-search-dialog .pos-compare-title{margin:0;color:#183a57;font-size:1rem;line-height:1.3;font-weight:750;overflow-wrap:anywhere}
-#sales-form .pos-product-search-dialog .pos-compare-hint{margin:.25rem 0 0;color:#51677e;font-size:.75rem;line-height:1.3;overflow-wrap:anywhere}
-#sales-form .pos-product-search-dialog .pos-compare-count{flex:none;white-space:nowrap;padding:.25rem .4rem;background:#eef3f8;color:#304d69;border:1px solid #d4dfeb;border-radius:.55rem;font-size:.72rem;font-weight:700}
-#sales-form .pos-product-search-dialog .pos-compare-panel .pos-compare-table{border-inline:0;border-block-end:0}
-#sales-form .pos-product-search-dialog .pos-compare-table tr.pos-compare-low{background:#effaf4}
-#sales-form .pos-product-search-dialog .pos-compare-chart{padding:.65rem .7rem}
-#sales-form .pos-product-search-dialog .pos-compare-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;margin:.65rem 0}
-#sales-form .pos-product-search-dialog .pos-compare-stat{min-inline-size:0;display:grid;align-content:start;gap:.15rem;padding:.5rem;background:#f2f6fa;border:1px solid #d6e2ed;border-radius:.4rem}
-#sales-form .pos-product-search-dialog .pos-compare-stat-label{font-size:.64rem;font-weight:750;color:#4b627a;text-transform:uppercase;line-height:1.2}
-#sales-form .pos-product-search-dialog .pos-compare-stat-value{font-size:1.22rem;color:#203d59;font-weight:800;font-variant-numeric:tabular-nums;text-align:start;overflow-wrap:anywhere}
-#sales-form .pos-product-search-dialog .pos-compare-low .pos-compare-stat-value{color:#10775c}
-#sales-form .pos-product-search-dialog .pos-compare-stat-name{font-size:.71rem;color:#405b76;overflow-wrap:anywhere}
-#sales-form .pos-product-search-dialog .pos-compare-bars{display:grid;gap:.42rem;margin-block:.3rem}
-#sales-form .pos-product-search-dialog .pos-compare-bar-row{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(2rem,1.4fr) auto;align-items:center;gap:.35rem}
-#sales-form .pos-product-search-dialog .pos-compare-bar-label{font-size:.71rem;font-weight:650;color:#304961;overflow-wrap:anywhere;line-height:1.25}
-#sales-form .pos-product-search-dialog .pos-compare-bar-track{position:relative;display:block;background:#ecf1f6;border-radius:.2rem;block-size:1.15rem;overflow:hidden}
-#sales-form .pos-product-search-dialog .pos-compare-bar{display:block;background:#416783;block-size:100%;border-radius:.2rem}
-#sales-form .pos-product-search-dialog .pos-compare-bar.is-low{background:#168269}
-#sales-form .pos-product-search-dialog .pos-compare-bar.is-high{background:#bb7b28}
-#sales-form .pos-product-search-dialog .pos-compare-bar-value{font-size:.72rem;color:#203d59;font-variant-numeric:tabular-nums;text-align:end;white-space:nowrap}
-#sales-form .pos-product-search-dialog .pos-compare-axis{display:flex;justify-content:space-between;gap:.4rem;color:#526b82;font-size:.65rem;padding-block-start:.2rem}
-#sales-form .pos-product-search-dialog .pos-compare-chart-note,#sales-form .pos-product-search-dialog .pos-compare-chart-empty{font-size:.71rem;line-height:1.35;color:#526b82;margin:.6rem 0 0;padding-block-start:.45rem;border-block-start:1px solid #dae4ee}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start;gap:.65rem;min-inline-size:0}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog :is(.pos-compare-panel,.pos-compare-chart){min-inline-size:0;background:#fff;border:1px solid #cbd8e4;border-radius:.5rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-panel{overflow:visible}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-heading{display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.6rem .65rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-title{margin:0;color:#183a57;font-size:1rem;line-height:1.3;font-weight:750;overflow-wrap:anywhere}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-hint{margin:.25rem 0 0;color:#51677e;font-size:.75rem;line-height:1.3;overflow-wrap:anywhere}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-count{flex:none;white-space:nowrap;padding:.25rem .4rem;background:#eef3f8;color:#304d69;border:1px solid #d4dfeb;border-radius:.55rem;font-size:.72rem;font-weight:700}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-panel .pos-compare-table{border-inline:0;border-block-end:0}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-table tr.pos-compare-low{background:#effaf4}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-chart{padding:.65rem .7rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;margin:.65rem 0}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-stat{min-inline-size:0;display:grid;align-content:start;gap:.15rem;padding:.5rem;background:#f2f6fa;border:1px solid #d6e2ed;border-radius:.4rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-stat-label{font-size:.64rem;font-weight:750;color:#4b627a;text-transform:uppercase;line-height:1.2}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-stat-value{font-size:1.22rem;color:#203d59;font-weight:800;font-variant-numeric:tabular-nums;text-align:start;overflow-wrap:anywhere}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-low .pos-compare-stat-value{color:#10775c}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-stat-name{font-size:.71rem;color:#405b76;overflow-wrap:anywhere}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-bars{display:grid;gap:.42rem;margin-block:.3rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-bar-row{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(2rem,1.4fr) auto;align-items:center;gap:.35rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-bar-label{font-size:.71rem;font-weight:650;color:#304961;overflow-wrap:anywhere;line-height:1.25}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-bar-track{position:relative;display:block;background:#ecf1f6;border-radius:.2rem;block-size:1.15rem;overflow:hidden}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-bar{display:block;background:#416783;block-size:100%;border-radius:.2rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-bar.is-low{background:#168269}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-bar.is-high{background:#bb7b28}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-bar-value{font-size:.72rem;color:#203d59;font-variant-numeric:tabular-nums;text-align:end;white-space:nowrap}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-axis{display:flex;justify-content:space-between;gap:.4rem;color:#526b82;font-size:.65rem;padding-block-start:.2rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-chart-note,:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-chart-empty{font-size:.71rem;line-height:1.35;color:#526b82;margin:.6rem 0 0;padding-block-start:.45rem;border-block-start:1px solid #dae4ee}
 @media(max-width:60rem){
- #sales-form .pos-product-search-dialog .pos-compare-layout{grid-template-columns:minmax(0,1fr)}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-layout{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:40rem){
- #sales-form .pos-product-search-dialog .pos-compare-chart{padding:.45rem}
- #sales-form .pos-product-search-dialog .pos-compare-heading{padding:.4rem}
- #sales-form .pos-product-search-dialog .pos-compare-title{font-size:.86rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-chart{padding:.45rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-heading{padding:.4rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compare-title{font-size:.86rem}
 }
 
 /* Dense F2 list only: full-row keyboard/click selection, with no separate Add button. */
-#sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison))[open]{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison))[open]{
  inline-size:min(92rem,calc(100vw - 2rem));block-size:94dvh;max-block-size:94dvh
 }
-#sales-form .pos-product-search-dialog .pos-catalog-grid.is-list:not(.is-comparison){
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid.is-list:not(.is-comparison){
  gap:0;padding:.35rem .65rem .5rem;background:#fff;grid-template-columns:minmax(0,1fr)
 }
-#sales-form .pos-product-search-dialog .pos-compact-heading,
-#sales-form .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-heading,
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row{
  display:grid;grid-template-columns:3.1rem minmax(0,1.5fr) minmax(0,1.1fr) minmax(0,1.25fr) minmax(5.4rem,.85fr) minmax(6.6rem,.85fr);
  grid-template-rows:auto;align-items:center;gap:0 .5rem;padding:.18rem .55rem;box-sizing:border-box;min-inline-size:0
 }
-#sales-form .pos-product-search-dialog .pos-compact-heading{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-heading{
  position:sticky;inset-block-start:0;z-index:1;background:#123653;color:#fff;font-size:.78rem;font-weight:750;min-block-size:2rem;border-radius:.3rem .3rem 0 0
 }
-#sales-form .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row{
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row{
  inline-size:100%;min-block-size:2.2rem;border:0;border-block-end:1px solid #d4dfe9;border-radius:0;box-shadow:none;background:#fff;text-align:start;cursor:pointer
 }
-#sales-form .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row:nth-child(odd){background:#f4f7fa}
-#sales-form .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row:is(:hover,:focus-visible){background:#e8f3f0;outline:2px solid #087e77;outline-offset:-2px;box-shadow:none}
-#sales-form .pos-product-search-dialog .pos-compact-row .pos-product-picture{grid-column:1;grid-row:1;block-size:1.8rem;inline-size:100%;border-radius:.15rem}
-#sales-form .pos-product-search-dialog .pos-compact-row .pos-product-icon{font-size:1rem}
-#sales-form .pos-product-search-dialog .pos-compact-row .pos-product-name{grid-column:2;grid-row:1;min-block-size:0;font-size:.83rem}
-#sales-form .pos-product-search-dialog .pos-compact-row .pos-compact-brand{grid-column:3;grid-row:1;font-size:.79rem;font-weight:650}
-#sales-form .pos-product-search-dialog .pos-compact-row .pos-compact-barcode{grid-column:4;grid-row:1;font-size:.76rem;text-align:start;color:#405771}
-#sales-form .pos-product-search-dialog .pos-compact-row .pos-compact-stock{grid-column:5;grid-row:1;color:#075b36;background:#e6f2ec;border-radius:.25rem;font-size:.73rem;font-weight:750;padding:.15rem .3rem;text-align:center}
-#sales-form .pos-product-search-dialog .pos-compact-row .pos-compact-empty{color:#a02230;background:#fff0f1}
-#sales-form .pos-product-search-dialog .pos-compact-row .pos-compact-price{grid-column:6;grid-row:1;text-align:end;font-size:.85rem;font-weight:800;color:#123653}
-#sales-form .pos-product-search-dialog .pos-compact-heading span:nth-last-child(2){text-align:center}
-#sales-form .pos-product-search-dialog .pos-compact-heading span:last-child{text-align:end}
-#sales-form .pos-product-search-dialog .pos-compact-row>*,
-#sales-form .pos-product-search-dialog .pos-compact-heading>*{min-inline-size:0;overflow-wrap:anywhere;line-height:1.2}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row:nth-child(odd){background:#f4f7fa}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row:is(:hover,:focus-visible){background:#e8f3f0;outline:2px solid #087e77;outline-offset:-2px;box-shadow:none}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-product-picture{grid-column:1;grid-row:1;block-size:1.8rem;inline-size:100%;border-radius:.15rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-product-icon{font-size:1rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-product-name{grid-column:2;grid-row:1;min-block-size:0;font-size:.83rem}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-compact-brand{grid-column:3;grid-row:1;font-size:.79rem;font-weight:650}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-compact-barcode{grid-column:4;grid-row:1;font-size:.76rem;text-align:start;color:#405771}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-compact-stock{grid-column:5;grid-row:1;color:#075b36;background:#e6f2ec;border-radius:.25rem;font-size:.73rem;font-weight:750;padding:.15rem .3rem;text-align:center}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-compact-empty{color:#a02230;background:#fff0f1}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-compact-price{grid-column:6;grid-row:1;text-align:end;font-size:.85rem;font-weight:800;color:#123653}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-heading span:nth-last-child(2){text-align:center}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-heading span:last-child{text-align:end}
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row>*,
+:is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-heading>*{min-inline-size:0;overflow-wrap:anywhere;line-height:1.2}
 @media(min-width:1000px){
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison))[open]{
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison))[open]{
   display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto minmax(0,1fr) auto;align-content:stretch
  }
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-dialog-heading{grid-column:1/-1;grid-row:1;padding-block:.4rem}
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-search-controls{
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-dialog-heading{grid-column:1/-1;grid-row:1;padding-block:.4rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-search-controls{
   grid-column:1;grid-row:2;display:grid;grid-template-columns:minmax(9rem,1fr) minmax(12rem,1.2fr) auto;align-items:end;gap:.55rem;padding:.35rem .65rem
  }
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-search-query{min-inline-size:0}
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) #pos-product-query{margin:0;min-block-size:2.2rem}
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-compare-option{align-self:end;margin:0;min-block-size:2.2rem}
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-catalog-view-options{grid-column:2;grid-row:2;align-items:end;background:#fff;padding:.35rem .65rem .35rem 0}
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-catalog-status{grid-column:1/-1;grid-row:3}
- #sales-form .pos-product-search-dialog .pos-catalog-grid.is-list:not(.is-comparison){grid-column:1/-1;grid-row:4}
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-catalog-pages{grid-column:1/-1;grid-row:5}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-search-query{min-inline-size:0}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) #pos-product-query{margin:0;min-block-size:2.2rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-compare-option{align-self:end;margin:0;min-block-size:2.2rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-catalog-view-options{grid-column:2;grid-row:2;align-items:end;background:#fff;padding:.35rem .65rem .35rem 0}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-catalog-status{grid-column:1/-1;grid-row:3}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid.is-list:not(.is-comparison){grid-column:1/-1;grid-row:4}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-catalog-pages{grid-column:1/-1;grid-row:5}
 }
 @media(max-width:650px){
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison))[open]{inline-size:calc(100vw - 1rem)}
- #sales-form .pos-product-search-dialog .pos-compact-heading{display:none}
- #sales-form .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row{
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison))[open]{inline-size:calc(100vw - 1rem)}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-heading{display:none}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row{
   grid-template-columns:2.5rem minmax(0,1fr) minmax(5rem,auto);
   grid-template-rows:auto auto auto;gap:.1rem .4rem;padding:.3rem .35rem
  }
- #sales-form .pos-product-search-dialog .pos-compact-row .pos-product-picture{grid-column:1;grid-row:1/span 3;block-size:2rem}
- #sales-form .pos-product-search-dialog .pos-compact-row .pos-product-name{grid-column:2;grid-row:1}
- #sales-form .pos-product-search-dialog .pos-compact-row .pos-compact-brand{grid-column:2;grid-row:2}
- #sales-form .pos-product-search-dialog .pos-compact-row .pos-compact-barcode{grid-column:2;grid-row:3}
- #sales-form .pos-product-search-dialog .pos-compact-row .pos-compact-stock{grid-column:3;grid-row:2/span 2}
- #sales-form .pos-product-search-dialog .pos-compact-row .pos-compact-price{grid-column:3;grid-row:1}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-product-picture{grid-column:1;grid-row:1/span 3;block-size:2rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-product-name{grid-column:2;grid-row:1}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-compact-brand{grid-column:2;grid-row:2}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-compact-barcode{grid-column:2;grid-row:3}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-compact-stock{grid-column:3;grid-row:2/span 2}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-compact-price{grid-column:3;grid-row:1}
 }
 
 /* On short laptop screens retain a readable second line if needed, but reserve
    more vertical space for products rather than toolbar and thumbnail padding. */
 @media(min-width:1000px) and (max-height:650px){
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-dialog-heading{padding-block:.25rem}
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-search-controls{padding-block:.2rem}
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-dialog-filters .field{margin-block-end:0;gap:.15rem}
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-catalog-view-options{padding-block:.2rem}
- #sales-form .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-catalog-pages{padding-block:.2rem;min-block-size:2.25rem}
- #sales-form .pos-product-search-dialog .pos-compact-heading{min-block-size:1.65rem}
- #sales-form .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row{min-block-size:1.85rem;padding-block:.1rem}
- #sales-form .pos-product-search-dialog .pos-compact-row .pos-product-picture{block-size:1.45rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-dialog-heading{padding-block:.25rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-search-controls{padding-block:.2rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-dialog-filters .field{margin-block-end:0;gap:.15rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-catalog-view-options{padding-block:.2rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog:has(.pos-catalog-grid.is-list:not(.is-comparison)) .pos-catalog-pages{padding-block:.2rem;min-block-size:2.25rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-heading{min-block-size:1.65rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-catalog-grid.is-list .pos-compact-row{min-block-size:1.85rem;padding-block:.1rem}
+ :is(#sales-form,#replacement-form) .pos-product-search-dialog .pos-compact-row .pos-product-picture{block-size:1.45rem}
 }
 
 /* One compact customer row: sale type, mobile, name. */

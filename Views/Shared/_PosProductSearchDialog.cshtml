@@ -1,0 +1,43 @@
+@{
+    var options=ViewData["PosFilterOptions"] as IReadOnlyList<PosFilterOption>??Array.Empty<PosFilterOption>();
+    var replacementPicker=ViewData["ReplacementProductPicker"] is true;
+}
+            <dialog id="pos-product-search-dialog" class="pos-product-search-dialog" aria-labelledby="pos-product-search-title" data-part-label="@UiText.Pick("Part No.","رقم القطعة")" data-brand-label="@UiText.Pick("Brand","العلامة التجارية")" data-price-label="@UiText.Pick("Sale Price (KD)","سعر البيع (د.ك)")" data-photo-label="@UiText.Pick("Photo","الصورة")" data-stock-label="@UiText.Pick("Stock","المخزون")">
+                <div class="pos-dialog-heading"><h2 id="pos-product-search-title">@UiText.Pick("Product Search","بحث الأصناف")</h2><button type="button" class="button secondary" id="pos-close-product-search">@UiText.Get("Close")</button></div>
+                <div class="pos-search-controls">
+                <div class="pos-search-query">
+                    <label for="pos-product-query">@UiText.Pick("Part No. or Brand","رقم القطعة أو العلامة التجارية")</label>
+                    <input id="pos-product-query" type="search" maxlength="150" data-enter-native autocomplete="off" placeholder="@UiText.Pick("Part No. or Brand","رقم القطعة أو العلامة التجارية")">
+                </div>
+                <div class="pos-search-filters pos-dialog-filters">
+                    <div class="field"><label for="pos-dialog-brand">@UiText.Pick("Brand","العلامة التجارية")</label><select id="pos-dialog-brand" data-dialog-filter="brandId" data-native-select data-enter-native><option value="">@UiText.Pick("All brands","كل العلامات التجارية")</option>@foreach(var option in options.Where(x=>x.Kind==LookupKind.Brand)){<option value="@option.Id">@option.Name</option>}</select></div>
+                    @if(!replacementPicker)
+                    {
+                    <div class="field"><label for="pos-dialog-category">@UiText.Pick("Category","الفئة")</label><select id="pos-dialog-category" data-dialog-filter="categoryId" data-native-select data-enter-native><option value="">@UiText.Pick("All categories","كل الفئات")</option>@foreach(var option in options.Where(x=>x.Kind==LookupKind.ProductCategory)){<option value="@option.Id">@option.Name</option>}</select></div>
+                    }
+                    else
+                    {
+                        <div class="field"><label for="pos-dialog-category">@UiText.Pick("Category","الفئة")</label><select id="pos-dialog-category" disabled><option>@UiText.Pick("Battery","بطارية")</option></select></div>
+                    }
+                </div>
+                <label class="pos-compare-option" for="pos-compare-mode">
+                    <input type="checkbox" id="pos-compare-mode" data-enter-native
+                        data-brand-label="@UiText.Pick("Brand","العلامة التجارية")"
+                        data-part-label="@UiText.Pick("Part No.","رقم القطعة")"
+                        data-price-label="@UiText.Pick("Sale Price (KD)","سعر البيع (د.ك)")"
+                        data-qty-label="@UiText.Pick("Available Qty","الكمية المتاحة")"
+                        data-table-title="@UiText.Pick("Matching items","الأصناف المطابقة")"
+                        data-table-hint="@(replacementPicker?UiText.Pick("Click a part number to select the new battery.","اضغط رقم القطعة لاختيار البطارية الجديدة."):UiText.Pick("Click a part number to add it to the invoice.","اضغط رقم القطعة لإضافتها إلى الفاتورة."))"
+                        data-items-label="@UiText.Pick("items","أصناف")"
+                        data-chart-title="@UiText.Pick("Sale price comparison","مقارنة أسعار البيع")"
+                        data-chart-current-page="@UiText.Pick("Current search page","صفحة البحث الحالية")"
+                        data-chart-same-part="@UiText.Pick("Same part number","رقم القطعة نفسه")"
+                        data-chart-low="@UiText.Pick("Lowest price","أقل سعر")"
+                        data-chart-high="@UiText.Pick("Highest price","أعلى سعر")"
+                        data-chart-no-price="@UiText.Pick("No selling prices are set on this page.","لا توجد أسعار بيع محددة في هذه الصفحة.")"
+                        data-chart-note="@UiText.Pick("Only set selling prices on this page are compared.","تتم مقارنة أسعار البيع المحددة في هذه الصفحة فقط.")">
+                    @UiText.Pick("Compare brands","مقارنة العلامات التجارية (جدول)")
+                </label>
+                </div>
+                <partial name="~/Views/Sales/_PosSearchResults.cshtml" />
+            </dialog>

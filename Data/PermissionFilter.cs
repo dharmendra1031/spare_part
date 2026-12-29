@@ -125,7 +125,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
                 {
                     "Index" or "Details" or "Custody" => true,
                     "Print" => await access.CanAsync("Sales","Print"),
-                    "Create" or "Products" or "Invoices" or "InvoiceInfo" => await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post"),
+                    "Create" or "Products" or "Catalog" or "Invoices" or "InvoiceInfo" => await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post"),
                     _=>false
                 });
         else if (controller == "Sales")
