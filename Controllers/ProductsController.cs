@@ -18,12 +18,19 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         if (q?.Length > 150) return BadRequest();
         var state=ProductListState.Create(q,status,page);
         var arabic = UiText.Arabic;
-        var query=state.Apply(db.Products.AsNoTracking());
+        var query=state.Apply(db.Products.AsNoTracking(),db.Lookups.AsNoTracking());
         var listQuery=query.OrderByDescending(x => x.Code).ThenByDescending(x => x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,state.Page,ct);
         ViewData["ProductListState"]=state with {Page=page};
         var rows=await listQuery.Skip((page-1)*10).Take(11)
-            .Select(x => new MasterRow(x.Id, x.Code, arabic && x.ArabicName != null && x.ArabicName != "" ? x.ArabicName : x.Name, x.Barcode, x.Active) { ImageUrl=x.ImageUrl }).ToListAsync(ct);
+            .Select(x => new MasterRow(x.Id, x.Code, arabic && x.ArabicName != null && x.ArabicName != "" ? x.ArabicName : x.Name, x.Barcode, x.Active)
+            {
+                ImageUrl=x.ImageUrl,
+                Brand=db.Lookups.Where(b=>b.Id==x.BrandId&&b.Kind==LookupKind.Brand)
+                    .Select(b=>arabic&&b.ArabicName!=null&&b.ArabicName!=""?b.ArabicName:b.Name).FirstOrDefault(),
+                PurchasePrice=x.PurchasePrice,
+                SellingPrice=x.SellingPrice
+            }).ToListAsync(ct);
         var displayRows=rows.Take(10).Select(x=>x with { ImageUrl=ProductImages.Resolve(env.WebRootPath,x.Id,x.ImageUrl) }).ToList();
         return View("MasterIndex", new MasterList("Products", state.Search, page, rows.Count > 10, displayRows));
     }
@@ -64,7 +71,6 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts, ct)) return NotFound();
         var item = id == 0 ? new Product() : await db.Products.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         if(item == null) return NotFound();
-        if (!await access.CanViewCostAsync()) item.PurchasePrice=0m;
         if (id == 0) item.BarcodeFormat = await BranchBarcodeFormatAsync(ct);
         ViewData["ProductImage"]=ProductImages.Resolve(env.WebRootPath,item.Id,item.ImageUrl);
         await LoadCountryOptions(item.OriginCountry,ct);
@@ -78,8 +84,6 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
         var state=RememberList(returnQ,returnStatus,returnPage);
         if (!await db.BusinessSettings.AnyAsync(x => x.Id == 1 && x.SpareParts, ct)) return NotFound();
         if (printBarcode && !await access.CanAsync("Products","Print")) return Forbid();
-        var canCost=await access.CanViewCostAsync();
-        if(!canCost && (input.PurchasePrice!=0m || (ModelState.TryGetValue(nameof(input.PurchasePrice),out var suppliedCost) && suppliedCost.Errors.Count>0))) return Forbid();
         input.SupplierId = null;
         string? savedBarcode = null, savedOrigin = null;
         if(input.Id>0)
@@ -228,7 +232,7 @@ public class ProductsController(AppDbContext db, AccessControl access, IWebHostE
                 return View(input);
             }
             item.UnitId = input.UnitId;
-            var newCost=canCost?input.PurchasePrice:item.PurchasePrice;
+            var newCost=input.PurchasePrice;
             if (item.PurchasePrice != newCost || item.SellingPrice != input.SellingPrice)
                 db.AccessAudits.Add(new AccessAudit { ActorId=access.UserId, TargetId=item.Id, TargetType="Product", Action="Product prices changed", Details=System.Text.Json.JsonSerializer.Serialize(new { OldPurchasePrice=item.PurchasePrice, NewPurchasePrice=newCost, OldSellingPrice=item.SellingPrice, NewSellingPrice=input.SellingPrice }), ChangedUtc=DateTime.UtcNow });
             item.PurchasePrice = newCost;

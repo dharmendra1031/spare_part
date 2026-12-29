@@ -11,9 +11,9 @@ assert 'data-opening-serial' in VIEW and 'opening-stock-bulk.css' not in VIEW
 cost_markup=next(line for line in VIEW.splitlines() if '<input data-opening-cost ' in line)
 assert 'value="@Number(entered?.UnitCost)"' in cost_markup
 assert 'placeholder="@(row.MasterPurchasePrice?.ToString(' in cost_markup
-assert '@if(Model.CanViewCost)' in cost_markup and 'row.PostedUnitCost' in cost_markup
+assert 'row.PostedUnitCost' in cost_markup and 'CanViewCost' not in VIEW
 read_query=(ROOT/"Data/OpeningStockBulkRead.cs").read_text(encoding="utf-8")
-assert 'CASE WHEN {canViewCost}=1 AND p.PurchasePrice>0 THEN p.PurchasePrice ELSE NULL END) MasterPurchasePrice' in read_query
+assert 'CASE WHEN p.PurchasePrice>0 THEN p.PurchasePrice ELSE NULL END) MasterPurchasePrice' in read_query
 out=Path(os.environ.get("RUNNER_TEMP","/tmp"))/"opening-stock-layout"
 out.mkdir(parents=True,exist_ok=True)
 
@@ -46,7 +46,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(channel="msedge" if os.name=="nt" else "chromium",headless=True)
     for width,height in [(1920,1080),(1366,768),(1008,561),(390,844)]:
         for rtl in [False,True]:
-            for can_cost in [True,False]:
+            for can_cost in [True]:
                 page=browser.new_page(viewport={"width":width,"height":height})
                 page.set_content(fixture(width<=896,rtl,can_cost))
                 metrics=page.evaluate("""()=>{const b=s=>document.querySelector(s).getBoundingClientRect();const t=document.querySelector('.opening-bulk-table');return {bodyHeight:document.documentElement.scrollHeight,bodyWidth:document.documentElement.scrollWidth,saveBottom:b('#opening-bulk-save').bottom,saveTop:b('#opening-bulk-save').top,tableBottom:b('.opening-bulk-table').bottom,tableHeight:t.clientHeight,tableScroll:t.scrollHeight,footerTop:b('.opening-bulk-footer').top,searchTop:b('#opening-bulk-search').top,brandTop:b('#opening-bulk-brand').top,statusTop:b('#opening-bulk-status').top}}""")

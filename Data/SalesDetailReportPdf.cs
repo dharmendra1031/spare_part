@@ -17,9 +17,10 @@ public static class SalesDetailReportPdf
         data.ReadXmlSchema(schema);
         var rows=data.Tables["SalesDetailRows"]!;
         var serial=0;
-        foreach(var r in page.Rows)
+        foreach(var r in page.Rows.OrderBy(x=>x.Category).ThenBy(x=>x.CategoryId).ThenBy(x=>x.PostedUtc).ThenBy(x=>x.IsReturn).ThenBy(x=>x.IsReplacement).ThenBy(x=>x.DocumentId).ThenBy(x=>x.LineId))
             rows.Rows.Add(++serial,r.Reference,r.PostedUtc.AddHours(3).Date,r.Brand,r.PartNumber,
-                r.Quantity.ToString("0.###")+" "+r.UnitCode,(object?)r.Cash??DBNull.Value,(object?)r.Knet??DBNull.Value,r.Total,r.OldBattery?UiText.Pick("Old","قديمة"):"");
+                r.Quantity.ToString("0.###")+" "+r.UnitCode,(object?)r.Cash??DBNull.Value,(object?)r.Knet??DBNull.Value,r.Total,r.OldBattery?UiText.Pick("Old","قديمة"):"",
+                r.CategoryId,string.IsNullOrWhiteSpace(r.Category)?UiText.Pick("Uncategorized","غير مصنف"):r.Category,(object?)r.Other??DBNull.Value);
         // A branch-specific report uses the same identity and contact fields as its sales invoices.
         var names=new[]{branch.ArabicName,branch.Name}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
         var companyText=string.Join("\n",names);
@@ -28,15 +29,18 @@ public static class SalesDetailReportPdf
         var logo=CompanyLogoFiles.ReadPath(branch.LogoPath)??CompanyLogoFiles.Read(company);
         data.Tables["SalesDetailHeader"]!.Rows.Add((object?)logo??DBNull.Value,companyText,contact,
             branch.Code+" — "+branchName,page.From.ToDateTime(TimeOnly.MinValue),page.To.ToDateTime(TimeOnly.MinValue),
-            page.Totals.Cash,page.Totals.Knet,page.Totals.Sales,page.Deductions.Expenses,page.Deductions.ExchangeCredit,page.Deductions.OldBatteryCash,page.SalesAfterDeductions);
+            page.Totals.Cash,page.Totals.Knet,page.Totals.Sales,page.Deductions.Expenses,page.Deductions.ExchangeCredit,page.Deductions.OldBatteryCash,page.SalesAfterDeductions,page.Totals.Other,page.Totals.NonTenderBalance);
         using var report=FixedRdlc.Bind(layout,data);
         string T(string en,string ar)=>UiText.Pick(en,ar);
         report.SetParameters([
             new("Title",page.Title),new("NoRows",UiText.Get("No records found.")),new("Direction",UiText.Arabic?"RTL":"LTR"),
             new("PrintInfo",T("Printed by","طبع بواسطة")+": "+printedBy+" | "+DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")),
             new("BranchLabel",T("Branch","الفرع")),new("PeriodLabel",T("Period","الفترة")),
-            new("Scope",T("Cash/KNET once per document; later receipts/other tenders excluded from these columns. BR shows replacement charges only. Returns negative.","النقد وكي نت مرة لكل مستند؛ لا تشمل الأعمدة الدفعات اللاحقة والطرق الأخرى. يعرض BR رسوم الاستبدال فقط. المرتجعات سالبة.")),
-            new("WithExpenses",page.WithExpenses?"true":"false"),new("SubtotalLabel",T("Subtotal (KD)","المجموع (د.ك)")),
+            new("Scope",T("Tender once per document, not by category. Other includes WAMD/LINK. Later receipts excluded. BR charges only. Returns negative.","الدفع مرة لكل مستند لا حسب الفئة. أخرى تشمل WAMD/LINK. لا تشمل الدفعات اللاحقة. رسوم BR فقط. المرتجعات سالبة.")),
+            new("CategorySubtotalLabel",T("Subtotal (KD)","المجموع (د.ك)")),
+            new("ReconciliationLabel",T("Net sales less recorded tender (credit / advance / adjustments)","فرق صافي المبيعات والمدفوعات (آجل / سلف / تسويات)")),
+            new("OtherHeader",T("Other","أخرى")),
+            new("WithExpenses",page.WithExpenses?"true":"false"),new("SubtotalLabel",T("Grand total (KD)","الإجمالي (د.ك)")),
             new("ExpensesLabel",T("Less: expenses","ناقص: المصروفات")),
             new("ExchangeLabel",T("POS exchange credit (already adjusted)","قيمة الاستبدال (محتسبة سابقاً)")+" · "+page.Deductions.ExchangeReceipts+" "+T("receipts","إيصالات")),
             new("OldBatteryCashLabel",T("Less: old battery cash purchase","ناقص: شراء البطاريات القديمة نقداً")),

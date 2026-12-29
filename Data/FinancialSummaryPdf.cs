@@ -12,11 +12,17 @@ public static class FinancialSummaryPdf
                 rows.Select(r=>new object?[]{r.Code,r.Name,r.DocumentCount,r.NetAmount}),
                 profile,branch,printedBy,companyLabel:company);
         string[] headers=[ReportText.Code(kind),ReportText.Party(kind),ReportText.Count(kind),ReportText.Gross(kind),
-            ReportText.IsVat(kind)?ReportText.Reversals(kind):UiText.Pick("Reversals (KD)","العكس (د.ك)"),ReportText.Net(kind)];
+            ReportText.IsVat(kind)||kind=="daily-sales"?ReportText.Reversals(kind):UiText.Pick("Reversals (KD)","العكس (د.ك)"),ReportText.Net(kind)];
+        var data=rows.Select(r=>new object?[]{r.Code,r.Name,r.DocumentCount,r.GrossAmount,r.ReversalAmount,r.NetAmount});
+        var scope="";
+        if(kind=="daily-sales")
+        {
+            scope=UiText.Pick("Count = posted sales invoices + returns + battery replacements (BR); net = sales + BR charges − returns.",
+                "العدد = فواتير المبيعات والمرتجعات والاستبدال (BR)؛ الصافي = المبيعات ورسوم الاستبدال ناقص المرتجعات.");
+            if(rows.Count>0)data=data.Append([UiText.Pick("Total","الإجمالي"),"",rows.Sum(r=>r.DocumentCount),rows.Sum(r=>r.GrossAmount),rows.Sum(r=>r.ReversalAmount),net]);
+        }
         return SeparatedReportPdf.Render(ReportLayout.FinancialSummary,ReportText.Title(kind),ReportPeriod.Range(from,to),
-            ReportText.NetTotal(kind)+" "+net.ToString("N3"),"",headers,
-            
-            rows.Select(r=>new object?[]{r.Code,r.Name,r.DocumentCount,r.GrossAmount,r.ReversalAmount,r.NetAmount}),
+            ReportText.NetTotal(kind)+" "+net.ToString("N3"),scope,headers,data,
             profile,branch,printedBy,companyLabel:company,
             branchLabel:ReportText.Consolidated(kind)?UiText.Pick("Authorized branches","الفروع المصرح بها"):null);
     }

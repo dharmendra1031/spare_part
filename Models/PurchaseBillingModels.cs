@@ -68,7 +68,19 @@ public record PurchaseInvoiceDetail(PurchaseInvoiceRow Invoice,IReadOnlyList<Pur
 {
     public IReadOnlyList<PurchaseReturnHeader> Returns {get;init;}=[];
 }
-public record PurchaseInvoiceList(string Search,int? SupplierId,int Page,bool HasNext,bool Payables,bool CanPay,IReadOnlyList<PurchaseInvoiceRow> Rows);
+public record PurchaseInvoiceList(string Search,int? SupplierId,int Page,bool HasNext,bool Payables,bool CanPay,IReadOnlyList<PurchaseInvoiceRow> Rows)
+{
+    public SupplierOutstandingSummary Summary {get;init;}=new();
+}
+public sealed class SupplierOutstandingSummary
+{
+    public int Count {get;set;}
+    public decimal Total {get;set;}
+    public decimal Returned {get;set;}
+    public decimal Paid {get;set;}
+    public decimal NetInvoice=>Total-Returned;
+    public decimal Outstanding=>NetInvoice-Paid;
+}
 public record SupplierPaymentEditor(PurchaseInvoiceRow Invoice,SupplierPaymentInput Input);
 public class SupplierLedgerRow
 {

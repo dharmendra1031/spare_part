@@ -16,6 +16,9 @@
               <xs:element name="Knet" type="xs:decimal" minOccurs="0" />
               <xs:element name="Total" type="xs:decimal" />
               <xs:element name="OldBattery" type="xs:string" />
+              <xs:element name="CategoryId" type="xs:int" />
+              <xs:element name="Category" type="xs:string" />
+              <xs:element name="Other" type="xs:decimal" minOccurs="0" />
             </xs:sequence>
           </xs:complexType>
         </xs:element>
@@ -35,6 +38,8 @@
               <xs:element name="ExchangeCredit" type="xs:decimal" />
               <xs:element name="OldBatteryCash" type="xs:decimal" />
               <xs:element name="AfterDeductions" type="xs:decimal" />
+              <xs:element name="OtherTotal" type="xs:decimal" />
+              <xs:element name="NonTenderBalance" type="xs:decimal" />
             </xs:sequence>
           </xs:complexType>
         </xs:element>

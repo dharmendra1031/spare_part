@@ -32,13 +32,19 @@ public class ProductMovementReportRow
     public int Id {get;set;}
     public string Code {get;set;}="";
     public string Name {get;set;}="";
+    public string Brand {get;set;}="";
     public string UnitCode {get;set;}="";
+    public string UnitName {get;set;}="";
     public decimal Sold {get;set;}
     public decimal Returned {get;set;}
     public decimal Net {get;set;}
+    public string DisplayUnit=>string.IsNullOrEmpty(UnitName)?UnitCode:UnitName;
 }
+public record ProductMovementUnitTotal(string Unit,decimal Sold,decimal Returned,decimal Net);
 public record ProductMovementReportPage(string Mode,DateOnly From,DateOnly To,string Unit,int Page,bool HasNext,IReadOnlyList<ProductMovementReportRow> Rows)
 {
+    public IReadOnlyList<ProductMovementUnitTotal> Totals {get;init;}=Rows.GroupBy(r=>new {r.UnitCode,r.DisplayUnit})
+        .Select(g=>new ProductMovementUnitTotal(g.Key.DisplayUnit,g.Sum(r=>r.Sold),g.Sum(r=>r.Returned),g.Sum(r=>r.Net))).ToList();
     public string Title=>Mode=="fast"?UiText.Pick("Fast moving products","الأصناف سريعة الحركة"):UiText.Pick("Slow moving products","الأصناف بطيئة الحركة");
-    public string Scope=>UiText.Pick("Current branch. Ranked by net quantity sold within each unit; no fixed fast/slow threshold. Includes active items with zero sales and historical sales/returns. Returns use their own posting date, so net quantity may be negative. No mixed-unit totals or inventory valuation.","الفرع الحالي. الترتيب بصافي الكمية المباعة داخل كل وحدة دون حد ثابت للحركة. يشمل الأصناف النشطة دون مبيعات والمبيعات والمرتجعات السابقة. تحسب المرتجعات في تاريخ ترحيلها وقد يكون الصافي سالباً. لا جمع للوحدات المختلفة أو تقييم للمخزون.");
+    public string Scope=>UiText.Pick("Current branch. Ranked by net quantity sold within each unit; no fixed fast/slow threshold. Includes active items with zero sales and historical sales/returns. Returns use their own posting date, so net quantity may be negative. Totals are shown by unit; no mixed-unit grand quantity or valuation.","الفرع الحالي. الترتيب بصافي الكمية المباعة داخل كل وحدة دون حد ثابت للحركة. يشمل الأصناف النشطة دون مبيعات والمبيعات والمرتجعات السابقة. تحسب المرتجعات في تاريخ ترحيلها وقد يكون الصافي سالباً. الإجماليات حسب الوحدة دون جمع الوحدات المختلفة أو تقييم المخزون.");
 }

@@ -4,7 +4,7 @@ from pathlib import Path
 def picker_dialog(cost=True):
     view=(Path(__file__).resolve().parent.parent/'Views/Shared/_TransactionProductDialog.cshtml').read_text(encoding='utf-8')
     for selector in ['transaction-product-dialog','data-picker-query','data-picker-brand-filter','data-picker-results',
-                     'data-picker-prev','data-picker-next','data-picker-close','data-picker-go','data-picker-cost']:
+                     'data-picker-prev','data-picker-next','data-picker-close','data-picker-go']:
         assert selector in view, selector
     cost_col='<th>Cost price (KD)</th>' if cost else ''
     return f'''<dialog id="transaction-product-dialog" class="stock-product-dialog" data-picker-cost="{str(cost).lower()}" data-loading="Loading" data-empty="Empty" data-error="Error" data-out-of-stock="Out of stock">

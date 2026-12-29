@@ -1,0 +1,7 @@
+@model StockDetail
+@if(Model.ReversalHistory is { Count: > 0 })
+{
+    <div class="form-actions"><strong>@UiText.Pick("Reversal vouchers","سندات العكس"):</strong>
+    @foreach(var item in Model.ReversalHistory){<a class="table-link" asp-action="Details" asp-route-id="@item.Id" asp-route-branch="@Model.Branch">@item.Number</a>}</div>
+}
+<partial name="_StockReversalForm" model="Model" />

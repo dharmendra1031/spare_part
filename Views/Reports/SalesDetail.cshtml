@@ -25,11 +25,14 @@
     <div class="sales-detail-meta"><span>@UiText.Pick("Records","السجلات"): <strong>@count</strong></span><span><bdi>@Model.From.ToString("dd-MM-yyyy")@(Model.From==Model.To?"":" – "+Model.To.ToString("dd-MM-yyyy"))</bdi></span></div>
     <div class="table-scroll sales-detail-scroll">
         <table class="data-table sales-detail-table">
-            <colgroup><col class="sales-col-serial"><col class="sales-col-invoice"><col class="sales-col-date"><col class="sales-col-brand"><col class="sales-col-part"><col class="sales-col-qty"><col class="sales-col-cash"><col class="sales-col-knet"><col class="sales-col-total"><col class="sales-col-old"></colgroup>
-            <thead><tr><th>#</th><th>@UiText.Pick("Document no.","رقم المستند")</th><th>@UiText.Pick("Date","التاريخ")</th><th>@UiText.Pick("Brand","العلامة")</th><th>@UiText.Pick("Part no.","رقم القطعة")</th><th class="amount-cell">@UiText.Pick("Qty","الكمية")</th><th class="amount-cell">Cash</th><th class="amount-cell">KNET</th><th class="amount-cell">@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th><th>@UiText.Pick("Old","قديمة")</th></tr></thead>
+            <colgroup><col class="sales-col-serial"><col class="sales-col-invoice"><col class="sales-col-date"><col class="sales-col-brand"><col class="sales-col-part"><col class="sales-col-qty"><col class="sales-col-cash"><col class="sales-col-knet"><col class="sales-col-other"><col class="sales-col-total"><col class="sales-col-old"></colgroup>
+            <thead><tr><th>#</th><th>@UiText.Pick("Document no.","رقم المستند")</th><th>@UiText.Pick("Date","التاريخ")</th><th>@UiText.Pick("Brand","العلامة")</th><th>@UiText.Pick("Part no.","رقم القطعة")</th><th class="amount-cell">@UiText.Pick("Qty","الكمية")</th><th class="amount-cell">Cash</th><th class="amount-cell">KNET</th><th class="amount-cell">@UiText.Pick("Other","أخرى")</th><th class="amount-cell">@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th><th>@UiText.Pick("Old","قديمة")</th></tr></thead>
             <tbody>
-            @foreach(var r in Model.Rows)
+            @foreach(var category in Model.Rows.GroupBy(r=>new{r.CategoryId,r.Category}))
             {
+                <tr class="sales-category"><th colspan="11" scope="rowgroup">@category.Key.Category</th></tr>
+                @foreach(var r in category)
+                {
                 <tr class="@(r.IsReturn?"sales-return-row":null)">
                     <td>@(++serial)</td>
                     <td>
@@ -41,27 +44,35 @@
                     <td class="amount-cell"><bdi>@r.Quantity.ToString("0.###") @r.UnitCode</bdi></td>
                     <td class="amount-cell"><bdi>@(r.Cash?.ToString("N3"))</bdi></td>
                     <td class="amount-cell"><bdi>@(r.Knet?.ToString("N3"))</bdi></td>
+                    <td class="amount-cell"><bdi>@(r.Other?.ToString("N3"))</bdi></td>
                     <td class="amount-cell sales-line-total"><bdi>@r.Total.ToString("N3")</bdi></td>
                     <td class="sales-old-cell">@if(r.OldBattery){<span class="sales-old-mark">@UiText.Pick("Old","قديمة")</span>}</td>
                 </tr>
+                }
+                @if(Model.ContinuationCategoryId!=category.Key.CategoryId)
+                {
+                    var subtotal=Model.CategoryTotals.FirstOrDefault(x=>x.CategoryId==category.Key.CategoryId);
+                    <tr class="sales-category-total"><th colspan="9" scope="row">@category.Key.Category — @UiText.Pick("Subtotal (KD)","المجموع (د.ك)")</th><th class="amount-cell">@(subtotal?.Sales.ToString("N3")??"—")</th><th></th></tr>
+                }
             }
-            @if(Model.Rows.Count==0){<tr><td colspan="10" class="sales-empty">@UiText.Get("No records found.")</td></tr>}
+            @if(Model.Rows.Count==0){<tr><td colspan="11" class="sales-empty">@UiText.Get("No records found.")</td></tr>}
             </tbody>
             <tfoot>
-                <tr class="@(Model.WithExpenses?"sales-subtotal":"sales-final")"><th colspan="6">@UiText.Pick("Subtotal (full period)","المجموع للفترة")</th><th class="amount-cell">@Model.Totals.Cash.ToString("N3")</th><th class="amount-cell">@Model.Totals.Knet.ToString("N3")</th><th class="amount-cell">@Model.Totals.Sales.ToString("N3")</th><th></th></tr>
+                <tr class="@(Model.WithExpenses?"sales-subtotal":"sales-final")"><th colspan="6">@UiText.Pick("Grand total (full period)","الإجمالي للفترة")</th><th class="amount-cell">@Model.Totals.Cash.ToString("N3")</th><th class="amount-cell">@Model.Totals.Knet.ToString("N3")</th><th class="amount-cell">@Model.Totals.Other.ToString("N3")</th><th class="amount-cell">@Model.Totals.Sales.ToString("N3")</th><th></th></tr>
                 @if(Model.WithExpenses)
                 {
-                    <tr class="sales-subtotal"><th colspan="8">@UiText.Pick("POS exchange credit (already adjusted)","قيمة الاستبدال (محتسبة سابقاً)") <small>· @Model.Deductions.ExchangeReceipts @UiText.Pick("receipts","إيصالات")</small></th><th class="amount-cell">@Model.Deductions.ExchangeCredit.ToString("N3")</th><th></th></tr>
-                    <tr class="sales-deduction"><th colspan="8">@UiText.Pick("Less: expenses","ناقص: المصروفات")</th><th class="amount-cell">@Model.Deductions.Expenses.ToString("N3")</th><th></th></tr>
-                    <tr class="sales-deduction"><th colspan="8">@UiText.Pick("Less: old battery cash purchase","ناقص: شراء البطاريات القديمة نقداً")</th><th class="amount-cell">@Model.Deductions.OldBatteryCash.ToString("N3")</th><th></th></tr>
-                    <tr class="sales-final"><th colspan="8">@UiText.Pick("Sales after deductions","المبيعات بعد الخصومات")</th><th class="amount-cell">@Model.SalesAfterDeductions.ToString("N3")</th><th></th></tr>
+                    <tr class="sales-subtotal"><th colspan="9">@UiText.Pick("POS exchange credit (already adjusted)","قيمة الاستبدال (محتسبة سابقاً)") <small>· @Model.Deductions.ExchangeReceipts @UiText.Pick("receipts","إيصالات")</small></th><th class="amount-cell">@Model.Deductions.ExchangeCredit.ToString("N3")</th><th></th></tr>
+                    <tr class="sales-deduction"><th colspan="9">@UiText.Pick("Less: expenses","ناقص: المصروفات")</th><th class="amount-cell">@Model.Deductions.Expenses.ToString("N3")</th><th></th></tr>
+                    <tr class="sales-deduction"><th colspan="9">@UiText.Pick("Less: old battery cash purchase","ناقص: شراء البطاريات القديمة نقداً")</th><th class="amount-cell">@Model.Deductions.OldBatteryCash.ToString("N3")</th><th></th></tr>
+                    <tr class="sales-final"><th colspan="9">@UiText.Pick("Sales after deductions","المبيعات بعد الخصومات")</th><th class="amount-cell">@Model.SalesAfterDeductions.ToString("N3")</th><th></th></tr>
                 }
             </tfoot>
         </table>
     </div>
+    <div class="sales-detail-meta"><span>@UiText.Pick("Net sales less recorded tender (credit / advances / other non-tender adjustments)","فرق صافي المبيعات والمدفوعات المسجلة (آجل / سلف / تسويات أخرى)"): <strong><bdi>@Model.Totals.NonTenderBalance.ToString("N3")</bdi></strong> KD</span></div>
     @if(Model.Page>1||Model.HasNext){<partial name="_ListPager" />}
     <details class="report-info">
         <summary>@UiText.Pick("Report information","معلومات التقرير")</summary>
-        <p class="muted">@UiText.Pick("Cash/KNET shown once per invoice, return or replacement; later receipts and other tenders are excluded from these columns. BR rows show replacement charges only. Returns use their posting date and negative amounts. Sales brand uses the current product master; BR uses posted brand. Recorded POS exchange credit is informational (not deducted twice). Sales after deductions is not profit.","النقد وكي نت مرة لكل فاتورة أو مرتجع أو استبدال؛ لا تشمل الأعمدة الدفعات اللاحقة وطرق الدفع الأخرى. تعرض سجلات BR رسوم الاستبدال فقط. المرتجعات سالبة في تاريخ ترحيلها. علامة المبيعات من بيانات الصنف الحالية وعلامة الاستبدال من المستند المرحّل. قيمة الاستبدال للعلم ولا تخصم مرتين. المبيعات بعد الخصومات ليست ربحاً.")</p>
+        <p class="muted">@UiText.Pick("Cash, KNET and other actual tender (such as WAMD/LINK) are shown once per document, not allocated to categories. Category subtotals are net sales only. Later receipts and advances are not tender in this report; the net sales/tender difference may include credit, advances and unpaid return adjustments. BR shows replacement charges only. Returns use their posting date and negative amounts. Category and sales brand use the current product master; BR uses posted brand. POS exchange credit is informational (not deducted twice). Sales after deductions is not profit.","النقد وكي نت وطرق الدفع الفعلية الأخرى (مثل WAMD/LINK) مرة لكل مستند دون توزيع على الفئات. مجموع الفئة لصافي المبيعات فقط. لا تشمل المدفوعات اللاحقة والسلف، وقد يشمل الفرق الآجل والسلف وتسويات المرتجعات غير المدفوعة. يعرض BR رسوم الاستبدال فقط. المرتجعات سالبة في تاريخ ترحيلها. الفئة وعلامة المبيعات من بيانات الصنف الحالية، وعلامة الاستبدال من المستند المرحّل. قيمة الاستبدال للعلم ولا تخصم مرتين. المبيعات بعد الخصومات ليست ربحاً.")</p>
     </details>
 </section>

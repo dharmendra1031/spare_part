@@ -1,0 +1,76 @@
+@model PriceChangePage
+@{ViewData["Title"]=UiText.Pick("Product Price Change","تغيير أسعار الأصناف");}
+<div class="page-heading">
+    <h1>@ViewData["Title"]</h1>
+    <a class="button secondary" asp-controller="Products" asp-action="Index">@UiText.Pick("Product Master","بيانات الأصناف")</a>
+</div>
+<div class="form-panel">
+    @if(TempData["PriceChangeError"] is string error){<p data-erp-feedback-source="error" hidden>@error</p>}
+    <form asp-action="PriceChange" method="get" class="search-bar">
+        <select name="brandId" data-native-select aria-label="@UiText.Pick("Brand","العلامة التجارية")">
+            <option value="">@UiText.Pick("All brands","كل العلامات التجارية")</option>
+            @foreach(var brand in Model.Brands){<option value="@brand.Id" selected="@(Model.BrandId==brand.Id)">@brand.Name</option>}
+        </select>
+        <input type="search" name="q" value="@Model.Query" maxlength="150" autocomplete="off" aria-label="@UiText.Get("Search")" placeholder="@UiText.Pick("Part no., brand, serial no. or barcode","رقم القطعة أو العلامة التجارية أو الرقم التسلسلي أو الباركود")">
+        <button type="submit" class="button primary">@UiText.Get("Search")</button>
+        <a asp-action="PriceChange" class="button secondary">@UiText.Pick("Clear","مسح")</a>
+    </form>
+    @if(Model.TooMany)
+    {
+        <p class="notice">@UiText.Pick("More than 150 matches. Narrow the brand or part number search before editing.","يوجد أكثر من 150 صنفاً مطابقاً. ضيق البحث بالعلامة أو رقم القطعة قبل التعديل.")</p>
+    }
+    else if(Model.Rows.Count==0)
+    {
+        <p class="empty">@(string.IsNullOrWhiteSpace(Model.Query)&&!Model.BrandId.HasValue?UiText.Pick("Select a brand or search for a product to change prices.","اختر علامة تجارية أو ابحث عن صنف لتغيير الأسعار."):UiText.Pick("No matching active products.","لا توجد أصناف نشطة مطابقة."))</p>
+    }
+    else
+    {
+        <form asp-action="PriceChange" method="post" data-price-change>
+            <input type="hidden" name="q" value="@Model.Query">
+            <input type="hidden" name="brandId" value="@Model.BrandId">
+            <p class="muted">@UiText.Pick("Enter only the prices you want to change. Blank prices remain unchanged. Only selected items are saved to Product Master.","أدخل الأسعار التي ترغب في تغييرها فقط. تبقى الأسعار الفارغة دون تغيير وتحفظ الأصناف المحددة فقط في دليل الأصناف.")</p>
+            <div class="table-scroll">
+                <table class="data-table">
+                    <thead><tr>
+                        <th>@UiText.Pick("Select","اختيار")</th><th>@UiText.Pick("Serial No.","الرقم التسلسلي")</th><th>@UiText.Get("Barcode")</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part No.","رقم القطعة")</th>
+                        <th>@UiText.Pick("Current cost (KD)","التكلفة الحالية (د.ك)")</th><th>@UiText.Pick("Current sale (KD)","سعر البيع الحالي (د.ك)")</th><th>@UiText.Pick("New cost (KD)","التكلفة الجديدة (د.ك)")</th><th>@UiText.Pick("New sale (KD)","سعر البيع الجديد (د.ك)")</th>
+                    </tr></thead>
+                    <tbody>
+                    @for(var i=0;i<Model.Rows.Count;i++)
+                    {
+                        var p=Model.Rows[i];
+                        <tr>
+                            <td>
+                                <input type="hidden" name="rows[@i].Id" value="@p.Id">
+                                <input type="hidden" name="rows[@i].Version" value="@(p.Version==null?"":Convert.ToBase64String(p.Version))">
+                                <input name="rows[@i].Selected" type="checkbox" value="true" aria-label="@UiText.Pick("Select","اختيار") @p.PartNo" data-price-selected>
+                            </td>
+                            <td><bdi>@p.SerialNo</bdi></td><td><bdi>@(p.Barcode??"—")</bdi></td><td>@(p.Brand??"—")</td><td>@p.PartNo</td>
+                            <td class="amount-cell"><bdi>@p.CostPrice.ToString("N3")</bdi></td><td class="amount-cell"><bdi>@p.SalePrice.ToString("N3")</bdi></td>
+                            <td><input name="rows[@i].NewCost" type="text" inputmode="decimal" maxlength="19" dir="ltr" autocomplete="off" aria-label="@UiText.Pick("New cost","التكلفة الجديدة") @p.PartNo" style="inline-size:8rem" data-price-entry></td>
+                            <td><input name="rows[@i].NewSale" type="text" inputmode="decimal" maxlength="19" dir="ltr" autocomplete="off" aria-label="@UiText.Pick("New sale","سعر البيع الجديد") @p.PartNo" style="inline-size:8rem" data-price-entry></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <div class="form-actions transaction-save-footer">
+                <button class="button primary" type="submit">@UiText.Pick("Update prices","تحديث الأسعار")</button>
+                <a asp-action="PriceChange" asp-route-q="@Model.Query" asp-route-brandId="@Model.BrandId" class="button secondary">@UiText.Get("Reset")</a>
+            </div>
+        </form>
+    }
+</div>
+<div class="form-panel">
+    <h2>@UiText.Pick("Recent price changes","أحدث تغييرات الأسعار")</h2>
+    <div class="table-scroll">
+        <table class="data-table">
+            <thead><tr><th>@UiText.Pick("Date & time","التاريخ والوقت")</th><th>@UiText.Pick("User","المستخدم")</th><th>@UiText.Pick("Serial No.","الرقم التسلسلي")</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part No.","رقم القطعة")</th><th>@UiText.Pick("Old cost (KD)","التكلفة السابقة (د.ك)")</th><th>@UiText.Pick("New cost (KD)","التكلفة الجديدة (د.ك)")</th><th>@UiText.Pick("Old sale (KD)","سعر البيع السابق (د.ك)")</th><th>@UiText.Pick("New sale (KD)","سعر البيع الجديد (د.ك)")</th></tr></thead>
+            <tbody>
+                @foreach(var row in Model.History){<tr><td><bdi>@row.ChangedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</bdi></td><td>@(row.User??"—")</td><td><bdi>@(row.SerialNo??"—")</bdi></td><td>@(row.Brand??"—")</td><td>@(row.PartNo??"—")</td><td class="amount-cell"><bdi>@(row.OldCost?.ToString("N3")??"—")</bdi></td><td class="amount-cell"><bdi>@(row.NewCost?.ToString("N3")??"—")</bdi></td><td class="amount-cell"><bdi>@(row.OldSale?.ToString("N3")??"—")</bdi></td><td class="amount-cell"><bdi>@(row.NewSale?.ToString("N3")??"—")</bdi></td></tr>}
+                @if(Model.History.Count==0){<tr><td colspan="9" class="empty">@UiText.Pick("No price changes yet.","لا توجد تغييرات في الأسعار بعد.")</td></tr>}
+            </tbody>
+        </table>
+    </div>
+</div>
+@section Scripts{<script src="~/js/price-change.js" asp-append-version="true" defer></script>}

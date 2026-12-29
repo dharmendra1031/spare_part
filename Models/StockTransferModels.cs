@@ -24,7 +24,7 @@ public sealed record TransferStore(int Id,string Code,string Name);
 public sealed record ItemPickerBrand(int Id,string Name);
 public sealed record TransferEditorPage(StockInput Input,TransferStore From,
     IReadOnlyList<TransferStore> Destinations,IReadOnlyList<InventoryItemOption> Items,
-    string ExpectedNumber,DateTime PostingDate,bool BarcodeEnabled,bool CanViewCost,IReadOnlyList<ItemPickerBrand> Brands);
+    string ExpectedNumber,DateTime PostingDate,bool BarcodeEnabled,IReadOnlyList<ItemPickerBrand> Brands);
 public sealed class TransferPrintLine
 {
     public string? Barcode {get;set;}

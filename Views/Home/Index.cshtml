@@ -19,7 +19,7 @@
     if(Model.TodayExpense is decimal expense)
         primary.Add((UiText.Pick("Expenses today","مصروفات اليوم"),expense.ToString("N3"),"red","↑",BranchLink("Index","Expenses"),moneyUnit));
 
-    if(Model.Stock is {} stock && await Access.CanViewCostAsync())
+    if(Model.Stock is {} stock)
         secondary.Add((UiText.Pick("Known stock value","قيمة المخزون المعروفة"),stock.KnownCost.ToString("N3"),"blue","▣",BranchLink("Valuation","CostReports"),
            UiText.Pick("KD · Unknown cost items:","د.ك · أصناف بتكلفة مجهولة:")+" "+stock.UnknownCostCount));
     if(Model.CustomerOutstanding is decimal receivable)

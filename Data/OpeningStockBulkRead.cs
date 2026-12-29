@@ -4,14 +4,14 @@ namespace Garage_spare_parts.Data;
 
 public static class OpeningStockBulkRead
 {
-    public static IQueryable<OpeningStockBulkRow> Query(AppDbContext db,int branchId,bool canViewCost)
+    public static IQueryable<OpeningStockBulkRow> Query(AppDbContext db,int branchId)
         => db.Database.SqlQuery<OpeningStockBulkRow>($"""
             SELECT p.Id ProductId,COALESCE(p.Barcode,N'') Barcode,p.Code,
                 COALESCE(b.Name,N'') Brand,p.Name PartNumber,u.Code Unit,u.Name UnitName,p.Active,
                 CONVERT(bit,CASE WHEN p.Active=1 AND dbo.CanReopenStock({branchId},p.Id)=1 THEN 1 ELSE 0 END) Eligible,
                 CONVERT(decimal(28,3),COALESCE(op.Qty,0)) OpeningQuantity,
-                CONVERT(decimal(28,3),CASE WHEN {canViewCost}=1 AND op.Lines>0 AND op.Lines=op.Valued THEN op.Cost ELSE NULL END) OpeningValue,
-                CONVERT(decimal(28,3),CASE WHEN {canViewCost}=1 AND p.PurchasePrice>0 THEN p.PurchasePrice ELSE NULL END) MasterPurchasePrice,
+                CONVERT(decimal(28,3),CASE WHEN op.Lines>0 AND op.Lines=op.Valued THEN op.Cost ELSE NULL END) OpeningValue,
+                CONVERT(decimal(28,3),CASE WHEN p.PurchasePrice>0 THEN p.PurchasePrice ELSE NULL END) MasterPurchasePrice,
                 p.SellingPrice
             FROM dbo.Products p
             JOIN dbo.Lookups u ON u.Id=p.UnitId

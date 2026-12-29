@@ -668,8 +668,8 @@ try {
     }).ToArray();
     db.Products.AddRange(perfProducts);await db.SaveChangesAsync();db.ChangeTracker.Clear();
     var empty=perfProducts[0];
-    // Actual SQL projection used by the bulk opening screen. Do not expose historical cost without permission.
-    var openingRows=await OpeningStockBulkRead.Query(db,b1.Id,true)
+    // Actual branch-scoped SQL projection used by the bulk opening screen.
+    var openingRows=await OpeningStockBulkRead.Query(db,b1.Id)
         .Where(x=>x.ProductId==product.Id||x.ProductId==empty.Id||x.ProductId==fracProduct.Id).ToListAsync();
     if(openingRows.Count!=3)throw new Exception("Bulk opening item list incomplete.");
     var posted=openingRows.Single(x=>x.ProductId==product.Id);
@@ -679,11 +679,9 @@ try {
        !pending.Eligible||pending.OpeningQuantity!=0||pending.OpeningValue!=null||
        fractional.Eligible||fractional.OpeningQuantity!=0.5m||fractional.OpeningValue!=null)
         throw new Exception("Bulk opening eligibility, historical quantity or cost mismatch.");
-    var branchTwoOpening=await OpeningStockBulkRead.Query(db,b2.Id,true).Where(x=>x.ProductId==product.Id).SingleAsync();
+    var branchTwoOpening=await OpeningStockBulkRead.Query(db,b2.Id).Where(x=>x.ProductId==product.Id).SingleAsync();
     if(branchTwoOpening.Eligible||branchTwoOpening.OpeningQuantity!=0)throw new Exception("Transfer-only product should be locked, without exposing branch one's opening.");
-    var noCost=await OpeningStockBulkRead.Query(db,b1.Id,false).Where(x=>x.ProductId==product.Id).SingleAsync();
-    if(noCost.OpeningValue!=null||noCost.PostedUnitCost!=null)throw new Exception("Unauthorized historical cost exposure.");
-    Console.WriteLine("BULK OPENING SQL PASS: eligible, posted, transferred, unknown cost and cost permission.");
+    Console.WriteLine("BULK OPENING SQL PASS: eligible, posted, transferred, known and unknown cost.");
 
     // Only the display catalog changes to the UOM name; barcode and validation retain the code.
     var catalogItem=await PosProductSearch.Items(db,"",[],false).SingleAsync(x=>x.Id==product.Id);
@@ -919,11 +917,11 @@ try {
        ORDER BY a.n,b.n,c.n,d.n) r
       """;
     var summarySource=db.Database.SqlQueryRaw<ReportSummaryRow>("SELECT Id,CONVERT(nvarchar(20),Id) Code,N'test' Name,CONVERT(bigint,1) DocumentCount,CONVERT(decimal(28,3),Id*1.234) GrossAmount,CONVERT(decimal(28,3),Id*0.567) ReversalAmount,CONVERT(decimal(28,3),CASE WHEN Id%3=0 THEN -Id*0.567 ELSE Id*1.234 END) NetAmount FROM "+reportSource);
-    var valuationSource=db.Database.SqlQueryRaw<StockValueRow>("SELECT Id ProductId,CONVERT(nvarchar(20),Id) Code,N'test' Name,N'PCS' Unit,CONVERT(decimal(28,3),Id) Quantity,CASE WHEN Id%3=0 THEN NULL ELSE CONVERT(decimal(28,3),Id*1.234) END CostValue,CONVERT(bigint,Id) LastMovementId FROM "+reportSource);
-    var aggregateProfitSource=db.Database.SqlQueryRaw<ProductProfitRow>("SELECT Id ProductId,CONVERT(nvarchar(20),Id) Code,N'test' Name,N'PCS' Unit,CONVERT(decimal(28,3),CASE WHEN Id%2=0 THEN -Id*1.234 ELSE Id*1.234 END) Revenue,CASE WHEN Id%3=0 THEN NULL ELSE CONVERT(decimal(28,3),Id*0.567) END Cost,CONVERT(bigint,CASE WHEN Id%3=0 THEN 1 ELSE 0 END) UnknownLines FROM "+reportSource);
+    var valuationSource=db.Database.SqlQueryRaw<StockValueRow>("SELECT Id ProductId,CONVERT(nvarchar(20),Id) Code,N'test' Name,N'Brand' Brand,N'PCS' Unit,CONVERT(decimal(28,3),Id) Quantity,CASE WHEN Id%3=0 THEN NULL ELSE CONVERT(decimal(28,3),Id*1.234) END CostValue,CONVERT(bigint,Id) LastMovementId FROM "+reportSource);
+    var aggregateProfitSource=db.Database.SqlQueryRaw<ProductProfitRow>("SELECT Id ProductId,CONVERT(nvarchar(20),Id) Code,N'test' Name,N'Brand' Brand,N'PCS' Unit,CONVERT(decimal(28,3),CASE WHEN Id%2=0 THEN -Id*1.234 ELSE Id*1.234 END) Revenue,CASE WHEN Id%3=0 THEN NULL ELSE CONVERT(decimal(28,3),Id*0.567) END Cost,CONVERT(bigint,CASE WHEN Id%3=0 THEN 1 ELSE 0 END) UnknownLines FROM "+reportSource);
     async Task<ReportTotals> BeforeSummary(IQueryable<ReportSummaryRow> q)=>new(await q.CountAsync(),await q.SumAsync(x=>x.NetAmount),0,await q.SumAsync(x=>x.GrossAmount),await q.SumAsync(x=>x.ReversalAmount));
     async Task<ReportTotals> BeforeValue(IQueryable<StockValueRow> q)=>new(await q.CountAsync(),await q.SumAsync(x=>x.CostValue??0m),await q.LongCountAsync(x=>x.CostValue==null));
-    async Task<ReportTotals> BeforeProfit(IQueryable<ProductProfitRow> q)=>new(await q.CountAsync(),await q.Where(x=>x.Cost!=null).SumAsync(x=>x.Revenue-x.Cost!.Value),await q.LongCountAsync(x=>x.Cost==null));
+    async Task<ReportTotals> BeforeProfit(IQueryable<ProductProfitRow> q)=>new(await q.CountAsync(),await q.Where(x=>x.Cost!=null).SumAsync(x=>x.Revenue-x.Cost!.Value),await q.LongCountAsync(x=>x.Cost==null),0m,0m,await q.SumAsync(x=>x.Revenue),await q.SumAsync(x=>x.Cost??0m));
     async Task VerifyReport(string label,Func<Task<ReportTotals>> before,Func<Task<ReportTotals>> after){var old=await before();var next=await after();if(old!=next)throw new Exception(label+" parity "+old+" vs "+next);}
     foreach(var filter in new[]{0,20,1999,9999}){var s=summarySource.Where(x=>x.Id>filter);var v=valuationSource.Where(x=>x.ProductId>filter);var p=aggregateProfitSource.Where(x=>x.ProductId>filter);await VerifyReport("Summary",()=>BeforeSummary(s),()=>ReportAggregates.SummaryAsync(s));await VerifyReport("Valuation",()=>BeforeValue(v),()=>ReportAggregates.ValuationAsync(v));await VerifyReport("Profit",()=>BeforeProfit(p),()=>ReportAggregates.ProfitAsync(p));}
     var chartGroups=await summarySource.OrderByDescending(x=>Math.Abs(x.NetAmount)).ThenBy(x=>x.Code).ThenBy(x=>x.Id).Take(6).ToListAsync();
@@ -1008,7 +1006,7 @@ try {
     var listTimes=new List<double>();
     for(int i=0;i<6;i++){
         var timer=System.Diagnostics.Stopwatch.StartNew();
-        var catalog=await OpeningStockBulkRead.Query(db,b1.Id,true).Take(5001).ToListAsync();
+        var catalog=await OpeningStockBulkRead.Query(db,b1.Id).Take(5001).ToListAsync();
         if(catalog.Count<2002||catalog.Count>5000)throw new Exception("Bulk opening full list count invalid.");
         if(i>0)listTimes.Add(timer.Elapsed.TotalMilliseconds);
     }
@@ -1024,7 +1022,7 @@ try {
         ()=>postingBulk.PostAsync(b1.Id,user.Id,batchInput,null,default),default,serializable:true);
     var bulkMs=swBulk.Elapsed.TotalMilliseconds;
     var movedIds=selected.Select(p=>p.Id).ToArray();
-    var postedBulk=await OpeningStockBulkRead.Query(db,b1.Id,true).Where(x=>movedIds.Contains(x.ProductId)).ToListAsync();
+    var postedBulk=await OpeningStockBulkRead.Query(db,b1.Id).Where(x=>movedIds.Contains(x.ProductId)).ToListAsync();
     if(postedBulk.Count!=420||postedBulk.Any(x=>x.Eligible||x.OpeningQuantity!=2)||
        postedBulk.Count(x=>x.OpeningValue==5)!=210||postedBulk.Count(x=>x.OpeningValue==null)!=210||
        postedBulk.Count(x=>x.SellingPrice==9)!=3)throw new Exception("Bulk posting or optional price mismatch.");
@@ -1043,7 +1041,7 @@ try {
             ()=>postingBulk.PostAsync(b1.Id,user.Id,staleInput,null,default),default,serializable:true);
         throw new Exception("Stale bulk price was accepted.");
     }catch(ReceivingPriceConflict){}
-    var stillEligible=await OpeningStockBulkRead.Query(db,b1.Id,true).Where(x=>x.ProductId==extra.Id).SingleAsync();
+    var stillEligible=await OpeningStockBulkRead.Query(db,b1.Id).Where(x=>x.ProductId==extra.Id).SingleAsync();
     if(!stillEligible.Eligible||stillEligible.OpeningQuantity!=0||Id($"SELECT COUNT(*) FROM dbo.StockVouchers WHERE RequestToken='{staleInput.Token}'")!=0||
         Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind={(int)DocumentKind.StockOpening}")!=seriesBefore)
         throw new Exception("Opening price conflict did not rollback stock and number.");
@@ -1593,7 +1591,9 @@ try {
         Exec($"UPDATE dbo.Lookups SET Active=1 WHERE Id={reportKnet.Id}; UPDATE dbo.ModuleSettings SET SplitPayment=1 WHERE Id=1;");
         var reportBrand=new LookupItem{Kind=LookupKind.Brand,Code="QA-SR-BRAND",Name="QA Report Brand"};
         db.Lookups.Add(reportBrand);await db.SaveChangesAsync();
-        var reportProductA=new Product{Code="QA-SR-A",Barcode="88000000000021",Name="QA Part A",CategoryId=erCategory.Id,BrandId=reportBrand.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=10};
+        var reportCategory=new LookupItem{Kind=LookupKind.ProductCategory,Code="QA-SR-WIPERS",Name="QA Wipers"};
+        db.Lookups.Add(reportCategory);await db.SaveChangesAsync();
+        var reportProductA=new Product{Code="QA-SR-A",Barcode="88000000000021",Name="QA Part A",CategoryId=reportCategory.Id,BrandId=reportBrand.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=10};
         var reportProductB=new Product{Code="QA-SR-B",Barcode="88000000000022",Name="QA Part B",CategoryId=erCategory.Id,BrandId=reportBrand.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=12};
         db.Products.AddRange(reportProductA,reportProductB);await db.SaveChangesAsync();
         var reportOpening=Q(JsonSerializer.Serialize(new[]{new{ProductId=reportProductA.Id,Quantity=2,CostAmount=10},new{ProductId=reportProductB.Id,Quantity=2,CostAmount=10}}));
@@ -1606,7 +1606,8 @@ try {
         var detailItems=await detailQuery.Where(x=>x.InvoiceId==detailInvoice).OrderBy(x=>x.LineId).ToListAsync();
         var detailTotals=await SalesDetailReport.TotalsAsync(detailQuery.Where(x=>x.InvoiceId==detailInvoice));
         if(detailItems.Count!=2||detailItems.Count(x=>x.Cash.HasValue)!=1||detailItems.Count(x=>x.Knet.HasValue)!=1||
-           detailTotals.Cash!=7||detailTotals.Knet!=15||detailTotals.Sales!=22||
+           detailTotals.Cash!=7||detailTotals.Knet!=15||detailTotals.Other!=0||detailTotals.Sales!=22||
+           detailItems.Single(x=>x.CategoryId==reportCategory.Id).Total!=10||detailItems.Single(x=>x.CategoryId==erCategory.Id).Total!=12||
            detailItems.Single(x=>x.PartNumber=="QA Part A").OldBattery||!detailItems.Single(x=>x.PartNumber=="QA Part B").OldBattery||
            detailItems.Any(x=>x.Brand!="QA Report Brand")||await SalesDetailReport.Rows(db,b2.Id,detailDate,detailDate).AnyAsync(x=>x.InvoiceId==detailInvoice))
             throw new Exception("Sales report split payments, brand/part, tick-only old battery or branch scope incorrect.");
@@ -1731,6 +1732,18 @@ try {
     }
     JsonElement PickerJson(IActionResult result)=>result is JsonResult json?JsonSerializer.SerializeToElement(json.Value,new JsonSerializerOptions(JsonSerializerDefaults.Web)):throw new Exception("Expected picker JSON.");
     var firstPicker=Picker(pickerAdmin,b1.Id);
+    // Previously posted adjustment opens the original entry surface, not a second edit/post route.
+    var historyAdjustmentId=Id($"SELECT Id FROM dbo.StockVouchers WHERE RequestToken={Q(adjustmentToken.ToString())}");
+    var postedAdjustment=await firstPicker.Details(historyAdjustmentId,null,default);
+    if(postedAdjustment is not ViewResult historyView||historyView.ViewName!="Create"||historyView.Model is not StockInput historicalInput||
+       historicalInput.Kind!=StockKind.AdjustmentIn||historicalInput.Token!=Guid.Empty||historicalInput.Note!="Fixture adjustment"||
+       historicalInput.Lines.Count!=1||historicalInput.Lines[0].Quantity!=1||
+       firstPicker.ViewData["PostedStock"] is not StockDetail historicalDetail||historicalDetail.Voucher.Id!=historyAdjustmentId||
+       firstPicker.ViewData["PostedStockLines"] is not IReadOnlyList<StockVoucherPrintLine> historicalLines||historicalLines.Count!=1||
+       historicalLines[0].BeforeQuantity!=beforeAdjust||historicalLines[0].AfterQuantity!=beforeAdjust+1||
+       await Picker(adjustmentUser,b1.Id).Details(historyAdjustmentId,b2.Id,default) is not ForbidResult)
+        throw new Exception("Historical adjustment must reopen the locked entry with historical before/after and branch authorization.");
+    Console.WriteLine("POSTED STOCK HISTORY PASS: entry mode, exact movement quantity/before/after, no post token and branch guard.");
     foreach(var term in new[]{"PICK-OEM","PICK-ALT","Picker Special","صنف اختبار","Picker Brand","علامة اختبار","990012345678"})
     {
         var standard=PickerJson(await firstPicker.ProductSearch(term,brandId:pickerBrand.Id)).GetProperty("items").EnumerateArray().Single();
@@ -1745,17 +1758,68 @@ try {
        PickerJson(await firstPicker.TransferProducts("PICK-OEM",brandId:category.Id)).GetProperty("items").GetArrayLength()!=0)
         throw new Exception("Inventory picker brand filter failed.");
     var restrictedPicker=Picker(adjustmentUser,b1.Id);
-    if(PickerJson(await restrictedPicker.ProductSearch("PICK-OEM")).GetProperty("items")[0].GetProperty("unitCost").ValueKind!=JsonValueKind.Null||
-       PickerJson(await restrictedPicker.TransferProducts("PICK-OEM")).GetProperty("items")[0].GetProperty("costValue").ValueKind!=JsonValueKind.Null||
+    if(PickerJson(await restrictedPicker.ProductSearch("PICK-OEM")).GetProperty("items")[0].GetProperty("unitCost").GetString()!="5.000"||
+       PickerJson(await restrictedPicker.TransferProducts("PICK-OEM")).GetProperty("items")[0].GetProperty("costValue").GetString()!="14.000"||
        await Picker(adjustmentUser,b2.Id).ProductSearch("PICK-OEM") is not ForbidResult ||
        await Picker(adjustmentUser,b2.Id).TransferProducts("PICK-OEM") is not ForbidResult)
-        throw new Exception("Inventory picker cost/branch authorization failed.");
+        throw new Exception("Inventory picker must expose cost equally while enforcing branch authorization.");
     var exactPicker=PickerJson(await firstPicker.ItemCost(pickerProduct.Id,null,default));
     if(exactPicker.GetProperty("currentQuantity").GetString()!="2.000"||exactPicker.GetProperty("unitCost").GetString()!="5.000"||
        await firstPicker.ItemCost(pickerProduct.Id,null,default,StockKind.Opening) is not ConflictResult ||
        PickerJson(await Picker(pickerAdmin,b2.Id).TransferProducts("PICK-OEM")).GetProperty("items")[0].GetProperty("balance").GetString()!="5.000")
         throw new Exception("Exact item cost, opening guard or source branch quantity changed.");
-    Console.WriteLine("COMMON INVENTORY PICKER SQL PASS: bilingual brand/part, OEM/alternate/barcode, branch-specific qty, manager cost, restricted user, existing opening eligibility and distinct carrying cost.");
+    Console.WriteLine("COMMON INVENTORY PICKER SQL PASS: bilingual brand/part, OEM/alternate/barcode, branch-specific qty, cost for all permitted users, restricted branch, existing opening eligibility and distinct carrying cost.");
+
+    // The actual Price Checker and bulk Price Change endpoints reuse the product master and audit log.
+    ProductToolsController PriceTools(AppUser actor)
+    {
+        var http=Picker(actor,b1.Id).HttpContext;
+        return new ProductToolsController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions))
+        {ControllerContext=new ControllerContext{HttpContext=http},TempData=new TempDataDictionary(http,new PurchaseFixtureTempData())};
+    }
+    PriceCheckerPage PriceCheck(IActionResult result)=>result is ViewResult v&&v.Model is PriceCheckerPage page
+        ?page:throw new Exception("Expected Price Checker page.");
+    PriceChangePage PriceEdit(IActionResult result)=>result is ViewResult v&&v.Model is PriceChangePage page
+        ?page:throw new Exception("Expected Price Change page.");
+    foreach(var term in new[]{"Picker Brand","علامة اختبار","Picker Special","990012345678","QA-PICKER-ITEM"})
+    {
+        var row=PriceCheck(await PriceTools(pickerAdmin).PriceChecker(term,pickerBrand.Id)).Rows.Single();
+        if(row.Id!=pickerProduct.Id||row.Brand!=pickerBrand.Name||row.CostPrice!=5m||row.SalePrice!=9m)
+            throw new Exception("Price Checker brand/part/barcode/serial search or actual price display failed.");
+    }
+    var editPrice=PriceEdit(await PriceTools(pickerAdmin).PriceChange(null,pickerBrand.Id)).Rows.Single();
+    if(await PriceTools(adjustmentUser).PriceChange(null,pickerBrand.Id) is not ForbidResult)
+        throw new Exception("Unprivileged user accessed Price Change.");
+    var priceAuditCount=Id($"SELECT COUNT(*) FROM dbo.AccessLog WHERE TargetType=N'Product' AND TargetId={pickerProduct.Id} AND Action=N'Product prices changed'");
+    var unselectedProductCost=Convert.ToDecimal(Scalar($"SELECT PurchasePrice FROM dbo.Products WHERE Id={product.Id}"));
+    var initialStock=Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={pickerProduct.Id}"));
+    var originalPriceVersion=editPrice.Version!;
+    var change1=await PriceTools(pickerAdmin).PriceChange(null,pickerBrand.Id,
+        [new(){Id=pickerProduct.Id,Version=originalPriceVersion,Selected=true,NewCost="6.125"},
+         new(){Id=product.Id,Selected=false,NewCost="123"}]);
+    if(change1 is not RedirectToActionResult ||
+       Convert.ToDecimal(Scalar($"SELECT PurchasePrice FROM dbo.Products WHERE Id={pickerProduct.Id}"))!=6.125m ||
+       Convert.ToDecimal(Scalar($"SELECT SellingPrice FROM dbo.Products WHERE Id={pickerProduct.Id}"))!=9m ||
+       Convert.ToDecimal(Scalar($"SELECT PurchasePrice FROM dbo.Products WHERE Id={product.Id}"))!=unselectedProductCost ||
+       Id($"SELECT COUNT(*) FROM dbo.AccessLog WHERE TargetType=N'Product' AND TargetId={pickerProduct.Id} AND Action=N'Product prices changed'")!=priceAuditCount+1)
+        throw new Exception("Selected price edit, unchanged blank, unselected item or audit invalid.");
+    var currentEdit=PriceEdit(await PriceTools(pickerAdmin).PriceChange(null,pickerBrand.Id));
+    var currentPrice=currentEdit.Rows.Single();
+    if(!currentEdit.History.Any(h=>h.SerialNo==pickerProduct.Code&&h.User==pickerAdmin.UserName&&h.OldCost==5m&&h.NewCost==6.125m&&h.OldSale==9m&&h.NewSale==9m))
+        throw new Exception("Price history did not identify actor and old/new values.");
+    await PriceTools(pickerAdmin).PriceChange(null,pickerBrand.Id,[new(){Id=pickerProduct.Id,Version=originalPriceVersion,Selected=true,NewSale="11"}]);
+    await PriceTools(pickerAdmin).PriceChange(null,pickerBrand.Id,[new(){Id=pickerProduct.Id,Version=currentPrice.Version,Selected=true,NewSale="10.250"},
+        new(){Id=product.Id,Version=new byte[8],Selected=true,NewCost="7"}]);
+    if(Convert.ToDecimal(Scalar($"SELECT SellingPrice FROM dbo.Products WHERE Id={pickerProduct.Id}"))!=9m||
+       Id($"SELECT COUNT(*) FROM dbo.AccessLog WHERE TargetType=N'Product' AND TargetId={pickerProduct.Id} AND Action=N'Product prices changed'")!=priceAuditCount+1)
+        throw new Exception("Stale row version or atomic multirow price rejection failed.");
+    await PriceTools(pickerAdmin).PriceChange(null,pickerBrand.Id,[new(){Id=pickerProduct.Id,Version=currentPrice.Version,Selected=true,NewCost="5",NewSale="9"}]);
+    if(Convert.ToDecimal(Scalar($"SELECT PurchasePrice FROM dbo.Products WHERE Id={pickerProduct.Id}"))!=5m||
+       Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={pickerProduct.Id}"))!=initialStock||
+       PickerJson(await firstPicker.TransferProducts("PICK-OEM")).GetProperty("items")[0].GetProperty("costValue").GetString()!="14.000"||
+       Id($"SELECT COUNT(*) FROM dbo.AccessLog WHERE TargetType=N'Product' AND TargetId={pickerProduct.Id} AND Action=N'Product prices changed'")!=priceAuditCount+2)
+        throw new Exception("Price restore, unchanged carrying value/quantity or user audit failed.");
+    Console.WriteLine("PRODUCT PRICE TOOLS SQL PASS: bilingual brand/part/serial/barcode, selected only, blank unchanged, authorization, stale batch rollback, audit and no valuation change.");
 
     // Regression for client Damage Voucher save: the wrapper previously rejected
     // the application's reference transaction for kind 6 before any stock posting.
@@ -1867,6 +1931,14 @@ try {
         BranchContext.Set(prHttp.Session,pickerAdmin.Id,b2.Id);
         var prAccess=new AccessControl(db,new HttpContextAccessor{HttpContext=prHttp},identityOptions);
         var pr=new PurchaseBillingController(db,prAccess,new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=prHttp}};
+        var postedPurchase=await pr.Details(id,default);
+        if(postedPurchase is not ViewResult historyInvoice||historyInvoice.ViewName!="~/Views/Purchase/Edit.cshtml"||
+           historyInvoice.Model is not PurchaseInput historicalPurchase||historicalPurchase.Token!=Guid.Empty||
+           historicalPurchase.Id!=id||historicalPurchase.DirectStoreId!=b2.Id||historicalPurchase.SupplierReference!=reference||
+           historicalPurchase.DirectTotal!=5||pr.ViewData["PostedPurchaseInvoice"] is not PurchaseInvoiceDetail||
+           pr.ViewData["PostedPurchaseLines"] is not IReadOnlyList<PurchaseHistoryLine> purchaseHistoryLines||purchaseHistoryLines.Count!=1||
+           purchaseHistoryLines[0].Barcode!=pickerProduct.Barcode||purchaseHistoryLines[0].CostPrice!=5||purchaseHistoryLines[0].SalePrice!=9)
+            throw new Exception("Posted invoice must open the original locked purchase entry and historical snapshot.");
         if(await pr.PartialReturn(id,default) is not ViewResult prView ||prView.Model is not PurchaseReturnEditor editor ||
             editor.Lines.Count!=1||editor.Lines[0].Brand!=pickerBrand.Name||editor.Lines[0].Barcode!=pickerProduct.Barcode||
             editor.Lines[0].UnitName!=unit.Name||editor.Lines[0].CostPrice!=5||editor.Lines[0].SalePrice!=9||
@@ -1917,6 +1989,14 @@ try {
     if(await Sr().Index(q:"QA-DP-",supplierId:directSupplier.Id,ct:default) is not ViewResult allBills||allBills.Model is not PurchaseInvoiceList sharedBills||
        !sharedBills.Rows.Any(x=>x.SupplierReference=="QA-DP-SAVE")||!sharedBills.Rows.Any(x=>x.SupplierReference=="QA-DP-PRINT"))
         throw new Exception("Posted direct purchases missing from the shared invoice history.");
+    PurchaseInvoiceList GetPayables(IActionResult result)=>result is ViewResult pv&&pv.Model is PurchaseInvoiceList pl?pl:throw new Exception("Expected supplier outstanding dashboard.");
+    var allPayables=GetPayables(await Sr().Payables(q:"QA-DP-",supplierId:null,ct:default));
+    var selectedPayables=GetPayables(await Sr().Payables(q:"QA-DP-SAV",supplierId:directSupplier.Id,ct:default));
+    var otherPayables=GetPayables(await Sr().Payables(q:"QA-DP-",supplierId:supplier.Id,ct:default));
+    var branchPayables=GetPayables(await billController.Payables(q:"QA-DP-",supplierId:null,ct:default));
+    if(allPayables.Rows.Count!=1||allPayables.Rows.Single().SupplierReference!="QA-DP-SAVE"||allPayables.Summary.Count!=1||allPayables.Summary.NetInvoice!=5m||allPayables.Summary.Paid!=0m||allPayables.Summary.Outstanding!=5m||selectedPayables.Summary.Outstanding!=5m||otherPayables.Summary.Count!=0||branchPayables.Summary.Count!=0)
+        throw new Exception("Supplier outstanding all-supplier/partial invoice/supplier/branch filter, paid exclusion or summary mismatch.");
+    Console.WriteLine("SUPPLIER OUTSTANDING DASHBOARD SQL PASS: open credit, paid exclusion, summary, supplier search and branch isolation.");
     var paySource=PickerJson(await Sr().Pay(0,default,lookup:true,q:"QA-DP-SAVE")).GetProperty("items").EnumerateArray().Single();
     var paySourceId=paySource.GetProperty("id").GetInt32();
     if(await Sr().Pay(paySourceId,default) is not ViewResult selectedPayment||selectedPayment.Model is not SupplierPaymentEditor selectedPay||
@@ -2029,6 +2109,8 @@ try {
            Id($"SELECT COUNT(*) FROM dbo.PurchaseReturns WHERE InvoiceId={returnInvoice}")!=1)
             throw new Exception("Linked single-save return replay allowed.");
     }
+    if(GetPayables(await Sr().Payables(q:"QA-DP-",supplierId:directSupplier.Id,ct:default)).Summary.Count!=0)
+        throw new Exception("Fully returned purchase invoice remained in supplier outstanding dashboard.");
     Console.WriteLine("LINKED SINGLE SAVE RETURN SQL PASS: credit without extra confirmation, locked totals, actual paid refund confirmation, stock and replay.");
     Console.WriteLine("SUPPLIER STOCK RETURN SQL PASS: no dummy invoice, stock carrying cost fallback, exact supplier credit, stock debit, no cash, no replay/oversell, protected credit and history.");
     Console.WriteLine("STANDARD SAVE FLOW SQL PASS: fresh inventory/return entry, exact saved document ID, optional one-time print, unchanged stock/account posting.");
@@ -2141,8 +2223,72 @@ try {
     var brDeductions=await SalesDetailReport.DeductionsAsync(db,b1.Id,brFrom,brTo);
     if(reportBrLines.Count!=4||reportBrTotals.Cash!=2.5m||reportBrTotals.Knet!=4.5m||reportBrTotals.Sales!=7m||reportBrLines.Count(x=>x.DocumentId==reportBrKnetId&&x.Knet.HasValue)!=1||reportBrLines.Any(x=>x.OldBattery||x.IsReturn||!x.Reference.StartsWith("BR-"))||reportBrLines.Single(x=>x.DocumentId==zeroId).Total!=0m||completeReportTotals.Sales!=ordinaryReportTotals.Sales+7m||completeReportTotals.Cash!=ordinaryReportTotals.Cash+2.5m||completeReportTotals.Knet!=ordinaryReportTotals.Knet+4.5m||new SalesDetailReportPage(brFrom,brTo,true,1,false,reportBrLines,completeReportTotals,brDeductions).SalesAfterDeductions!=ordinaryReportTotals.Sales+7m-brDeductions.Expenses-brDeductions.OldBatteryCash||await SalesDetailReport.PostedRows(db,b2.Id,brFrom,brTo).AnyAsync(x=>x.IsReplacement))
         throw new Exception("Replacement report total, zero charge, multiline tender, deduction or branch scope incorrect.");
+    // Actual other payment code is never assigned to cash/KNET. Daily sales totals reconcile to signed detail.
+    var reportWamd=await db.Lookups.FirstOrDefaultAsync(x=>x.Kind==LookupKind.PaymentType&&x.Code=="WAMD");
+    if(reportWamd is null){reportWamd=new LookupItem{Kind=LookupKind.PaymentType,Code="WAMD",Name="WAMD"};db.Lookups.Add(reportWamd);await db.SaveChangesAsync();}
+    Exec($"UPDATE dbo.Lookups SET Active=1 WHERE Id={reportWamd.Id}");
+    var brOther=Id($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@PaymentTypeId={reportWamd.Id},@Lines={BrLines(replacementOld.Id,replacementNew.Id,"SCRAP-05","NEW-05",1,1.25m)}");
+    var otherReport=await reportBrRows.Where(x=>x.IsReplacement&&x.DocumentId==brOther).SingleAsync();
+    var dailyStart=brFrom.ToDateTime(TimeOnly.MinValue).AddHours(-3);var dailyEnd=brTo.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
+    var dailyRows=await SalesDetailReport.DailyRows(db,b1.Id,dailyStart,dailyEnd,false).ToListAsync();
+    var allReportTotals=await SalesDetailReport.TotalsAsync(reportBrRows);
+    var documentCount=await reportBrRows.Select(x=>new{x.IsReturn,x.IsReplacement,x.DocumentId}).Distinct().CountAsync();
+    if(otherReport.Other!=1.25m||otherReport.Cash!=0m||otherReport.Knet!=0m||otherReport.Total!=1.25m||
+       dailyRows.Sum(x=>x.NetAmount)!=allReportTotals.Sales||dailyRows.Sum(x=>x.DocumentCount)!=documentCount)
+        throw new Exception("Sales detail/daily total or other actual tender reconciliation failed.");
+    Console.WriteLine("CATEGORY AND DAILY SALES SQL PASS: mixed-category signed totals; actual other tender, explicit daily document count.");
     Console.WriteLine("BATTERY REPLACEMENT SALES REPORT SQL PASS: Cash/KNET once, zero, multi-line, branch and deductions.");
     Console.WriteLine("BATTERY REPLACEMENT SQL PASS: zero and paid, same token replay, branch isolation, defective custody, stock, original invoice, filtered serials, actual payment and separate reversal guards.");
+    // Exercise real report MVC queries. The fixture unit uses a non-PCS code and
+    // the name "Piece"; the report must display PCS without mutating the master.
+    var analysisBrand=new LookupItem{Kind=LookupKind.Brand,Code="QA-ANALYSIS",Name="QA Analysis Brand"};
+    db.Lookups.Add(analysisBrand);await db.SaveChangesAsync();
+    replacementOld.BrandId=analysisBrand.Id;await db.SaveChangesAsync();
+    CostReportsController AnalysisCost(int branch)
+    {
+        var http=Picker(pickerAdmin,branch).HttpContext;
+        return new CostReportsController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions))
+            {ControllerContext=new ControllerContext{HttpContext=http}};
+    }
+    ReportsController AnalysisMovement(int branch)
+    {
+        var http=Picker(pickerAdmin,branch).HttpContext;
+        return new ReportsController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions),
+            new Branding(db,new ConfigurationBuilder().Build())){ControllerContext=new ControllerContext{HttpContext=http}};
+    }
+    if(await AnalysisCost(b1.Id).Valuation("QA Analysis Brand") is not ViewResult oneVal||oneVal.Model is not StockValuePage val||
+       val.Rows.Count!=1||val.Rows.Any(r=>r.ProductId!=replacementOld.Id||r.Unit!="PCS"||r.Brand!="QA Analysis Brand"||r.CostValue!=10m)||
+       val.KnownValue!=10m||val.UnknownCount!=0||
+       await AnalysisCost(b2.Id).Valuation("QA Analysis Brand") is not ViewResult twoVal||twoVal.Model is not StockValuePage otherVal||otherVal.Rows.Count!=0)
+        throw new Exception("Stock valuation friendly unit, brand search, carrying value or branch scope failed.");
+    ProductProfitRow? productProfit=null;
+    for(var pageNo=1;pageNo<=100;pageNo++)
+    {
+        if(await AnalysisCost(b1.Id).Profit(brReportDate,brReportDate,pageNo) is not ViewResult result||result.Model is not ProductProfitPage profitPage)
+            throw new Exception("Product profit page query failed.");
+        productProfit=profitPage.Rows.FirstOrDefault(r=>r.ProductId==replacementOld.Id)??productProfit;
+        if(!profitPage.HasNext)break;
+    }
+    if(productProfit is null||productProfit.Brand!="QA Analysis Brand"||productProfit.Unit!="PCS"||productProfit.Revenue!=30m||productProfit.Cost!=20m||productProfit.Profit!=10m)
+        throw new Exception("Product profit master display or actual COGS failed.");
+    foreach(var mode in new[]{"fast","slow"})
+    {
+        ProductMovementReportRow? movedOld=null,movedNew=null;
+        for(var pageNo=1;pageNo<=100;pageNo++)
+        {
+            if(await AnalysisMovement(b1.Id).ProductMovement(mode,brReportDate,brReportDate,"PCS",pageNo) is not ViewResult result||
+               result.Model is not ProductMovementReportPage movementPage||movementPage.Rows.Any(r=>r.DisplayUnit!="PCS")||
+               movementPage.Totals.Any(t=>t.Unit!="PCS"||t.Net!=t.Sold-t.Returned))
+                throw new Exception("Movement PCS filter, unit labels or total failed.");
+            movedOld=movementPage.Rows.FirstOrDefault(r=>r.Id==replacementOld.Id)??movedOld;
+            movedNew=movementPage.Rows.FirstOrDefault(r=>r.Id==replacementNew.Id)??movedNew;
+            if(!movementPage.HasNext)break;
+        }
+        if(movedOld is null||movedOld.Brand!="QA Analysis Brand"||movedOld.Sold!=2m||movedOld.Returned!=0m||
+           movedNew is null||movedNew.Sold!=0m||movedNew.Net!=0m)
+            throw new Exception("Movement sales-only ranking or brand information failed.");
+    }
+    Console.WriteLine("PRODUCT ANALYSIS SQL PASS: actual valuation, brand search, PCS from non-PCS code, product COGS, branch scope, fast/slow unit totals and sales-only quantity.");
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

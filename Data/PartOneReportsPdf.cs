@@ -15,9 +15,16 @@ public static class PartOneReportsPdf
     public static byte[] Movement(ProductMovementReportPage p,CompanyProfile? company,Branch branch,string user)
     {
         if(p.HasNext || p.Rows.Count>1000) throw new ArgumentException("Complete movement report required.");
-        return SupplierStatementPdf.RenderTable(p.Title,ReportPeriod.Range(p.From,p.To)+" | "+(p.Unit.Length==0?UiText.Get("All"):p.Unit),
+        var rows=p.Rows.Select(r=>new ProductAnalysisRow(r.Code,r.Brand,r.Name,r.DisplayUnit,
+            PieceQuantityRules.DisplayQuantity(r.Sold,r.DisplayUnit),PieceQuantityRules.DisplayQuantity(r.Returned,r.DisplayUnit),
+            PieceQuantityRules.DisplayQuantity(r.Net,r.DisplayUnit))).ToList();
+        foreach(var t in p.Totals)
+            rows.Add(new("","",UiText.Pick("Total by unit","الإجمالي حسب الوحدة"),t.Unit,PieceQuantityRules.DisplayQuantity(t.Sold,t.Unit),
+                PieceQuantityRules.DisplayQuantity(t.Returned,t.Unit),PieceQuantityRules.DisplayQuantity(t.Net,t.Unit),true));
+        return ProductAnalysisPdf.Render(p.Title,ReportPeriod.Range(p.From,p.To)+" | "+(p.Unit.Length==0?UiText.Get("All"):p.Unit),
             UiText.Pick("Product / unit groups","مجموعات الصنف / الوحدة")+": "+p.Rows.Count,p.Scope,
-            [UiText.Pick("SKU","رمز الصنف"),UiText.Pick("Part Number","رقم القطعة"),UiText.Get("Unit"),UiText.Pick("Sold qty","الكمية المباعة"),UiText.Pick("Returned qty","الكمية المرتجعة"),UiText.Pick("Net qty","صافي الكمية")],
-            p.Rows.Select(r=>new object[]{r.Code,r.Name,r.UnitCode,r.Sold,r.Returned,r.Net}),company,branch,user);
+            [UiText.Pick("Serial No.","الرقم التسلسلي"),UiText.Pick("Brand","العلامة التجارية"),UiText.Pick("Part No.","رقم القطعة"),UiText.Get("Unit"),
+                UiText.Pick("Sold qty","الكمية المباعة"),UiText.Pick("Returned qty","الكمية المرتجعة"),UiText.Pick("Net qty","صافي الكمية")],
+            rows,company,branch,user);
     }
 }

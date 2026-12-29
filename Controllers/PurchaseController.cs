@@ -323,7 +323,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
                     WHERE d.Id={id} AND d.BranchId={BranchId} AND d.Kind=2
                     """).SingleAsync(ct);
                 var printLines=await db.Database.SqlQuery<DirectPurchasePrintLine>($"""
-                    SELECT l.Id OrderLineId,p.Barcode,b.Name Brand,b.ArabicName BrandArabic,
+                    SELECT l.Id OrderLineId,l.ProductCode,l.Discount,l.TaxRate,p.Barcode,b.Name Brand,b.ArabicName BrandArabic,
                            l.ProductName PartNumber,l.ArabicName ArabicPartNumber,COALESCE(u.Name,l.UnitCode) Unit,
                            l.Quantity,l.Rate CostPrice,p.SellingPrice SalePrice,l.NetAmount NetCost,l.TaxAmount
                     FROM dbo.PurchaseLines l JOIN dbo.PurchaseDocuments d ON d.Id=l.DocumentId
@@ -342,10 +342,24 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
             return await OperationalDocumentPdf.ExportAsync(db,BranchId,access.UserId,User.Identity?.Name??"","PurchaseDocument",id,
                 (company,branch,user)=>OperationalDocumentPdf.Purchase(row,lines,company,branch,user),ct);
         }
-        return View(new PurchaseDetail(row,lines,
+        var detail=new PurchaseDetail(row,lines,
             row.Status==0 && await access.CanAsync("Purchase","Edit"),
             row.Status==0 && await access.CanAsync("Purchase","Approve"),
-            row.Kind==PurchaseKind.Quotation && row.Status==1 && !row.Converted && await access.CanAsync("Purchase","Add")));
+            row.Kind==PurchaseKind.Quotation && row.Status==1 && !row.Converted && await access.CanAsync("Purchase","Add"));
+        var supplier=await db.Suppliers.AsNoTracking().SingleAsync(s=>s.Id==row.SupplierId,ct);
+        var store=await db.Branches.AsNoTracking().SingleAsync(b=>b.Id==BranchId,ct);
+        ViewData["PostedPurchaseOrder"]=detail;
+        ViewData["PostedPurchaseLines"]=lines.Select(l=>new PurchaseHistoryLine(
+            null,l.ProductCode,null,l.ProductName,l.UnitCode,l.Quantity,l.Rate,null,l.Discount,l.TaxRate,l.TaxAmount,l.NetAmount,l.Received)).ToList();
+        ViewData["DirectStoreCode"]=store.Code;
+        ViewData["DirectStoreName"]=UiText.Arabic&&!string.IsNullOrWhiteSpace(store.ArabicName)?store.ArabicName:store.Name;
+        ViewData["DirectSupplierCode"]=supplier.Code;
+        ViewData["DirectSupplierName"]=UiText.Arabic&&!string.IsNullOrWhiteSpace(supplier.ArabicName)?supplier.ArabicName:supplier.Name;
+        ViewData["DirectSupplierMobile"]=supplier.Mobile;
+        ViewData["DirectNextNumber"]=row.Number;
+        return View("Edit",new PurchaseInput{Id=id,Kind=row.Kind,DirectStoreId=BranchId,SupplierId=row.SupplierId,
+            DocumentDate=row.DocumentDate,ValidUntil=row.ValidUntil,SupplierReference=row.SupplierReference,
+            PaymentTerms=row.PaymentTerms,Note=row.Note,DirectTotal=row.Total});
     }
 
     [HttpPost]

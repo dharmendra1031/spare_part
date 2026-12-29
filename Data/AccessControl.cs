@@ -14,7 +14,6 @@ public class AccessControl(AppDbContext db, IHttpContextAccessor http, IOptions<
     private Task<string?>? _branch;
     private Task<OldBatteryPermissions>? _oldBattery;
     private bool _technicianRole;
-    private bool _managerRole;
     public bool GroupDigits { get; private set; } = true;
 
     public int? UserId => int.TryParse(http.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) && id > 0 ? id : null;
@@ -36,7 +35,6 @@ public class AccessControl(AppDbContext db, IHttpContextAccessor http, IOptions<
                           select new { r.Id, r.Name, r.NormalizedName }).SingleOrDefaultAsync(Ct);
         if (role == null) return (false, false, []);
         _technicianRole=role.NormalizedName=="TECHNICIAN";
-        _managerRole=IsManagerCostRole(role.NormalizedName);
         if (role.Name == "Admin") return (true, true, []);
         var claims = await RolePermissionStore.ReadAsync(db,role.Id,Ct);
         return (false, true, claims.Where(PermissionCatalog.Valid).ToHashSet(StringComparer.Ordinal));
@@ -54,12 +52,6 @@ public class AccessControl(AppDbContext db, IHttpContextAccessor http, IOptions<
     public static bool IsRetiredModule(string module) => module is "Lookup.VehicleMake" or "Lookup.VehicleModel" or "Vehicles" or "Technicians" or "GarageServices" or "JobCards";
 
     public async Task<bool> IsAdminAsync() => (await AccessAsync()).Admin;
-    public static bool IsManagerCostRole(string? normalizedRole) => normalizedRole is "MANAGER" or "BRANCH MANAGER";
-    public async Task<bool> CanViewCostAsync()
-    {
-        var access=await AccessAsync();
-        return access.Active && (access.Admin || _managerRole);
-    }
     public async Task<bool> IsTechnicianAsync()
     {
         await AccessAsync();

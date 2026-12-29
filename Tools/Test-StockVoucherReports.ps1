@@ -1,11 +1,6 @@
 # Render the actual typed RDLC with synthetic records only. No database or credentials.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-# Ensure public variants do not declare or reference cost fields anywhere.
-foreach($name in @('DamageVoucher','OpeningStockVoucher','DirectReceivingVoucher','StockOutVoucher','StockAdjustmentIncrease','StockAdjustmentDecrease','StockReversal','StockTransfer')){
-    $public=Get-Content (Join-Path $root "Reports/${name}NoCostA4.rdlc") -Raw
-    if($public -match 'Fields!(CostPrice|NetCost|UnitCost|LineCost|TotalCost)|Name="(CostPrice|NetCost|UnitCost|LineCost|TotalCost)"|Total Cost|Cost Price|Net Cost|تكلفة'){throw "Cost leak in $name"}
-}
 $project = Join-Path $root 'Garage_spare_parts.csproj'
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ('StockVoucherRender_' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp | Out-Null
@@ -41,13 +36,13 @@ using(var data=new DataSet())
 var company=new CompanyProfile{Name="Sample Battery Company",ArabicName="شركة بطاريات اختبار",Phone="87654321"};
 var source=new Branch{Code="101",Name="First store",ArabicName="المخزن الأول",Address="Kuwait"};
 var target=new Branch{Code="201",Name="Second store",ArabicName="المخزن الثاني"};
-void Render(string file,StockKind kind,IReadOnlyList<StockVoucherPrintLine> rows,bool cost,bool multi=false,bool references=true,bool longHeader=false)
+void Render(string file,StockKind kind,IReadOnlyList<StockVoucherPrintLine> rows,bool multi=false,bool references=true,bool longHeader=false)
 {
     var voucher=new StockVoucherRow{Kind=kind,Number=kind.ToString().ToUpperInvariant()+"-000001",
         PostedUtc=new DateTime(2026,12,23,8,0,0,DateTimeKind.Utc),UserName="Sample operator",Note=longHeader?string.Concat(Enumerable.Repeat("Damage description ",13)).Trim():"Check condition of returned batteries",
         ReferenceNumber=references?(longHeader?string.Concat(Enumerable.Repeat("REF-123456",10)):"REF-771"):null,ReferenceDate=references?new DateOnly(2026,12,22):null,ReferenceInvoiceType=references?"Cash":null,
         OriginalNumber=kind==StockKind.Reversal?"DMG-000031":null,SourceReference="SRC-123"};
-    var bytes=StockVoucherPrintPdf.Render(voucher,rows,company,source,kind==StockKind.Transfer?target:null,"Sample operator",cost);
+    var bytes=StockVoucherPrintPdf.Render(voucher,rows,company,source,kind==StockKind.Transfer?target:null,"Sample operator");
     if(bytes.Length<100||System.Text.Encoding.ASCII.GetString(bytes,0,4)!="%PDF")throw new Exception("Invalid PDF.");
     using var document=PdfReader.Open(new MemoryStream(bytes),PdfDocumentOpenMode.Import);
     if((multi?document.PageCount<2:document.PageCount!=1)||document.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-210)>0.5||Math.Abs(p.Height.Millimeter-297)>0.5))
@@ -66,8 +61,7 @@ foreach(var language in new[]{"en-KW","ar-KW"})
             new StockVoucherPrintLine{ItemCode="ITEM-VARTA",Barcode="6271101070153",Brand="VARTA",BrandArabic="فارتا",PartNumber="55D23L",ArabicPartNumber="بطارية 55D23L",Unit="PCS",Quantity=qty*2,LineCost=16.750m,SalePrice=12m,BeforeQuantity=8,AfterQuantity=8+qty*2},
             new StockVoucherPrintLine{ItemCode="ITEM-ACDELCO",Barcode="01200012204",Brand="ACDELCO",BrandArabic="ايه سي ديلكو",PartNumber="N50L",Unit="PCS",Quantity=qty*3,LineCost=35m,SalePrice=15m,BeforeQuantity=10,AfterQuantity=10+qty*3}
         };
-        foreach(var cost in new[]{true,false})
-            Render(language+"-"+kind+(cost?"-cost":"-no-cost"),kind,rows,cost);
+        Render(language+"-"+kind,kind,rows);
     }
     foreach(var count in new[]{0,5,120})
     {
@@ -82,12 +76,10 @@ foreach(var language in new[]{"en-KW","ar-KW"})
         Console.WriteLine($"PASS stock balances brand/barcode {language} {count} rows ({pdf.PageCount} A4 landscape pages)");
     }
     var many=Enumerable.Range(1,60).Select(i=>new StockVoucherPrintLine{Barcode=$"B{i:000}",Brand="Sample brand",PartNumber=$"PART-{i:000}",Unit="PCS",Quantity=-2,LineCost=2,SalePrice=2,BeforeQuantity=5,AfterQuantity=3}).ToArray();
-    Render(language+"-damage-multi",StockKind.Damage,many,true,true);
-    Render(language+"-damage-multi-no-cost",StockKind.Damage,many,false,true);
-    Render(language+"-damage-long-header",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="LONG-ITEM",Barcode="1234567890123",PartNumber="LONG-PART",Unit="PCS",Quantity=-1,LineCost=5,SalePrice=8,BeforeQuantity=5,AfterQuantity=4}},true,false,true,true);
-    Render(language+"-damage-old-snapshot",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="Not recorded",Barcode="Not recorded",Brand="Not recorded",PartNumber="Not recorded (ID 42)",Unit="Unit ID 1",Quantity=-1,LineCost=3,SalePrice=null}},true);
-    Render(language+"-damage-old-snapshot-no-cost",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="Not recorded",Barcode="Not recorded",Brand="Not recorded",PartNumber="Not recorded (ID 42)",Unit="Unit ID 1",Quantity=-1,LineCost=3,SalePrice=null}},false);
-    Render(language+"-damage-unknown",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="LEGACY-ONLY",PartNumber="OLD-PART",Unit="PCS",Quantity=-1,LineCost=null,SalePrice=null}},true,false,false);
+    Render(language+"-damage-multi",StockKind.Damage,many,true);
+    Render(language+"-damage-long-header",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="LONG-ITEM",Barcode="1234567890123",PartNumber="LONG-PART",Unit="PCS",Quantity=-1,LineCost=5,SalePrice=8,BeforeQuantity=5,AfterQuantity=4}},false,true,true);
+    Render(language+"-damage-old-snapshot",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="Not recorded",Barcode="Not recorded",Brand="Not recorded",PartNumber="Not recorded (ID 42)",Unit="Unit ID 1",Quantity=-1,LineCost=3,SalePrice=null}});
+    Render(language+"-damage-unknown",StockKind.Damage,new[]{new StockVoucherPrintLine{ItemCode="LEGACY-ONLY",PartNumber="OLD-PART",Unit="PCS",Quantity=-1,LineCost=null,SalePrice=null}},false,false);
 }
 '@ | Set-Content -Path (Join-Path $temp 'Program.cs') -Encoding UTF8
 & dotnet run --project (Join-Path $temp 'StockVoucherRenderTest.csproj') -c Release -- $temp

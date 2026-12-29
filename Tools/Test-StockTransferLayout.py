@@ -46,7 +46,7 @@ def fixture(cost,damage=False,rtl=False):
 with sync_playwright() as p:
  b=p.chromium.launch(channel='msedge',headless=True)
  for width,height in [(1920,1080),(1366,768),(1008,561),(390,844)]:
-  for cost,damage,rtl in [(True,False,False),(False,False,False),(True,True,False),(False,True,False),(True,False,True),(True,True,True)]:
+  for cost,damage,rtl in [(True,False,False),(True,True,False),(True,False,True),(True,True,True)]:
    page=b.new_page(viewport={'width':width,'height':height})
    html,items=fixture(cost,damage,rtl)
    def route(r):

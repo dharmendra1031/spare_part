@@ -16,7 +16,6 @@ using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.EntityFrameworkCore;
 var builder=new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("TRANSFER_TEST_SQL")??throw new Exception("Test SQL is required."));
 if(builder.DataSource!="localhost,1433"||builder.InitialCatalog!="master")throw new Exception("Only CI-local SQL is permitted.");
-if(!AccessControl.IsManagerCostRole("MANAGER") || !AccessControl.IsManagerCostRole("BRANCH MANAGER") || AccessControl.IsManagerCostRole("CASHIER") || AccessControl.IsManagerCostRole("STOREKEEPER") || AccessControl.IsManagerCostRole(null))throw new Exception("Cost role allow-list contract.");
 if((int)DocumentKind.StockTransfer!=12 || MasterCodes.NewSeries(2,"2",DocumentKind.StockTransfer).Prefix!="TRF-2-")throw new Exception("New branch number series contract.");
 var defaults=Enum.GetValues<DocumentKind>().Where(k=>k!=DocumentKind.JobCard).Select(k=>MasterCodes.NewSeries(2,"2",k).Prefix).ToArray();
 if(defaults.Length!=19 || defaults.Distinct().Count()!=19 || !defaults.Contains("BR-2-") || !defaults.Contains("DMG-2-") || !defaults.Contains("INV-2-"))throw new Exception("Independent numbering defaults missing.");

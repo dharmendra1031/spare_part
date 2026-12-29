@@ -15,7 +15,7 @@ sale=report("sales-detail")
 expense=report("sales-expenses")
 empty=report("sales-empty-expenses")
 for txt in (sale,expense):
-    for marker in ("INV-2-000123","GALES","N100","DIN55","7.000","15.000","22.000","Subtotal","Date","Sample Branch Address","12345678","test@example.com"):
+    for marker in ("INV-2-000123","GALES","N100","DIN55","7.000","15.000","22.000","Subtotal","Grand total","BATTERY","WIPERS","Date","Sample Branch Address","12345678","test@example.com"):
         assert marker in txt,(marker,txt)
     assert "Old" in txt,txt
     assert txt.count("26-12-2026")>=3,("Separate date cells",txt)
@@ -30,11 +30,24 @@ multi=list(root.rglob("en-KW-sales-multipage.pdf"))
 assert len(multi)==1,multi
 pages=[normalize(p.extract_text()) for p in PdfReader(multi[0]).pages]
 summary=[p for p in pages if "Sales after deductions" in p]
-assert len(summary)==1 and "Subtotal" in summary[0] and "Less: expenses" in summary[0] and "Less: old battery cash purchase" in summary[0] and "POS exchange credit (already adjusted)" in summary[0], pages
-print("PASS multipage subtotal, expenses and final total remain together.")
+assert len(summary)==1 and "Grand total" in summary[0] and "Less: expenses" in summary[0] and "Less: old battery cash purchase" in summary[0] and "POS exchange credit (already adjusted)" in summary[0], pages
+for page in pages:
+    if "INV-2-000123" in page:
+        assert "Document no." in page and "Part no." in page and "KNET" in page,(page,pages)
+print("PASS multipage repeated headers and grouped subtotal, expenses and final total remain together.")
 
 
 replacement=report("sales-replacements")
 for marker in ("BR-2-000001","BR-2-000002","BR PAID A","BR PAID B","BR ZERO","4.500","19.500","26.500","21.500","Sales after deductions"):
     assert marker in replacement,(marker,replacement)
 print("PASS actual sales-with-expenses PDF includes BR charges once and leaves zero replacements visible.")
+
+other=report("sales-other")
+for marker in ("OTHER TENDER","CREDIT ITEM","1.250","6.000","7.250","Net sales less recorded tender","Grand total","Other"):
+    assert marker in other,(marker,other)
+for marker in ("BATTERY","WIPERS","Subtotal"):
+    assert marker in other,(marker,other)
+daily=report("daily-sales")
+for marker in ("Daily Sales Report","Invoice / return / BR count","22.500","3.000","19.500","Total","Sample Branch Address","12345678"):
+    assert marker in daily,(marker,daily)
+print("PASS category subtotals, other tender and daily posted-document summary PDFs.")

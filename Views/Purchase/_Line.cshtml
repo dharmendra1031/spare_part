@@ -1,5 +1,19 @@
 @model PurchaseLineEditor
 @{var i=Model.Index;var line=Model.Line;var vat=Model.Vat;var culture=System.Globalization.CultureInfo.InvariantCulture;}
+@if(Model.Posted is { } row){
+    <div class="transaction-item-row" data-posted-purchase-line>
+        <span>@(int.Parse(i,culture)+1)</span><span dir="ltr">@row.Barcode</span>
+        <span>@row.Brand<small class="muted"> @row.Code</small></span>
+        <span data-item-name>@row.PartNumber</span><span>@row.Unit</span>
+        <span>@Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(row.Quantity,row.Unit)
+            @if(row.Received is decimal received){<small class="muted"> @UiText.Pick("Received","المستلم"): @Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(received,row.Unit) / @UiText.Pick("Pending","المتبقي"): @Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(row.Quantity-received,row.Unit)</small>}
+        </span>
+        <span>@row.CostPrice.ToString("N3")</span><span>@(row.SalePrice?.ToString("N3")??"—")</span><span>@row.Discount.ToString("N3")</span>
+        <span class="item-tax-cell">@row.TaxAmount.ToString("N3") (@row.TaxRate.ToString("0.###")%)</span>
+        <span>@row.NetCost.ToString("N3")</span>
+        <span>@(row.SalePrice is decimal price?decimal.Round(price*row.Quantity,3,MidpointRounding.AwayFromZero).ToString("N3"):"—")</span><span></span>
+    </div>
+}else{
 <div class="transaction-item-row" data-purchase-line>
     <input type="hidden" name="Lines.Index" value="@i">
     <partial name="_TransactionProductCell" model='new ReferenceField($"Lines[{i}].ProductId","Product","PurchaseProduct",line.ProductId,true)' />
@@ -21,3 +35,5 @@
     @if(Model.Direct){<span class="item-line-total" data-direct-line-sale>—</span>}
     <button type="button" class="button secondary item-remove" data-purchase-remove aria-label="@UiText.Pick("Remove row","إزالة السطر")" title="@UiText.Pick("Remove row","إزالة السطر")">×</button>
 </div>
+
+}

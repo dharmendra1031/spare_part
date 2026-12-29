@@ -25,7 +25,7 @@ public class ReferencesController(AppDbContext db, AccessControl access) : Contr
         var activeBranch=includeStock?HttpContext.Session.GetInt32("BranchId"):null;
         var stockBranch=storeId??activeBranch;
         if(includeStock && (!stockBranch.HasValue || stockBranch.Value<=0 || (!purchase && stockBranch!=activeBranch) || !await access.CanUseBranchAsync(stockBranch.Value)))return Forbid();
-        var quoteCost=includeStock && !purchase && await access.CanViewCostAsync();
+        var quoteCost=includeStock && !purchase;
 
         var arabic=UiText.Arabic;
         const int size=40;

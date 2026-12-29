@@ -1,0 +1,21 @@
+@model PurchaseDetail
+@inject Garage_spare_parts.Data.AccessControl Access
+@{var d=Model.Document;var version=Convert.ToBase64String(d.RowVersion);}
+<section class="form-panel posted-transaction-actions">
+    <div class="transaction-actions">
+        @if(d.ConvertedOrderId is int order){<a class="button secondary" asp-controller="Purchase" asp-action="Details" asp-route-id="@order">@UiText.Pick("View purchase order","عرض أمر الشراء")</a>}
+        @if(d.QuoteId is int quote){<a class="button secondary" asp-controller="Purchase" asp-action="Details" asp-route-id="@quote">@UiText.Pick("Source quotation","عرض السعر الأصلي")</a>}
+    </div>
+    <div class="transaction-actions">
+        @if(d.Kind==PurchaseKind.Order && d.Status==1){
+            <a class="button secondary" asp-action="Receipts" asp-route-orderId="@d.Id">@UiText.Pick("Receipt history","سجل الاستلام")</a>
+            @if(d.ReceiptState<2 && await Access.CanAsync("Purchase","Receive")){<a class="button primary" asp-action="Receive" asp-route-id="@d.Id">@(d.ReceiptState==1?UiText.Pick("Receive remaining goods","استلام البضاعة المتبقية"):UiText.Pick("Receive goods","استلام البضاعة"))</a>}
+        }
+        @if(Model.CanApprove){
+            <form asp-action="Approve" method="post"><input type="hidden" name="id" value="@d.Id"><input type="hidden" name="version" value="@version"><button type="submit" class="button primary">@UiText.Pick("Approve","اعتماد")</button></form>
+        }
+        @if(Model.CanConvert){
+            <form asp-action="ConvertQuote" method="post"><input type="hidden" name="id" value="@d.Id"><input type="hidden" name="version" value="@version"><input type="hidden" name="token" value="@Guid.NewGuid()"><button type="submit" class="button primary">@UiText.Pick("Convert to order","تحويل إلى أمر شراء")</button></form>
+        }
+    </div>
+</section>

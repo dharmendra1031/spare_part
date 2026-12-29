@@ -9,12 +9,15 @@ public sealed class SalesDetailReportRow
     public bool IsReturn { get; set; }
     public string Reference { get; set; } = "";
     public DateTime PostedUtc { get; set; }
+    public int CategoryId { get; set; }
+    public string Category { get; set; } = "";
     public string Brand { get; set; } = "";
     public string PartNumber { get; set; } = "";
     public string UnitCode { get; set; } = "";
     public decimal Quantity { get; set; }
     public decimal? Cash { get; set; }
     public decimal? Knet { get; set; }
+    public decimal? Other { get; set; }
     public decimal Total { get; set; }
     public bool OldBattery { get; set; }
 }
@@ -22,6 +25,13 @@ public sealed class SalesDetailTotals
 {
     public decimal Cash { get; set; }
     public decimal Knet { get; set; }
+    public decimal Other { get; set; }
+    public decimal NonTenderBalance => Sales-Cash-Knet-Other;
+    public decimal Sales { get; set; }
+}
+public sealed class SalesCategorySubtotal
+{
+    public int CategoryId { get; set; }
     public decimal Sales { get; set; }
 }
 public sealed class SalesDetailDeductions
@@ -34,6 +44,8 @@ public sealed class SalesDetailDeductions
 public sealed record SalesDetailReportPage(DateOnly From,DateOnly To,bool WithExpenses,int Page,bool HasNext,
     IReadOnlyList<SalesDetailReportRow> Rows,SalesDetailTotals Totals,SalesDetailDeductions Deductions)
 {
+    public IReadOnlyList<SalesCategorySubtotal> CategoryTotals { get; init; } = [];
+    public int? ContinuationCategoryId { get; init; }
     // Exchange credit was applied when the invoice was posted. Never deduct it again.
     public decimal SalesAfterDeductions => Totals.Sales-Deductions.Expenses-Deductions.OldBatteryCash;
     public string Title=>WithExpenses?UiText.Pick("Sales Report with Expenses","تقرير المبيعات مع المصروفات"):UiText.Pick("Sales Report","تقرير المبيعات");

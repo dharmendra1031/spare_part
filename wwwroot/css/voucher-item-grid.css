@@ -78,3 +78,9 @@ body:has(.voucher-item-workspace) .footer{display:none}
 @media(max-width:1200px){.voucher-item-workspace .transfer-note-field{grid-column:span 2}}
 @media(max-width:900px){.voucher-item-workspace .transfer-note-field,#transfer-voucher[data-damage=true] .transfer-note-field,#transfer-voucher[data-damage=true][data-show-cost=false] .transfer-note-field{grid-column:1/-1}}
 @media(min-width:901px) and (max-height:650px){.voucher-item-workspace .direct-lookup-field .button{min-height:1.7rem;height:1.7rem;padding:.15rem .45rem}}
+
+/* History keeps the same entry layout but can scroll past its read-only form to permitted related actions. */
+.content:has(>form[data-posted=true]){overflow:auto;display:block}
+form[data-posted=true]{min-block-size:auto!important;margin-block-end:.7rem}
+form[data-posted=true] .transaction-item-grid,form[data-posted=true] .voucher-product-grid{flex:none;max-block-size:55vh}
+.posted-transaction-actions{margin-block:.7rem}

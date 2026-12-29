@@ -21,22 +21,26 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         var first=from??today;var last=to??today;
         if(!ModelState.IsValid || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>366)return BadRequest();
         var rows=SalesDetailReport.PostedRows(db,branchId,first,last);
-        var ordered=rows.OrderBy(x=>x.PostedUtc).ThenBy(x=>x.IsReturn).ThenBy(x=>x.IsReplacement).ThenBy(x=>x.DocumentId).ThenBy(x=>x.LineId);
+        var ordered=rows.OrderBy(x=>x.Category).ThenBy(x=>x.CategoryId).ThenBy(x=>x.PostedUtc).ThenBy(x=>x.IsReturn).ThenBy(x=>x.IsReplacement).ThenBy(x=>x.DocumentId).ThenBy(x=>x.LineId);
         var deductions=withExpenses?await SalesDetailReport.DeductionsAsync(db,branchId,first,last,ct):new SalesDetailDeductions();
         if(pdf)
         {
             var all=await ordered.Take(1001).ToListAsync(ct);
             if(all.Count>1000)return BadRequest(UiText.Pick("Narrow the date range to at most 1,000 lines.","ضيّق نطاق التاريخ إلى ١٠٠٠ سطر كحد أقصى."));
-            var totals=new SalesDetailTotals{Cash=all.Sum(x=>x.Cash??0),Knet=all.Sum(x=>x.Knet??0),Sales=all.Sum(x=>x.Total)};
+            var totals=new SalesDetailTotals{Cash=all.Sum(x=>x.Cash??0),Knet=all.Sum(x=>x.Knet??0),Other=all.Sum(x=>x.Other??0),Sales=all.Sum(x=>x.Total)};
             var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
             var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branchId,ct);
             Response.Headers.CacheControl="no-store";
             return File(SalesDetailReportPdf.Render(new(first,last,withExpenses,1,false,all,totals,deductions),company,branch,User.Identity?.Name??""),"application/pdf");
         }
         var summary=await SalesDetailReport.TotalsAsync(rows,ct);
+        var categories=await rows.GroupBy(x=>x.CategoryId).Select(g=>new SalesCategorySubtotal{CategoryId=g.Key,Sales=g.Sum(x=>x.Total)}).ToListAsync(ct);
         page=await ListPaging.PrepareAsync(this,ordered,page,ct);
         var list=await ordered.Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize+1).ToListAsync(ct);
-        return View(new SalesDetailReportPage(first,last,withExpenses,page,list.Count>ListPaging.PageSize,list.Take(ListPaging.PageSize).ToList(),summary,deductions));
+        return View(new SalesDetailReportPage(first,last,withExpenses,page,list.Count>ListPaging.PageSize,list.Take(ListPaging.PageSize).ToList(),summary,deductions)
+        {
+            CategoryTotals=categories,ContinuationCategoryId=list.Count>ListPaging.PageSize?list[^1].CategoryId:null
+        });
     }
 
     [HttpGet]
@@ -54,24 +58,29 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         var end=last.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
         // Report unit snapshots separately; returns use their own posting date.
         var query=db.Database.SqlQuery<ProductMovementReportRow>($"""
-            SELECT p.Id,p.Code,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,x.UnitCode,
+            SELECT p.Id,p.Code,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,
+                COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(br.ArabicName,N'') END,br.Name,N'') Brand,
+                x.UnitCode,display.UnitName,
                 CONVERT(decimal(28,3),SUM(x.Sold)) Sold,CONVERT(decimal(28,3),SUM(x.Returned)) Returned,
                 CONVERT(decimal(28,3),SUM(x.Sold-x.Returned)) Net
             FROM (
-                SELECT l.ProductId,l.UnitCode,CONVERT(decimal(28,3),l.Quantity) Sold,CONVERT(decimal(28,3),0) Returned
+                SELECT l.ProductId,l.UnitId,l.UnitCode,CONVERT(decimal(28,3),l.Quantity) Sold,CONVERT(decimal(28,3),0) Returned
                 FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
                 WHERE i.BranchId={branchId} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
                 UNION ALL
-                SELECT l.ProductId,l.UnitCode,CONVERT(decimal(28,3),0),CONVERT(decimal(28,3),rl.Quantity)
+                SELECT l.ProductId,l.UnitId,l.UnitCode,CONVERT(decimal(28,3),0),CONVERT(decimal(28,3),rl.Quantity)
                 FROM dbo.SalesReturns r JOIN dbo.SalesInvoices i ON i.Id=r.InvoiceId
                 JOIN dbo.SalesReturnLines rl ON rl.ReturnId=r.Id JOIN dbo.SalesLines l ON l.InvoiceId=i.Id AND l.Id=rl.LineId
                 WHERE r.BranchId={branchId} AND i.BranchId={branchId} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
                 UNION ALL
-                SELECT p.Id,u.Code,CONVERT(decimal(28,3),0),CONVERT(decimal(28,3),0)
+                SELECT p.Id,u.Id,u.Code,CONVERT(decimal(28,3),0),CONVERT(decimal(28,3),0)
                 FROM dbo.Products p JOIN dbo.Lookups u ON u.Id=p.UnitId WHERE p.Active=1
             ) x JOIN dbo.Products p ON p.Id=x.ProductId
-            WHERE ({unit}='' OR x.UnitCode={unit})
-            GROUP BY p.Id,p.Code,p.Name,p.ArabicName,x.UnitCode
+            LEFT JOIN dbo.Lookups br ON br.Id=p.BrandId AND br.Kind=7
+            LEFT JOIN dbo.Lookups u ON u.Id=x.UnitId AND u.Kind=5
+            CROSS APPLY (SELECT CASE WHEN UPPER(TRIM(u.Name)) IN(N'PCS',N'PIECE',N'PIECES') OR UPPER(TRIM(x.UnitCode)) IN(N'PCS',N'PIECE',N'PIECES') THEN N'PCS' ELSE COALESCE(NULLIF(u.Name,N''),x.UnitCode) END UnitName) display
+            WHERE ({unit}='' OR x.UnitCode={unit} OR display.UnitName={unit})
+            GROUP BY p.Id,p.Code,p.Name,p.ArabicName,br.Name,br.ArabicName,x.UnitId,x.UnitCode,display.UnitName
             """);
         // No artificial fast/slow threshold; descending or ascending rank inside each unit.
         var ordered=(mode=="fast"?query.OrderBy(x=>x.UnitCode).ThenByDescending(x=>x.Net):query.OrderBy(x=>x.UnitCode).ThenBy(x=>x.Net)).ThenBy(x=>x.Code).ThenBy(x=>x.Id);
@@ -89,11 +98,14 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
         var chartRows=await ordered.Take(6).ToListAsync(ct);
-        ViewData["MovementCharts"]=chartRows.GroupBy(r=>r.UnitCode)
-            .Select(g=>new VisualChart(UiText.Pick("Net movement","صافي الحركة")+" · "+g.Key,
-                UiText.Pick("First 6 ranked groups in the selected filter (units shown separately)","أول ٦ مجموعات مرتبة حسب المرشح المحدد (الوحدات منفصلة)"),g.Key,
-                g.Select(r=>new ChartPoint(r.Name+" ("+r.Code+")",[new ChartValue("",r.Net,"blue")])).ToList())).ToList();
-        return View(new ProductMovementReportPage(mode,first,last,unit,page,rows.Count>10,rows.Take(10).ToList()));
+        ViewData["MovementCharts"]=chartRows.GroupBy(r=>new {r.UnitCode,r.UnitName})
+            .Select(g=>new VisualChart(UiText.Pick("Net movement","صافي الحركة")+" · "+g.Key.UnitName,
+                UiText.Pick("First 6 ranked groups in the selected filter (units shown separately)","أول ٦ مجموعات مرتبة حسب المرشح المحدد (الوحدات منفصلة)"),g.Key.UnitName,
+                g.Select(r=>new ChartPoint(r.Brand+" · "+r.Name+" ("+r.Code+")",[new ChartValue("",r.Net,"blue")])).ToList())).ToList();
+        var totals=await query.GroupBy(r=>new {r.UnitCode,r.UnitName})
+            .Select(g=>new ProductMovementUnitTotal(g.Key.UnitName,g.Sum(r=>r.Sold),g.Sum(r=>r.Returned),g.Sum(r=>r.Net)))
+            .ToListAsync(ct);
+        return View(new ProductMovementReportPage(mode,first,last,unit,page,rows.Count>10,rows.Take(10).ToList()) {Totals=totals});
     }
 
     [HttpGet]
@@ -328,27 +340,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
             if(taxOnly && (await access.SettingsAsync())?.Vat!=true) return Forbid();
             var start=dateStart.AddHours(-3);
             var end=dateEnd.AddHours(-3);
-            query=db.Database.SqlQuery<ReportSummaryRow>($"""
-                SELECT DATEDIFF(day,CONVERT(date,'20000101'),x.PostedDate) Id,
-                    CONVERT(nvarchar(10),x.PostedDate,105) Code,
-                    CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(b.ArabicName,N''),b.Name) ELSE b.Name END Name,
-                    COUNT_BIG(*) DocumentCount,CONVERT(decimal(28,3),SUM(x.Gross)) GrossAmount,
-                    CONVERT(decimal(28,3),SUM(x.Returned)) ReversalAmount,
-                    CONVERT(decimal(28,3),SUM(CONVERT(decimal(28,3),x.Gross)-CONVERT(decimal(28,3),x.Returned))) NetAmount
-                FROM (
-                    SELECT i.BranchId,CONVERT(date,DATEADD(hour,3,i.PostedUtc)) PostedDate,
-                        SUM(CONVERT(decimal(28,3),CASE WHEN {taxOnly}=1 THEN l.TaxAmount ELSE l.NetAmount+l.TaxAmount END)) Gross,CONVERT(decimal(28,3),0) Returned
-                    FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
-                    WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
-                    GROUP BY i.Id,i.BranchId,i.PostedUtc
-                    UNION ALL
-                    SELECT r.BranchId,CONVERT(date,DATEADD(hour,3,r.PostedUtc)),CONVERT(decimal(28,3),0),
-                        SUM(CONVERT(decimal(28,3),CASE WHEN {taxOnly}=1 THEN l.TaxAmount ELSE l.NetAmount+l.TaxAmount END))
-                    FROM dbo.SalesReturns r JOIN dbo.SalesReturnLines l ON l.ReturnId=r.Id
-                    WHERE r.BranchId={branch} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
-                    GROUP BY r.Id,r.BranchId,r.PostedUtc
-                ) x JOIN dbo.Branches b ON b.Id=x.BranchId GROUP BY x.PostedDate,b.Name,b.ArabicName
-                """);
+            query=SalesDetailReport.DailyRows(db,branch,start,end,taxOnly);
         }
         else if(kind=="cashier-collection")
         {
@@ -417,11 +409,13 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         // Read once, then use the same rows for totals, chart and table pagination.
         var byDate=kind is "daily-sales" or "sales-vat";
         ReportTotals totals;
+        long documentTotal=0;
         List<ReportSummaryRow> rows;
         IReadOnlyList<ChartPoint> chart;
         if(byDate)
         {
             var days=await ordered.ToListAsync(ct);
+            documentTotal=days.Sum(x=>x.DocumentCount);
             totals=new ReportTotals(days.Count,days.Sum(x=>x.NetAmount),0,days.Sum(x=>x.GrossAmount),days.Sum(x=>x.ReversalAmount));
             page=ListPaging.Prepare(this,totals.Count,page);
             rows=days.Skip((page-1)*10).Take(11).ToList();
@@ -438,7 +432,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         }
         return View(new ReportSummaryPage(kind,first,last,page,rows.Count>10,rows.Take(10).ToList(),totals.Amount)
         {
-            GrossTotal=totals.Gross,ReversalTotal=totals.Reversals,ChartPoints=chart,
+            DocumentTotal=documentTotal,GrossTotal=totals.Gross,ReversalTotal=totals.Reversals,ChartPoints=chart,
             ChartScope=byDate?UiText.Pick("Whole selected period · grouped when needed","كامل الفترة المحددة · مجمعة عند الحاجة"):
                 UiText.Pick("Up to 6 largest groups by absolute net value · whole date filter","حتى ٦ مجموعات حسب أكبر قيمة صافية مطلقة · كامل نطاق التاريخ")
         });

@@ -88,11 +88,10 @@
         const tr=document.createElement("tr");
         const showStock=dialog.dataset.pickerStock==="true";
         const purchase=lines.dataset.source==="PurchaseProduct";
-        const showCost=dialog.dataset.pickerCost==="true"||purchase;
         const values=[(p-1)*40+i+1,item.barcode,(dialog.dataset.pickerBrand==="true"||lines.dataset.showBrand==="true")?item.brand:item.code,item.name,item.unit];
-        if(showStock){if(showCost)values.push(purchase?item.rate:item.costPrice??"—");values.push(item.availableStock??"—",item.salePrice??"—");}
+        if(showStock){values.push(purchase?item.rate:item.costPrice??"—",item.availableStock??"—",item.salePrice??"—");}
         else values.push(item.rate);
-        const stockIndex=showCost?6:5;
+        const stockIndex=6;
         for(const [j,value] of values.entries()){
           const td=document.createElement("td");
           if(j===3){const button=document.createElement("button");button.type="button";button.className="stock-result-select";button.textContent=value||"";td.append(button);}

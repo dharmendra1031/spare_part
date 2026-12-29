@@ -30,7 +30,7 @@
   const get=id=>document.getElementById(id), lines=get("transfer-lines"), error=get("transfer-error");
   const storeDialog=get("transfer-store-dialog"),scan=get("transfer-scan");
   const rows=new Map();let idx=0,scanning=false;
-  const showCost=form.dataset.showCost==="true",damage=form.dataset.damage==="true";
+  const damage=form.dataset.damage==="true";
   const stockWarning=get("transfer-stock-warning");
   function say(message=""){error.textContent=message;error.hidden=!message;}
   function cell(tr,text,number=false){const td=document.createElement("td");if(number)td.dataset.number="";td.textContent=text??"";tr.append(td);return td;}
@@ -43,17 +43,15 @@
       qty.setAttribute("aria-invalid",String(state.insufficient||!state.valid));
       warning.hidden=!state.insufficient;
       insufficient ||= state.insufficient;valid &&= state.valid;
-      if(showCost){
         const {cost,rate}=estimate(qty.value,item.balance,item.costValue);
         unit.textContent=rate===null?"—":fmt(rate);
         total.textContent=cost===null?"—":fmt(cost);
         if(cost===null)known=false;else sum+=cost;
-      }
       const sale=sellingTotal(qty.value,item.sellingPrice);
       saleTotal.textContent=sale===null?"—":fmt(sale);
       if(sale===null)saleKnown=false;else saleSum+=sale;
     }
-    if(showCost)form.querySelectorAll("[data-transfer-total]").forEach(el=>{const v=known?fmt(sum):form.dataset.unknown;if(el.tagName==="INPUT")el.value=v;else el.textContent=v;});
+    form.querySelectorAll("[data-transfer-total]").forEach(el=>{const v=known?fmt(sum):form.dataset.unknown;if(el.tagName==="INPUT")el.value=v;else el.textContent=v;});
     form.querySelectorAll("[data-transfer-sale-total]").forEach(el=>{const v=saleKnown?fmt(saleSum):form.dataset.unknown;if(el.tagName==="INPUT")el.value=v;else el.textContent=v;});
     const itemCount=get("transfer-item-count"),totalQty=get("transfer-total-qty");
     if(itemCount)itemCount.textContent=String(rows.size);
@@ -81,8 +79,8 @@
     cell(tr,item.barcode||"—");cell(tr,item.brand);cell(tr,item.partNumber);cell(tr,item.unit);cell(tr,item.balance??"—",true);
     const qty=document.createElement("input");qty.type="number";qty.required=true;qty.min="0.001";qty.max="999999999999999.999";qty.step="0.001";qty.name="Lines["+index+"].Quantity";qty.value=quantity;qty.setAttribute("aria-label","Quantity "+item.code);const qtyCell=cell(tr,"",true);qtyCell.append(qty);
     const warning=document.createElement("span");warning.className="transfer-stock-message";warning.textContent=form.dataset.short;warning.hidden=true;qtyCell.append(warning);
-    const unit=showCost?cell(tr,"—",true):null;
-    cell(tr,item.sellingPrice??"—",true);const total=showCost?cell(tr,"—",true):null;
+    const unit=cell(tr,"—",true);
+    cell(tr,item.sellingPrice??"—",true);const total=cell(tr,"—",true);
     const saleTotal=cell(tr,"—",true);
     const remove=document.createElement("button");remove.type="button";remove.className="button secondary";remove.textContent="×";remove.setAttribute("aria-label",form.dataset.remove);cell(tr,"").append(remove);
     remove.addEventListener("click",()=>{rows.delete(id);tr.remove();update();});
@@ -99,7 +97,7 @@
   const picker=createInventoryItemPicker({
     url:form.dataset.productsUrl,
     describe:item=>{
-      const rate=showCost?estimate("1",item.balance,item.costValue).rate:null;
+      const rate=estimate("1",item.balance,item.costValue).rate;
       return {barcode:item.barcode,brand:item.brand||"—",name:item.partNumber,unit:item.unit,
         cost:rate===null?"—":fmt(rate),stock:item.balance,sale:item.sellingPrice,
         out:!canAdd(item.balance),blocked:!canAdd(item.balance)};

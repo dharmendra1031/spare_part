@@ -61,7 +61,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
     public async Task<IActionResult> Create(StockKind kind=StockKind.Opening,CancellationToken ct=default) =>
         !Enum.IsDefined(kind) || kind==StockKind.Reversal ? BadRequest() : await StockEditor(new StockInput {Kind=kind,Token=Guid.NewGuid()},ct);
 
-    private IQueryable<InventoryItemOption> InventoryProductsQuery(bool canViewCost)
+    private IQueryable<InventoryItemOption> InventoryProductsQuery()
     {
         var arabic=UiText.Arabic;
         return Db.Database.SqlQuery<InventoryItemOption>($"""
@@ -69,9 +69,9 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
                 COALESCE(CASE WHEN {arabic}=1 THEN COALESCE(NULLIF(br.ArabicName,N''),br.Name) ELSE br.Name END,N'') Brand,
                 CASE WHEN {arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END PartNumber,
                 p.Name NameEn,p.ArabicName NameAr,br.Name BrandEn,br.ArabicName BrandAr,p.OemNumber,p.AlternateNumber,
-                CASE WHEN {canViewCost}=1 THEN p.PurchasePrice ELSE CONVERT(decimal(18,3),NULL) END MasterCost,
+                p.PurchasePrice MasterCost,
                 u.Name Unit,COALESCE(b.Quantity,CONVERT(decimal(18,3),0)) Balance,
-                CASE WHEN {canViewCost}=1 THEN b.CostValue ELSE CONVERT(decimal(18,3),NULL) END CostValue,p.SellingPrice
+                b.CostValue,p.SellingPrice
             FROM dbo.Products p JOIN dbo.Lookups u ON u.Id=p.UnitId
             LEFT JOIN dbo.Lookups br ON br.Id=p.BrandId AND br.Kind=7
             LEFT JOIN dbo.StockBalances b ON b.BranchId={BranchId} AND b.ProductId=p.Id
@@ -121,7 +121,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             series.GetValueOrDefault(x.Value) is {NextNumber:>0 and <999999999} row
                 ? row.Prefix+row.NextNumber.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(row.Digits,'0')
                 : UiText.Pick("Not configured","غير مهيأ"));
-        ViewData["StockProducts"]=await InventoryProductsQuery(false).Where(p=>ids.Contains(p.Id)).ToDictionaryAsync(x=>x.Id,ct);
+        ViewData["StockProducts"]=await InventoryProductsQuery().Where(p=>ids.Contains(p.Id)).ToDictionaryAsync(x=>x.Id,ct);
         ViewData["ItemPickerBrands"]=await ItemPickerBrandsAsync(arabic,ct);
         return View("Create",input);
     }
@@ -133,8 +133,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         if(!ModelState.IsValid || q.Length>150 || page<1 || page>100000 || brandId is <=0) return BadRequest();
         if(!await access.CanUseBranchAsync(BranchId))return Forbid();
         const int size=40;
-        var canViewCost=await access.CanViewCostAsync();
-        var rows=await FilterInventoryProducts(InventoryProductsQuery(canViewCost),q,brandId)
+        var rows=await FilterInventoryProducts(InventoryProductsQuery(),q,brandId)
             .OrderBy(x=>x.Code).ThenBy(x=>x.Id).Skip((page-1)*size).Take(size+1).ToListAsync(ct);
         var culture=System.Globalization.CultureInfo.InvariantCulture;
         return Json(new {hasMore=rows.Count>size,items=rows.Take(size).Select(x=>new {
@@ -149,8 +148,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         if(!ModelState.IsValid || (id.HasValue && id<=0) || (id.HasValue==!string.IsNullOrEmpty(barcode)) || barcode?.Length>64) return BadRequest();
         if(!id.HasValue && !(await access.SettingsAsync())!.BarcodeScanning) return Forbid();
         if(!await access.CanUseBranchAsync(BranchId))return Forbid();
-        var canViewCost=await access.CanViewCostAsync();
-        var items=await InventoryProductsQuery(canViewCost).Where(x=>id.HasValue?x.Id==id.Value:x.Barcode==barcode)
+        var items=await InventoryProductsQuery().Where(x=>id.HasValue?x.Id==id.Value:x.Barcode==barcode)
             .Take(2).ToListAsync(ct);
         if(items.Count!=1)return NotFound();
         var item=items[0];
@@ -175,7 +173,6 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
                 "تم تغيير الفرع أو نوع السند. أعد رفع الملف."));
         ViewData["OpeningStockPreviewBranch"] = previewBranchId;
         if(input.Lines.Count>(previewBranchId.HasValue && input.Kind==StockKind.Opening?OpeningStockWorkbook.MaxRows:100)) return BadRequest();
-        if(input.Lines.Any(x=>x.UnitCost.HasValue || x.CostAmount.HasValue) && !await access.CanViewCostAsync()) return Forbid();
         var inbound=input.Kind is StockKind.Opening or StockKind.In or StockKind.AdjustmentIn;
         if((input.Kind!=StockKind.Damage && (!string.IsNullOrWhiteSpace(input.ReferenceNumber) || input.ReferenceDate.HasValue || !string.IsNullOrWhiteSpace(input.ReferenceInvoiceType))) ||
            (!string.IsNullOrEmpty(input.ReferenceInvoiceType) && input.ReferenceInvoiceType is not ("Cash" or "Credit")) ||
@@ -308,8 +305,11 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
         var history=row.HasReversals
             ? await db.Database.SqlQuery<StockReverseReference>($"SELECT Id,Number FROM dbo.StockVouchers WHERE OriginalId={id} AND Kind=8").OrderBy(x=>x.Id).ToListAsync(ct)
             : new List<StockReverseReference>();
-        return View(new StockDetail(row,movements,canReverse && reverseLines?.Any(x=>x.RemainingQuantity>0)==true,
-            await access.CanAsync("Inventory","Print"),branch,reverseLines,history));
+        var detail=new StockDetail(row,movements,canReverse && reverseLines?.Any(x=>x.RemainingQuantity>0)==true,
+            await access.CanAsync("Inventory","Print"),branch,reverseLines,history);
+        if(row.Kind!=StockKind.Reversal && row.SourceCode==0 && !row.ReceiptLinked)
+            return await PostedStockEditor(detail,ct);
+        return View(detail);
     }
 
     [HttpGet,HttpPost]

@@ -1247,7 +1247,7 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .sales-detail-filters :is(input,select,.button){min-block-size:34px;font-size:.8rem}
 .sales-detail-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.75rem;color:var(--muted);padding-inline:2px}
 .sales-detail-scroll{border:1px solid #dce5ed;border-radius:8px;overflow:auto}
-.sales-detail-table{table-layout:fixed;min-inline-size:64rem;border:0;font-size:.8rem}
+.sales-detail-table{table-layout:fixed;min-inline-size:72rem;border:0;font-size:.8rem}
 .sales-detail-table :is(th,td){padding:.48rem .55rem;vertical-align:middle;border-color:#dce5ed;overflow-wrap:anywhere}
 .sales-detail-table thead th{background:#17354d;color:white;font-weight:700;white-space:normal}
 .sales-detail-table tbody tr:nth-child(even){background:#f6f9fb}
@@ -1264,6 +1264,8 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .sales-detail-table tfoot th{white-space:normal;border-inline:0}
 .sales-detail-report .report-info{font-size:.75rem;margin:0}
 .sales-detail-report .report-info p{margin:.35rem 0 0}
-.sales-col-serial{width:3%}.sales-col-invoice{width:18%}.sales-col-date{width:10%}.sales-col-brand{width:9%}.sales-col-part{width:20%}.sales-col-qty{width:7%}.sales-col-cash,.sales-col-knet{width:8%}.sales-col-total{width:10%}.sales-col-old{width:7%}
+.sales-col-serial{width:3%}.sales-col-invoice{width:16%}.sales-col-date{width:10%}.sales-col-brand{width:9%}.sales-col-part{width:17%}.sales-col-qty{width:6%}.sales-col-cash,.sales-col-knet,.sales-col-other{width:8%}.sales-col-total{width:9%}.sales-col-old{width:6%}
+.sales-detail-table .sales-category th{background:#dce8f1;color:#17354d;text-align:start;font-size:.9rem}
+.sales-detail-table .sales-category-total th{background:#eaf1f7;color:#17354d;font-weight:700;text-align:end}
 
 .invoice-battery-detail{display:block;overflow-wrap:anywhere;line-height:1.35}

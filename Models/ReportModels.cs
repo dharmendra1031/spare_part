@@ -32,6 +32,7 @@ public class ReportSummaryRow
 public record ReportSummaryPage(string Kind,DateOnly From,DateOnly To,int Page,bool HasNext,
     IReadOnlyList<ReportSummaryRow> Rows,decimal NetTotal)
 {
+    public long DocumentTotal { get; init; }
     public decimal GrossTotal { get; init; }
     public decimal ReversalTotal { get; init; }
     public IReadOnlyList<ChartPoint> ChartPoints { get; init; } = [];
@@ -81,6 +82,7 @@ public static class ReportText
         "purchase-return" or "sales-return"=>UiText.Pick("Returned (KD)","المرتجع (د.ك)"),
         "refund"=>UiText.Pick("Refunded (KD)","المسترد (د.ك)"),
         "supplier-payment"=>UiText.Pick("Paid (KD)","المدفوع (د.ك)"),
+        "daily-sales"=>UiText.Pick("Sales + BR (KD)","المبيعات + الاستبدال (د.ك)"),
         _=>IsVat(kind)?UiText.Pick("Posted VAT (KD)","الضريبة المرحلة (د.ك)"):UiText.Pick("Posted (KD)","مرحل (د.ك)")
     };
     public static string Reversals(string kind)=>IsVat(kind)?UiText.Pick("Returned VAT (KD)","ضريبة المرتجعات (د.ك)"):UiText.Pick("Returns / reversals (KD)","المرتجعات / العكس (د.ك)");
@@ -95,6 +97,6 @@ public static class ReportText
         "cashier-collection"=>UiText.Pick("Posting user","المستخدم المرحل"),
         _=>UiText.Get("Name")
     };
-    public static string Count(string kind)=>kind is "sales" or "sales-return"?UiText.Pick("Lines","السطور"):kind is "collection" or "cashier-collection" or "branch-collection" or "refund" or "supplier-payment"?UiText.Pick("Entries","القيود"):UiText.Pick("Documents","المستندات");
+    public static string Count(string kind)=>kind=="daily-sales"?UiText.Pick("Invoice / return / BR count","عدد الفواتير / المرتجعات / الاستبدال"):kind is "sales" or "sales-return"?UiText.Pick("Lines","السطور"):kind is "collection" or "cashier-collection" or "branch-collection" or "refund" or "supplier-payment"?UiText.Pick("Entries","القيود"):UiText.Pick("Documents","المستندات");
 }
 

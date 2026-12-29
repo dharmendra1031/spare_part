@@ -4,65 +4,90 @@
 @using System.Globalization
 @{
     var input=Model.Input;
+    var posted=ViewData["PostedStock"] as StockDetail;
+    var snapshots=ViewData["PostedStockLines"] as IReadOnlyList<Garage_spare_parts.Data.StockVoucherPrintLine> ?? Array.Empty<Garage_spare_parts.Data.StockVoucherPrintLine>();
+    var readOnly=posted!=null;
+    string Money(decimal? value)=>value?.ToString("N3")??"—";
+    string Qty(decimal? value,string unit)=>Garage_spare_parts.Data.PieceQuantityRules.DisplayQuantity(value,unit);
+    var totalQty=snapshots.Select(x=>x.Unit).Distinct().Count()>1?UiText.Pick("Mixed units","وحدات مختلفة"):Qty(snapshots.Sum(x=>Math.Abs(x.Quantity)),snapshots.FirstOrDefault()?.Unit??"");
+    var totalCost=snapshots.Count>0 && snapshots.All(x=>x.LineCost.HasValue)?Money(snapshots.Sum(x=>Math.Abs(x.LineCost!.Value))):"—";
+    var totalSale=snapshots.Count>0 && snapshots.All(x=>x.SalePrice.HasValue)?Money(snapshots.Sum(x=>decimal.Round(Math.Abs(x.Quantity)*x.SalePrice!.Value,3,MidpointRounding.AwayFromZero))):"—";
     var damage=input.Kind==StockKind.Damage;
+    var balanceBranch=readOnly && !damage && posted!.Voucher.BranchId!=(posted.Branch??Context.Session.GetInt32("BranchId"))?UiText.Pick("Destination","الوجهة"):UiText.Pick("Source","المصدر");
     ViewData["Title"]=damage?UiText.Pick("Damage Voucher","سند تلف المخزون"):UiText.Pick("Transfer Voucher","سند تحويل المخزون");
+    if(readOnly)ViewData["Title"]=$"{ViewData["Title"]} — {posted!.Voucher.Number}";
     var c=CultureInfo.InvariantCulture;
     var selected=Model.Destinations.FirstOrDefault(x=>x.Id==input.DestinationId);
     var rows=input.Lines.Select(line=>{
         var item=Model.Items.FirstOrDefault(x=>x.Id==line.ProductId);
         return new {id=line.ProductId,code=item?.Code??("#"+line.ProductId),barcode=item?.Barcode??"",
             brand=item?.Brand??"",partNumber=item?.PartNumber??"",unit=item?.Unit??"",
-            balance=item?.Balance.ToString("0.000",c),costValue=Model.CanViewCost?item?.CostValue?.ToString("0.000",c):null,
+            balance=item?.Balance.ToString("0.000",c),costValue=item?.CostValue?.ToString("0.000",c),
             sellingPrice=item?.SellingPrice.ToString("0.000",c),quantity=line.Quantity.ToString(c)};
     });
 }
-<div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="History" asp-route-kind="@input.Kind">@UiText.Pick("History","السجل")</a></div>
-<form asp-action="Create" method="post" class="form-panel voucher-item-workspace" id="transfer-voucher" data-save-print data-damage="@damage.ToString().ToLowerInvariant()"
-      data-products-url="@Url.Action("TransferProducts","Inventory")" data-barcode="@Model.BarcodeEnabled.ToString().ToLowerInvariant()" data-show-cost="@Model.CanViewCost.ToString().ToLowerInvariant()"
+<div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="History" asp-route-kind="@input.Kind" asp-route-branch="@posted?.Branch">@UiText.Pick("History","السجل")</a></div>
+@if(readOnly && TempData["StockError"] is string stockError){<p data-erp-feedback-source="error" hidden>@stockError</p>}
+<form asp-action="@(readOnly?"Details":"Create")" asp-route-id="@posted?.Voucher.Id" asp-route-branch="@posted?.Branch" method="@(readOnly?"get":"post")" data-keyboard-native="@(readOnly?"true":null)" class="form-panel voucher-item-workspace" id="transfer-voucher" data-save-print="@(readOnly?null:"true")" data-posted="@readOnly.ToString().ToLowerInvariant()" data-damage="@damage.ToString().ToLowerInvariant()"
+      data-products-url="@Url.Action("TransferProducts","Inventory")" data-barcode="@Model.BarcodeEnabled.ToString().ToLowerInvariant()"
       data-insufficient="@UiText.Pick("Insufficient available stock. Review highlighted rows.","المخزون المتاح غير كافٍ. راجع الأصناف المظللة.")"
       data-short="@UiText.Pick("Insufficient stock","المخزون غير كافٍ")" data-out="@UiText.Pick("Out of stock","نفد المخزون")"
       data-empty="@UiText.Pick("Add at least one item.","أضف صنفاً واحداً على الأقل.")"
       data-limit="@UiText.Pick("Maximum 100 items.","الحد الأقصى 100 صنف.")"
       data-error="@UiText.Pick("Unable to load items. Try again.","تعذر تحميل الأصناف. حاول مرة أخرى.")"
       data-remove="@UiText.Pick("Remove","إزالة")" data-unknown="@UiText.Pick("Unknown","غير معروف")">
-    <div asp-validation-summary="All" class="validation"></div>
+    @if(!readOnly){<div asp-validation-summary="All" class="validation"></div>
     <p id="transfer-stock-warning" role="alert" hidden></p>
     <input name="Kind" value="@((int)input.Kind)" type="hidden"><input name="Token" value="@input.Token" type="hidden">
-    @if(!damage){<input name="DestinationId" id="transfer-destination" value="@input.DestinationId" type="hidden">}
+    @if(!damage){<input name="DestinationId" id="transfer-destination" value="@input.DestinationId" type="hidden">}}
     <div class="form-grid stock-voucher-header">
         <div class="field"><label for="transfer-from-code">@(damage?UiText.Pick("Store Code","رمز المخزن"):UiText.Pick("From Store Code","رمز المخزن المصدر"))</label><input id="transfer-from-code" readonly value="@Model.From.Code" dir="ltr"></div>
         <div class="field stock-store-name"><label for="transfer-from-name">@(damage?UiText.Pick("Store Name","اسم المخزن"):UiText.Pick("From Store Name","اسم المخزن المصدر"))</label><input id="transfer-from-name" readonly value="@Model.From.Name"></div>
         @if(!damage){
             <div class="field"><label for="transfer-to-code">@UiText.Pick("To Store Code","رمز المخزن الوجهة") <span class="validation">*</span></label>
-                <div class="item-picker direct-lookup-field"><input id="transfer-to-code" readonly value="@selected?.Code" required dir="ltr"><button type="button" class="button secondary" id="transfer-store-open" aria-label="@UiText.Pick("Search stores","بحث المخازن")">⌕</button></div></div>
+                <div class="item-picker direct-lookup-field"><input id="transfer-to-code" readonly value="@selected?.Code" required dir="ltr">@if(!readOnly){<button type="button" class="button secondary" id="transfer-store-open" aria-label="@UiText.Pick("Search stores","بحث المخازن")">⌕</button>}</div></div>
             <div class="field stock-store-name"><label for="transfer-to-name">@UiText.Pick("To Store Name","اسم المخزن الوجهة")</label><input id="transfer-to-name" readonly value="@selected?.Name"></div>
         }
-        <div class="field"><label for="transfer-number">@UiText.Pick("Trans No. (preview)","رقم المعاملة المتوقع")</label><input id="transfer-number" value="@Model.ExpectedNumber" readonly dir="ltr" title="@UiText.Pick("Actual number is assigned on Save.","يخصص الرقم الفعلي عند الحفظ.")"></div>
+        <div class="field"><label for="transfer-number">@(readOnly?UiText.Pick("Trans No.","رقم المعاملة"):UiText.Pick("Trans No. (preview)","رقم المعاملة المتوقع"))</label><input id="transfer-number" value="@Model.ExpectedNumber" readonly dir="ltr" title="@(readOnly?null:UiText.Pick("Actual number is assigned on Save.","يخصص الرقم الفعلي عند الحفظ."))"></div>
         <div class="field"><label for="transfer-date">@UiText.Pick("Trans Date","تاريخ المعاملة")</label><input id="transfer-date" value="@Model.PostingDate.ToString("yyyy-MM-dd",c)" readonly type="date"></div>
         @if(damage){
-            <div class="field"><label for="damage-reference-number">@UiText.Pick("Reference No. (optional)","رقم المرجع (اختياري)")</label><input id="damage-reference-number" name="ReferenceNumber" maxlength="100" value="@input.ReferenceNumber"></div>
-            <div class="field"><label for="damage-reference-date">@UiText.Pick("Reference Date (optional)","تاريخ المرجع (اختياري)")</label><input id="damage-reference-date" name="ReferenceDate" type="date" max="@Model.PostingDate.ToString("yyyy-MM-dd",c)" value="@(input.ReferenceDate?.ToString("yyyy-MM-dd",c))"></div>
-            <div class="field"><label for="damage-invoice-type">@UiText.Pick("Invoice Type (reference)","نوع الفاتورة (مرجع)")</label><select id="damage-invoice-type" name="ReferenceInvoiceType" data-native-select><option value="">@UiText.Pick("Not specified","غير محدد")</option><option value="Cash" selected="@(input.ReferenceInvoiceType=="Cash")">@UiText.Pick("Cash","نقدي")</option><option value="Credit" selected="@(input.ReferenceInvoiceType=="Credit")">@UiText.Pick("Credit","آجل")</option></select></div>
+            <div class="field"><label for="damage-reference-number">@UiText.Pick("Reference No. (optional)","رقم المرجع (اختياري)")</label><input id="damage-reference-number" name="ReferenceNumber" readonly="@readOnly" maxlength="100" value="@input.ReferenceNumber"></div>
+            <div class="field"><label for="damage-reference-date">@UiText.Pick("Reference Date (optional)","تاريخ المرجع (اختياري)")</label><input id="damage-reference-date" name="ReferenceDate" readonly="@readOnly" type="date" max="@Model.PostingDate.ToString("yyyy-MM-dd",c)" value="@(input.ReferenceDate?.ToString("yyyy-MM-dd",c))"></div>
+            <div class="field"><label for="damage-invoice-type">@UiText.Pick("Invoice Type (reference)","نوع الفاتورة (مرجع)")</label><select id="damage-invoice-type" name="ReferenceInvoiceType" disabled="@readOnly" data-native-select><option value="">@UiText.Pick("Not specified","غير محدد")</option><option value="Cash" selected="@(input.ReferenceInvoiceType=="Cash")">@UiText.Pick("Cash","نقدي")</option><option value="Credit" selected="@(input.ReferenceInvoiceType=="Credit")">@UiText.Pick("Credit","آجل")</option></select></div>
         }
-        <div class="field transaction-metric"><label for="transfer-header-qty">@UiText.Pick("Total Qty","إجمالي الكمية")</label><input id="transfer-header-qty" readonly value="0.000" dir="ltr"></div>
-        @if(Model.CanViewCost){<div class="field transaction-metric"><label for="damage-net-cost">@UiText.Pick("Net Cost (KD)","صافي التكلفة (د.ك)")</label><input id="damage-net-cost" data-transfer-total readonly value="0.000" dir="ltr"></div>}
-        <div class="field transaction-metric"><label for="damage-sale-amount">@UiText.Pick("Sale Amount (KD) (reference)","قيمة البيع (د.ك) (مرجع)")</label><input id="damage-sale-amount" data-transfer-sale-total readonly value="0.000" dir="ltr"></div>
-        <div class="field transfer-note-field"><label for="transfer-note">@(damage?UiText.Pick("Description / Damage reason","الوصف / سبب التلف"):UiText.Pick("Reason / notes","السبب / الملاحظات")) <span class="validation">*</span></label><textarea id="transfer-note" name="Note" required maxlength="250">@input.Note</textarea></div>
+        <div class="field transaction-metric"><label for="transfer-header-qty">@UiText.Pick("Total Qty","إجمالي الكمية")</label><input id="transfer-header-qty" readonly value="@(readOnly?totalQty:"0.000")" dir="ltr"></div>
+        <div class="field transaction-metric"><label for="damage-net-cost">@UiText.Pick("Net Cost (KD)","صافي التكلفة (د.ك)")</label><input id="damage-net-cost" data-transfer-total readonly value="@(readOnly?totalCost:"0.000")" dir="ltr"></div>
+        <div class="field transaction-metric"><label for="damage-sale-amount">@UiText.Pick("Sale Amount (KD) (reference)","قيمة البيع (د.ك) (مرجع)")</label><input id="damage-sale-amount" data-transfer-sale-total readonly value="@(readOnly?totalSale:"0.000")" dir="ltr"></div>
+        <div class="field transfer-note-field"><label for="transfer-note">@(damage?UiText.Pick("Description / Damage reason","الوصف / سبب التلف"):UiText.Pick("Reason / notes","السبب / الملاحظات")) <span class="validation">*</span></label><textarea id="transfer-note" name="Note" readonly="@readOnly" required maxlength="250">@input.Note</textarea></div>
+        @if(readOnly){<div class="field"><label for="transfer-status">@UiText.Get("Status")</label><input id="transfer-status" readonly value="@posted!.Voucher.StatusLabel"></div><div class="field"><label for="transfer-user">@UiText.Get("User name")</label><input id="transfer-user" readonly value="@posted.Voucher.UserName"></div>}
     </div>
     <p class="validation" id="transfer-error" role="alert" hidden></p>
     <partial name="_VoucherProductsHeading" />
     <div class="table-scroll transfer-grid-scroll voucher-product-grid"><table class="data-table transfer-grid">
-        <thead><tr><th>#</th><th>@UiText.Pick("Barcode / search","الباركود / البحث")</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part Number","رقم القطعة")</th><th>@UiText.Get("Unit")</th><th>@UiText.Pick("Available Qty","الكمية المتاحة")</th><th>@UiText.Pick("Qty","الكمية")</th>@if(Model.CanViewCost){<th>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</th>}<th>@UiText.Pick("Selling price (KD)","سعر البيع (د.ك)")</th>@if(Model.CanViewCost){<th>@UiText.Pick("Total cost (KD)","إجمالي التكلفة (د.ك)")</th>}<th>@UiText.Pick("Total selling (KD)","إجمالي البيع (د.ك)")</th><th></th></tr></thead>
-        <tbody id="transfer-lines"></tbody>
-        <tbody class="voucher-entry-body"><tr id="transfer-entry" class="voucher-inline-entry">
+        <thead><tr><th>#</th><th>@(readOnly?UiText.Pick("Barcode","الباركود"):UiText.Pick("Barcode / search","الباركود / البحث"))</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part Number","رقم القطعة")</th><th>@UiText.Get("Unit")</th><th>@(readOnly?UiText.Pick("Before qty","الكمية قبل") + (damage?"":" ("+balanceBranch+")"):UiText.Pick("Available Qty","الكمية المتاحة"))</th><th>@UiText.Pick("Qty","الكمية")</th><th>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</th><th>@UiText.Pick("Selling price (KD)","سعر البيع (د.ك)")</th><th>@UiText.Pick("Total cost (KD)","إجمالي التكلفة (د.ك)")</th><th>@UiText.Pick("Total selling (KD)","إجمالي البيع (د.ك)")</th><th></th></tr></thead>
+        <tbody id="transfer-lines">
+            @if(readOnly){
+                for(var i=0;i<snapshots.Count;i++){
+                    var line=snapshots[i];var qty=Math.Abs(line.Quantity);
+                    <tr><td>@(i+1)</td><td>@line.Barcode</td><td>@(UiText.Arabic&&!string.IsNullOrWhiteSpace(line.BrandArabic)?line.BrandArabic:line.Brand)</td><td>@(UiText.Arabic&&!string.IsNullOrWhiteSpace(line.ArabicPartNumber)?line.ArabicPartNumber:line.PartNumber)</td>
+                    <td>@line.Unit</td><td>@Qty(line.BeforeQuantity,line.Unit)</td><td>@Qty(qty,line.Unit)</td>
+                    <td>@Money(line.LineCost is decimal cost && qty>0?decimal.Round(Math.Abs(cost)/qty,3,MidpointRounding.AwayFromZero):null)</td>
+                    <td>@Money(line.SalePrice)</td><td>@Money(line.LineCost is decimal net?Math.Abs(net):null)</td>
+                    <td>@Money(line.SalePrice is decimal rate?decimal.Round(rate*qty,3,MidpointRounding.AwayFromZero):null)</td><td></td></tr>
+                }
+            }</tbody>
+        @if(!readOnly){<tbody class="voucher-entry-body"><tr id="transfer-entry" class="voucher-inline-entry">
         <td><span id="transfer-entry-seq" aria-label="@UiText.Pick("Next line","السطر التالي")">@(input.Lines.Count+1)</span></td>
-        <td><div class="item-picker"><input id="transfer-scan" maxlength="150" autocomplete="off" data-enter-native aria-label="@UiText.Pick("Add item by barcode or search","إضافة صنف بالباركود أو البحث")" placeholder="@UiText.Pick("Barcode / search","الباركود / البحث")"><button type="button" class="button secondary" id="transfer-product-open" aria-label="@UiText.Get("Search")" title="@UiText.Get("Search")"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button></div></td><td colspan="@(Model.CanViewCost?10:8)"></td>
-        </tr></tbody>
+        <td><div class="item-picker"><input id="transfer-scan" maxlength="150" autocomplete="off" data-enter-native aria-label="@UiText.Pick("Add item by barcode or search","إضافة صنف بالباركود أو البحث")" placeholder="@UiText.Pick("Barcode / search","الباركود / البحث")"><button type="button" class="button secondary" id="transfer-product-open" aria-label="@UiText.Get("Search")" title="@UiText.Get("Search")"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button></div></td><td colspan="10"></td>
+        </tr></tbody>}
     </table></div>
-    <div class="voucher-item-footer"><div class="voucher-footer-totals"><span>@UiText.Pick("Items","الأصناف"): <strong id="transfer-item-count">0</strong></span><span>@UiText.Pick("Total Qty","إجمالي الكمية"): <strong id="transfer-total-qty" data-mixed="@UiText.Pick("Mixed units","وحدات مختلفة")">0.000</strong></span>@if(Model.CanViewCost){<span>@(damage?UiText.Pick("Net Cost","صافي التكلفة"):UiText.Pick("Total Cost","إجمالي التكلفة")): <strong data-transfer-total>0.000</strong> KD</span>}<span>@(damage?UiText.Pick("Sale Amount","قيمة البيع"):UiText.Pick("Total Selling","إجمالي البيع")): <strong data-transfer-sale-total>0.000</strong> KD</span>@if(damage){<small>@UiText.Pick("Sale amount is a reference value only; no sale is posted.","قيمة البيع مرجعية فقط؛ لا تُرحّل فاتورة بيع.")</small>}</div>
-    <div class="form-actions"><button id="transfer-save" type="submit" class="button primary">@UiText.Get("Save")</button>@if(await Access.CanAsync("Inventory","View") && await Access.CanAsync("Inventory","Print")){<button class="button secondary" type="submit" name="print" value="true" >@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-action="History" asp-route-kind="@input.Kind">@UiText.Get("Cancel")</a></div></div>
+    <div class="voucher-item-footer"><div class="voucher-footer-totals"><span>@UiText.Pick("Items","الأصناف"): <strong id="transfer-item-count">@(readOnly?snapshots.Count:0)</strong></span><span>@UiText.Pick("Total Qty","إجمالي الكمية"): <strong id="transfer-total-qty" data-mixed="@UiText.Pick("Mixed units","وحدات مختلفة")">@(readOnly?totalQty:"0.000")</strong></span><span>@(damage?UiText.Pick("Net Cost","صافي التكلفة"):UiText.Pick("Total Cost","إجمالي التكلفة")): <strong data-transfer-total>@(readOnly?totalCost:"0.000")</strong> KD</span><span>@(damage?UiText.Pick("Sale Amount","قيمة البيع"):UiText.Pick("Total Selling","إجمالي البيع")): <strong data-transfer-sale-total>@(readOnly?totalSale:"0.000")</strong> KD</span>@if(damage){<small>@UiText.Pick("Sale amount is a reference value only; no sale is posted.","قيمة البيع مرجعية فقط؛ لا تُرحّل فاتورة بيع.")</small>}</div>
+    <div class="form-actions">@if(readOnly){
+        if(posted!.CanPrint){<a class="button primary" asp-action="Print" asp-route-id="@posted.Voucher.Id" asp-route-branch="@posted.Branch" target="_blank" rel="noopener">@UiText.Get("Print")</a>}
+    }else{<button id="transfer-save" type="submit" class="button primary">@UiText.Get("Save")</button>@if(await Access.CanAsync("Inventory","View") && await Access.CanAsync("Inventory","Print")){<button class="button secondary" type="submit" name="print" value="true" >@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-action="History" asp-route-kind="@input.Kind">@UiText.Get("Cancel")</a>}</div></div>
 </form>
-@if(!damage){<dialog class="stock-product-dialog" id="transfer-store-dialog">
+@if(readOnly){<partial name="_PostedStockActions" model="posted" />}else{
+if(!damage){<dialog class="stock-product-dialog" id="transfer-store-dialog">
     <div class="stock-dialog-heading"><h2>@UiText.Pick("Select destination store","اختر المخزن الوجهة")</h2><button type="button" class="button secondary" data-transfer-close>×</button></div>
     <div class="stock-dialog-search"><input id="transfer-store-query" type="search" placeholder="@UiText.Get("Search")" autocomplete="off"></div>
     <div class="table-scroll stock-dialog-results"><table class="data-table"><thead><tr><th>@UiText.Get("Code")</th><th>@UiText.Get("Name")</th></tr></thead><tbody>
@@ -70,7 +95,7 @@
     </tbody></table></div>
     @if(Model.Destinations.Count==0){<p>@UiText.Pick("No authorized destination store. Ask an administrator.","لا يوجد مخزن وجهة مصرح به. راجع المسؤول.")</p>}
 </dialog>}
-@{ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;ViewData["ItemPickerBrands"]=Model.Brands;ViewData["PickerCostHint"]=UiText.Pick("Carrying cost per unit at the source store.","تكلفة الوحدة الدفترية في المخزن المصدر.");}
-<partial name="_TransactionProductDialog" model="Model.CanViewCost" />
-<script type="application/json" id="transfer-initial">@Html.Raw(JsonSerializer.Serialize(rows))</script>
-@section Scripts {<link rel="stylesheet" href="~/css/voucher-item-grid.css" asp-append-version="true"><script src="~/js/inventory-item-picker.js" asp-append-version="true" defer></script><script src="~/js/stock-transfer.js" asp-append-version="true" defer></script>}
+ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;ViewData["ItemPickerBrands"]=Model.Brands;ViewData["PickerCostHint"]=UiText.Pick("Carrying cost per unit at the source store.","تكلفة الوحدة الدفترية في المخزن المصدر.");
+<partial name="_TransactionProductDialog" model="true" />
+<script type="application/json" id="transfer-initial">@Html.Raw(JsonSerializer.Serialize(rows))</script>}
+@section Scripts {<link rel="stylesheet" href="~/css/voucher-item-grid.css" asp-append-version="true">@if(!readOnly){<script src="~/js/inventory-item-picker.js" asp-append-version="true" defer></script><script src="~/js/stock-transfer.js" asp-append-version="true" defer></script>}}

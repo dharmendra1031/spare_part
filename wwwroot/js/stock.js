@@ -14,8 +14,7 @@
     const branch = destination.querySelector("select");
     let index = lines.children.length;
     const inbound=()=>['1','2','4'].includes(kind.value);
-    const canCost=form.dataset.canCost!=="false";
-    const costEditable=()=>canCost&&inbound();
+    const costEditable=()=>inbound();
     const checkOutgoingStock=()=>!inbound()&&form.dataset.negativeStock!=="true";
     const unavailable=item=>item.currentQuantity!=null&&Number(item.currentQuantity)<=0;
     const adjustment=()=>['4','5'].includes(kind.value);

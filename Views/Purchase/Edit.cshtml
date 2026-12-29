@@ -1,63 +1,80 @@
 @model PurchaseInput
 @inject Garage_spare_parts.Data.AccessControl Access
-@{var direct=ViewData["DirectPurchase"] is true;
+@{
+var postedInvoice=ViewData["PostedPurchaseInvoice"] as PurchaseInvoiceDetail;
+var postedOrder=ViewData["PostedPurchaseOrder"] as PurchaseDetail;
+var readOnly=postedInvoice!=null || postedOrder!=null;
+var postedLines=ViewData["PostedPurchaseLines"] as IReadOnlyList<PurchaseHistoryLine> ?? Array.Empty<PurchaseHistoryLine>();
+var netCost=postedLines.Sum(x=>x.NetCost);
+var taxTotal=postedLines.Sum(x=>x.TaxAmount);
+var postedTotal=postedInvoice?.Invoice.Total??postedOrder?.Document.Total??0m;
+var netSale=postedLines.Count>0 && postedLines.All(x=>x.SalePrice.HasValue)?postedLines.Sum(x=>decimal.Round(x.Quantity*x.SalePrice!.Value,3,MidpointRounding.AwayFromZero)).ToString("N3"):"—";
+var direct=ViewData["DirectPurchase"] is true;
 var order=!direct && Model.Kind==PurchaseKind.Order;
 var quotation=!direct&&!order;
-var submitAction=direct?"Direct":"Edit";
+var submitAction=readOnly?"Details":direct?"Direct":"Edit";
 var historyController=direct?"PurchaseBilling":"Purchase";
 var canPrint=await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print");
-ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):PurchaseText.Kind(Model.Kind);var settings=await Access.SettingsAsync();var vat=settings?.Vat==true;var barcodeEnabled=settings?.BarcodeScanning==true;var directTaxes=ViewData["DirectPurchaseTaxes"] as IReadOnlyList<LookupItem>;}
+ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):PurchaseText.Kind(Model.Kind);if(readOnly)ViewData["Title"]=$"{(direct?UiText.Pick("Purchase invoice","فاتورة الشراء"):PurchaseText.Kind(Model.Kind))} — {postedInvoice?.Invoice.Number??postedOrder?.Document.Number}";var settings=await Access.SettingsAsync();var vat=readOnly?postedLines.Any(x=>x.TaxRate!=0 || x.TaxAmount!=0):settings?.Vat==true;var barcodeEnabled=settings?.BarcodeScanning==true;var directTaxes=ViewData["DirectPurchaseTaxes"] as IReadOnlyList<LookupItem>;}
 <div class="page-heading direct-purchase-page-heading"><h1>@ViewData["Title"]</h1>
 <a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Pick("History","السجل")</a></div>
-<form asp-action="@submitAction" method="post" class="form-panel direct-purchase-premium" data-enter-next id="purchase-form" data-save-print>
-    <div asp-validation-summary="All" class="validation"></div>
-    <input asp-for="Id" type="hidden"><input asp-for="Kind" type="hidden"><input asp-for="Token" type="hidden"><input asp-for="Version" type="hidden">
+@if(readOnly && TempData[direct?"BillingError":"PurchaseError"] is string error){<p data-erp-feedback-source="error" hidden>@error</p>}
+<form asp-controller="@(readOnly?historyController:"Purchase")" asp-action="@submitAction" asp-route-id="@(readOnly?Model.Id:(int?)null)" asp-route-storeId="@(readOnly&&direct?Model.DirectStoreId:null)" method="@(readOnly?"get":"post")" class="form-panel direct-purchase-premium" data-posted="@readOnly.ToString().ToLowerInvariant()" data-keyboard-native="@(readOnly?"true":null)" data-enter-next="@(readOnly?null:"true")" id="purchase-form" data-save-print="@(readOnly?null:"true")">
+    @if(!readOnly){<div asp-validation-summary="All" class="validation"></div>
+    <input asp-for="Id" type="hidden"><input asp-for="Kind" type="hidden"><input asp-for="Token" type="hidden"><input asp-for="Version" type="hidden">}
     <div class="form-grid direct-purchase-header">
-            <input type="hidden" name="DirectStoreId" id="DirectStoreId" value="@Model.DirectStoreId">
-            <input type="hidden" name="SupplierId" id="SupplierId" value="@(Model.SupplierId>0?Model.SupplierId.ToString():"")">
+            @if(!readOnly){<input type="hidden" name="DirectStoreId" id="DirectStoreId" value="@Model.DirectStoreId">
+            <input type="hidden" name="SupplierId" id="SupplierId" value="@(Model.SupplierId>0?Model.SupplierId.ToString():"")">}
             <div class="field"><label for="direct-store-code">@UiText.Pick("Store Code","رمز المخزن")</label>
-                <div class="item-picker direct-lookup-field"><input id="direct-store-code" value="@(ViewData["DirectStoreCode"])" readonly>@if(!quotation){<button type="button" class="button secondary" data-direct-lookup="store" aria-label="@UiText.Pick("Search stores","بحث المخازن")">⌕</button>}</div></div>
+                <div class="item-picker direct-lookup-field"><input id="direct-store-code" value="@(ViewData["DirectStoreCode"])" readonly>@if(!quotation && !readOnly){<button type="button" class="button secondary" data-direct-lookup="store" aria-label="@UiText.Pick("Search stores","بحث المخازن")">⌕</button>}</div></div>
             <div class="field"><label for="direct-store-name">@UiText.Pick("Store Name","اسم المخزن")</label><input id="direct-store-name" value="@(ViewData["DirectStoreName"])" readonly></div>
             <div class="field"><label for="direct-supplier-code">@UiText.Pick("Supplier Code","رمز المورد")</label>
-                <div class="item-picker direct-lookup-field"><input id="direct-supplier-code" value="@(ViewData["DirectSupplierCode"])" readonly><button type="button" class="button secondary" data-direct-lookup="supplier" aria-label="@UiText.Pick("Search suppliers","بحث الموردين")">⌕</button></div>@Html.ValidationMessage("SupplierId")</div>
+                <div class="item-picker direct-lookup-field"><input id="direct-supplier-code" value="@(ViewData["DirectSupplierCode"])" readonly>@if(!readOnly){<button type="button" class="button secondary" data-direct-lookup="supplier" aria-label="@UiText.Pick("Search suppliers","بحث الموردين")">⌕</button>}</div>@Html.ValidationMessage("SupplierId")</div>
             <div class="field"><label for="direct-supplier-name">@UiText.Pick("Supplier Name","اسم المورد")</label><input id="direct-supplier-name" value="@(ViewData["DirectSupplierName"])" readonly></div>
             <div class="field"><label for="direct-supplier-mobile">@UiText.Pick("Mobile No.","الجوال")</label><input id="direct-supplier-mobile" value="@(ViewData["DirectSupplierMobile"])" dir="ltr" readonly></div>
-        <div class="field"><label asp-for="SupplierReference">@(direct?UiText.Pick("Supplier invoice number","رقم فاتورة المورد"):UiText.Pick("Supplier reference","مرجع المورد"))</label><input asp-for="SupplierReference" maxlength="100" required="@direct"></div>
-        <div class="field"><label asp-for="DocumentDate">@(order?UiText.Pick("PO Date","تاريخ أمر الشراء"):UiText.Get("Date"))</label><input asp-for="DocumentDate" type="date" required></div>
-        @if(Model.Kind==PurchaseKind.Quotation){<div class="field"><label asp-for="ValidUntil">@UiText.Pick("Valid until","صالح حتى")</label><input asp-for="ValidUntil" type="date"></div>}
+        <div class="field"><label asp-for="SupplierReference">@(direct?UiText.Pick("Supplier invoice number","رقم فاتورة المورد"):UiText.Pick("Supplier reference","مرجع المورد"))</label><input asp-for="SupplierReference" readonly="@readOnly" maxlength="100" required="@direct"></div>
+        <div class="field"><label asp-for="DocumentDate">@(order?UiText.Pick("PO Date","تاريخ أمر الشراء"):UiText.Get("Date"))</label><input asp-for="DocumentDate" readonly="@readOnly" type="date" required></div>
+        @if(Model.Kind==PurchaseKind.Quotation){<div class="field"><label asp-for="ValidUntil">@UiText.Pick("Valid until","صالح حتى")</label><input asp-for="ValidUntil" readonly="@readOnly" type="date"></div>}
 
-            <div class="field"><label for="direct-transaction-number">@(order?UiText.Pick(Model.Id>0?"PO Number":"PO Number (preview)",Model.Id>0?"رقم أمر الشراء":"رقم أمر الشراء المتوقع"):UiText.Pick("Trans No. (preview)","رقم المعاملة المتوقع"))</label>
-                <input id="direct-transaction-number" data-fixed-number="@((ViewData["PurchaseOrderNumberFixed"] is true).ToString().ToLowerInvariant())" value="@(ViewData["DirectNextNumber"]??UiText.Pick("Not configured","غير مهيأ"))" data-unconfigured="@UiText.Pick("Not configured","غير مهيأ")" title="@UiText.Pick("Actual number is assigned on Save.","يخصص الرقم الفعلي عند الحفظ.")" dir="ltr" readonly></div>
+            <div class="field"><label for="direct-transaction-number">@(order?UiText.Pick(Model.Id>0?"PO Number":"PO Number (preview)",Model.Id>0?"رقم أمر الشراء":"رقم أمر الشراء المتوقع"):(readOnly?UiText.Pick("Trans No.","رقم المعاملة"):UiText.Pick("Trans No. (preview)","رقم المعاملة المتوقع")))</label>
+                <input id="direct-transaction-number" data-fixed-number="@((ViewData["PurchaseOrderNumberFixed"] is true).ToString().ToLowerInvariant())" value="@(ViewData["DirectNextNumber"]??UiText.Pick("Not configured","غير مهيأ"))" data-unconfigured="@UiText.Pick("Not configured","غير مهيأ")" title="@(readOnly?null:UiText.Pick("Actual number is assigned on Save.","يخصص الرقم الفعلي عند الحفظ."))" dir="ltr" readonly></div>
             @if(direct){<div class="field"><label for="direct-transaction-date">@UiText.Pick("Trans Date","تاريخ المعاملة")</label><input id="direct-transaction-date" type="date" value="@(ViewData["DirectTransactionDate"])" readonly></div>}
-            @if(direct){<div class="field"><label asp-for="DirectDueDate">@UiText.Pick("Due date (optional)","تاريخ الاستحقاق (اختياري)")</label><input asp-for="DirectDueDate" type="date"></div>}
-            <div class="field"><label for="@(direct?"DirectTotal":"order-total")">@(direct?UiText.Pick("Supplier invoice total incl. tax (KD)","إجمالي فاتورة المورد شامل الضريبة (د.ك)"):(quotation?UiText.Pick("Quotation Total (KD)","إجمالي العرض (د.ك)"):UiText.Pick("Order Total (KD)","إجمالي أمر الشراء (د.ك)")))</label>@if(direct){<input asp-for="DirectTotal" type="number" min="0.001" step="0.001" readonly data-direct-invoice-total>}else{<input id="order-total" readonly data-direct-invoice-total>}</div>
+            @if(direct){<div class="field"><label asp-for="DirectDueDate">@UiText.Pick("Due date (optional)","تاريخ الاستحقاق (اختياري)")</label><input asp-for="DirectDueDate" readonly="@readOnly" type="date"></div>}
+            <div class="field"><label for="@(direct?"DirectTotal":"order-total")">@(direct?UiText.Pick("Supplier invoice total incl. tax (KD)","إجمالي فاتورة المورد شامل الضريبة (د.ك)"):(quotation?UiText.Pick("Quotation Total (KD)","إجمالي العرض (د.ك)"):UiText.Pick("Order Total (KD)","إجمالي أمر الشراء (د.ك)")))</label>@if(direct){<input asp-for="DirectTotal" type="number" min="0.001" step="0.001" readonly data-direct-invoice-total>}else{<input id="order-total" readonly data-direct-invoice-total value="@(readOnly?postedTotal.ToString("N3"):"")">}</div>
         @if(!quotation){
             <div class="field"><label asp-for="PaymentTerms">@(direct?UiText.Pick("Payment type","نوع الدفع"):UiText.Pick("Payment terms","شروط الدفع"))</label>
-                <select asp-for="PaymentTerms" data-native-select required>
+                @if(readOnly){<input asp-for="PaymentTerms" value="@(string.IsNullOrWhiteSpace(Model.PaymentTerms)?"—":Model.PaymentTerms)" readonly>}else{<select asp-for="PaymentTerms" data-native-select required>
                     <option value="Credit">@UiText.Pick("Credit","آجل")</option><option value="Cash">@UiText.Pick("Cash","نقدي")</option>
-                    @if(order && !string.IsNullOrWhiteSpace(Model.PaymentTerms) && Model.PaymentTerms is not ("Cash" or "Credit")){<option value="@Model.PaymentTerms">@Model.PaymentTerms</option>}
-                </select>
-                @if(direct){<small>@(settings?.Accounting==true?UiText.Pick("Cash = paid in full; Credit = supplier balance.","نقدي = مدفوع بالكامل؛ آجل = رصيد المورد."):UiText.Pick("Enable Accounting to post this purchase.","فعّل المحاسبة لترحيل هذا الشراء."))</small>}
+                    @if((order||readOnly) && !string.IsNullOrWhiteSpace(Model.PaymentTerms) && Model.PaymentTerms is not ("Cash" or "Credit")){<option value="@Model.PaymentTerms">@Model.PaymentTerms</option>}
+                </select>}
+                @if(direct&&!readOnly){<small>@(settings?.Accounting==true?UiText.Pick("Cash = paid in full; Credit = supplier balance.","نقدي = مدفوع بالكامل؛ آجل = رصيد المورد."):UiText.Pick("Enable Accounting to post this purchase.","فعّل المحاسبة لترحيل هذا الشراء."))</small>}
             </div>
-        }else{<div class="field"><label asp-for="PaymentTerms">@UiText.Pick("Payment terms","شروط الدفع")</label><input asp-for="PaymentTerms" maxlength="100"></div>}
-            <div class="field direct-purchase-metric"><label for="direct-net-cost">@UiText.Pick("Net Cost (KD)","صافي التكلفة (د.ك)")</label><input id="direct-net-cost" readonly data-direct-net-cost></div>
-            <div class="field direct-purchase-metric"><label for="direct-net-sale">@UiText.Pick("Net Sale (KD)","صافي البيع (د.ك)")</label><input id="direct-net-sale" readonly data-direct-net-sale></div>
-        <div class="field wide direct-purchase-notes"><label asp-for="Note">@UiText.Get("Notes")</label><textarea asp-for="Note" maxlength="500"></textarea></div>
+        }else{<div class="field"><label asp-for="PaymentTerms">@UiText.Pick("Payment terms","شروط الدفع")</label><input asp-for="PaymentTerms" readonly="@readOnly" maxlength="100"></div>}
+            <div class="field direct-purchase-metric"><label for="direct-net-cost">@UiText.Pick("Net Cost (KD)","صافي التكلفة (د.ك)")</label><input id="direct-net-cost" readonly data-direct-net-cost value="@(readOnly?netCost.ToString("N3"):"")"></div>
+            <div class="field direct-purchase-metric"><label for="direct-net-sale">@UiText.Pick("Net Sale (KD)","صافي البيع (د.ك)")</label><input id="direct-net-sale" readonly data-direct-net-sale value="@(readOnly?netSale:"")"></div>
+        @if(readOnly){<div class="field"><label for="purchase-status">@UiText.Get("Status")</label><input id="purchase-status" readonly value="@(postedOrder?.Document.DisplayStatus()??(postedInvoice!.Invoice.ReturnNumber==null?UiText.Pick("Posted","مرحل"):postedInvoice.Invoice.HasReturnable?UiText.Pick("Partially returned","مرتجع جزئياً"):UiText.Pick("Fully returned","مرتجع بالكامل")))"></div>}
+        <div class="field wide direct-purchase-notes"><label asp-for="Note">@UiText.Get("Notes")</label><textarea asp-for="Note" readonly="@readOnly" maxlength="500"></textarea></div>
     </div>
     <div class="section-heading direct-purchase-products-heading"><h2>@UiText.Get("Products")</h2>
-        @if(await Access.CanAsync("Products","Add")){
+        @if(!readOnly && await Access.CanAsync("Products","Add")){
             <a class="button secondary" asp-controller="Products" asp-action="Edit" target="_blank" rel="noopener">@UiText.Pick("+ New product (new tab)","+ صنف جديد (علامة تبويب جديدة)")</a>
         }
     </div>
     <div class="transaction-item-grid @((vat)?"has-item-tax":"") direct-purchase-grid">
-        <div class="transaction-item-row transaction-item-head" aria-hidden="true"><span>#</span><span>@UiText.Pick("Barcode / search","الباركود / البحث")</span><span>@(order?UiText.Pick("Brand","العلامة التجارية"):UiText.Get("Code"))</span><span>@UiText.Pick("Part No.","رقم القطعة")</span><span>@UiText.Get("Unit")</span><span>@UiText.Pick("Qty","الكمية")</span><span>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</span><span>@UiText.Pick("Sale price (KD)","سعر البيع (د.ك)")</span><span>@UiText.Pick("Discount (KD)","الخصم (د.ك)")</span><span class="item-tax-cell">@UiText.Pick("Tax / VAT","الضريبة")</span><span>@UiText.Pick("Total cost (KD)","إجمالي التكلفة (د.ك)")</span><span>@UiText.Pick("Total sale (KD)","إجمالي البيع (د.ك)")</span><span></span></div>
+        <div class="transaction-item-row transaction-item-head" aria-hidden="true"><span>#</span><span>@(readOnly?UiText.Pick("Barcode","الباركود"):UiText.Pick("Barcode / search","الباركود / البحث"))</span><span>@(readOnly?UiText.Pick("Brand / Code","العلامة التجارية / الرمز"):order?UiText.Pick("Brand","العلامة التجارية"):UiText.Get("Code"))</span><span>@UiText.Pick("Part No.","رقم القطعة")</span><span>@UiText.Get("Unit")</span><span>@UiText.Pick("Qty","الكمية")</span><span>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</span><span>@UiText.Pick("Sale price (KD)","سعر البيع (د.ك)")</span><span>@UiText.Pick("Discount (KD)","الخصم (د.ك)")</span><span class="item-tax-cell">@UiText.Pick("Tax / VAT","الضريبة")</span><span>@UiText.Pick("Total cost (KD)","إجمالي التكلفة (د.ك)")</span><span>@UiText.Pick("Total sale (KD)","إجمالي البيع (د.ك)")</span><span></span></div>
         <div id="purchase-lines" data-product-grid data-direct-totals="true" data-order-draft="@((!direct).ToString().ToLowerInvariant())" data-show-brand="@order.ToString().ToLowerInvariant()" data-source="PurchaseProduct" data-url="@Url.Action("ProductGrid","References")" data-barcode-enabled="@(barcodeEnabled.ToString().ToLowerInvariant())"
              data-duplicate="@UiText.Pick("Product already added.","الصنف مضاف بالفعل.")" data-required="@UiText.Pick("Select a product.","اختر صنفاً.")" data-error="@UiText.Pick("Unable to load products. Try again.","تعذر تحميل الأصناف. حاول مرة أخرى.")">
-        @for(var i=0;i<Model.Lines.Count;i++){
-            <partial name="_Line" model="new PurchaseLineEditor(i.ToString(System.Globalization.CultureInfo.InvariantCulture),Model.Lines[i],vat,true,directTaxes)" />
+        @if(readOnly){
+            for(var i=0;i<postedLines.Count;i++){
+                <partial name="~/Views/Purchase/_Line.cshtml" model="new PurchaseLineEditor(i.ToString(System.Globalization.CultureInfo.InvariantCulture),new PurchaseLineInput(),vat,true,null,postedLines[i])" />
+            }
+        }else{
+            for(var i=0;i<Model.Lines.Count;i++){
+                <partial name="~/Views/Purchase/_Line.cshtml" model="new PurchaseLineEditor(i.ToString(System.Globalization.CultureInfo.InvariantCulture),Model.Lines[i],vat,true,directTaxes)" />
+            }
         }
         </div>
-        <div class="transaction-item-row" id="purchase-entry"
+        @if(!readOnly){<div class="transaction-item-row" id="purchase-entry"
              data-retry="@UiText.Pick("Retry","إعادة المحاولة")" data-dismiss="@UiText.Pick("Skip scan","تخطي المسح")"
              data-pending="@UiText.Pick("Wait for barcode scans to finish.","انتظر حتى يكتمل مسح الباركود.")"
              data-limit="@UiText.Pick("Maximum 100 products per document.","الحد الأقصى 100 صنف لكل مستند.")">
@@ -67,26 +84,32 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
                 <button type="button" class="button secondary" data-entry-search aria-label="@UiText.Get("Search")" title="@UiText.Get("Search")"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
             </div>
             <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span class="item-tax-cell"></span><span></span><span></span><span></span>
-        </div>
+        </div>}
     </div>
-    <template id="purchase-template"><partial name="_Line" model='new PurchaseLineEditor("__index__",new PurchaseLineInput(),vat,true,directTaxes)' /></template>
+    @if(!readOnly){<template id="purchase-template"><partial name="~/Views/Purchase/_Line.cshtml" model='new PurchaseLineEditor("__index__",new PurchaseLineInput(),vat,true,directTaxes)' /></template>}
     <div class="purchase-footer-shell direct-purchase-footer">
         <div class="direct-totals-footer" aria-live="polite">
-            <span>@UiText.Pick("Net Cost","صافي التكلفة"): <strong data-direct-footer-cost>0.000</strong> KD</span>
-            <span>@UiText.Pick("VAT","الضريبة"): <strong data-direct-footer-tax>0.000</strong> KD</span>
-            <span>@(direct?UiText.Pick("Supplier Invoice Total","إجمالي فاتورة المورد"):(quotation?UiText.Pick("Quotation Total","إجمالي العرض"):UiText.Pick("Order Total","إجمالي أمر الشراء"))): <strong data-direct-footer-total>0.000</strong> KD</span>
-            <span>@UiText.Pick("Net Sale","صافي البيع"): <strong data-direct-footer-sale>0.000</strong> KD</span>
+            <span>@UiText.Pick("Net Cost","صافي التكلفة"): <strong data-direct-footer-cost>@(readOnly?netCost.ToString("N3"):"0.000")</strong> KD</span>
+            <span>@UiText.Pick("VAT","الضريبة"): <strong data-direct-footer-tax>@(readOnly?taxTotal.ToString("N3"):"0.000")</strong> KD</span>
+            <span>@(direct?UiText.Pick("Supplier Invoice Total","إجمالي فاتورة المورد"):(quotation?UiText.Pick("Quotation Total","إجمالي العرض"):UiText.Pick("Order Total","إجمالي أمر الشراء"))): <strong data-direct-footer-total>@(readOnly?postedTotal.ToString("N3"):"0.000")</strong> KD</span>
+            <span>@UiText.Pick("Net Sale","صافي البيع"): <strong data-direct-footer-sale>@(readOnly?netSale:"0.000")</strong> KD</span>
         </div>
         <p data-direct-total-error class="validation" role="alert" hidden>@UiText.Pick("Check product quantities, prices, discounts and VAT before saving.","تحقق من الكميات والأسعار والخصومات والضريبة قبل الحفظ.")</p>
     <p class="validation" data-product-grid-error role="alert" hidden></p>
-    @if(!direct){<p class="direct-purchase-hint">@UiText.Pick("Saved as draft; approval remains required.","يحفظ كمسودة؛ يبقى الاعتماد مطلوباً.")</p>}
-    @if(direct){
+    @if(!direct && !readOnly){<p class="direct-purchase-hint">@UiText.Pick("Saved as draft; approval remains required.","يحفظ كمسودة؛ يبقى الاعتماد مطلوباً.")</p>}
+    @if(direct && !readOnly){
         <p class="direct-purchase-hint">@UiText.Pick("Saving updates stock and posts the invoice. Cash is paid; credit stays outstanding.","يتم تحديث المخزون وترحيل الفاتورة عند الحفظ. النقدي مدفوع والآجل مستحق.")</p>
     }
-    <div class="form-actions"><button class="button primary" type="submit" data-busy-text="@UiText.Pick("Saving…","جارٍ الحفظ…")">@UiText.Get("Save")</button>@if(canPrint){<button class="button secondary" type="submit" name="print" value="true">@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Get("Cancel")</a></div>
+    <div class="form-actions">@if(readOnly){
+        if(canPrint){<a class="button primary" target="_blank" rel="noopener" asp-controller="@historyController" asp-action="Details" asp-route-id="@Model.Id" asp-route-pdf="true" asp-route-storeId="@(direct?Model.DirectStoreId:null)">@UiText.Get("Print")</a>}
+        if(postedOrder?.CanEdit==true){<a class="button secondary" asp-controller="Purchase" asp-action="Edit" asp-route-id="@Model.Id">@UiText.Get("Edit")</a>}
+    }else{<button class="button primary" type="submit" data-busy-text="@UiText.Pick("Saving…","جارٍ الحفظ…")">@UiText.Get("Save")</button>@if(canPrint){<button class="button secondary" type="submit" name="print" value="true">@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Get("Cancel")</a>}</div>
     </div>
 </form>
-@{ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;}
+@if(postedInvoice!=null){<partial name="~/Views/PurchaseBilling/_PostedInvoiceActions.cshtml" model="postedInvoice" />}
+@if(postedOrder!=null){<partial name="~/Views/Purchase/_PostedOrderActions.cshtml" model="postedOrder" />}
+@if(!readOnly){
+ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;
 <partial name="_TransactionProductDialog" model="true" />
-<partial name="_PurchaseLookupDialog" model='Url.Action(direct?"DirectLookup":"OrderLookup","Purchase")!' />
-@section Scripts { <link rel="stylesheet" href="~/css/direct-purchase-premium.css" asp-append-version="true"> <script src="~/js/purchase.js" asp-append-version="true" defer></script><script src="~/js/transaction-products.js" asp-append-version="true" defer></script><script src="~/js/direct-purchase-lookup.js" asp-append-version="true" defer></script><script src="~/js/direct-purchase-totals.js" asp-append-version="true" defer></script> }
+<partial name="_PurchaseLookupDialog" model='Url.Action(direct?"DirectLookup":"OrderLookup","Purchase")!' />}
+@section Scripts { <link rel="stylesheet" href="~/css/direct-purchase-premium.css" asp-append-version="true"> @if(!readOnly){<script src="~/js/purchase.js" asp-append-version="true" defer></script><script src="~/js/transaction-products.js" asp-append-version="true" defer></script><script src="~/js/direct-purchase-lookup.js" asp-append-version="true" defer></script><script src="~/js/direct-purchase-totals.js" asp-append-version="true" defer></script>} }

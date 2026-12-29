@@ -8,6 +8,7 @@ namespace Garage_spare_parts.Data;
 public sealed class StockVoucherPrintLine
 {
     public long MovementId { get; set; }
+    public int ProductId { get; set; }
     public string? ItemCode { get; set; }
     public string? Barcode { get; set; }
     public string? Brand { get; set; }
@@ -43,26 +44,26 @@ public static class StockVoucherPrintPdf
     private static string Qty(decimal? value) => value?.ToString("0.###",CultureInfo.InvariantCulture)??"—";
 
     public static byte[] Render(StockVoucherRow voucher,IReadOnlyList<StockVoucherPrintLine> lines,
-        CompanyProfile? company,Branch branch,Branch? destination,string printedBy,bool canViewCost)
+        CompanyProfile? company,Branch branch,Branch? destination,string printedBy)
     {
         if(voucher.Kind==StockKind.Transfer && destination is null)
             throw new ArgumentException("Transfer destination is required.",nameof(destination));
         var assembly=typeof(StockVoucherPrintPdf).Assembly;
         using var schema=assembly.GetManifestResourceStream(Prefix+"StockVoucherDataSet.xsd")
             ??throw new InvalidOperationException("Stock voucher dataset missing.");
-        using var layout=assembly.GetManifestResourceStream(Prefix+Layout(voucher.Kind)+(canViewCost?"A4.rdlc":"NoCostA4.rdlc"))
+        using var layout=assembly.GetManifestResourceStream(Prefix+Layout(voucher.Kind)+"A4.rdlc")
             ??throw new InvalidOperationException("Stock voucher RDLC missing.");
         using var data=new DataSet();
         data.ReadXmlSchema(schema);
         var details=data.Tables["VoucherLines"]!;
-        decimal? totalCost=canViewCost&&lines.Count>0&&lines.All(x=>x.LineCost.HasValue)?0m:null;
+        decimal? totalCost=lines.Count>0&&lines.All(x=>x.LineCost.HasValue)?0m:null;
         decimal? saleTotal=lines.Count>0&&lines.All(x=>x.SalePrice.HasValue)?0m:null;
         for(var i=0;i<lines.Count;i++)
         {
             var line=lines[i];
             // Reversal retains the direction of the actual branch movement. Other voucher quantities are magnitudes.
             var qty=voucher.Kind==StockKind.Reversal?line.Quantity:Math.Abs(line.Quantity);
-            decimal? netCost=canViewCost && line.LineCost is decimal cost
+            decimal? netCost=line.LineCost is decimal cost
                 ?Math.Abs(cost)*(qty<0?-1:1):null;
             decimal? unitCost=netCost.HasValue&&qty!=0
                 ?decimal.Round(Math.Abs(netCost.Value/qty),3,MidpointRounding.AwayFromZero):null;

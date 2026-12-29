@@ -110,3 +110,9 @@ form.direct-purchase-premium{display:flex;flex-direction:column;gap:.65rem;paddi
 .direct-purchase-footer .form-actions button:disabled{opacity:.55;cursor:not-allowed}
 
 .direct-purchase-premium .direct-lookup-field:has(#return-load:not([hidden])){grid-template-columns:minmax(0,1fr) auto auto}
+
+/* History keeps the same entry layout but can scroll past its read-only form to permitted related actions. */
+.content:has(>form[data-posted=true]){overflow:auto;display:block}
+form[data-posted=true]{min-block-size:auto!important;margin-block-end:.7rem}
+form[data-posted=true] .transaction-item-grid,form[data-posted=true] .voucher-product-grid{flex:none;max-block-size:55vh}
+.posted-transaction-actions{margin-block:.7rem}

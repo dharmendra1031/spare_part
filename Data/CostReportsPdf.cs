@@ -2,16 +2,45 @@ using Garage_spare_parts.Models;
 namespace Garage_spare_parts.Data;
 public static class CostReportsPdf
 {
-    private static object Value(decimal? amount)=>(object?)amount??DBNull.Value;
-    private static string Mark(string name,bool unknown)=>unknown?name+" — "+UiText.Pick("Unknown cost","تكلفة غير معروفة"):name;
-    public static byte[] Valuation(StockValuePage p,CompanyProfile? company,Branch branch,string user)=>
-        SupplierStatementPdf.RenderTable(UiText.Pick("Current stock valuation","تقييم المخزون الحالي"),DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm"),
-            p.ValueLabel+": "+p.KnownValue.ToString("N3")+" | "+UiText.Pick("Unknown items","أصناف مجهولة")+": "+p.UnknownCount,string.Empty,
-            [UiText.Get("Code"),UiText.Get("Product"),UiText.Get("Unit"),UiText.Pick("Quantity","الكمية"),UiText.Pick("Average (KD)","المتوسط (د.ك)"),UiText.Pick("Value (KD)","القيمة (د.ك)")],
-            p.Rows.Select(r=>new object[]{r.Code,Mark(r.Name,r.CostValue==null),r.Unit,r.Quantity,Value(r.AverageCost),Value(r.CostValue)}),company,branch,user);
-    public static byte[] Profit(ProductProfitPage p,CompanyProfile? company,Branch branch,string user)=>
-        SupplierStatementPdf.RenderTable(UiText.Pick("Product gross profit","إجمالي ربح الصنف"),ReportPeriod.Range(p.From,p.To),
-            UiText.Pick("Known profit subtotal (KD)","مجموع الربح المعروف (د.ك)")+": "+p.KnownProfit.ToString("N3")+" | "+UiText.Pick("Unknown groups","مجموعات مجهولة")+": "+p.UnknownCount,p.Scope,
-            [UiText.Get("Code"),UiText.Get("Product"),UiText.Get("Unit"),UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)"),UiText.Pick("COGS (KD)","تكلفة المبيعات (د.ك)"),UiText.Pick("Gross profit (KD)","إجمالي الربح (د.ك)")],
-            p.Rows.Select(r=>new object[]{r.Code,Mark(r.Name,r.Cost==null),r.Unit,r.Revenue,Value(r.Cost),Value(r.Profit)}),company,branch,user);
+    public static byte[] Valuation(StockValuePage p,CompanyProfile? company,Branch branch,string user)
+    {
+        if(p.HasNext || p.Rows.Count>1000)throw new ArgumentException("Complete stock valuation required.");
+        var rows=p.Rows.Select(r=>new ProductAnalysisRow(r.Code,r.Brand,r.Name,r.Unit,
+            PieceQuantityRules.DisplayQuantity(r.Quantity,r.Unit),ProductAnalysisPdf.Money(r.AverageCost),
+            r.CostValue.HasValue?ProductAnalysisPdf.Money(r.CostValue):ProductAnalysisPdf.Unknown)).ToList();
+        if(rows.Count>0)
+            rows.Add(new("","",p.ValueLabel,"","","",ProductAnalysisPdf.Money(p.KnownValue),true));
+        return ProductAnalysisPdf.Render(UiText.Pick("Current stock valuation","تقييم المخزون الحالي"),
+            DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")+
+            (p.Search.Length==0?"":" | "+UiText.Get("Search")+": "+p.Search)+
+            (p.UnknownOnly?" | "+UiText.Pick("Unknown cost only","التكلفة المجهولة فقط"):""),
+            p.ValueLabel+": "+p.KnownValue.ToString("N3")+" | "+UiText.Pick("Unknown items","أصناف مجهولة")+": "+p.UnknownCount,
+            p.Scope,[UiText.Pick("Serial No.","الرقم التسلسلي"),UiText.Pick("Brand","العلامة التجارية"),UiText.Pick("Part No.","رقم القطعة"),UiText.Get("Unit"),
+                UiText.Pick("Quantity","الكمية"),UiText.Pick("Average (KD)","المتوسط (د.ك)"),UiText.Pick("Value (KD)","القيمة (د.ك)")],
+            rows,company,branch,user);
+    }
+
+    public static byte[] Profit(ProductProfitPage p,CompanyProfile? company,Branch branch,string user)
+    {
+        if(p.HasNext || p.Rows.Count>1000)throw new ArgumentException("Complete product profit required.");
+        var rows=p.Rows.Select(r=>new ProductAnalysisRow(r.Code,r.Brand,r.Name,r.Unit,
+            ProductAnalysisPdf.Money(r.Revenue),
+            r.Cost.HasValue?ProductAnalysisPdf.Money(r.Cost):ProductAnalysisPdf.Unknown,
+            ProductAnalysisPdf.Money(r.Profit))).ToList();
+        if(rows.Count>0)
+        {
+            if(p.UnknownCount>0)
+                rows.Add(new("","",UiText.Pick("Known subtotal","المجموع المعروف"),"",ProductAnalysisPdf.Money(p.KnownRevenueTotal),ProductAnalysisPdf.Money(p.KnownCostTotal),ProductAnalysisPdf.Money(p.KnownProfit),true));
+            rows.Add(new("","",UiText.Pick("Grand total","الإجمالي الكلي"),"",ProductAnalysisPdf.Money(p.RevenueTotal),
+                p.UnknownCount>0?ProductAnalysisPdf.Unknown:ProductAnalysisPdf.Money(p.KnownCostTotal),
+                p.UnknownCount>0?ProductAnalysisPdf.Unknown:ProductAnalysisPdf.Money(p.KnownProfit),true));
+        }
+        return ProductAnalysisPdf.Render(UiText.Pick("Product gross profit","إجمالي ربح الصنف"),ReportPeriod.Range(p.From,p.To),
+            UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)")+": "+p.RevenueTotal.ToString("N3")+" | "+
+            UiText.Pick("Known profit (KD)","الربح المعروف (د.ك)")+": "+p.KnownProfit.ToString("N3")+" | "+
+            UiText.Pick("Unknown groups","مجموعات مجهولة")+": "+p.UnknownCount,p.Scope,
+            [UiText.Pick("Serial No.","الرقم التسلسلي"),UiText.Pick("Brand","العلامة التجارية"),UiText.Pick("Part No.","رقم القطعة"),UiText.Get("Unit"),
+                UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)"),UiText.Pick("COGS (KD)","تكلفة المبيعات (د.ك)"),UiText.Pick("Gross profit (KD)","إجمالي الربح (د.ك)")],
+            rows,company,branch,user);
+    }
 }

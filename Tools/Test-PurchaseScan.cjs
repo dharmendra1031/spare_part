@@ -105,7 +105,7 @@ async function test(){
   let requested;
   global.fetch=async url=>{
     requested=url;
-    return {ok:true,json:async()=>({hasMore:false,items:[{id:700,barcode:'700',brand:'ACME',name:'55D23L',unit:'PCS',rate:'30.000',availableStock:'0.000',salePrice:'35.000'}]})};
+    return {ok:true,json:async()=>({hasMore:false,items:[{id:700,barcode:'700',brand:'ACME',name:'55D23L',unit:'PCS',rate:'30.000',costPrice:'30.000',availableStock:'0.000',salePrice:'35.000'}]})};
   };
   id('purchase-entry').querySelector('[data-entry-search]').click();
   await new Promise(resolve=>setImmediate(resolve));
@@ -123,15 +123,16 @@ async function test(){
   eq(dialog.open,false);
   console.log('Purchase stock popup: selected store, cost, selling, zero stock, one-click replenishment PASS');
   lines.children=[];
-  lines.dataset.source='QuoteProduct';id('DirectStoreId').value='';dialog.dataset.pickerCost='false';
+  lines.dataset.source='QuoteProduct';id('DirectStoreId').value='';
   id('purchase-entry').querySelector('[data-entry-search]').click();
   await new Promise(resolve=>setImmediate(resolve));
   eq(requested.searchParams.get('includeStock'),'true');
   eq(requested.searchParams.has('storeId'),false);
-  const quote=results.children[0];eq(quote.children.length,7);
-  eq(quote.children[5].textContent,'0.000 · Out of stock');
-  eq(quote.children[6].textContent,'35.000');
+  const quote=results.children[0];eq(quote.children.length,8);
+  eq(quote.children[5].textContent,'30.000');
+  eq(quote.children[6].textContent,'0.000 · Out of stock');
+  eq(quote.children[7].textContent,'35.000');
   quote.click();eq(lines.children.length,1);eq(dialog.open,false);
-  console.log('Sales quotation popup: active store, no exposed cost, one-click zero-stock quote PASS');
+  console.log('Sales quotation popup: active store, authorized cost, one-click zero-stock quote PASS');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});

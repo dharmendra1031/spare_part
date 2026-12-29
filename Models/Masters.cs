@@ -104,6 +104,9 @@ public record MasterRow(int Id, string Code, string Name, string? Detail, bool A
 {
     public string? ArabicName { get; init; }
     public string? ImageUrl { get; init; }
+    public string? Brand { get; init; }
+    public decimal? PurchasePrice { get; init; }
+    public decimal? SellingPrice { get; init; }
 }
 public record MasterList(string Title, string? Search, int Page, bool HasNext, IReadOnlyList<MasterRow> Rows, string? Kind = null);
 

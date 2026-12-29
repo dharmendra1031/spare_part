@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
+using System.Text.Json;
+using System.Globalization;
 using Garage_spare_parts.Data;
 using Garage_spare_parts.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -10,19 +12,157 @@ namespace Garage_spare_parts.Controllers;
 [Authorize]
 public sealed class ProductToolsController(AppDbContext db,AccessControl access):Controller
 {
+ private const int PriceChangeLimit=150;
  [HttpGet]
- public async Task<IActionResult> PriceChecker(string? q,int page=1,CancellationToken ct=default)
+ public async Task<IActionResult> PriceChecker(string? q,int? brandId,int page=1,CancellationToken ct=default)
  {
-  if(!await access.CanAsync("Products","View"))return Forbid();
-  q=q?.Trim();if(q?.Length>150)return BadRequest();page=Math.Clamp(page,1,10000);
-  if(string.IsNullOrEmpty(q))return View(new PriceCheckerPage(q,page,false,[]));
-  var listQuery=db.Products.AsNoTracking().Where(x=>x.Code.Contains(q)||x.Name.Contains(q)||(x.ArabicName!=null&&x.ArabicName.Contains(q))||(x.Barcode!=null&&x.Barcode.Contains(q)))
-   .OrderByDescending(x=>x.Barcode==q || x.Code==q).ThenBy(x=>x.Code);
-        page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
-        var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-  if(!await access.CanViewCostAsync())foreach(var item in rows)item.PurchasePrice=0m;
-  return View(new PriceCheckerPage(q,page,rows.Count>10,rows.Take(10).ToList()));
+  if(!await access.CanAsync("Products","View")&&!await access.CanAsync("Purchase","View"))return Forbid();
+  q=q?.Trim();if(!ModelState.IsValid || q?.Length>150 || brandId is <=0)return BadRequest();
+  if((await access.SettingsAsync())?.SpareParts!=true)return NotFound();
+  Response.Headers.CacheControl="no-store";
+  var brands=await PriceBrands(ct);
+  if(string.IsNullOrEmpty(q)&&!brandId.HasValue)
+  {
+   ListPaging.Prepare(this,0,1);
+   return View(new PriceCheckerPage(q,brandId,brands,[]));
+  }
+  var query=PriceProducts(q,brandId,false);
+  page=await ListPaging.PrepareAsync(this,query,page,ct);
+  var rows=await query.Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize).ToListAsync(ct);
+  return View(new PriceCheckerPage(q,brandId,brands,rows));
  }
+
+ [HttpGet]
+ public async Task<IActionResult> PriceChange(string? q,int? brandId,CancellationToken ct=default)
+ {
+  if(!await access.CanAsync("Products","Edit"))return Forbid();
+  q=q?.Trim();if(!ModelState.IsValid || q?.Length>150 || brandId is <=0)return BadRequest();
+  if((await access.SettingsAsync())?.SpareParts!=true)return NotFound();
+  Response.Headers.CacheControl="no-store";
+  var brands=await PriceBrands(ct);
+  var rows=string.IsNullOrEmpty(q)&&!brandId.HasValue
+   ?new List<ProductPriceRow>():await PriceProducts(q,brandId,true).Take(PriceChangeLimit+1).ToListAsync(ct);
+  var history=await PriceHistory(ct);
+  return View(new PriceChangePage(q,brandId,brands,rows.Count>PriceChangeLimit?[]:rows,history,rows.Count>PriceChangeLimit));
+ }
+
+ [HttpPost,ValidateAntiForgeryToken,RequestSizeLimit(256*1024)]
+ public async Task<IActionResult> PriceChange(string? q,int? brandId,List<PriceChangeInput> rows,CancellationToken ct=default)
+ {
+  if(!await access.CanAsync("Products","Edit"))return Forbid();
+  if((await access.SettingsAsync())?.SpareParts!=true)return NotFound();
+  q=q?.Trim();if(!ModelState.IsValid || q?.Length>150 || brandId is <=0 ||
+      rows==null || rows.Count>PriceChangeLimit || rows.Any(x=>x.Id<=0) || rows.Select(x=>x.Id).Distinct().Count()!=rows.Count)
+   return BadRequest();
+  IActionResult Failure(string message)
+  {
+   TempData["PriceChangeError"]=message;
+   return RedirectToAction(nameof(PriceChange),new{q,brandId});
+  }
+  var selected=rows.Where(x=>x.Selected&&(!string.IsNullOrWhiteSpace(x.NewCost)||!string.IsNullOrWhiteSpace(x.NewSale))).ToList();
+  if(selected.Count==0)return Failure(UiText.Pick("Select at least one item and enter a new price.","حدد صنفاً واحداً على الأقل وأدخل سعراً جديداً."));
+  var updates=new Dictionary<int,(decimal? Cost,decimal? Sale,byte[] Version)>();
+  foreach(var row in selected)
+  {
+   if(row.Version is not {Length:8} || !TryPrice(row.NewCost,out var cost) || !TryPrice(row.NewSale,out var sale))
+    return Failure(UiText.Pick("Enter valid prices from 0 to 999999999999999.999 with up to three decimal places; nothing was updated.","أدخل أسعاراً صحيحة بثلاث منازل عشرية كحد أقصى؛ لم يتم تحديث أي صنف."));
+   updates.Add(row.Id,(cost,sale,row.Version));
+  }
+  try
+  {
+   await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct);
+   if(!await MasterDuplicateRules.LockAsync(db,"Products",ct))
+    return Failure(UiText.Pick("Product master is busy. Retry saving.","دليل الأصناف مشغول. أعد محاولة الحفظ."));
+   var ids=updates.Keys.ToArray();
+   var products=await db.Products.Where(x=>ids.Contains(x.Id)&&x.Active).OrderBy(x=>x.Id).ToListAsync(ct);
+   if(products.Count!=ids.Length || products.Any(x=>x.RowVersion==null || !x.RowVersion.SequenceEqual(updates[x.Id].Version)))
+    return Failure(UiText.Pick("A product changed since the search. Review current prices and try again; nothing was updated.","تغير أحد الأصناف منذ البحث. راجع الأسعار الحالية وحاول مرة أخرى؛ لم يتم تحديث أي صنف."));
+   var changed=0;
+   foreach(var item in products)
+   {
+    var update=updates[item.Id];var newCost=update.Cost??item.PurchasePrice;var newSale=update.Sale??item.SellingPrice;
+    if(newCost==item.PurchasePrice&&newSale==item.SellingPrice)continue;
+    db.Entry(item).Property(x=>x.RowVersion).OriginalValue=update.Version;
+    db.AccessAudits.Add(new AccessAudit{ActorId=access.UserId,TargetId=item.Id,TargetType="Product",
+      Action="Product prices changed",Details=JsonSerializer.Serialize(new{OldPurchasePrice=item.PurchasePrice,NewPurchasePrice=newCost,
+         OldSellingPrice=item.SellingPrice,NewSellingPrice=newSale,Source="Price change",BranchId=HttpContext.Session.GetInt32("BranchId")}),
+      ChangedUtc=DateTime.UtcNow});
+    item.PurchasePrice=newCost;item.SellingPrice=newSale;changed++;
+   }
+   if(changed==0)return Failure(UiText.Pick("No selected prices changed.","لم تتغير الأسعار المحددة."));
+   await db.SaveChangesAsync(ct);
+   await tx.CommitAsync(ct);
+   TempData["Message"]=UiText.Pick($"{changed} product prices updated.",$"تم تحديث أسعار {changed} صنف.");
+   return RedirectToAction(nameof(PriceChange),new{q,brandId});
+  }
+  catch(DbUpdateConcurrencyException){return Failure(UiText.Pick("A product changed. Refresh and retry; no prices were saved.","تغير أحد الأصناف. حدث الصفحة وأعد المحاولة؛ لم تحفظ الأسعار."));}
+  catch(DbUpdateException e) when(e.InnerException is SqlException {Number:1205 or 1222}){return Failure(UiText.Pick("Product master is busy. Review prices and retry.","دليل الأصناف مشغول. راجع الأسعار وأعد المحاولة."));}
+  catch(SqlException e) when(e.Number is 1205 or 1222){return Failure(UiText.Pick("Product master is busy. Review prices and retry.","دليل الأصناف مشغول. راجع الأسعار وأعد المحاولة."));}
+ }
+
+ [NonAction]
+ public static bool TryPrice(string? text,out decimal? result)
+ {
+  result=null;
+  if(string.IsNullOrWhiteSpace(text))return true;
+  var trimmed=text.Trim();
+  if(trimmed.Length>19 || !decimal.TryParse(trimmed,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var price) ||
+     price<0 || price>999999999999999.999m || decimal.Round(price,3)!=price)return false;
+  result=price;return true;
+ }
+
+ private Task<List<ProductPriceBrand>> PriceBrands(CancellationToken ct)
+ {
+  var arabic=UiText.Arabic;
+  return db.Lookups.AsNoTracking().Where(b=>b.Kind==LookupKind.Brand)
+    .OrderBy(b=>b.Name).Select(b=>new ProductPriceBrand(b.Id,arabic&&b.ArabicName!=null&&b.ArabicName!=""?b.ArabicName:b.Name)).ToListAsync(ct);
+ }
+
+ private IQueryable<ProductPriceRow> PriceProducts(string? q,int? brandId,bool activeOnly)
+ {
+  var arabic=UiText.Arabic;
+  var items=ProductListState.Create(q,activeOnly?"active":"all",1).Apply(db.Products.AsNoTracking(),db.Lookups.AsNoTracking());
+  if(brandId.HasValue)items=items.Where(p=>p.BrandId==brandId.Value);
+  return from p in items
+      join b in db.Lookups.AsNoTracking().Where(b=>b.Kind==LookupKind.Brand) on p.BrandId equals (int?)b.Id into brands
+      from brand in brands.DefaultIfEmpty()
+      orderby p.Barcode==q||p.Code==q descending,brand.Name,p.Name,p.Id
+      select new ProductPriceRow(p.Id,p.Code,p.Barcode,brand==null?null:arabic&&brand.ArabicName!=null&&brand.ArabicName!=""?brand.ArabicName:brand.Name,
+          arabic&&p.ArabicName!=null&&p.ArabicName!=""?p.ArabicName:p.Name,p.Active,p.PurchasePrice,p.SellingPrice,p.RowVersion);
+ }
+
+ private async Task<List<ProductPriceHistoryRow>> PriceHistory(CancellationToken ct)
+ {
+  var arabic=UiText.Arabic;
+  var rows=await (from a in db.AccessAudits.AsNoTracking()
+      where a.TargetType=="Product"&&a.Action=="Product prices changed"
+      join p in db.Products.AsNoTracking() on a.TargetId equals (int?)p.Id into products
+      from p in products.DefaultIfEmpty()
+      join b in db.Lookups.AsNoTracking().Where(b=>b.Kind==LookupKind.Brand) on p.BrandId equals (int?)b.Id into brands
+      from brand in brands.DefaultIfEmpty()
+      join u in db.Users.AsNoTracking() on a.ActorId equals (int?)u.Id into actors
+      from u in actors.DefaultIfEmpty()
+      orderby a.Id descending
+      select new{a.ChangedUtc,a.Details,a.ActorId,User=u.UserName,SerialNo=p.Code,
+       Brand=brand==null?null:arabic&&brand.ArabicName!=null&&brand.ArabicName!=""?brand.ArabicName:brand.Name,
+       PartNo=p==null?null:arabic&&p.ArabicName!=null&&p.ArabicName!=""?p.ArabicName:p.Name}).Take(20).ToListAsync(ct);
+  var history=new List<ProductPriceHistoryRow>();
+  foreach(var row in rows)
+  {
+   if(row.Details==null)continue;
+   try
+   {
+    using var doc=JsonDocument.Parse(row.Details);var element=doc.RootElement;
+    if(element.ValueKind!=JsonValueKind.Object)continue;
+    decimal? Read(string field)=>element.TryGetProperty(field,out var value)&&value.ValueKind==JsonValueKind.Number&&value.TryGetDecimal(out var amount)?amount:null;
+    history.Add(new(row.ChangedUtc,row.User??row.ActorId?.ToString(),row.SerialNo,row.Brand,row.PartNo,
+       Read("OldPurchasePrice"),Read("NewPurchasePrice"),Read("OldSellingPrice"),Read("NewSellingPrice")));
+   }
+   catch(JsonException){/* Ignore malformed legacy audit payloads. */}
+  }
+  return history;
+ }
+
  [HttpGet]
  public async Task<IActionResult> Bulk()=>await access.CanAsync("Products","Add")?View(new BulkProductPage([])):Forbid();
  [HttpGet]
@@ -39,7 +179,6 @@ public sealed class ProductToolsController(AppDbContext db,AccessControl access)
   try {using var stream=workbook.OpenReadStream();rows=ProductWorkbook.Read(stream,format=="EAN13"?BarcodeFormat.Ean13:BarcodeFormat.Code128,errors);}
   catch(Exception e) when(e is not OperationCanceledException and not OutOfMemoryException){return Failure("Invalid workbook. Use the downloaded template.");}
   if(errors.Count>0)return Failure(errors.ToArray());
-  if(rows.Any(r=>r.Item.PurchasePrice!=0m) && !await access.CanViewCostAsync())return Forbid();
   await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct);
   if(!await MasterDuplicateRules.LockAsync(db,"Products",ct))return Failure("Product master is busy. Retry import.");
   var partKeys=rows.Select(r=>ProductIdentityRules.PartKey(r.Item.Name)).Distinct().ToArray();

@@ -1,9 +1,27 @@
 @model PriceCheckerPage
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["Title"]=UiText.Pick("Price checker","فحص الأسعار");var canCost=await Access.CanViewCostAsync();}
-<div class="page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-controller="Products" asp-action="Index">@UiText.Pick("Products","المنتجات")</a></div>
-<div class="form-panel"><form method="get" class="search-bar"><input type="search" name="q" value="@Model.Query" autofocus maxlength="150" required placeholder="@UiText.Pick("Scan barcode or enter code/name","امسح الباركود أو أدخل الرمز أو الاسم")"><button class="button primary">@UiText.Get("Search")</button><a asp-action="PriceChecker" class="button secondary">@UiText.Pick("Clear","مسح")</a></form>
-<div class="table-scroll"><table class="data-table"><thead><tr><th>SKU</th><th>@UiText.Get("Barcode")</th><th>@UiText.Get("Product name")</th>@if(canCost){<th>@UiText.Pick("Purchase price (KD)","سعر الشراء")</th>}<th>@UiText.Pick("Selling price (KD)","سعر البيع")</th><th>@UiText.Get("Status")</th></tr></thead><tbody>
-@foreach(var p in Model.Rows){<tr><td>@p.Code</td><td>@p.Barcode</td><td>@p.Name @p.ArabicName</td>@if(canCost){<td>@p.PurchasePrice.ToString("N3")</td>}<td><strong>@p.SellingPrice.ToString("N3")</strong></td><td>@(p.Active?UiText.Pick("Active","نشط"):UiText.Pick("Inactive","غير نشط"))</td></tr>}
-@if(Model.Rows.Count==0){<tr><td colspan="@(canCost?6:5)">@UiText.Pick("No matching products.","لا توجد أصناف مطابقة.")</td></tr>}</tbody></table></div>
-<div class="pager">@if(Model.Page>1){<a asp-route-q="@Model.Query" asp-route-page="@(Model.Page-1)" class="button secondary">@UiText.Get("Previous")</a>}@if(Model.HasNext){<a asp-route-q="@Model.Query" asp-route-page="@(Model.Page+1)" class="button secondary">@UiText.Get("Next")</a>}</div></div>
+@{ViewData["Title"]=UiText.Pick("Price Check","فحص الأسعار");ViewData["InlineListPager"]=true;}
+<div class="page-heading"><h1>@ViewData["Title"]</h1>@if(await Access.CanAsync("Products","View")){<a class="button secondary" asp-controller="Products" asp-action="Index">@UiText.Pick("Product Master","بيانات الأصناف")</a>}</div>
+<div class="form-panel">
+    <form asp-action="PriceChecker" method="get" class="search-bar">
+        <input type="search" name="q" value="@Model.Query" autofocus maxlength="150" autocomplete="off" aria-label="@UiText.Get("Search")" placeholder="@UiText.Pick("Brand, part no., serial no. or barcode","العلامة التجارية أو رقم القطعة أو الرقم التسلسلي أو الباركود")">
+        <select name="brandId" data-native-select aria-label="@UiText.Pick("Brand","العلامة التجارية")">
+            <option value="">@UiText.Pick("All brands","كل العلامات التجارية")</option>
+            @foreach(var brand in Model.Brands){<option value="@brand.Id" selected="@(Model.BrandId==brand.Id)">@brand.Name</option>}
+        </select>
+        <button class="button primary">@UiText.Get("Search")</button><a asp-action="PriceChecker" class="button secondary">@UiText.Pick("Clear","مسح")</a>
+    </form>
+    <div class="table-scroll">
+        <table class="data-table">
+            <thead><tr><th>@UiText.Pick("Serial No.","الرقم التسلسلي")</th><th>@UiText.Get("Barcode")</th><th>@UiText.Pick("Brand","العلامة التجارية")</th><th>@UiText.Pick("Part No.","رقم القطعة")</th><th>@UiText.Pick("Cost price (KD)","سعر التكلفة (د.ك)")</th><th>@UiText.Pick("Sale price (KD)","سعر البيع (د.ك)")</th><th>@UiText.Get("Status")</th></tr></thead>
+            <tbody>
+                @foreach(var p in Model.Rows)
+                {
+                    <tr><td><bdi>@p.SerialNo</bdi></td><td><bdi>@(p.Barcode??"—")</bdi></td><td>@(p.Brand??"—")</td><td>@p.PartNo</td><td class="amount-cell"><bdi>@p.CostPrice.ToString("N3")</bdi></td><td class="amount-cell"><strong><bdi>@p.SalePrice.ToString("N3")</bdi></strong></td><td>@(p.Active?UiText.Pick("Active","نشط"):UiText.Pick("Inactive","غير نشط"))</td></tr>
+                }
+                @if(Model.Rows.Count==0){<tr><td colspan="7" class="empty">@(string.IsNullOrWhiteSpace(Model.Query)&&!Model.BrandId.HasValue?UiText.Pick("Search a product or select a brand to check prices.","ابحث عن صنف أو اختر علامة تجارية لفحص الأسعار."):UiText.Pick("No matching products.","لا توجد أصناف مطابقة."))</td></tr>}
+            </tbody>
+        </table>
+    </div>
+    <partial name="_ListPager" />
+</div>

@@ -126,11 +126,16 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         var query=FilterPurchaseInvoices(from,to,partNo).Where(x=>x.Number.Contains(q)||x.SupplierName.Contains(q)||x.SupplierReference.Contains(q));
         if(supplierId.HasValue) query=query.Where(x=>x.SupplierId==supplierId.Value);
         if(payables) query=query.Where(x=>x.Total-x.Returned>x.Paid);
+        // Summarize the entire filtered open-invoice set, never only the visible page.
+        var summary=payables?await query.GroupBy(_=>1).Select(g=>new SupplierOutstandingSummary{
+            Count=g.Count(),Total=g.Sum(x=>x.Total),Returned=g.Sum(x=>x.Returned),Paid=g.Sum(x=>x.Paid)
+        }).SingleOrDefaultAsync(ct)??new SupplierOutstandingSummary():new SupplierOutstandingSummary();
         var listQuery=query.OrderByDescending(x=>x.Id);
-        page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
+        page=payables?Garage_spare_parts.Data.ListPaging.Prepare(this,summary.Count,page):
+            await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
         return View("Index",new PurchaseInvoiceList(q,supplierId,page,rows.Count>10,payables,
-            payables && await access.CanAsync("SupplierAccounts","Post"),rows.Take(10).ToList()));
+            payables && await access.CanAsync("SupplierAccounts","Post"),rows.Take(10).ToList()){Summary=summary});
     }
 
     private static bool ValidPurchaseSearch(DateOnly? from,DateOnly? to,string? partNo)
@@ -185,23 +190,22 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
             JOIN dbo.PurchaseReceiptLines r ON r.ReceiptId=i.ReceiptId AND r.OrderLineId=b.OrderLineId
             WHERE i.BranchId={selectedStore} AND i.Id={id}
             """).OrderBy(x=>x.ProductCode).ToListAsync(ct);
-        if(pdf)
+        if(pdf && returned)
         {
-            if(returned)
-            {
-                var lastReturn=await ReturnHeaders(id).OrderByDescending(x=>x.Id).FirstOrDefaultAsync(ct);
-                return lastReturn is null?NotFound():RedirectToAction(nameof(ReturnDocument),new{id=lastReturn.Id,pdf=true});
-            }
-            // Dedicated posted purchase invoice print only; existing receipt and return flows are unchanged.
-            var printSource=await db.Database.SqlQuery<DirectPurchasePrintSource>($"""
+            var lastReturn=await ReturnHeaders(id).OrderByDescending(x=>x.Id).FirstOrDefaultAsync(ct);
+            return lastReturn is null?NotFound():RedirectToAction(nameof(ReturnDocument),new{id=lastReturn.Id,pdf=true});
+        }
+        // Reuse the posted invoice print snapshot for historical entry; never use live master sale prices.
+        var printSource=await db.Database.SqlQuery<DirectPurchasePrintSource>($"""
                 SELECT s.Code SupplierCode,s.Mobile SupplierMobile,s.Address SupplierAddress,d.PaymentTerms,
                        u.UserName CreatedBy,i.PostedUtc
                 FROM dbo.PurchaseInvoices i JOIN dbo.Suppliers s ON s.Id=i.SupplierId
                 JOIN dbo.PurchaseReceipts r ON r.Id=i.ReceiptId JOIN dbo.PurchaseDocuments d ON d.Id=r.OrderId
                 JOIN dbo.Users u ON u.UserId=i.UserId WHERE i.Id={id} AND i.BranchId={selectedStore}
                 """).SingleAsync(ct);
-            var printLines=await db.Database.SqlQuery<DirectPurchasePrintLine>($"""
-                SELECT l.Id OrderLineId,COALESCE(iLine.PrintBarcode,N'Not recorded') Barcode,
+        var printLines=await db.Database.SqlQuery<DirectPurchasePrintLine>($"""
+                SELECT l.Id OrderLineId,l.ProductCode,
+                       CONVERT(decimal(18,3),ROUND(r.Quantity*l.Rate,3)-iLine.NetAmount) Discount,l.TaxRate,COALESCE(iLine.PrintBarcode,N'Not recorded') Barcode,
                        COALESCE(iLine.PrintBrand,N'Not recorded') Brand,iLine.PrintBrandArabic BrandArabic,
                        l.ProductName PartNumber,l.ArabicName ArabicPartNumber,l.UnitCode Unit,
                        r.Quantity,l.Rate CostPrice,iLine.PrintSellingPrice SalePrice,iLine.NetAmount NetCost,iLine.TaxAmount
@@ -210,13 +214,36 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
                 JOIN dbo.PurchaseReceiptLines r ON r.ReceiptId=i.ReceiptId AND r.OrderLineId=iLine.OrderLineId
                 WHERE i.BranchId={selectedStore} AND i.Id={id}
                 """).OrderBy(x=>x.OrderLineId).ToListAsync(ct);
+        if(pdf)
+        {
             Response.Headers.CacheControl="no-store";
             return await OperationalDocumentPdf.ExportAsync(db,selectedStore,access.UserId,User.Identity?.Name??"","PurchaseInvoice",id,
                 (company,branch,user)=>DirectPurchaseInvoicePdf.Render(row,printSource,printLines,company,branch,user),ct);
         }
-        return View(new PurchaseInvoiceDetail(row,lines,await access.CanAsync("SupplierAccounts","View"),
+        var detail=new PurchaseInvoiceDetail(row,lines,await access.CanAsync("SupplierAccounts","View"),
             !crossStore && row.Outstanding>0 && await access.CanAsync("SupplierAccounts","Post"),
-            !crossStore && row.HasReturnable && row.AdvanceAllocated==0 && await access.CanAsync("Purchase","Post") && await access.CanAsync("Purchase","Reverse")){Returns=crossStore?[]:await ReturnHeaders(id).OrderByDescending(x=>x.Id).ToListAsync(ct)});
+            !crossStore && row.HasReturnable && row.AdvanceAllocated==0 && await access.CanAsync("Purchase","Post") && await access.CanAsync("Purchase","Reverse")){Returns=crossStore?[]:await ReturnHeaders(id).OrderByDescending(x=>x.Id).ToListAsync(ct)};
+        var store=await db.Branches.AsNoTracking().SingleAsync(b=>b.Id==selectedStore,ct);
+        var note=await db.Database.SqlQuery<string?>($"""
+            SELECT d.Note AS [Value] FROM dbo.PurchaseInvoices i JOIN dbo.PurchaseReceipts r ON r.Id=i.ReceiptId
+            JOIN dbo.PurchaseDocuments d ON d.Id=r.OrderId WHERE i.Id={id} AND i.BranchId={selectedStore}
+            """).SingleOrDefaultAsync(ct);
+        ViewData["PostedPurchaseInvoice"]=detail;
+        ViewData["PostedPurchaseLines"]=printLines.Select(l=>new PurchaseHistoryLine(l.Barcode,l.ProductCode,
+            UiText.Arabic&&!string.IsNullOrWhiteSpace(l.BrandArabic)?l.BrandArabic:l.Brand,
+            UiText.Arabic&&!string.IsNullOrWhiteSpace(l.ArabicPartNumber)?l.ArabicPartNumber:l.PartNumber,
+            l.Unit,l.Quantity,l.CostPrice,l.SalePrice,l.Discount,l.TaxRate,l.TaxAmount,l.NetCost)).ToList();
+        ViewData["DirectPurchase"]=true;
+        ViewData["DirectStoreCode"]=store.Code;
+        ViewData["DirectStoreName"]=UiText.Arabic&&!string.IsNullOrWhiteSpace(store.ArabicName)?store.ArabicName:store.Name;
+        ViewData["DirectSupplierCode"]=printSource.SupplierCode;
+        ViewData["DirectSupplierName"]=row.SupplierName;
+        ViewData["DirectSupplierMobile"]=printSource.SupplierMobile;
+        ViewData["DirectNextNumber"]=row.Number;
+        ViewData["DirectTransactionDate"]=printSource.PostedUtc.AddHours(3).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+        return View("~/Views/Purchase/Edit.cshtml",new PurchaseInput{Id=id,Kind=PurchaseKind.Order,DirectStoreId=selectedStore,
+            SupplierId=row.SupplierId,DocumentDate=row.InvoiceDate,DirectDueDate=row.DueDate,DirectTotal=row.Total,
+            SupplierReference=row.SupplierReference,PaymentTerms=printSource.PaymentTerms,Note=note});
     }
 
     [HttpGet]

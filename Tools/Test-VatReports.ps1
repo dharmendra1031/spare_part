@@ -28,6 +28,23 @@ foreach(var (layout,columns) in new (string,int)[]{
     var xml=System.Xml.Linq.XDocument.Load(definition);var ns=xml.Root!.Name.Namespace;
     if(xml.Descendants(ns+"TablixColumn").Count()!=columns || xml.Descendants(ns+"TablixCells").Any(c=>c.Elements(ns+"TablixCell").Count()!=columns))throw new Exception("Static RDLC columns mismatch "+layout);
 }
+// The analysis report columns live in the physical PageHeader, not the old
+// supplier tablix body whose static header could disappear on page two.
+using(var schema=assembly.GetManifestResourceStream("Garage_spare_parts.Reports.ProductAnalysisA4DataSet.xsd")??throw new Exception("ProductAnalysis schema missing."))
+using(var definition=assembly.GetManifestResourceStream("Garage_spare_parts.Reports.ProductAnalysisA4.rdlc")??throw new Exception("ProductAnalysis template missing."))
+using(var analysisData=new System.Data.DataSet())
+{
+    analysisData.ReadXmlSchema(schema);
+    var columns=analysisData.Tables["ProductAnalysisRows"]!.Columns;
+    if(columns.Count!=8||columns["IsTotal"]!.DataType!=typeof(bool))throw new Exception("Product analysis fixed dataset mismatch.");
+    var xml=System.Xml.Linq.XDocument.Load(definition);var ns=xml.Root!.Name.Namespace;
+    var header=xml.Descendants(ns+"PageHeader").Single();
+    var pageColumns=header.Descendants(ns+"Textbox").Where(x=>x.Attribute("Name")?.Value.StartsWith("Column")==true).ToList();
+    var widths=xml.Descendants(ns+"TablixColumn").Select(x=>x.Element(ns+"Width")!.Value).ToList();
+    if(header.Element(ns+"PrintOnFirstPage")?.Value!="true"||header.Element(ns+"PrintOnLastPage")?.Value!="true"||
+       pageColumns.Count!=7||widths.Count!=7||!pageColumns.Select(x=>x.Element(ns+"Width")!.Value).SequenceEqual(widths))
+        throw new Exception("Physical repeating analysis column header missing or misaligned.");
+}
 var renderType=assembly.GetType("Garage_spare_parts.Data.SeparatedReportPdf")!;
 var layoutType=assembly.GetType("Garage_spare_parts.Data.ReportLayout")!;
 var render=renderType.GetMethod("Render",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;
@@ -318,13 +335,21 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
     foreach(var n in new[]{0,3,120})
     {
         var quoteRows=Enumerable.Range(1,n).Select(i=>new PriceComparisonRow{Id=i,Number="PQ"+i,DocumentDate=date,Status=1,SupplierName="Supplier "+i,ProductCode="P1",ProductName="Part",UnitCode="PCS",Quantity=2m,NetRate=4m,Total=8m}).ToList();
-        var movement=Enumerable.Range(1,n).Select(i=>new ProductMovementReportRow{Id=i,Code="P"+i,Name="Part",UnitCode=i%2==0?"PCS":"SET",Sold=i%3==0?0m:2m,Returned=i%2==0?3m:0m,Net=(i%3==0?0m:2m)-(i%2==0?3m:0m)}).ToList();
+        var movement=Enumerable.Range(1,n).Select(i=>new ProductMovementReportRow{Id=i,Code="P"+i,Name="Part",Brand="Test Brand",UnitCode=i%2==0?"1":"SET",UnitName=i%2==0?"PCS":"Set",Sold=i%3==0?0m:2m,Returned=i%2==0?3m:0m,Net=(i%3==0?0m:2m)-(i%2==0?3m:0m)}).ToList();
+        var movementPage=new ProductMovementReportPage("fast",date,date,"",1,false,movement);
+        if(movementPage.Totals.Count!=(n==0?0:2) || movementPage.Totals.Any(t=>t.Unit=="1"||t.Net!=movement.Where(r=>r.DisplayUnit==t.Unit).Sum(r=>r.Net)))
+            throw new Exception("Fast/slow movement full-filter unit totals mismatch.");
         foreach(var doc in new[]{
             ("comparison",PartOneReportsPdf.Comparison(new PriceComparisonPage(1,null,date,date,date,1,false,quoteRows),company,branch,"Tester")),
             ("fast",PartOneReportsPdf.Movement(new ProductMovementReportPage("fast",date,date,"",1,false,movement),company,branch,"Tester")),
             ("slow",PartOneReportsPdf.Movement(new ProductMovementReportPage("slow",date,date,"",1,false,movement),company,branch,"Tester"))})
         {
             if(doc.Item2.Length<100 || System.Text.Encoding.ASCII.GetString(doc.Item2,0,4)!="%PDF") throw new Exception("Invalid Part 1 report PDF: "+doc.Item1);
+            if(doc.Item1!="comparison")
+            {
+                using var pdf=PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(doc.Item2),PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+                if(n==120&&pdf.PageCount<2)throw new Exception("Movement should paginate.");
+            }
             File.WriteAllBytes(Path.Combine(args[0],$"{lang}-{doc.Item1}-{n}.pdf"),doc.Item2);
             partOneReportCases++;
         }
@@ -403,19 +428,30 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
 {
     CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);
     var company=new CompanyProfile{Name="Test"};
-    var branch=new Branch{Code="B1",Name="Branch"};
+    var branch=new Branch{Code="B1",Name="Branch",ArabicName="الفرع التجريبي",Address="Branch address",Phone="22222222"};
     var date=new DateOnly(2026,12,9);
-    var valuation=new StockValuePage("",false,1,false,[new StockValueRow{ProductId=1,Code="P1",Name="Known",Unit="PCS",Quantity=3m,CostValue=1m},new StockValueRow{ProductId=2,Code="P2",Name="Unknown",Unit="PCS",Quantity=2m}],1m,1);
-    var profit=new ProductProfitPage(date,date,1,false,[new ProductProfitRow{ProductId=1,Code="P1",Name="Known",Unit="PCS",Revenue=3m,Cost=1m},new ProductProfitRow{ProductId=2,Code="P2",Name="Unknown",Unit="PCS",Revenue=5m,UnknownLines=1}],2m,1);
-    foreach(var doc in new[]{("valuation",CostReportsPdf.Valuation(valuation,company,branch,"Tester")),("gross-profit",CostReportsPdf.Profit(profit,company,branch,"Tester"))})
+    foreach(var n in new[]{0,3,120})
     {
-        if(doc.Item2.Length<100 || System.Text.Encoding.ASCII.GetString(doc.Item2,0,4)!="%PDF") throw new Exception("Invalid cost report PDF.");
-        File.WriteAllBytes(Path.Combine(args[0],$"{lang}-{doc.Item1}.pdf"),doc.Item2);costReportCases++;
+        var valueRows=Enumerable.Range(1,n).Select(i=>new StockValueRow{ProductId=i,Code="SN"+i,Brand="Test Brand",Name="Part "+i,
+            Unit=i%2==0?"PCS":"Set",Quantity=3m,CostValue=i%3==0?null:1m}).ToList();
+        var profitRows=Enumerable.Range(1,n).Select(i=>new ProductProfitRow{ProductId=i,Code="SN"+i,Brand="Test Brand",Name="Part "+i,
+            Unit=i%2==0?"PCS":"Set",Revenue=3m,Cost=i%3==0?null:1m,UnknownLines=i%3==0?1:0}).ToList();
+        var valuation=new StockValuePage("",false,1,false,valueRows,valueRows.Sum(r=>r.CostValue??0m),valueRows.LongCount(r=>r.CostValue==null));
+        var profit=new ProductProfitPage(date,date,1,false,profitRows,profitRows.Sum(r=>r.Profit??0m),profitRows.LongCount(r=>r.Cost==null));
+        if(profit.RevenueTotal!=3m*n || profit.KnownRevenueTotal!=profit.KnownProfit+profit.KnownCostTotal ||
+           profit.UnknownCount!=n/3 || profitRows.Where(r=>r.Cost==null).Any(r=>r.Profit!=null))
+            throw new Exception("Known/unknown cost total contract failed.");
+        foreach(var doc in new[]{("valuation",CostReportsPdf.Valuation(valuation,company,branch,"Tester")),("gross-profit",CostReportsPdf.Profit(profit,company,branch,"Tester"))})
+        {
+            if(doc.Item2.Length<100 || System.Text.Encoding.ASCII.GetString(doc.Item2,0,4)!="%PDF") throw new Exception("Invalid cost report PDF.");
+            using var pdf=PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(doc.Item2),PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+            if(pdf.PageCount<1 || n==120&&pdf.PageCount<2 || pdf.Pages.Cast<PdfSharp.Pdf.PdfPage>().Any(p=>Math.Abs(p.Width.Millimeter-297)>0.5||Math.Abs(p.Height.Millimeter-210)>0.5))
+                throw new Exception("Product analysis landscape A4 pagination failed.");
+            File.WriteAllBytes(Path.Combine(args[0],$"{lang}-{doc.Item1}-{n}.pdf"),doc.Item2);costReportCases++;
+        }
     }
 }
-Console.WriteLine($"PASS {costReportCases}/4 valuation and gross profit PDF cases including unknown cost.");
-
-
+Console.WriteLine($"PASS {costReportCases}/12 valuation and gross profit PDF cases including empty, unknown cost and multipage bilingual.");
 foreach(var lang in new[]{"en-KW","ar-KW"})
 {
  CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(lang);

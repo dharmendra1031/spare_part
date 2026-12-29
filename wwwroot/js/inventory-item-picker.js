@@ -5,7 +5,6 @@ globalThis.createInventoryItemPicker=({url,describe,choose,onClose})=>{
     const query=dialog.querySelector("[data-picker-query]"),brand=dialog.querySelector("[data-picker-brand-filter]");
     const results=dialog.querySelector("[data-picker-results]"),status=dialog.querySelector("[data-picker-status]");
     const prev=dialog.querySelector("[data-picker-prev]"),next=dialog.querySelector("[data-picker-next]"),pageLabel=dialog.querySelector("[data-picker-page]");
-    const showCost=dialog.dataset.pickerCost==="true";
     let page=1,more=false,timer,request,version=0;
     function message(value=""){status.textContent=value;status.hidden=!value;}
     const close=()=>dialog.close();
@@ -26,7 +25,7 @@ globalThis.createInventoryItemPicker=({url,describe,choose,onClose})=>{
             for(const [i,item] of data.items.entries()){
                 const d=describe(item),tr=document.createElement("tr");
                 const values=[(p-1)*40+i+1,d.barcode,d.brand,d.name,d.unit];
-                if(showCost)values.push(d.cost);
+                values.push(d.cost);
                 values.push(d.stock,d.sale);
                 if(d.blocked){tr.dataset.stockBlocked="true";tr.setAttribute("aria-disabled","true");if(d.blockedMessage)tr.title=d.blockedMessage;}
                 for(const [j,value] of values.entries()){
@@ -35,7 +34,7 @@ globalThis.createInventoryItemPicker=({url,describe,choose,onClose})=>{
                         const button=document.createElement("button");button.type="button";button.className="stock-result-select";
                         button.textContent=value||"—";button.disabled=!!d.blocked;td.append(button);
                     }else td.textContent=value??"—";
-                    if(j===(showCost?6:5)&&d.out){
+                    if(j===6&&d.out){
                         td.className="purchase-out-of-stock";td.textContent=String(value??"—")+" · "+dialog.dataset.outOfStock;
                     }
                     tr.append(td);

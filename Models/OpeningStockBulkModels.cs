@@ -20,5 +20,5 @@ public sealed class OpeningStockBulkRow
         ? decimal.Round(OpeningValue.Value/OpeningQuantity,3,MidpointRounding.AwayFromZero):null;
 }
 public sealed record OpeningStockBulkPage(int BranchId,Guid Token,string Note,
-    bool CanPost,bool CanViewCost,bool CanEditSellingPrice,
+    bool CanPost,bool CanEditSellingPrice,
     IReadOnlyList<OpeningStockBulkRow> Rows,IReadOnlyDictionary<int,StockLineInput> Entered);

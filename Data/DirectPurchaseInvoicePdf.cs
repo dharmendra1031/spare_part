@@ -17,6 +17,9 @@ public sealed class DirectPurchasePrintSource
 public sealed class DirectPurchasePrintLine
 {
     public int OrderLineId { get; set; }
+    public string ProductCode { get; set; }="";
+    public decimal Discount { get; set; }
+    public decimal TaxRate { get; set; }
     public string? Barcode { get; set; }
     public string? Brand { get; set; }
     public string? BrandArabic { get; set; }
