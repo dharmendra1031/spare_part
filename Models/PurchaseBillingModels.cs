@@ -234,11 +234,6 @@ public sealed class PurchaseReturnInput
     public List<ReceiptLineInput> Lines {get;set;}=[];
 }
 public sealed record PurchaseReturnEditor(PurchaseInvoiceRow Invoice,PurchaseReturnInput Input,IReadOnlyList<PurchaseReturnSource> Lines,decimal ReturnTotal,decimal RequiredRefund,bool CanRefund,IReadOnlyList<LookupItem> PaymentTypes);
-public sealed record PurchaseReturnDocument(PurchaseInvoiceRow? Invoice,PurchaseReturnHeader Return,IReadOnlyList<PurchaseInvoiceLine> Lines,string? SupplierName=null)
-{
-    public string DisplaySupplier=>Invoice?.SupplierName??SupplierName??"";
-    public string DisplayInvoice=>Invoice?.Number??Return.SupplierReference??"";
-}
 public sealed class SupplierStockReturnInput
 {
     public int SupplierId {get;set;}

@@ -1939,6 +1939,13 @@ try {
            pr.ViewData["PostedPurchaseLines"] is not IReadOnlyList<PurchaseHistoryLine> purchaseHistoryLines||purchaseHistoryLines.Count!=1||
            purchaseHistoryLines[0].Barcode!=pickerProduct.Barcode||purchaseHistoryLines[0].CostPrice!=5||purchaseHistoryLines[0].SalePrice!=9)
             throw new Exception("Posted invoice must open the original locked purchase entry and historical snapshot.");
+        var receiptId=Id($"SELECT ReceiptId FROM dbo.PurchaseInvoices WHERE Id={id}");
+        var receiptController=new PurchaseController(db,prAccess,new PurchasePosting(db)){ControllerContext=new ControllerContext{HttpContext=prHttp}};
+        if(await receiptController.ReceiptDetails(receiptId,default) is not ViewResult receiptHistory||receiptHistory.ViewName!="Receive"||
+           receiptHistory.Model is not ReceiptEditor receiptEditor||receiptEditor.Input.Token!=Guid.Empty||
+           receiptEditor.Input.Lines.Single().Quantity!=1||receiptEditor.Rows.Single().PurchaseRate!=5||
+           receiptEditor.Rows.Single().PostedSellingPrice!=9)
+           throw new Exception("Posted goods receipt must reopen the original locked receipt with saved quantity and prices.");
         if(await pr.PartialReturn(id,default) is not ViewResult prView ||prView.Model is not PurchaseReturnEditor editor ||
             editor.Lines.Count!=1||editor.Lines[0].Brand!=pickerBrand.Name||editor.Lines[0].Barcode!=pickerProduct.Barcode||
             editor.Lines[0].UnitName!=unit.Name||editor.Lines[0].CostPrice!=5||editor.Lines[0].SalePrice!=9||
@@ -2050,8 +2057,9 @@ try {
        Convert.ToDecimal(Scalar($"SELECT InAmount-OutAmount FROM dbo.CashDayTotals({b2.Id},{Q(date)})"))!=priorCash||
        Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id}")!=priorSupplierInvoices)
         throw new Exception("Supplier return credit, stock, value, cash or invoice isolation incorrect.");
-    if(await Sr().ReturnDocument(standaloneId,ct:default) is not ViewResult srDoc||srDoc.Model is not PurchaseReturnDocument standalone||
-       standalone.Invoice!=null||standalone.Return.Total!=28||standalone.Lines.Single().Quantity!=1)
+    if(await Sr().ReturnDocument(standaloneId,ct:default) is not ViewResult srDoc||srDoc.ViewName!="PurchaseReturn"||srDoc.Model is not SupplierStockReturnInput standalone||
+       !standalone.SupplierStock||standalone.Token!=Guid.Empty||standalone.ConfirmedTotal!=28||
+       srDoc.ViewData["PostedReturnLines"] is not IReadOnlyList<PurchaseReturnPrintLine> srHistory||srHistory.Single().Quantity!=1||srHistory.Single().StockBefore!=2)
         throw new Exception("Supplier stock return history document incorrect.");
     if(await Sr().PurchaseReturn(supplierReturnInput,default) is not ViewResult)throw new Exception("Duplicate supplier stock return accepted.");
     supplierReturnInput.Token=Guid.NewGuid();supplierReturnInput.Lines[0].Quantity=2;supplierReturnInput.ConfirmedTotal=56;

@@ -1,0 +1,8 @@
+@model PurchaseReturnHeader
+@inject Garage_spare_parts.Data.AccessControl Access
+<section class="form-panel posted-transaction-actions">
+    <div class="transaction-actions document-actions">
+    @if(Model.InvoiceId is int invoice){<a class="button secondary" asp-action="Details" asp-route-id="@invoice">@UiText.Pick("Original invoice","الفاتورة الأصلية")</a>}
+    @if(Model.StockVoucherId is int stock && await Access.CanAsync("Inventory","View")){<a class="button secondary" asp-controller="Inventory" asp-action="Details" asp-route-id="@stock">@UiText.Pick("Stock voucher","سند المخزون")</a>}
+    </div>
+</section>

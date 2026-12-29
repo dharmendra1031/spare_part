@@ -400,46 +400,72 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         if(pdf && !await access.CanAsync("Purchase","Print")) return Forbid();
         var header=await ReturnHeaders(0).SingleOrDefaultAsync(x=>x.Id==id,ct);
         if(header is null) return NotFound();
+        // Read the actual returned quantities/amounts, original invoice snapshots and
+        // stock balance at posting. Never use today's stock or prices in a saved return.
         var printLines=await db.Database.SqlQuery<PurchaseReturnPrintLine>($"""
             SELECT p.ProductCode,i.PrintBarcode Barcode,i.PrintBrand Brand,i.PrintBrandArabic BrandArabic,
-                   p.ProductName PartNumber,p.ArabicName ArabicPartNumber,COALESCE(u.Name,p.UnitCode) Unit,l.Quantity,l.NetAmount,l.TaxAmount
+                   p.ProductName PartNumber,p.ArabicName ArabicPartNumber,COALESCE(u.Name,p.UnitCode) Unit,l.Quantity,l.NetAmount,l.TaxAmount,
+                   CONVERT(decimal(18,3),rl.Quantity) InvoiceQuantity,
+                   CONVERT(decimal(18,3),COALESCE(previous.Qty,0)) PriorReturned,
+                   CONVERT(decimal(18,3),running.Qty-m.Quantity) StockBefore,p.Rate CostPrice,i.PrintSellingPrice SalePrice
             FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseReturns r ON r.Id=l.ReturnId
+            JOIN dbo.PurchaseInvoices inv ON inv.Id=r.InvoiceId
             JOIN dbo.PurchaseLines p ON p.Id=l.OrderLineId
             JOIN dbo.PurchaseInvoiceLines i ON i.InvoiceId=r.InvoiceId AND i.OrderLineId=l.OrderLineId
-            LEFT JOIN dbo.Lookups u ON u.Id=p.UnitId WHERE l.ReturnId={id} AND r.BranchId={BranchId}
+            LEFT JOIN dbo.PurchaseReceiptLines rl ON rl.ReceiptId=inv.ReceiptId AND rl.OrderLineId=l.OrderLineId
+            LEFT JOIN dbo.Lookups u ON u.Id=p.UnitId
+            OUTER APPLY(SELECT SUM(z.Quantity) Qty FROM dbo.PurchaseReturnLines z
+                WHERE z.InvoiceId=r.InvoiceId AND z.OrderLineId=l.OrderLineId AND z.ReturnId<r.Id) previous
+            OUTER APPLY(SELECT TOP(1) x.Id,x.Quantity FROM dbo.StockMovements x WHERE x.VoucherId=r.StockVoucherId
+                AND x.BranchId=r.BranchId AND x.ProductId=p.ProductId ORDER BY x.Id) m
+            OUTER APPLY(SELECT SUM(x.Quantity) Qty FROM dbo.StockMovements x WHERE x.BranchId=r.BranchId
+                AND x.ProductId=p.ProductId AND x.Id<=m.Id) running
+            WHERE l.ReturnId={id} AND r.BranchId={BranchId}
             UNION ALL
             SELECT COALESCE(m.PrintItemCode,N'') ProductCode,m.PrintBarcode,m.PrintBrand,m.PrintBrandArabic,
-                   COALESCE(m.PrintPartNumber,N''),m.PrintArabicPartNumber,COALESCE(u.Name,m.PrintUnitCode,N''),l.Quantity,l.NetAmount,l.TaxAmount
+                   COALESCE(m.PrintPartNumber,N''),m.PrintArabicPartNumber,COALESCE(u.Name,m.PrintUnitCode,N''),l.Quantity,l.NetAmount,l.TaxAmount,
+                   CONVERT(decimal(18,3),NULL) InvoiceQuantity,CONVERT(decimal(18,3),NULL) PriorReturned,
+                   CONVERT(decimal(18,3),running.Qty-m.Quantity) StockBefore,
+                   CONVERT(decimal(18,3),ROUND(l.NetAmount/NULLIF(l.Quantity,0),3)) CostPrice,m.PrintSellingPrice SalePrice
             FROM dbo.PurchaseReturnLines l JOIN dbo.PurchaseReturns r ON r.Id=l.ReturnId
             JOIN dbo.StockMovements m ON m.VoucherId=r.StockVoucherId AND m.ProductId=l.ProductId AND m.BranchId=r.BranchId
-            LEFT JOIN dbo.Lookups u ON u.Id=m.UnitId WHERE l.ReturnId={id} AND r.BranchId={BranchId}
+            LEFT JOIN dbo.Lookups u ON u.Id=m.UnitId
+            OUTER APPLY(SELECT SUM(x.Quantity) Qty FROM dbo.StockMovements x WHERE x.BranchId=r.BranchId
+                AND x.ProductId=m.ProductId AND x.Id<=m.Id) running
+            WHERE l.ReturnId={id} AND r.BranchId={BranchId} AND r.InvoiceId IS NULL
             """).OrderBy(x=>x.ProductCode).ToListAsync(ct);
+        var printSource=await db.Database.SqlQuery<PurchaseReturnPrintSource>($"""
+            SELECT s.Name SupplierName,s.ArabicName SupplierArabic,s.Code SupplierCode,s.Mobile SupplierMobile,s.Address SupplierAddress,
+                   i.Number OriginalInvoice,COALESCE(r.SupplierReference,i.SupplierReference) SupplierReference,
+                   v.Number StockVoucher,u.UserName CreatedBy
+            FROM dbo.PurchaseReturns r LEFT JOIN dbo.PurchaseInvoices i ON i.Id=r.InvoiceId
+            JOIN dbo.Suppliers s ON s.Id=COALESCE(r.SupplierId,i.SupplierId)
+            LEFT JOIN dbo.StockVouchers v ON v.Id=r.StockVoucherId
+            JOIN dbo.Users u ON u.UserId=r.UserId
+            WHERE r.Id={id} AND r.BranchId={BranchId}
+            """).SingleAsync(ct);
         if(pdf)
         {
-            var printSource=await db.Database.SqlQuery<PurchaseReturnPrintSource>($"""
-                SELECT s.Name SupplierName,s.ArabicName SupplierArabic,s.Code SupplierCode,s.Mobile SupplierMobile,s.Address SupplierAddress,
-                       i.Number OriginalInvoice,COALESCE(r.SupplierReference,i.SupplierReference) SupplierReference,
-                       v.Number StockVoucher,u.UserName CreatedBy
-                FROM dbo.PurchaseReturns r LEFT JOIN dbo.PurchaseInvoices i ON i.Id=r.InvoiceId
-                JOIN dbo.Suppliers s ON s.Id=COALESCE(r.SupplierId,i.SupplierId)
-                LEFT JOIN dbo.StockVouchers v ON v.Id=r.StockVoucherId
-                JOIN dbo.Users u ON u.UserId=r.UserId
-                WHERE r.Id={id} AND r.BranchId={BranchId}
-                """).SingleAsync(ct);
             Response.Headers.CacheControl="no-store";
             return await OperationalDocumentPdf.ExportAsync(db,BranchId,access.UserId,User.Identity?.Name??"","PurchaseReturn",id,
                 (company,branch,user)=>PurchaseReturnPdf.Render(header,printSource,printLines,company,branch,user),ct);
         }
         var invoice=header.InvoiceId.HasValue?await Invoices().SingleAsync(x=>x.Id==header.InvoiceId,ct):null;
-        var supplier=header.SupplierId.HasValue?await db.Suppliers.AsNoTracking().Where(x=>x.Id==header.SupplierId).Select(x=>x.Name).SingleAsync(ct):null;
-        var lines=printLines.Select(l=>new PurchaseInvoiceLine
-        {
-            ProductCode=l.ProductCode,
-            ProductName=UiText.Arabic&&!string.IsNullOrWhiteSpace(l.ArabicPartNumber)?l.ArabicPartNumber:l.PartNumber,
-            UnitCode=l.Unit,Quantity=l.Quantity,NetAmount=l.NetAmount,TaxAmount=l.TaxAmount
-        }).ToList();
-        var model=new PurchaseReturnDocument(invoice,header,lines,supplier);
-        return View(model);
+        var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
+        ViewData["PostedReturn"]=header;
+        ViewData["PostedReturnLines"]=printLines;
+        ViewData["ReturnStoreCode"]=branch.Code;
+        ViewData["ReturnStoreName"]=UiText.Arabic&&!string.IsNullOrWhiteSpace(branch.ArabicName)?branch.ArabicName:branch.Name;
+        ViewData["ReturnSupplierCode"]=printSource.SupplierCode;
+        ViewData["ReturnSupplierName"]=UiText.Arabic&&!string.IsNullOrWhiteSpace(printSource.SupplierArabic)?printSource.SupplierArabic:printSource.SupplierName;
+        ViewData["ReturnSupplierMobile"]=printSource.SupplierMobile;
+        ViewData["ReturnNumber"]=header.Number;
+        ViewData["PostedReturnUser"]=printSource.CreatedBy;
+        if(invoice!=null)
+            return View("PartialReturn",new PurchaseReturnEditor(invoice,new PurchaseReturnInput{InvoiceId=invoice.Id,Note=header.Note,ConfirmedTotal=header.Total,
+                RefundAmount=header.RefundAmount,RefundReference=header.RefundReference},[],header.Total,header.RefundAmount,false,[]));
+        return View("PurchaseReturn",new SupplierStockReturnInput{SupplierId=header.SupplierId??0,SupplierStock=true,
+            Reference=header.SupplierReference,Note=header.Note,ConfirmedTotal=header.Total});
     }
     [HttpPost]
     public async Task<IActionResult> ReturnInvoice(int id,Guid token,string? note,bool confirmed,CancellationToken ct)

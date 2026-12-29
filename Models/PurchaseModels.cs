@@ -105,6 +105,7 @@ public class ReceiptOrderLine
     public int OrderLineId { get; set; }
     public int ProductId { get; set; }
     public decimal SellingPrice { get; set; }
+    public decimal? PostedSellingPrice { get; set; }
     public decimal PurchaseRate { get; set; }
     public string ProductCode { get; set; } = "";
     public string ProductName { get; set; } = "";
@@ -142,6 +143,5 @@ public record ReceiptList(string Search,int? OrderId,int Page,bool HasNext,IRead
 {
     public bool UninvoicedOnly { get; init; }
 }
-public record ReceiptDetail(ReceiptRow Receipt,IReadOnlyList<ReceiptLineRow> Lines);
 
 public record PurchaseEntryActions(bool Ready,bool CanPrint,string CancelUrl);

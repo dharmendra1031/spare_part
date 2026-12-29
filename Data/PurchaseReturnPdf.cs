@@ -19,6 +19,11 @@ public sealed class PurchaseReturnPrintSource
 public sealed class PurchaseReturnPrintLine
 {
     public string ProductCode { get; set; }="";
+    public decimal? InvoiceQuantity {get;set;}
+    public decimal? PriorReturned {get;set;}
+    public decimal? StockBefore {get;set;}
+    public decimal? CostPrice {get;set;}
+    public decimal? SalePrice {get;set;}
     public string? Barcode { get; set; }
     public string? Brand { get; set; }
     public string? BrandArabic { get; set; }

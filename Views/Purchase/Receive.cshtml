@@ -1,37 +1,49 @@
 @model ReceiptEditor
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["Title"]=UiText.Pick("Goods Receipt","سند استلام البضائع");ViewData["EntrySourceLabel"]=UiText.Pick("Purchase Order No.","رقم أمر الشراء");ViewData["EntrySourceTitle"]=UiText.Pick("Select purchase order","اختر أمر الشراء");ViewData["EntrySourceDetails"]=UiText.Pick("Order total (KD)","إجمالي الطلب (د.ك)");var ready=Model.Order.Id>0 && Model.Rows.Count>0;var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;var inventory=(await Access.SettingsAsync())?.Inventory==true;var canPrice=await Access.CanAsync("Products","Edit");}
-<div class="page-heading direct-purchase-page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="Receipts">@UiText.Pick("History","السجل")</a></div>
-<form method="post" asp-action="Receive" class="form-panel direct-purchase-premium" id="purchase-form" data-enter-next data-save-print>
-    <div asp-validation-summary="All" class="validation"></div>
-    <input type="hidden" name="OrderId" value="@input.OrderId"><input type="hidden" name="Token" value="@input.Token">
+@{var posted=ViewData["PostedReceipt"] as ReceiptRow;var readOnly=posted!=null;ViewData["Title"]=UiText.Pick("Goods Receipt","سند استلام البضائع");ViewData["EntrySourceLabel"]=UiText.Pick("Purchase Order No.","رقم أمر الشراء");ViewData["EntrySourceTitle"]=readOnly?null:UiText.Pick("Select purchase order","اختر أمر الشراء");ViewData["EntrySourceDetails"]=UiText.Pick("Order total (KD)","إجمالي الطلب (د.ك)");var ready=Model.Order.Id>0 && Model.Rows.Count>0;var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;var inventory=(await Access.SettingsAsync())?.Inventory==true;var canPrice=!readOnly && await Access.CanAsync("Products","Edit");if(readOnly)ViewData["Title"]=$"{ViewData["Title"]} — {posted!.Number}";}
+<div class="page-heading direct-purchase-page-heading"><h1>@ViewData["Title"]</h1><a class="button secondary" asp-action="Receipts" asp-route-orderId="@posted?.OrderId">@UiText.Pick("History","السجل")</a></div>
+<form method="@(readOnly?"get":"post")" asp-action="@(readOnly?"ReceiptDetails":"Receive")" asp-route-id="@posted?.Id" class="form-panel direct-purchase-premium" id="purchase-form" data-posted="@readOnly.ToString().ToLowerInvariant()" data-keyboard-native="@(readOnly?"true":null)" data-enter-next="@(readOnly?null:"true")" data-save-print="@(readOnly?null:"true")">
+    @if(!readOnly){<div asp-validation-summary="All" class="validation"></div>
+    <input type="hidden" name="OrderId" value="@input.OrderId"><input type="hidden" name="Token" value="@input.Token">}
     <div class="form-grid direct-purchase-header">
         <partial name="_PurchaseEntryHeader" model="Model.Order.Number" />
-        <div class="field"><label for="SupplierReference">@UiText.Pick("Delivery reference","مرجع التسليم")</label><input id="SupplierReference" name="SupplierReference" maxlength="100" value="@input.SupplierReference" disabled="@(!ready)"></div>
-        <div class="field"><label for="Note">@UiText.Get("Notes")</label><input id="Note" name="Note" maxlength="250" value="@input.Note" disabled="@(!ready)"></div>
+        <div class="field"><label for="SupplierReference">@UiText.Pick("Delivery reference","مرجع التسليم")</label><input id="SupplierReference" name="SupplierReference" maxlength="100" value="@input.SupplierReference" readonly="@readOnly" disabled="@(!ready)"></div>
+        @if(readOnly){<div class="field"><label>@UiText.Get("Status")</label><input readonly value="@(posted!.InvoiceId.HasValue?UiText.Pick("Invoiced","تمت الفوترة"):UiText.Pick("Pending invoice","بانتظار الفاتورة"))"></div> <div class="field"><label>@UiText.Get("User name")</label><input readonly value="@posted.UserName"></div>}
+        <div class="field"><label for="Note">@UiText.Get("Notes")</label><input id="Note" name="Note" maxlength="250" value="@input.Note" readonly="@readOnly" disabled="@(!ready)"></div>
     </div>
     <div class="section-heading direct-purchase-products-heading"><h2>@UiText.Get("Products")</h2></div>
     <div class="transaction-item-grid purchase-source-table"><table class="data-table">
-        <thead><tr><th>@UiText.Get("Product")</th><th>@UiText.Get("Unit")</th><th>@UiText.Pick("Ordered","المطلوب")</th><th>@UiText.Pick("Previously received","المستلم سابقاً")</th><th>@UiText.Pick("Remaining","المتبقي")</th><th>@UiText.Pick("Receive now","استلام الآن")</th><th>@UiText.Pick("Purchase rate (KD)","سعر الشراء (د.ك)")</th><th>@UiText.Pick("Selling price (KD)","سعر البيع (د.ك)")</th>@if(canPrice){<th>@UiText.Pick("New selling price (optional)","سعر البيع الجديد (اختياري)")</th>}</tr></thead>
+        <thead><tr><th>@UiText.Get("Product")</th><th>@UiText.Get("Unit")</th><th>@UiText.Pick("Ordered","المطلوب")</th><th>@UiText.Pick("Previously received","المستلم سابقاً")</th><th>@(readOnly?UiText.Pick("Remaining before receipt","المتبقي قبل الاستلام"):UiText.Pick("Remaining","المتبقي"))</th><th>@(readOnly?UiText.Pick("Received quantity","الكمية المستلمة"):UiText.Pick("Receive now","استلام الآن"))</th><th>@UiText.Pick("Purchase rate (KD)","سعر الشراء (د.ك)")</th><th>@UiText.Pick("Selling price (KD)","سعر البيع (د.ك)")</th>@if(canPrice){<th>@UiText.Pick("New selling price (optional)","سعر البيع الجديد (اختياري)")</th>}</tr></thead>
         <tbody>
         @for(var i=0;i<Model.Rows.Count;i++){
             var row=Model.Rows[i];var entered=input.Lines.FirstOrDefault(x=>x.OrderLineId==row.OrderLineId);var qty=entered?.Quantity??0;
             <tr><td>@row.ProductCode — @row.ProductName</td><td>@row.UnitCode</td><td>@row.Ordered.ToString("N3")</td><td>@row.Received.ToString("N3")</td><td>@row.Remaining.ToString("N3")</td>
-                <td><input type="hidden" name="Lines[@i].OrderLineId" value="@row.OrderLineId"><input type="number" name="Lines[@i].Quantity" aria-label="@UiText.Pick("Receive quantity","كمية الاستلام") @row.ProductCode" min="0" max="@row.Remaining.ToString(culture)" step="0.001" value="@qty.ToString(culture)" required></td><td>@row.PurchaseRate.ToString("N3")</td><td>@row.SellingPrice.ToString("N3")</td>
+                <td>@if(readOnly){<text>@qty.ToString("N3")</text>}else{<input type="hidden" name="Lines[@i].OrderLineId" value="@row.OrderLineId"><input type="number" name="Lines[@i].Quantity" aria-label="@UiText.Pick("Receive quantity","كمية الاستلام") @row.ProductCode" min="0" max="@row.Remaining.ToString(culture)" step="0.001" value="@qty.ToString(culture)" required>}</td><td>@row.PurchaseRate.ToString("N3")</td><td>@(readOnly?row.PostedSellingPrice?.ToString("N3")??"—":row.SellingPrice.ToString("N3"))</td>
                 @if(canPrice){<td><input type="hidden" name="Lines[@i].ExpectedSellingPrice" value="@((entered?.ExpectedSellingPrice??row.SellingPrice).ToString(culture))"><input type="number" name="Lines[@i].NewSellingPrice" min="0.001" max="999999999" step="0.001" value="@entered?.NewSellingPrice?.ToString(culture)" title="@UiText.Pick("Leave blank to keep current selling price.","اترك فارغاً للإبقاء على سعر البيع الحالي.")" aria-label="@UiText.Pick("New selling price","سعر البيع الجديد") @row.ProductCode"></td>}</tr>
         }
         @if(Model.Rows.Count==0){<tr><td colspan="@(canPrice?9:8)" class="purchase-source-empty">@UiText.Pick("Select a purchase order to load its remaining items.","اختر أمر الشراء لتحميل الأصناف المتبقية.")</td></tr>}
         </tbody>
     </table></div>
     <div class="direct-purchase-footer">
-        <p class="direct-purchase-hint">@UiText.Pick("Post actual received quantities only. No supplier payable is created until invoice.","ترحل الكميات المستلمة فعلياً فقط. لا ينشأ مستحق للمورد حتى الفاتورة.") @if(!inventory){@UiText.Pick("Inventory is OFF: receipt does not post stock.","المخزون غير مفعل: لا يرحل الاستلام المخزون.")}</p>
+        @if(!readOnly){<p class="direct-purchase-hint">@UiText.Pick("Post actual received quantities only. No supplier payable is created until invoice.","ترحل الكميات المستلمة فعلياً فقط. لا ينشأ مستحق للمورد حتى الفاتورة.") @if(!inventory){@UiText.Pick("Inventory is OFF: receipt does not post stock.","المخزون غير مفعل: لا يرحل الاستلام المخزون.")}</p>}
         <div class="direct-totals-footer"><span>@UiText.Get("Products"): <strong>@Model.Rows.Count</strong></span></div>
         @{var canPrint=await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print");}
-<partial name="_PurchaseEntryActions" model='new PurchaseEntryActions(ready,canPrint,Url.Action("Receive",new{id=0})!)' />
+@if(readOnly){
+    <div class="form-actions">
+        @if(canPrint){<a class="button primary" asp-action="ReceiptDetails" asp-route-id="@posted!.Id" asp-route-pdf="true" target="_blank" rel="noopener">@UiText.Get("Print")</a>}
+    </div>
+}else{<partial name="_PurchaseEntryActions" model='new PurchaseEntryActions(ready,canPrint,Url.Action("Receive",new{id=0})!)' />}
     </div>
 </form>
-<partial name="_PurchaseLookupDialog" model='Url.Action("Receive","Purchase",new{id=""})!' />
+@if(readOnly){
+    <section class="form-panel posted-transaction-actions"><div class="transaction-actions document-actions">
+        <a class="button secondary" asp-action="Details" asp-route-id="@posted!.OrderId">@UiText.Pick("Purchase order","أمر الشراء") — @posted.OrderNumber</a>
+        @if(posted.StockVoucherId is int stock && await Access.CanAsync("Inventory","View")){<a class="button secondary" asp-controller="Inventory" asp-action="Details" asp-route-id="@stock">@UiText.Pick("Stock voucher","سند المخزون") — @posted.StockNumber</a>}
+        @if(posted.InvoiceId is int invoice){<a class="button secondary" asp-controller="PurchaseBilling" asp-action="Details" asp-route-id="@invoice">@UiText.Pick("View purchase invoice","عرض فاتورة الشراء") — @posted.InvoiceNumber</a>}
+        else if(await Access.CanAsync("Purchase","Post")){<a class="button primary" asp-controller="PurchaseBilling" asp-action="Invoice" asp-route-id="@posted.Id">@UiText.Pick("Create purchase invoice","إنشاء فاتورة شراء")</a>}
+    </div></section>
+}else{<partial name="_PurchaseLookupDialog" model='Url.Action("Receive","Purchase",new{id=""})!' />}
 @section Scripts {
 <link rel="stylesheet" href="~/css/direct-purchase-premium.css" asp-append-version="true">
-<script src="~/js/direct-purchase-lookup.js" asp-append-version="true" defer></script>
+@if(!readOnly){<script src="~/js/direct-purchase-lookup.js" asp-append-version="true" defer></script>}
 }

@@ -474,11 +474,41 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
             return await OperationalDocumentPdf.ExportAsync(db,BranchId,access.UserId,User.Identity?.Name??"","PurchaseReceipt",id,
                 (company,branch,user)=>OperationalDocumentPdf.Receipt(row,lines,company,branch,user),ct);
         }
-        return View(new ReceiptDetail(row,lines));
+        var order=await Documents().SingleAsync(x=>x.Id==row.OrderId,ct);
+        var historyRows=await db.Database.SqlQuery<ReceiptOrderLine>($"""
+            SELECT l.Id OrderLineId,l.ProductId,CONVERT(decimal(18,3),0) SellingPrice,snap.PrintSellingPrice PostedSellingPrice,
+                l.Rate PurchaseRate,l.ProductCode,
+                CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(l.ArabicName,N''),l.ProductName) ELSE l.ProductName END ProductName,
+                l.UnitCode,l.Quantity Ordered,CONVERT(decimal(18,3),COALESCE(previous.Received,0)) Received,
+                CONVERT(decimal(18,3),l.Quantity-COALESCE(previous.Received,0)) Remaining
+            FROM dbo.PurchaseReceipts h JOIN dbo.PurchaseReceiptLines r ON r.ReceiptId=h.Id
+            JOIN dbo.PurchaseLines l ON l.Id=r.OrderLineId
+            OUTER APPLY(SELECT SUM(pr.Quantity) Received FROM dbo.PurchaseReceiptLines pr
+                WHERE pr.OrderLineId=l.Id AND pr.ReceiptId<h.Id) previous
+            OUTER APPLY(SELECT TOP(1) m.PrintSellingPrice FROM dbo.StockMovements m WHERE m.BranchId=h.BranchId
+                AND m.VoucherId=h.StockVoucherId AND m.ProductId=l.ProductId ORDER BY m.Id) snap
+            WHERE h.Id={id} AND h.BranchId={BranchId}
+            """).OrderBy(x=>x.ProductCode).ToListAsync(ct);
+        var inputLines=await db.Database.SqlQuery<ReceiptHistoryQuantity>($"""
+            SELECT l.OrderLineId,l.Quantity FROM dbo.PurchaseReceiptLines l JOIN dbo.PurchaseReceipts h ON h.Id=l.ReceiptId
+            WHERE h.Id={id} AND h.BranchId={BranchId}
+            """).ToListAsync(ct);
+        await PurchaseEntryHeader.LoadAsync(this,db,BranchId,order.SupplierId,DocumentKind.Receipt,ct);
+        ViewData["PostedReceipt"]=row;
+        ViewData["EntryNumber"]=row.Number;
+        ViewData["EntryDate"]=row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy");
+        return View("Receive",new ReceiptEditor(order,new ReceiptInput{OrderId=row.OrderId,SupplierReference=row.SupplierReference,Note=row.Note,
+            Lines=inputLines.Select(x=>new ReceiptLineInput{OrderLineId=x.OrderLineId,Quantity=x.Quantity}).ToList()},historyRows));
+    }
+
+    private sealed class ReceiptHistoryQuantity
+    {
+        public int OrderLineId { get;set; }
+        public decimal Quantity { get;set; }
     }
 
     private IQueryable<ReceiptOrderLine> OrderLines(int orderId,int? storeId=null)=>db.Database.SqlQuery<ReceiptOrderLine>($"""
-        SELECT l.Id OrderLineId,l.ProductId,p.SellingPrice,l.Rate PurchaseRate,l.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(l.ArabicName,N''),l.ProductName) ELSE l.ProductName END ProductName,
+        SELECT l.Id OrderLineId,l.ProductId,p.SellingPrice,CONVERT(decimal(18,3),NULL) PostedSellingPrice,l.Rate PurchaseRate,l.ProductCode,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(l.ArabicName,N''),l.ProductName) ELSE l.ProductName END ProductName,
         l.UnitCode,l.Quantity Ordered,CONVERT(decimal(18,3),COALESCE(r.Received,0)) Received,
         CONVERT(decimal(18,3),l.Quantity-COALESCE(r.Received,0)) Remaining
         FROM dbo.PurchaseLines l JOIN dbo.PurchaseDocuments d ON d.Id=l.DocumentId JOIN dbo.Products p ON p.Id=l.ProductId
