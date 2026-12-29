@@ -42,7 +42,7 @@
     <div class="br-meta">
         <div><span>@UiText.Pick("Expected replacement no.","رقم الاستبدال المتوقع")</span><strong dir="ltr">@Model.NextNumber</strong></div>
         <div><span>@UiText.Pick("Branch No.","رقم الفرع")</span><strong dir="ltr">@Model.BranchCode</strong></div>
-        <div><span>@UiText.Pick("Kuwait date / time","تاريخ ووقت الكويت")</span><strong dir="ltr">@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")</strong></div>
+        <div class="br-time"><span>@UiText.Pick("Kuwait date / time","تاريخ ووقت الكويت")</span><strong dir="ltr">@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")</strong></div>
         <div><span>@UiText.Pick("Cashier","أمين الصندوق")</span><strong>@User.Identity?.Name</strong></div>
         <div>
             <label for="br-terminal">@UiText.Pick("POS No.","رقم نقطة البيع")</label>
@@ -94,9 +94,9 @@
                 <th>@UiText.Pick("New battery / serial","البطارية الجديدة / التسلسلي")</th>
                 <th>@UiText.Pick("Old battery / serial","البطارية القديمة / التسلسلي") *</th>
                 <th>@UiText.Pick("Reason","السبب") *</th>
-                <th>@UiText.Get("Quantity")</th>
+                <th>@UiText.Pick("Qty","الكمية")</th>
                 <th>@UiText.Pick("Extra charge (KD)","المبلغ الإضافي (د.ك)")</th>
-                <th>@UiText.Get("Actions")</th>
+                <th aria-label="@UiText.Pick("Remove item","إزالة الصنف")" title="@UiText.Pick("Remove item","إزالة الصنف")">×</th>
             </tr></thead><tbody id="br-lines"></tbody></table>
         </div>
         <template id="br-row">
