@@ -5,6 +5,7 @@ on:
     paths: ['.github/workflows/pos-training-demo.yml', 'Tools/POS-Training-Seed.sql', 'Tools/Record-POS-Training.cjs', 'Tools/Render-POS-Training.py']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: pos-training-demo
   cancel-in-progress: true
@@ -77,6 +78,7 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/recording-node/node_modules
           DEMO_OUTPUT: ${{ runner.temp }}/battery-demo
+          TRAINING_ONLY: '22'
         run: |
           set -euo pipefail
           mkdir -p "$DEMO_OUTPUT"
@@ -98,10 +100,45 @@ jobs:
         env:
           DEMO_OUTPUT: ${{ runner.temp }}/battery-demo
         run: python3 Tools/Render-POS-Training.py
+      - name: Retrieve previously verified 21 neural voice lessons
+        uses: actions/download-artifact@v4
+        with:
+          name: POS-Natural-Hindi-Training-Videos
+          run-id: 52800402654
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/previous-training
+      - name: Combine verified lessons without re-recording
+        env:
+          DEMO_OUTPUT: ${{ runner.temp }}/battery-demo
+          PREVIOUS: ${{ runner.temp }}/previous-training
+        run: |
+          python3 - <<'PY'
+          import os,json,shutil,subprocess
+          from pathlib import Path
+          old=Path(os.environ['PREVIOUS']); final=Path(os.environ['DEMO_OUTPUT'])/'final'
+          new=json.loads((final/'training-results.json').read_text())
+          prev=json.loads((old/'training-results.json').read_text())
+          assert len(prev['scenes'])==21 and {x['n'] for x in prev['scenes']}==set(range(1,22)),prev
+          assert len(new['scenes'])==1 and new['scenes'][0]['n']==22,new
+          for p in (old/'episodes').glob('*.mp4'):shutil.copy2(p,final/'episodes'/p.name)
+          episodes=sorted((final/'episodes').glob('*.mp4'))
+          assert len(episodes)==22
+          concat=final.parent/'combined-22.txt'
+          concat.write_text(''.join("file '"+str(p)+"'\n" for p in episodes))
+          combined=final/'POS_Complete_Training_Hindi.mp4'
+          subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',str(concat),'-c','copy','-movflags','+faststart',str(combined)],check=True)
+          subprocess.run(['ffmpeg','-v','error','-i',str(combined),'-f','null','-'],check=True)
+          subprocess.run(['ffprobe','-v','error','-show_entries','format=duration,size:stream=codec_name,width,height','-of','json',str(combined)],check=True)
+          chapter=(old/'Training_Chapter_List.txt').read_text()+(final/'Training_Chapter_List.txt').read_text()
+          (final/'Training_Chapter_List.txt').write_text(chapter)
+          result={'scenes':prev['scenes']+new['scenes'],'failures':new['failures'],'records':{'previous':prev['records'],'correction_demo':new['records']}}
+          (final/'training-results.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
+          print('FINAL 22 VERIFIED LESSONS',json.dumps(new['records'],ensure_ascii=False))
+          PY
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: POS-Natural-Hindi-Training-Videos
+          name: POS-Natural-Hindi-Complete-Training
           path: ${{ runner.temp }}/battery-demo/final/
           retention-days: 7
           if-no-files-found: error
