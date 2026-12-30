@@ -93,8 +93,8 @@ async function select2(page,select,term){
     await page.goto(base+'/Account/Login');
     await page.locator('#UserName').fill('1000');
     await page.locator('#Password').fill(process.env.DEMO_PIN);
-    await page.locator('form button[type=submit]').click();
-    await page.waitForLoadState('domcontentloaded');
+    await page.locator('.login-submit').click();
+    await page.waitForURL(url=>!url.pathname.toLowerCase().includes('/account/login'),{timeout:20000});
     await page.locator('h1').first().waitFor();
     assert(!page.url().includes('/Account/Login'),'Demo login failed');
     await branchSelection(page);
