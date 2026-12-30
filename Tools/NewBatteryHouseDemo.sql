@@ -7,8 +7,8 @@ UPDATE dbo.Branches SET Name=N'Main Showroom',ArabicName=N'المعرض الرئ
 UPDATE dbo.PosTerminals SET Name=N'Billing Counter 1';
 UPDATE dbo.ModuleSettings SET SpareParts=1,Inventory=1,NegativeStock=0,Purchase=1,Sales=1,Customer=1,Accounting=1,Reports=1,EstimateQuotation=1,CreditSales=1,SplitPayment=1,BarcodeScanning=1,Vat=0;
 UPDATE dbo.GeneralPreferences SET RequireCustomer=0,RequireCustomerMobile=0,Language=N'en-KW';
-IF NOT EXISTS(SELECT 1 FROM dbo.Lookups WHERE Kind=6 AND Name=N'BATTERY')
- INSERT dbo.Lookups(Kind,Code,Name,ArabicName,Active) VALUES(6,N'9001',N'BATTERY',N'بطارية',1);
+IF NOT EXISTS(SELECT 1 FROM dbo.Lookups WHERE Kind=6 AND Code=N'BATTERY')
+ INSERT dbo.Lookups(Kind,Code,Name,ArabicName,Active) VALUES(6,N'BATTERY',N'BATTERY',N'بطارية',1);
 INSERT dbo.Lookups(Kind,Code,Name,ArabicName,Active) VALUES
  (7,N'9001',N'VoltPro',N'VoltPro',1),(7,N'9002',N'PowerMax',N'PowerMax',1),(4,N'9001',N'Shop Expenses',N'مصروفات المتجر',1);
 DECLARE @cat int=(SELECT TOP 1 Id FROM dbo.Lookups WHERE Kind=6 AND Name=N'BATTERY');
