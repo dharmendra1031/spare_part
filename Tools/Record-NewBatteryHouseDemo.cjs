@@ -164,16 +164,17 @@ async function select2(page,select,term){
       invoiceId=data.id;
       await pause(page,1600);
       await safe(page,new URL(data.invoiceUrl,base).pathname+new URL(data.invoiceUrl,base).search);
-      const heading=await page.locator('h1').first().innerText();
-      invoiceNo=heading.match(/INV[-A-Z0-9]+/i)?.[0] || heading.replace(/Sales invoice\s*/i,'').trim();
-      assert(invoiceNo,'Invoice number missing');
+      const heading=await page.locator('.page-heading h1').first().innerText();
+      invoiceNo=heading.replace(/^Sales invoice\s+/i,'').trim();
+      assert(invoiceNo && /\d/.test(invoiceNo),'Invoice number missing: '+heading);
+      console.log('Verified posted invoice '+invoiceNo);
       await pause(page,3500);
       fs.writeFileSync(out('final/verified-sale.json'),JSON.stringify({sampleData:true,invoiceNo,invoiceId,netPayable:total,source:'actual posted ERP transaction'},null,2));
     });
 
     await scene(4,'Old battery register and stock ledger',async page=>{
-      await safe(page,'/OldBatteryReturns/Index');
-      await page.getByText(invoiceNo,{exact:true}).first().waitFor();
+      await safe(page,'/OldBatteryReturns/Index?invoiceId='+invoiceId);
+      await page.locator('.ob-invoice-link').filter({hasText:invoiceNo}).first().waitFor();
       await pause(page,3000);
       await safe(page,'/Inventory');await pause(page,2200);
       await safe(page,'/Inventory/Ledger');await pause(page,2000);
