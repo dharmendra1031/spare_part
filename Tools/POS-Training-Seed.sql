@@ -26,4 +26,9 @@ VALUES
 (N'1006',N'N50',N'N50',N'DEMO-N50',1,@cat,@brand2,@unit,20,26,3,1,N'12V 50Ah battery');
 INSERT dbo.Customers(Code,Name,ArabicName,Mobile,Notes,Active) VALUES(N'1001',N'Demo Customer',N'عميل تجريبي',N'00000001',N'Fictional demonstration customer',1);
 INSERT dbo.Suppliers(Code,Name,ArabicName,CreditLimit,Notes,Active) VALUES(N'1001',N'Demo Battery Supplier',N'مورد تجريبي',0,N'Fictional supplier',1);
+IF NOT EXISTS(SELECT 1 FROM dbo.Lookups WHERE Kind=6 AND Code=N'DEMOACCESSORY')
+ INSERT dbo.Lookups(Kind,Code,Name,ArabicName,Active) VALUES(6,N'DEMOACCESSORY',N'Accessories',N'ملحقات',1);
+DECLARE @accessory int=(SELECT TOP 1 Id FROM dbo.Lookups WHERE Kind=6 AND Code=N'DEMOACCESSORY');
+INSERT dbo.Products(Code,Name,ArabicName,Barcode,BarcodeFormat,CategoryId,BrandId,UnitId,PurchasePrice,SellingPrice,MinimumStock,Active,Description)
+VALUES(N'1007',N'DEMO-CLAMP',N'DEMO-CLAMP',N'DEMO-CLAMP',1,@accessory,@brand1,@unit,2,5,3,1,N'Fictional terminal clamp');
 SELECT COUNT(*) AS DemoProducts FROM dbo.Products;
