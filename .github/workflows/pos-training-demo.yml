@@ -1,0 +1,105 @@
+name: POS Hindi training - isolated demo
+on:
+  push:
+    branches: ['demo/new-battery-house-20261230']
+    paths: ['.github/workflows/pos-training-demo.yml', 'Tools/POS-Training-Seed.sql', 'Tools/Record-POS-Training.cjs', 'Tools/Render-POS-Training.py']
+permissions:
+  contents: read
+concurrency:
+  group: pos-training-demo
+  cancel-in-progress: true
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Start fresh, isolated SQL Server
+        run: |
+          set -euo pipefail
+          PASS="Demo!$(openssl rand -hex 18)A1"
+          PIN="$(shuf -i 10000000-99999999 -n 1)"
+          echo "::add-mask::$PASS"
+          echo "::add-mask::$PIN"
+          echo "DEMO_SQL_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "DEMO_PIN=$PIN" >> "$GITHUB_ENV"
+          echo "ConnectionStrings__DefaultConnection=Server=127.0.0.1,1433;Database=NewBatteryHouseDemo;User Id=sa;Password=$PASS;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          echo "DevelopmentAdmin__UserName=1000" >> "$GITHUB_ENV"
+          echo "DevelopmentAdmin__Password=$PIN" >> "$GITHUB_ENV"
+          echo "Branding__ProductName=New Battery House ERP" >> "$GITHUB_ENV"
+          echo "Branding__ProductNameAr=New Battery House ERP" >> "$GITHUB_ENV"
+          echo "ASPNETCORE_ENVIRONMENT=Development" >> "$GITHUB_ENV"
+          echo "DOTNET_ENVIRONMENT=Development" >> "$GITHUB_ENV"
+          echo "ASPNETCORE_URLS=http://127.0.0.1:5077" >> "$GITHUB_ENV"
+          docker run --name battery-demo-sql -d -p 127.0.0.1:1433:1433 -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD="$PASS" -e MSSQL_MEMORY_LIMIT_MB=2300 mcr.microsoft.com/mssql/server:2022-latest
+          for i in $(seq 1 90); do
+            if docker exec battery-demo-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$PASS" -Q "SELECT 1" >/dev/null 2>&1; then echo "Isolated SQL ready"; exit 0; fi
+            sleep 2
+          done
+          docker logs --tail 50 battery-demo-sql
+          exit 1
+      - name: Build actual MVC application
+        run: dotnet build Garage_spare_parts.csproj -c Release
+      - name: Apply migrations and seed demo masters only
+        run: |
+          set -euo pipefail
+          dotnet run --project Garage_spare_parts.csproj -c Release --no-build --no-launch-profile -- --upgrade-database
+          dotnet run --project Garage_spare_parts.csproj -c Release --no-build --no-launch-profile -- --initialize-development
+          docker cp Tools/POS-Training-Seed.sql battery-demo-sql:/tmp/demo-seed.sql
+          docker exec battery-demo-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$DEMO_SQL_PASSWORD" -d NewBatteryHouseDemo -b -i /tmp/demo-seed.sql
+      - name: Install isolated recording dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/recording-node" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/recording-node/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core espeak-ng
+      - name: Record the live demo transactions
+        env:
+          NODE_PATH: ${{ runner.temp }}/recording-node/node_modules
+          DEMO_OUTPUT: ${{ runner.temp }}/battery-demo
+        run: |
+          set -euo pipefail
+          mkdir -p "$DEMO_OUTPUT"
+          dotnet run --project Garage_spare_parts.csproj --no-build --no-launch-profile -c Release >"$RUNNER_TEMP/battery-app.log" 2>&1 &
+          APP_PID=$!
+          trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 80); do
+            if curl -fsS http://127.0.0.1:5077/Account/Login -o /dev/null; then break; fi
+            if ! kill -0 "$APP_PID" 2>/dev/null; then tail -60 "$RUNNER_TEMP/battery-app.log"; exit 1; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:5077/Account/Login -o /dev/null
+          node Tools/Record-POS-Training.cjs
+          cat "$DEMO_OUTPUT/final/training-results.json"
+      - name: Verify posted demo data in SQL
+        run: |
+          docker exec battery-demo-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$DEMO_SQL_PASSWORD" -d NewBatteryHouseDemo -b -Q "IF NOT EXISTS (SELECT 1 FROM dbo.SalesInvoices) THROW 50003,'No posted demo sales',1; SELECT COUNT(*) AS PostedInvoices FROM dbo.SalesInvoices; SELECT COUNT(*) AS OldBatteryEntries FROM dbo.BatteryCores; SELECT COUNT(*) AS StockBalances FROM dbo.StockBalances; SELECT COUNT(*) AS ReplacementDocuments FROM dbo.BatteryReplacements; SELECT COUNT(*) AS Returns FROM dbo.SalesReturns;"
+      - name: Render Hindi narrated training episodes
+        env:
+          DEMO_OUTPUT: ${{ runner.temp }}/battery-demo
+        run: python3 Tools/Render-POS-Training.py
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: POS-Hindi-Training-Videos
+          path: ${{ runner.temp }}/battery-demo/final/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pos-training-diagnostics
+          path: ${{ runner.temp }}/battery-demo/diagnostics/
+          retention-days: 2
+          if-no-files-found: ignore
