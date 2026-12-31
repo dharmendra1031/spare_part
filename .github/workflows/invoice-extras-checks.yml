@@ -5,6 +5,9 @@ on:
     paths:
       - 'Migrations/20261231110000_InvoiceExtras.cs'
       - 'Migrations/20261231140000_PosOldBatteryQuantity.cs'
+      - 'Migrations/20261231173000_ExpenseCashDate.cs'
+      - 'Migrations/20261231180000_ReferralCommissionDate.cs'
+      - 'Migrations/20261231190000_OldBatteryPayoutDate.cs'
       - 'Views/Sales/Create.cshtml'
       - 'wwwroot/js/sales.js'
       - 'wwwroot/js/date-fields.js'
