@@ -16,16 +16,16 @@ public static class DayClosingReportPdf
         using var data = new DataSet();
         data.ReadXmlSchema(schema);
         string T(string en, string ar) => UiText.Pick(en, ar);
-        var names = new[] { company?.ArabicName, company?.Name }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
-        var name = names.Length > 0 ? string.Join("\n", names) : branch.Name;
-        var contact = string.Join(" · ", new[] { company?.Address, company?.Phone }.Where(x => !string.IsNullOrWhiteSpace(x)));
-        var branchName = (UiText.Arabic ? branch.ArabicName : branch.Name) ?? branch.Name;
+        var names = new[] { branch.ArabicName, branch.Name }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
+        var name = string.Join("\n", names);
+        var contact = string.Join(" · ", new[] { branch.Address, branch.Phone, company?.Email }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        var logo = CompanyLogoFiles.ReadPath(branch.LogoPath) ?? CompanyLogoFiles.Read(company);
         var number = model.Closure is null ? T("Not posted", "غير مرحل") : $"DC-{model.Closure.Id:D6}";
         var status = model.SavedClosing ? T("Recorded closing", "الإغلاق المسجل") : model.Changed ? T("Activity changed; revise closing", "تغيرت الحركة؛ راجع الإغلاق") : model.Closure is null ? T("Closing not posted", "لم يرحل الإغلاق") : T("Recorded closing", "الإغلاق المسجل");
         if(model.Closure is not null) status += " · " + model.Closure.ClosedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm");
         if(model.UnreconciledCash!=0) status += " · " + T("Cash reconciliation needs review", "المطابقة النقدية تحتاج إلى مراجعة");
-        data.Tables["DayClosingHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company) ?? DBNull.Value,
-            name, contact, branchName, model.Date.ToDateTime(TimeOnly.MinValue), number, status);
+        data.Tables["DayClosingHeader"]!.Rows.Add((object?)logo ?? DBNull.Value,
+            name, contact, branch.Code, model.Date.ToDateTime(TimeOnly.MinValue), number, status);
         var details = data.Tables["DayClosingRows"]!;
         var position = 0;
         foreach (var r in DayClosingReport.Lines(model))

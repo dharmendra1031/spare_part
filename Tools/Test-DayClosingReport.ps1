@@ -13,8 +13,8 @@ using Garage_spare_parts.Data;
 using Garage_spare_parts.Models;
 using PdfSharp.Pdf.IO;
 var date=new DateOnly(2026,12,30);
-var branch=new Branch{Code="1",Name="Sample Main Branch",ArabicName="فرع الاختبار"};
-var company=new CompanyProfile{Name="Sample Battery House",ArabicName="شركة اختبار البطاريات",Phone="12345678"};
+var branch=new Branch{Code="1",Name="Sample Main Branch",ArabicName="فرع الاختبار",Address="Sample Branch Address",Phone="87654321"};
+var company=new CompanyProfile{Name="Sample Battery House",ArabicName="شركة اختبار البطاريات",Phone="12345678",Address="Company Only Address",Email="test@example.com"};
 var day=new CashDayRow{Id=1,BusinessDate=date,OpeningAmount=100};
 var close=new CashClosureRow{Id=1,CashDayId=1,InAmount=500,OutAmount=200,ActivityCount=29,ExpectedAmount=400,CountedAmount=400,ClosedUtc=new DateTime(2026,12,30,18,0,0),ClosedByName="Sample cashier"};
 var data=new DayClosingReportData(date,day,new(){InAmount=500,OutAmount=200,ActivityCount=29},close,true,false,
