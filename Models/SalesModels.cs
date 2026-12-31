@@ -148,7 +148,10 @@ public class SalePaymentRow
     public decimal? CashReceived { get; set; }
     public decimal? ChangeAmount { get; set; }
 }
-public record SaleDetail(SaleInvoiceRow Invoice,IReadOnlyList<SaleLineRow> Lines,IReadOnlyList<SalePaymentRow> Payments);
+public record SaleDetail(SaleInvoiceRow Invoice,IReadOnlyList<SaleLineRow> Lines,IReadOnlyList<SalePaymentRow> Payments)
+{
+    public decimal? ReferralCommission {get;init;}
+}
 public record SaleHistory(string Search,int Page,bool HasNext,IReadOnlyList<SaleInvoiceRow> Rows,int? CustomerId)
 {
     public InvoiceExtrasLookup? Extras {get;init;}

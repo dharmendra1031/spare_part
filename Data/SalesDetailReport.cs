@@ -7,7 +7,7 @@ namespace Garage_spare_parts.Data;
 // print them once per sale, return or replacement, never repeat them across multiple item lines.
 public static class SalesDetailReport
 {
-    public static IQueryable<SalesDetailReportRow> Rows(AppDbContext db,int branchId,DateOnly from,DateOnly to)
+    public static IQueryable<SalesDetailReportRow> Rows(AppDbContext db,int branchId,DateOnly from,DateOnly to,bool canViewCommission=false)
     {
         var start=from.ToDateTime(TimeOnly.MinValue).AddHours(-3);
         var end=to.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
@@ -20,7 +20,7 @@ public static class SalesDetailReport
                 CONVERT(decimal(28,3),CASE WHEN d.LineOrdinal=1 THEN COALESCE(t.Cash,0) END) Cash,
                 CONVERT(decimal(28,3),CASE WHEN d.LineOrdinal=1 THEN COALESCE(t.Knet,0) END) Knet,
                 CONVERT(decimal(28,3),CASE WHEN d.LineOrdinal=1 THEN COALESCE(t.Other,0) END) Other,
-                d.Total,d.OldBattery
+                d.Total,d.OldBattery,commission.Net Commission
             FROM (
                 SELECT i.Id DocumentId,l.Id LineId,i.Id InvoiceId,CONVERT(bit,0) IsReturn,i.Number Reference,i.PostedUtc,
                     l.ProductId,l.UnitId,l.ProductName PartNumber,l.UnitCode,l.Quantity,
@@ -53,12 +53,18 @@ public static class SalesDetailReport
                   ((d.IsReturn=0 AND sp.ReturnId IS NULL AND sp.OriginalId IS NULL AND sp.ReceiptNumber IS NULL) OR
                    (d.IsReturn=1 AND sp.ReturnId=d.DocumentId))
             ) t
+            OUTER APPLY (
+                SELECT CONVERT(decimal(28,3),SUM(CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END)) Net
+                FROM dbo.Expenses e WHERE {canViewCommission}=1 AND d.IsReturn=0 AND d.LineOrdinal=1
+                    AND e.BranchId={branchId} AND e.ReferralInvoiceId=d.InvoiceId
+                    AND e.ExpenseDate>={from.ToDateTime(TimeOnly.MinValue)} AND e.ExpenseDate<{to.AddDays(1).ToDateTime(TimeOnly.MinValue)}
+            ) commission
             """);
     }
 
     // Keep the original query usable by historical schema acceptance tests before
     // the replacement migration. Current reports include the separately posted BR register.
-    public static IQueryable<SalesDetailReportRow> PostedRows(AppDbContext db,int branchId,DateOnly from,DateOnly to)
+    public static IQueryable<SalesDetailReportRow> PostedRows(AppDbContext db,int branchId,DateOnly from,DateOnly to,bool canViewCommission=false)
     {
         var start=from.ToDateTime(TimeOnly.MinValue).AddHours(-3);
         var end=to.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
@@ -70,7 +76,7 @@ public static class SalesDetailReport
                 CONVERT(decimal(28,3),CASE WHEN l.LineOrdinal=1 THEN CASE WHEN r.PaymentCode=N'CASH' THEN r.Charge ELSE 0 END END) Cash,
                 CONVERT(decimal(28,3),CASE WHEN l.LineOrdinal=1 THEN CASE WHEN r.PaymentCode=N'KNET' THEN r.Charge ELSE 0 END END) Knet,
                 CONVERT(decimal(28,3),CASE WHEN l.LineOrdinal=1 THEN CASE WHEN r.PaymentCode NOT IN(N'CASH',N'KNET',N'CREDIT') THEN r.Charge ELSE 0 END END) Other,
-                CONVERT(decimal(28,3),l.Charge) Total,CONVERT(bit,0) OldBattery
+                CONVERT(decimal(28,3),l.Charge) Total,CONVERT(bit,0) OldBattery,CONVERT(decimal(28,3),NULL) Commission
             FROM dbo.BatteryReplacements r
             CROSS APPLY (
                 SELECT x.*,ROW_NUMBER() OVER(ORDER BY x.Id) LineOrdinal
@@ -80,7 +86,7 @@ public static class SalesDetailReport
             LEFT JOIN dbo.Lookups cg ON cg.Id=p.CategoryId AND cg.Kind=6
             WHERE r.BranchId={branchId} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
             """);
-        return Rows(db,branchId,from,to).Concat(replacements);
+        return Rows(db,branchId,from,to,canViewCommission).Concat(replacements);
     }
 
     public static async Task<SalesDetailTotals> TotalsAsync(IQueryable<SalesDetailReportRow> rows,CancellationToken ct=default)
@@ -129,10 +135,13 @@ public static class SalesDetailReport
         var end=to.AddDays(1).ToDateTime(TimeOnly.MinValue);
         var utcStart=start.AddHours(-3);var utcEnd=end.AddHours(-3);
         return db.Database.SqlQuery<SalesDetailDeductions>($"""
-            SELECT e.Expenses,c.OldBatteryCash,x.ExchangeCredit,x.ExchangeReceipts
+            SELECT e.Expenses,e.Commission,c.OldBatteryCash,x.ExchangeCredit,x.ExchangeReceipts
             FROM (
-                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0)) Expenses
-                FROM dbo.Expenses WHERE BranchId={branchId} AND ExpenseDate>={start} AND ExpenseDate<{end} AND OldBatteryCoreId IS NULL
+                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END),0)) Expenses,
+                    CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN e.ReferralInvoiceId IS NOT NULL OR UPPER(l.Name)=N'COMMISSION' OR l.Code=N'COMMISSION'
+                        THEN CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END ELSE 0 END),0)) Commission
+                FROM dbo.Expenses e LEFT JOIN dbo.Lookups l ON l.Id=e.CategoryId
+                WHERE e.BranchId={branchId} AND e.ExpenseDate>={start} AND e.ExpenseDate<{end} AND e.OldBatteryCoreId IS NULL
             ) e CROSS JOIN (
                 SELECT CONVERT(decimal(28,3),
                     COALESCE((SELECT SUM(CashUnitPrice*Quantity) FROM dbo.BatteryCores

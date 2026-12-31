@@ -26,6 +26,7 @@
         <div><strong>@UiText.Pick("Original total","الإجمالي الأصلي")</strong><p>@invoice.Total.ToString("N3")</p></div><div><strong>@UiText.Pick("Returned","المرتجع")</strong><p>@invoice.ReturnedAmount.ToString("N3")</p></div>
         <div class="field pos-grand-total"><strong>@UiText.Pick("Net total (KD)","صافي الإجمالي (د.ك)")</strong><p>@invoice.NetTotal.ToString("N3")</p></div>
         <div><strong>@UiText.Pick("Paid","المدفوع")</strong><p>@invoice.Paid.ToString("N3")</p></div><div><strong>@UiText.Pick("Due","المتبقي")</strong><p>@invoice.Due.ToString("N3")</p></div>
+        @if(Model.ReferralCommission.HasValue){<div data-bound-commission><strong>@UiText.Pick("Referral commission (KD)","عمولة الإحالة (د.ك)")</strong><p>@Model.ReferralCommission.Value.ToString("N3")</p></div>}
         @foreach(var payment in Model.Payments.Where(p=>p.CashReceived.HasValue && p.ChangeAmount.HasValue)){
             <div><strong>@UiText.Pick("Original cash received (KD)","النقد الأصلي المستلم (د.ك)")</strong><p>@payment.CashReceived!.Value.ToString("N3")</p></div>
             <div><strong>@UiText.Pick("Original change return (KD)","الباقي الأصلي للعميل (د.ك)")</strong><p>@payment.ChangeAmount!.Value.ToString("N3")</p></div>

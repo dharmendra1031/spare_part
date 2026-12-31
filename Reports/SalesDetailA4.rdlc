@@ -67,6 +67,10 @@
           <DataField>Other</DataField>
           <rd:TypeName>System.Decimal</rd:TypeName>
         </Field>
+        <Field Name="Commission">
+          <DataField>Commission</DataField>
+          <rd:TypeName>System.Decimal</rd:TypeName>
+        </Field>
       </Fields>
     </DataSet>
     <DataSet Name="SalesDetailHeader">
@@ -111,6 +115,10 @@
           <DataField>NonTenderBalance</DataField>
           <rd:TypeName>System.Decimal</rd:TypeName>
         </Field>
+        <Field Name="CommissionTotal">
+          <DataField>CommissionTotal</DataField>
+          <rd:TypeName>System.Decimal</rd:TypeName>
+        </Field>
       </Fields>
     </DataSet>
   </DataSets>
@@ -150,6 +158,18 @@
     <ReportParameter Name="ExpensesLabel">
       <DataType>String</DataType>
       <Prompt>ExpensesLabel</Prompt>
+    </ReportParameter>
+    <ReportParameter Name="CanViewCommission">
+      <DataType>Boolean</DataType>
+      <Prompt>CanViewCommission</Prompt>
+    </ReportParameter>
+    <ReportParameter Name="CommissionLabel">
+      <DataType>String</DataType>
+      <Prompt>CommissionLabel</Prompt>
+    </ReportParameter>
+    <ReportParameter Name="InvoiceCommissionLabel">
+      <DataType>String</DataType>
+      <Prompt>InvoiceCommissionLabel</Prompt>
     </ReportParameter>
     <ReportParameter Name="AfterDeductionsLabel">
       <DataType>String</DataType>
@@ -528,7 +548,7 @@
               <Height>0.26in</Height>
               <TablixCells>
                 <TablixCell><CellContents><Textbox Name="SerialDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Serial.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
-                <TablixCell><CellContents><Textbox Name="ReferenceDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Reference.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="ReferenceDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Reference.Value &amp; IIF(Parameters!CanViewCommission.Value AndAlso Not IsNothing(Fields!Commission.Value) AndAlso Fields!Commission.Value &lt;&gt; 0, vbCrLf &amp; Parameters!InvoiceCommissionLabel.Value &amp; " " &amp; Format(Fields!Commission.Value,"N3"), "")</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
                 <TablixCell><CellContents><Textbox Name="DocumentDateDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(Fields!DocumentDate.Value,"dd-MM-yyyy")</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
                 <TablixCell><CellContents><Textbox Name="BrandDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Brand.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
                 <TablixCell><CellContents><Textbox Name="PartNumberDetail"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!PartNumber.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Left</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIF(RowNumber(Nothing) Mod 2 = 0, "#F6F9FB", "White")</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>3pt</PaddingLeft><PaddingRight>3pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
@@ -1047,6 +1067,91 @@
               </Border>
             </Style>
           </Rectangle>
+          <Rectangle Name="CommissionBand">
+            <ReportItems>
+              <Textbox Name="CommissionBlock3">
+                <CanGrow>true</CanGrow>
+                <Paragraphs>
+                  <Paragraph>
+                    <TextRuns>
+                      <TextRun>
+                        <Value>=Parameters!CommissionLabel.Value</Value>
+                        <Style>
+                          <FontFamily>Arial</FontFamily>
+                          <FontSize>9pt</FontSize>
+                          <FontWeight>Bold</FontWeight>
+                          <Color>#875516</Color>
+                        </Style>
+                      </TextRun>
+                    </TextRuns>
+                    <Style>
+                      <TextAlign>Right</TextAlign>
+                    </Style>
+                  </Paragraph>
+                </Paragraphs>
+                <Style>
+                  <Direction>=Parameters!Direction.Value</Direction>
+                  <PaddingLeft>3pt</PaddingLeft>
+                  <PaddingRight>3pt</PaddingRight>
+                  <PaddingTop>3pt</PaddingTop>
+                  <PaddingBottom>3pt</PaddingBottom>
+                  <VerticalAlign>Middle</VerticalAlign>
+                </Style>
+                <Top>0in</Top>
+                <Left>0.00in</Left>
+                <Height>0.29in</Height>
+                <Width>6.26in</Width>
+              </Textbox>
+              <Textbox Name="CommissionBlock7">
+                <CanGrow>true</CanGrow>
+                <Paragraphs>
+                  <Paragraph>
+                    <TextRuns>
+                      <TextRun>
+                        <Value>=Format(First(Fields!CommissionTotal.Value,"SalesDetailHeader"),"N3")</Value>
+                        <Style>
+                          <FontFamily>Arial</FontFamily>
+                          <FontSize>9pt</FontSize>
+                          <FontWeight>Bold</FontWeight>
+                          <Color>#875516</Color>
+                        </Style>
+                      </TextRun>
+                    </TextRuns>
+                    <Style>
+                      <TextAlign>Right</TextAlign>
+                    </Style>
+                  </Paragraph>
+                </Paragraphs>
+                <Style>
+                  <Direction>=Parameters!Direction.Value</Direction>
+                  <PaddingLeft>3pt</PaddingLeft>
+                  <PaddingRight>3pt</PaddingRight>
+                  <PaddingTop>3pt</PaddingTop>
+                  <PaddingBottom>3pt</PaddingBottom>
+                  <VerticalAlign>Middle</VerticalAlign>
+                </Style>
+                <Top>0in</Top>
+                <Left>6.26in</Left>
+                <Height>0.29in</Height>
+                <Width>0.62in</Width>
+              </Textbox>
+            </ReportItems>
+            <Top>1.16in</Top>
+            <Left>0in</Left>
+            <Height>0.29in</Height>
+            <Width>7.2in</Width>
+            <Visibility>
+              <Hidden>=Not Parameters!CanViewCommission.Value</Hidden>
+            </Visibility>
+            <Style>
+              <BackgroundColor>#FFF5E3</BackgroundColor>
+              <Border>
+                <Color>#D7E1E8</Color>
+                <Style>Solid</Style>
+                <Width>0.5pt</Width>
+              </Border>
+            </Style>
+          </Rectangle>
           <Rectangle Name="OldBatteryCashBand">
             <ReportItems>
               <Textbox Name="OldBatteryCashBlock0">
@@ -1116,7 +1221,7 @@
                 <Width>0.62in</Width>
               </Textbox>
             </ReportItems>
-            <Top>1.16in</Top>
+            <Top>1.45in</Top>
             <Left>0in</Left>
             <Height>0.29in</Height>
             <Width>7.2in</Width>
@@ -1201,7 +1306,7 @@
                 <Width>0.62in</Width>
               </Textbox>
             </ReportItems>
-            <Top>1.45in</Top>
+            <Top>1.74in</Top>
             <Left>0in</Left>
             <Height>0.29in</Height>
             <Width>7.2in</Width>
@@ -1221,12 +1326,12 @@
         <KeepTogether>true</KeepTogether>
         <Top>3.000in</Top>
         <Left>0in</Left>
-        <Height>1.74in</Height>
+        <Height>2.03in</Height>
         <Width>7.2in</Width>
         <Style/>
       </Rectangle>
     </ReportItems>
-    <Height>4.750in</Height>
+    <Height>5.040in</Height>
     <Style/>
   </Body>
   <Width>7.2in</Width>

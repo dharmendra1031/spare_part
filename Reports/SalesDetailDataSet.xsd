@@ -19,6 +19,7 @@
               <xs:element name="CategoryId" type="xs:int" />
               <xs:element name="Category" type="xs:string" />
               <xs:element name="Other" type="xs:decimal" minOccurs="0" />
+              <xs:element name="Commission" type="xs:decimal" minOccurs="0" />
             </xs:sequence>
           </xs:complexType>
         </xs:element>
@@ -34,6 +35,7 @@
               <xs:element name="AfterDeductions" type="xs:decimal" />
               <xs:element name="OtherTotal" type="xs:decimal" />
               <xs:element name="NonTenderBalance" type="xs:decimal" />
+              <xs:element name="CommissionTotal" type="xs:decimal" />
             </xs:sequence>
           </xs:complexType>
         </xs:element>

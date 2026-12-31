@@ -12,17 +12,18 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
     [HttpGet]
     public async Task<IActionResult> SalesDetail(DateOnly? from=null,DateOnly? to=null,bool withExpenses=false,int page=1,bool pdf=false,CancellationToken ct=default,string view="details")
     {
+        var canViewCommission=await access.CanAsync("Expenses","View");
         if(!await access.CanAsync("Sales","View") || !await access.CanAsync("Reports","View") ||
-            (withExpenses && !await access.CanAsync("Expenses","View")) || (pdf && !await access.CanAsync("Reports","Print")))
+            (withExpenses && !canViewCommission) || (pdf && !await access.CanAsync("Reports","Print")))
             return Forbid();
         var branchId=HttpContext.Session.GetInt32("BranchId")??0;
         if(branchId<=0 || !await access.CanUseBranchAsync(branchId))return Forbid();
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var first=from??today;var last=to??today;
         if(!ModelState.IsValid || view is not ("summary" or "details") || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>366)return BadRequest();
-        var rows=SalesDetailReport.PostedRows(db,branchId,first,last);
+        var rows=SalesDetailReport.PostedRows(db,branchId,first,last,canViewCommission);
         var ordered=rows.OrderBy(x=>x.Category).ThenBy(x=>x.CategoryId).ThenBy(x=>x.PostedUtc).ThenBy(x=>x.IsReturn).ThenBy(x=>x.IsReplacement).ThenBy(x=>x.DocumentId).ThenBy(x=>x.LineId);
-        var deductions=withExpenses?await SalesDetailReport.DeductionsAsync(db,branchId,first,last,ct):new SalesDetailDeductions();
+        var deductions=canViewCommission?await SalesDetailReport.DeductionsAsync(db,branchId,first,last,ct):new SalesDetailDeductions();
         if(view=="summary")
         {
             var total=await SalesDetailReport.TotalsAsync(rows,ct);
@@ -35,14 +36,15 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
             if(data.Count>1000)return BadRequest(UiText.Pick("Narrow the date range.","ضيّق نطاق التاريخ."));
             var grid=new ReportGrid([UiText.Pick("Category","الفئة"),UiText.Pick("Lines","السطور"),UiText.Pick("Sales + BR (KD)","المبيعات والاستبدال (د.ك)"),UiText.Pick("Returns (KD)","المرتجعات (د.ك)"),UiText.Pick("Net (KD)","الصافي (د.ك)"),UiText.Pick("Old battery lines","سطور البطاريات القديمة")],
                 data.Select(r=>new object?[]{r.Category,r.Lines,r.Gross,r.Returns,r.Net,r.Old}).ToList());
-            var model=new SalesDetailReportPage(first,last,withExpenses,page,false,[],total,deductions){Summary=grid};
+            var model=new SalesDetailReportPage(first,last,withExpenses,page,false,[],total,deductions){Summary=grid,CanViewCommission=canViewCommission};
             if(pdf)
             {
                 var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
                 var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branchId,ct);
                 Response.Headers.CacheControl="no-store";
                 var label=UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)")+" "+total.Sales.ToString("N3")+" · Cash "+total.Cash.ToString("N3")+" · KNET "+total.Knet.ToString("N3")+" · "+UiText.Pick("Other","أخرى")+" "+total.Other.ToString("N3");
-                if(withExpenses)label+=" · "+UiText.Pick("Expenses","المصروفات")+" "+deductions.Expenses.ToString("N3")+" · "+UiText.Pick("Old battery cash","شراء البطاريات نقداً")+" "+deductions.OldBatteryCash.ToString("N3")+" · "+UiText.Pick("After deductions","بعد الخصومات")+" "+model.SalesAfterDeductions.ToString("N3");
+                if(canViewCommission)label+=" · "+UiText.Pick("Commission (expense date)","العمولة حسب تاريخ المصروف")+" "+deductions.Commission.ToString("N3");
+                if(withExpenses)label+=" · "+UiText.Pick("Other expenses","المصروفات الأخرى")+" "+deductions.OtherExpenses.ToString("N3")+" · "+UiText.Pick("Old battery cash","شراء البطاريات نقداً")+" "+deductions.OldBatteryCash.ToString("N3")+" · "+UiText.Pick("After deductions","بعد الخصومات")+" "+model.SalesAfterDeductions.ToString("N3");
                 return File(ReportGridPdf.Render(grid,model.Title,ReportPeriod.Range(first,last),label,company,branch,User.Identity?.Name??""),"application/pdf");
             }
             return View(model);
@@ -55,7 +57,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
             var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
             var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branchId,ct);
             Response.Headers.CacheControl="no-store";
-            return File(SalesDetailReportPdf.Render(new(first,last,withExpenses,1,false,all,totals,deductions),company,branch,User.Identity?.Name??""),"application/pdf");
+            return File(SalesDetailReportPdf.Render(new SalesDetailReportPage(first,last,withExpenses,1,false,all,totals,deductions){CanViewCommission=canViewCommission},company,branch,User.Identity?.Name??""),"application/pdf");
         }
         var summary=await SalesDetailReport.TotalsAsync(rows,ct);
         var categories=await rows.GroupBy(x=>x.CategoryId).Select(g=>new SalesCategorySubtotal{CategoryId=g.Key,Sales=g.Sum(x=>x.Total)}).ToListAsync(ct);
@@ -63,7 +65,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         var list=await ordered.Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize+1).ToListAsync(ct);
         return View(new SalesDetailReportPage(first,last,withExpenses,page,list.Count>ListPaging.PageSize,list.Take(ListPaging.PageSize).ToList(),summary,deductions)
         {
-            CategoryTotals=categories,ContinuationCategoryId=list.Count>ListPaging.PageSize?list[^1].CategoryId:null
+            CanViewCommission=canViewCommission,CategoryTotals=categories,ContinuationCategoryId=list.Count>ListPaging.PageSize?list[^1].CategoryId:null
         });
     }
 

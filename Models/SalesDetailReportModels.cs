@@ -18,6 +18,7 @@ public sealed class SalesDetailReportRow
     public decimal? Cash { get; set; }
     public decimal? Knet { get; set; }
     public decimal? Other { get; set; }
+    public decimal? Commission { get; set; }
     public decimal Total { get; set; }
     public bool OldBattery { get; set; }
 }
@@ -37,6 +38,8 @@ public sealed class SalesCategorySubtotal
 public sealed class SalesDetailDeductions
 {
     public decimal Expenses { get; set; }
+    public decimal Commission { get; set; }
+    public decimal OtherExpenses => Expenses-Commission;
     public decimal OldBatteryCash { get; set; }
     public decimal ExchangeCredit { get; set; }
     public long ExchangeReceipts { get; set; }
@@ -44,6 +47,7 @@ public sealed class SalesDetailDeductions
 public sealed record SalesDetailReportPage(DateOnly From,DateOnly To,bool WithExpenses,int Page,bool HasNext,
     IReadOnlyList<SalesDetailReportRow> Rows,SalesDetailTotals Totals,SalesDetailDeductions Deductions)
 {
+    public bool CanViewCommission {get;init;}
     public ReportGrid? Summary {get;init;}
     public IReadOnlyList<SalesCategorySubtotal> CategoryTotals { get; init; } = [];
     public int? ContinuationCategoryId { get; init; }

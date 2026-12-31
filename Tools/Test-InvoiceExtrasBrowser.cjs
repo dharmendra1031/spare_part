@@ -70,6 +70,12 @@ async function main(){
         assert(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
         await p.setViewportSize({width:1440,height:900});
         await p.screenshot({path:process.env.TEST_OUTPUT+'/invoice-extras-cash.png'});
+        await row.locator('[data-pos-invoice-id]').click();
+        const boundCommission=p.locator('[data-bound-commission]');
+        await boundCommission.waitFor();
+        assert.match(await boundCommission.innerText(),/Referral commission/);
+        assert.match(await boundCommission.innerText(),/2\.000/);
+        await p.locator('[data-history-resume]').click();
         await p.goto(base+'/Sales/Details/'+id);
         assert(!(await p.locator('body').innerText()).includes('Referral commission'),'Commission leaked onto the invoice details');
         await p.goto(base+'/OldBatteryReturns/Index?invoiceId='+id);
@@ -78,6 +84,19 @@ async function main(){
         console.log('PASS actual MVC popup: existing tick/price, Cash default, delta, change to separate purchase, commission hidden, mobile local scrolling, history value.');
         // The same transactions must reconcile in the existing day close, not in a new posting flow.
         const today=new Date(Date.now()+3*3600000).toISOString().slice(0,10);
+        const period='?from='+today+'&to='+today;
+        assert((await p.goto(base+'/Reports/SalesDetail'+period)).ok());
+        const sold=p.locator('.sales-detail-table tbody tr').filter({has:p.locator('a[href$="/Sales/Details/'+id+'"]')}).filter({hasText:/2\.000/});
+        assert.equal(await sold.count(),1,'Commission appears once on the linked invoice');
+        assert.match(await sold.innerText(),/Commission/);
+        const reportAmount=async label=>Number((await p.locator('.sales-detail-table tfoot tr').filter({has:p.getByText(label,{exact:true})}).locator('th.amount-cell').innerText()).replace(/,/g,''));
+        assert.equal(await reportAmount('Commission paid (period)'),5);
+        assert((await p.goto(base+'/Reports/SalesDetail'+period+'&withExpenses=true')).ok());
+        assert.equal(await reportAmount('Less: commission'),5);
+        assert.equal(await reportAmount('Sales after deductions'),79,'Commission must be deducted once');
+        assert((await p.goto(base+'/Reports/SalesDetail'+period+'&withExpenses=true&view=summary')).ok());
+        assert.match(await p.locator('.sales-detail-meta').filter({hasText:/Commission/}).innerText(),/5\.000/);
+        console.log('PASS actual sales reports: linked commission once, period commission 5, net sales after expenses 79.');
         assert((await p.goto(base+'/CashBook/Index?date='+today)).ok());
         const closeDate=p.locator('.erp-date-field:has(input[name=date]) [data-date-display]');
         assert.equal(await closeDate.inputValue(),today.split('-').reverse().join('-'));

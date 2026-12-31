@@ -67,7 +67,7 @@ public partial class SalesController : Controller
     public async Task<IActionResult> PreviousInvoice(int id,CancellationToken ct)
     {
         if(!ModelState.IsValid || id<=0) return BadRequest();
-        var detail=await LoadAsync(id,ct);
+        var detail=await LoadAsync(id,ct,await access.CanAsync("Expenses","View"));
         if(detail==null) return NotFound();
         return PartialView("_PreviousInvoice",detail);
     }
@@ -585,7 +585,7 @@ public partial class SalesController : Controller
         OUTER APPLY(SELECT SUM(Amount) Amount FROM dbo.AdvanceAllocations WHERE SalesInvoiceId=i.Id) aa
         WHERE i.BranchId={BranchId}
         """);
-    private async Task<SaleDetail?> LoadAsync(int id,CancellationToken ct)
+    private async Task<SaleDetail?> LoadAsync(int id,CancellationToken ct,bool includeCommission=false)
     {
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct);
         var invoice=await Invoices().SingleOrDefaultAsync(x=>x.Id==id,ct);
@@ -616,7 +616,13 @@ public partial class SalesController : Controller
             FROM dbo.SalesPayments p JOIN dbo.SalesInvoices i ON i.Id=p.InvoiceId LEFT JOIN dbo.SalesReturns r ON r.Id=p.ReturnId
             WHERE p.InvoiceId={id}
             """).OrderBy(x=>x.PostedUtc).ThenBy(x=>x.Id).ToListAsync(ct);
+        decimal? commission=null;
+        if(includeCommission)
+            commission=await db.Database.SqlQuery<decimal>($"""
+                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0)) AS Value
+                FROM dbo.Expenses WHERE BranchId={BranchId} AND ReferralInvoiceId={id}
+                """).SingleAsync(ct);
         await tx.CommitAsync(ct);
-        return new(invoice,lines,payments);
+        return new SaleDetail(invoice,lines,payments){ReferralCommission=commission};
     }
 }
