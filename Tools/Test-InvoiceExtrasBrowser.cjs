@@ -83,6 +83,8 @@ async function main(){
         assert.equal(await closeDate.inputValue(),today.split('-').reverse().join('-'));
         assert.equal(await p.locator('input[name=date]').first().inputValue(),today);
         console.log('PASS actual POS invoice date and Cash Book date format / ISO value.');
+        assert.equal(await p.locator('#opening').inputValue(),'0.000');
+        assert.equal(await p.locator('form:has(#opening) input[name="Confirmed"]').isChecked(),false);
         await p.locator('#opening').fill('100.000');
         await p.locator('#open-note').fill('CI opening cash');
         await p.locator('form:has(#opening) input[name="Confirmed"]').check();
