@@ -1,5 +1,6 @@
 -- Only the disposable CI SQL container, never an existing customer database.
 SET NOCOUNT ON;
+SET QUOTED_IDENTIFIER ON;
 IF '$(IsolatedRunner)'<>N'yes' OR DB_NAME()<>N'Garage_spare_parts'
  OR EXISTS(SELECT 1 FROM dbo.Products) OR EXISTS(SELECT 1 FROM dbo.SalesInvoices)
  THROW 50000,'Invoice extras test requires a fresh isolated CI database.',1;
