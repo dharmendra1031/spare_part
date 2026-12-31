@@ -1,0 +1,94 @@
+name: One-year shop simulation
+on:
+  push:
+    branches: [development, development-year-simulation]
+    paths:
+      - 'Tests/ShopYearSimulation/**'
+      - 'Tools/Test-ShopYear*'
+      - '.github/workflows/shop-year-simulation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: year-shop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  year-simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Release build
+        run: dotnet build Garage_spare_parts.csproj -c Release
+      - name: Dedicated disposable SQL Server
+        run: |
+          set -euo pipefail
+          PASS="Test!$(openssl rand -hex 18)A1"
+          PIN="$(shuf -i 10000000-99999999 -n 1)"
+          echo "::add-mask::$PASS"
+          echo "::add-mask::$PIN"
+          echo "TEST_SQL_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "TEST_PIN=$PIN" >> "$GITHUB_ENV"
+          echo "ConnectionStrings__DefaultConnection=Server=127.0.0.1,1433;Database=Garage_spare_parts;User Id=sa;Password=$PASS;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          echo "DevelopmentAdmin__UserName=1000" >> "$GITHUB_ENV"
+          echo "DevelopmentAdmin__Password=$PIN" >> "$GITHUB_ENV"
+          echo "ASPNETCORE_ENVIRONMENT=Development" >> "$GITHUB_ENV"
+          echo "DOTNET_ENVIRONMENT=Development" >> "$GITHUB_ENV"
+          echo "ASPNETCORE_URLS=http://127.0.0.1:5077" >> "$GITHUB_ENV"
+          docker run --name extras-ci-sql -d -p 127.0.0.1:1433:1433 -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD="$PASS" -e MSSQL_MEMORY_LIMIT_MB=2300 mcr.microsoft.com/mssql/server:2022-latest
+          for i in $(seq 1 90); do
+            if docker exec extras-ci-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$PASS" -Q "SELECT 1" >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Apply real migration chain
+        run: |
+          set -euo pipefail
+          dotnet run --project Garage_spare_parts.csproj -c Release --no-build --no-launch-profile -- --upgrade-database
+          dotnet run --project Garage_spare_parts.csproj -c Release --no-build --no-launch-profile -- --initialize-development
+      - name: Simulate 365 days using actual SQL procedures
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/year-results"
+          echo "YEAR_OUTPUT=$RUNNER_TEMP/year-results" >> "$GITHUB_ENV"
+          echo "YEAR_SIMULATION=yes" >> "$GITHUB_ENV"
+          docker cp Tools/Test-ShopYear.sql extras-ci-sql:/tmp/year.sql
+          if ! docker exec extras-ci-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$TEST_SQL_PASSWORD" -d Garage_spare_parts -b -v IsolatedRunner=yes -i /tmp/year.sql > "$RUNNER_TEMP/year-results/sql.log" 2>&1; then
+            tail -100 "$RUNNER_TEMP/year-results/sql.log"
+            exit 1
+          fi
+          tail -20 "$RUNNER_TEMP/year-results/sql.log"
+      - name: Verify production report data for every day and year
+        run: dotnet run --project Tests/ShopYearSimulation/ShopYearSimulation.csproj -c Release
+      - name: Install browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/year-node" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/year-node/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify actual browser reports
+        env:
+          NODE_PATH: ${{ runner.temp }}/year-node/node_modules
+        run: |
+          set -euo pipefail
+          dotnet run --project Garage_spare_parts.csproj --no-build --no-launch-profile -c Release >"$RUNNER_TEMP/year-results/app.log" 2>&1 &
+          APP_PID=$!
+          trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 80); do
+            if curl -fsS http://127.0.0.1:5077/Account/Login -o /dev/null; then break; fi
+            if ! kill -0 "$APP_PID" 2>/dev/null; then tail -60 "$RUNNER_TEMP/year-results/app.log"; exit 1; fi
+            sleep 2
+          done
+          node Tools/Test-ShopYearBrowser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shop-year-evidence
+          path: ${{ runner.temp }}/year-results/
+          retention-days: 7
