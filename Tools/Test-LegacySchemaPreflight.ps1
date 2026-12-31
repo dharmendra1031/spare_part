@@ -1097,7 +1097,12 @@ try {
         var periodExpense=Id("SELECT Id FROM dbo.Expenses WHERE Note=N'Period expense fixture'");
         Exec($"EXEC dbo.PostExpense {Common},@Token={Token()},@ExpenseDate={Q(date)},@Note=N'Period reversal fixture',@OriginalId={periodExpense}");
         Exec($"UPDATE dbo.Expenses SET ExpenseDate='2020-01-31' WHERE Id={periodExpense}; UPDATE dbo.Expenses SET ExpenseDate='2020-02-01' WHERE OriginalId={periodExpense};");
-        if(await RetailMarginQuery.ExpensesAsync(db,b1.Id,new DateOnly(2020,1,1),new DateOnly(2020,1,31))!=2.123m || await RetailMarginQuery.ExpensesAsync(db,b1.Id,new DateOnly(2020,2,1),new DateOnly(2020,2,29))!=-2.123m || await RetailMarginQuery.ExpensesAsync(db,b2.Id,new DateOnly(2020,1,1),new DateOnly(2020,2,29))!=0m) throw new Exception("Business profit expense reversal period/branch incorrect.");
+        // Verify this historical schema before the invoice-extras columns exist.
+        Task<decimal> HistoricalExpenses(int branch,DateOnly first,DateOnly last)=>db.Database.SqlQuery<decimal>($"""
+            SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0)) AS Value
+            FROM dbo.Expenses WHERE BranchId={branch} AND ExpenseDate>={first.ToDateTime(TimeOnly.MinValue)} AND ExpenseDate<={last.ToDateTime(TimeOnly.MinValue)}
+            """).SingleAsync();
+        if(await HistoricalExpenses(b1.Id,new DateOnly(2020,1,1),new DateOnly(2020,1,31))!=2.123m || await HistoricalExpenses(b1.Id,new DateOnly(2020,2,1),new DateOnly(2020,2,29))!=-2.123m || await HistoricalExpenses(b2.Id,new DateOnly(2020,1,1),new DateOnly(2020,2,29))!=0m) throw new Exception("Business profit expense reversal period/branch incorrect.");
         Console.WriteLine("BUSINESS PROFIT PERIOD PASS: sales/returns on Kuwait month boundary, signed costs and expense reversal, branch isolation.");
     }finally{Exec($"UPDATE dbo.ModuleSettings SET CreditSales={dueOldCredit} WHERE Id=1");}
     async Task<bool> BranchExposure(int branch){
@@ -1242,7 +1247,17 @@ try {
     Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'QA POS old battery opening',@Lines={posObOpening}");
     var posObLine=Q(JsonSerializer.Serialize(new[]{new{ProductId=posObProduct.Id,Quantity=1,Rate=8,Discount=0,MasterRate=8}}));
     var posObInvoice=Id($"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={posObLine},@Payments={Pay(6)},@ConfirmedTotal=6,@Counter=1,@ExchangeProductId={posObProduct.Id},@ExchangeCredit=2");
-    var posRows=OldBatteryHistory.PosExchanges(db,b1.Id).Where(x=>x.InvoiceId==posObInvoice||x.InvoiceId==priceExchange);
+    // This staged migration has no linked payout columns yet. The current production query is tested after the final upgrade below.
+    IQueryable<OldBatteryHistoryRow> HistoricalPosExchanges(int branch)=>db.Database.SqlQuery<OldBatteryHistoryRow>($"""
+        SELECT c.Id,i.Id InvoiceId,i.Number Reference,c.ReceivedUtc,c.[Identity],c.Quantity,
+            CONVERT(decimal(18,3),l.ExchangeCredit/NULLIF(CONVERT(decimal(18,3),c.Quantity),0)) UnitPrice,
+            CONVERT(decimal(18,3),l.ExchangeCredit) TotalPrice,
+            CONVERT(bit,CASE WHEN c.Status=4 THEN 1 ELSE 0 END) ReturnedToCustomer,CONVERT(bit,0) IsCashPurchase,CONVERT(nvarchar(30),NULL) PaymentCode
+        FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId
+        JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId AND i.BranchId=c.BranchId
+        WHERE c.BranchId={branch} AND c.RequestToken=i.RequestToken
+        """);
+    var posRows=HistoricalPosExchanges(b1.Id).Where(x=>x.InvoiceId==posObInvoice||x.InvoiceId==priceExchange);
     var received=await posRows.OrderBy(x=>x.Id).ToListAsync();
     var blank=received.Single(x=>x.InvoiceId==posObInvoice);
     if(received.Count!=2||blank.Identity!="Old battery"||blank.Quantity!=1||blank.UnitPrice!=2||blank.TotalPrice!=2||
@@ -1250,7 +1265,7 @@ try {
         throw new Exception("POS exchange data, blank optional brand/model or recorded exchange amount incorrect.");
     var posObTotals=await OldBatteryHistory.TotalsAsync(posRows);
     if(posObTotals.Receipts!=2||posObTotals.Quantity!=2||posObTotals.Amount!=3||
-       await OldBatteryHistory.PosExchanges(db,b2.Id).AnyAsync(x=>x.InvoiceId==posObInvoice))
+       await HistoricalPosExchanges(b2.Id).AnyAsync(x=>x.InvoiceId==posObInvoice))
         throw new Exception("POS old battery totals or branch isolation failed.");
     if(Id($"SELECT COUNT(*) FROM dbo.StockMovements m JOIN dbo.SalesInvoices i ON i.StockVoucherId=m.VoucherId WHERE i.Id={posObInvoice} AND m.Quantity=-1")!=1||
        await OldBatteryHistory.Archive(db,b1.Id).AnyAsync(x=>x.InvoiceId==posObInvoice))
@@ -1489,6 +1504,7 @@ try {
     Console.WriteLine("UNIFIED OLD BATTERY LIST SQL PASS: mixed types, separate cash/exchange totals, search, paging and branch isolation.");
     Console.WriteLine("UNIFIED OLD BATTERY REGISTER SQL PASS: both branches, repeated descriptions, original receipt IDs/metadata/audit, unchanged cash/stock/invoice totals, one physical table and idempotent legacy receipt replay.");
     if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final old battery migration history incomplete.");
+    if(await RetailMarginQuery.ExpensesAsync(db,b1.Id,new DateOnly(2020,1,1),new DateOnly(2020,1,31))!=2.123m || await RetailMarginQuery.ExpensesAsync(db,b1.Id,new DateOnly(2020,2,1),new DateOnly(2020,2,29))!=-2.123m || await RetailMarginQuery.ExpensesAsync(db,b2.Id,new DateOnly(2020,1,1),new DateOnly(2020,2,29))!=0m) throw new Exception("After final migration: business profit historical expense reversal incorrect.");
     // Verify the real forward migration, then exercise current EF writes and branch isolation.
     if(Id($"SELECT COUNT(*) FROM dbo.GeneralPreferences WHERE BranchId IN({b1.Id},{b2.Id},{newBranch.Id}) AND ShowOldBatteryDetails=1")!=3)
         throw new Exception("Existing branch invoice preferences were not preserved with the default Y.");
