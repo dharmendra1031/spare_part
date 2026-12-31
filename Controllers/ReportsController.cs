@@ -43,9 +43,14 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
                 var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branchId,ct);
                 Response.Headers.CacheControl="no-store";
                 var label=UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)")+" "+total.Sales.ToString("N3")+" · Cash "+total.Cash.ToString("N3")+" · KNET "+total.Knet.ToString("N3")+" · "+UiText.Pick("Other","أخرى")+" "+total.Other.ToString("N3");
-                if(canViewCommission)label+=" · "+UiText.Pick("Commission (expense date)","العمولة حسب تاريخ المصروف")+" "+deductions.Commission.ToString("N3");
-                if(withExpenses)label+=" · "+UiText.Pick("Other expenses","المصروفات الأخرى")+" "+deductions.OtherExpenses.ToString("N3")+" · "+UiText.Pick("Old battery cash","شراء البطاريات نقداً")+" "+deductions.OldBatteryCash.ToString("N3")+" · "+UiText.Pick("After deductions","بعد الخصومات")+" "+model.SalesAfterDeductions.ToString("N3");
-                return File(ReportGridPdf.Render(grid,model.Title,ReportPeriod.Range(first,last),label,company,branch,User.Identity?.Name??""),"application/pdf");
+                if(canViewCommission&&!withExpenses)label+=" · "+UiText.Pick("Commission (expense date)","العمولة حسب تاريخ المصروف")+" "+deductions.Commission.ToString("N3");
+                if(withExpenses)
+                {
+                    label=" ";
+                    var footer=model.ExpenseSummary().Select(x=>new object?[]{x.Label,"","","",x.Amount,""});
+                    grid=grid with {Rows=grid.Rows.Concat(footer).ToList()};
+                }
+                return File(ReportGridPdf.Render(grid,model.Title,ReportPeriod.Range(first,last),label,company,branch,User.Identity?.Name??"",highlightLast:withExpenses),"application/pdf");
             }
             return View(model);
         }
@@ -53,7 +58,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         {
             var all=await ordered.Take(1001).ToListAsync(ct);
             if(all.Count>1000)return BadRequest(UiText.Pick("Narrow the date range to at most 1,000 lines.","ضيّق نطاق التاريخ إلى ١٠٠٠ سطر كحد أقصى."));
-            var totals=new SalesDetailTotals{Cash=all.Sum(x=>x.Cash??0),Knet=all.Sum(x=>x.Knet??0),Other=all.Sum(x=>x.Other??0),Sales=all.Sum(x=>x.Total)};
+            var totals=new SalesDetailTotals{Cash=all.Sum(x=>x.Cash??0),Knet=all.Sum(x=>x.Knet??0),Other=all.Sum(x=>x.Other??0),Wamd=all.Sum(x=>x.Wamd??0),BatterySales=all.Sum(x=>x.IsBattery?x.Total:0m),Sales=all.Sum(x=>x.Total)};
             var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
             var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branchId,ct);
             Response.Headers.CacheControl="no-store";

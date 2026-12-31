@@ -165,6 +165,32 @@ IF NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@commissionDay) WHERE OutA
  THROW 50019,'Historical old battery payout did not reconcile.',1;
 PRINT 'PASS old battery payout: old invoice date, Cash/KNET edits, actual entry timestamp, due 50 unchanged';
 
+-- Mixed tender and noncash expense: footer distinguishes WAMD from other tender.
+DECLARE @footerDay date='20201227',@wamd int=(SELECT Id FROM dbo.Lookups WHERE Kind=1 AND Code=N'WAMD'),
+ @footerInvoice int,@footerPayments nvarchar(max),@footerCategory int;
+IF @wamd IS NULL
+BEGIN
+ INSERT dbo.Lookups(Kind,Code,Name,ArabicName,Active) VALUES(1,N'WAMD',N'WAMD',N'WAMD',1);
+ SET @wamd=CONVERT(int,SCOPE_IDENTITY());
+END;
+SET @footerPayments=(SELECT PaymentTypeId,Amount FROM (VALUES(@cash,20),(@knet,10),(@wamd,20)) x(PaymentTypeId,Amount) FOR JSON PATH);
+SET @token=NEWID();
+EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,@CustomerId=@customer,@Token=@token,
+ @Lines=@lines,@Payments=@footerPayments,@ConfirmedTotal=50,@Counter=1;
+SELECT @footerInvoice=Id FROM dbo.SalesInvoices WHERE RequestToken=@token;
+UPDATE dbo.SalesInvoices SET PostedUtc='2020-12-27T12:00:00' WHERE Id=@footerInvoice;
+UPDATE dbo.SalesPayments SET PostedUtc='2020-12-27T12:00:00' WHERE InvoiceId=@footerInvoice;
+INSERT dbo.Lookups(Kind,Code,Name,ArabicName,Active) VALUES(4,N'CI-FOOTER',N'CI footer expense',N'CI footer expense',1);
+SET @footerCategory=CONVERT(int,SCOPE_IDENTITY());
+SET @token=NEWID();
+EXEC dbo.PostExpense @BranchId=@branch,@UserId=@user,@Token=@token,@ExpenseDate=@footerDay,
+ @CategoryId=@footerCategory,@PaymentTypeId=@cash,@Amount=3,@Note=N'CI footer cash expense';
+SET @token=NEWID();
+EXEC dbo.PostExpense @BranchId=@branch,@UserId=@user,@Token=@token,@ExpenseDate=@footerDay,
+ @CategoryId=@footerCategory,@PaymentTypeId=@knet,@Amount=2,@Note=N'CI footer KNET expense';
+IF NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@footerDay) WHERE InAmount=20 AND OutAmount=3)
+ THROW 50020,'Mixed tender or noncash expense changed drawer incorrectly.',1;
+PRINT 'PASS footer fixture: sales50, KNET10, WAMD20, expenses5 incl cash3, cash17';
 -- Existing priced exchange must open checked with amount, not new Cash payout.
 SET @token=NEWID();
 EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,@CustomerId=@customer,@Token=@token,

@@ -30,6 +30,12 @@ public static class SalesDetailReportPdf
         // Only numeric totals are data-bound in the body. Repeated page-header text
         // and logo are fixed RDLC parameters, so no page-specific dataset or layout.
         data.Tables["SalesDetailHeader"]!.Rows.Add(page.Totals.Cash,page.Totals.Knet,page.Totals.Sales,page.Deductions.OtherExpenses,page.Deductions.ExchangeCredit,page.Deductions.OldBatteryCash,page.SalesAfterDeductions,page.Totals.Other,page.Totals.NonTenderBalance,page.CanViewCommission?page.Deductions.Commission:0m);
+        if(page.WithExpenses)
+        {
+            var position=0;
+            foreach(var row in page.ExpenseSummary())
+                data.Tables["SalesExpenseFooter"]!.Rows.Add(++position,row.Label,row.Amount,row.Tone);
+        }
         using var report=FixedRdlc.Bind(layout,data);
         string T(string en,string ar)=>UiText.Pick(en,ar);
         report.SetParameters([
@@ -40,7 +46,7 @@ public static class SalesDetailReportPdf
             new("HeaderContact",contact.Length==0?" ":contact),new("HeaderBranch",branch.Code+" — "+branchName),
             new("HeaderPeriod",page.From.ToString("dd-MM-yyyy")+(page.From==page.To?"":" – "+page.To.ToString("dd-MM-yyyy"))),
             new("HeaderLogo",logo is { Length: > 0 }?Convert.ToBase64String(logo):""),
-            new("Scope",T("Tender once per document, not by category. Other includes WAMD/LINK. Later receipts excluded. BR charges only. Returns negative.","الدفع مرة لكل مستند لا حسب الفئة. أخرى تشمل WAMD/LINK. لا تشمل الدفعات اللاحقة. رسوم BR فقط. المرتجعات سالبة.")+(page.CanViewCommission?T(" Commission follows expense date; period total also includes earlier invoices."," العمولة حسب تاريخ المصروف؛ يشمل إجمالي الفترة الفواتير السابقة أيضاً."):"")),
+            new("Scope",T("Tender once per document, not by category. Other includes WAMD/LINK. Later receipts excluded. BR charges only. Returns negative.","الدفع مرة لكل مستند لا حسب الفئة. أخرى تشمل WAMD/LINK. لا تشمل الدفعات اللاحقة. رسوم BR فقط. المرتجعات سالبة.")+(page.CanViewCommission?T(" Commission follows invoice date."," العمولة حسب تاريخ الفاتورة."):"")),
             new("CategorySubtotalLabel",T("Subtotal (KD)","المجموع (د.ك)")),
             new("ReconciliationLabel",T("Net sales less recorded tender (credit / advance / adjustments)","فرق صافي المبيعات والمدفوعات (آجل / سلف / تسويات)")),
             new("OtherHeader",T("Other","أخرى")),

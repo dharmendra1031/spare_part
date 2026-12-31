@@ -14,12 +14,13 @@ public static class SalesDetailReport
         var uncategorized=UiText.Pick("Uncategorized","غير مصنف");
         return db.Database.SqlQuery<SalesDetailReportRow>($"""
             SELECT d.DocumentId,d.LineId,d.InvoiceId,d.IsReturn,CONVERT(bit,0) IsReplacement,d.Reference,d.PostedUtc,
-                COALESCE(cg.Id,0) CategoryId,COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(cg.ArabicName,N'') END,cg.Name,{uncategorized}) Category,
+                COALESCE(cg.Id,0) CategoryId,CONVERT(bit,CASE WHEN UPPER(cg.Code)=N'BATTERY' THEN 1 ELSE 0 END) IsBattery,COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(cg.ArabicName,N'') END,cg.Name,{uncategorized}) Category,
                 COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(b.ArabicName,N'') END,b.Name,N'') Brand,
                 d.PartNumber,CASE WHEN UPPER(TRIM(u.Name)) IN(N'PCS',N'PIECE',N'PIECES') OR UPPER(TRIM(d.UnitCode)) IN(N'PCS',N'PIECE',N'PIECES') THEN N'PCS' ELSE COALESCE(u.Name,d.UnitCode) END UnitCode,d.Quantity,
                 CONVERT(decimal(28,3),CASE WHEN d.LineOrdinal=1 THEN COALESCE(t.Cash,0) END) Cash,
                 CONVERT(decimal(28,3),CASE WHEN d.LineOrdinal=1 THEN COALESCE(t.Knet,0) END) Knet,
                 CONVERT(decimal(28,3),CASE WHEN d.LineOrdinal=1 THEN COALESCE(t.Other,0) END) Other,
+                CONVERT(decimal(28,3),CASE WHEN d.LineOrdinal=1 THEN COALESCE(t.Wamd,0) END) Wamd,
                 d.Total,d.OldBattery,commission.Net Commission
             FROM (
                 SELECT i.Id DocumentId,l.Id LineId,i.Id InvoiceId,CONVERT(bit,0) IsReturn,i.Number Reference,i.PostedUtc,
@@ -47,6 +48,7 @@ public static class SalesDetailReport
             OUTER APPLY(
                 SELECT SUM(CASE WHEN sp.PaymentCode=N'CASH' THEN CONVERT(decimal(28,3),sp.Amount) ELSE 0 END)*CASE WHEN d.IsReturn=1 THEN -1 ELSE 1 END Cash,
                        SUM(CASE WHEN sp.PaymentCode=N'KNET' THEN CONVERT(decimal(28,3),sp.Amount) ELSE 0 END)*CASE WHEN d.IsReturn=1 THEN -1 ELSE 1 END Knet,
+                       SUM(CASE WHEN sp.PaymentCode=N'WAMD' THEN CONVERT(decimal(28,3),sp.Amount) ELSE 0 END)*CASE WHEN d.IsReturn=1 THEN -1 ELSE 1 END Wamd,
                        SUM(CASE WHEN sp.PaymentCode NOT IN(N'CASH',N'KNET',N'CREDIT') THEN CONVERT(decimal(28,3),sp.Amount) ELSE 0 END)*CASE WHEN d.IsReturn=1 THEN -1 ELSE 1 END Other
                 FROM dbo.SalesPayments sp
                 WHERE d.LineOrdinal=1 AND sp.InvoiceId=d.InvoiceId AND
@@ -71,11 +73,12 @@ public static class SalesDetailReport
         var uncategorized=UiText.Pick("Uncategorized","غير مصنف");
         var replacements=db.Database.SqlQuery<SalesDetailReportRow>($"""
             SELECT r.Id DocumentId,l.Id LineId,r.InvoiceId,CONVERT(bit,0) IsReturn,CONVERT(bit,1) IsReplacement,
-                r.Number Reference,r.PostedUtc,COALESCE(cg.Id,0) CategoryId,COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(cg.ArabicName,N'') END,cg.Name,{uncategorized}) Category,l.NewBrand Brand,l.NewPart PartNumber,N'PCS' UnitCode,
+                r.Number Reference,r.PostedUtc,COALESCE(cg.Id,0) CategoryId,CONVERT(bit,CASE WHEN UPPER(cg.Code)=N'BATTERY' THEN 1 ELSE 0 END) IsBattery,COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(cg.ArabicName,N'') END,cg.Name,{uncategorized}) Category,l.NewBrand Brand,l.NewPart PartNumber,N'PCS' UnitCode,
                 CONVERT(decimal(28,3),l.Quantity) Quantity,
                 CONVERT(decimal(28,3),CASE WHEN l.LineOrdinal=1 THEN CASE WHEN r.PaymentCode=N'CASH' THEN r.Charge ELSE 0 END END) Cash,
                 CONVERT(decimal(28,3),CASE WHEN l.LineOrdinal=1 THEN CASE WHEN r.PaymentCode=N'KNET' THEN r.Charge ELSE 0 END END) Knet,
                 CONVERT(decimal(28,3),CASE WHEN l.LineOrdinal=1 THEN CASE WHEN r.PaymentCode NOT IN(N'CASH',N'KNET',N'CREDIT') THEN r.Charge ELSE 0 END END) Other,
+                CONVERT(decimal(28,3),CASE WHEN l.LineOrdinal=1 THEN CASE WHEN r.PaymentCode=N'WAMD' THEN r.Charge ELSE 0 END END) Wamd,
                 CONVERT(decimal(28,3),l.Charge) Total,CONVERT(bit,0) OldBattery,CONVERT(decimal(28,3),NULL) Commission
             FROM dbo.BatteryReplacements r
             CROSS APPLY (
@@ -92,7 +95,7 @@ public static class SalesDetailReport
     public static async Task<SalesDetailTotals> TotalsAsync(IQueryable<SalesDetailReportRow> rows,CancellationToken ct=default)
         => await rows.GroupBy(_=>1).Select(g=>new SalesDetailTotals
         {
-            Cash=g.Sum(x=>x.Cash??0m),Knet=g.Sum(x=>x.Knet??0m),Other=g.Sum(x=>x.Other??0m),Sales=g.Sum(x=>x.Total)
+            Cash=g.Sum(x=>x.Cash??0m),Knet=g.Sum(x=>x.Knet??0m),Other=g.Sum(x=>x.Other??0m),Wamd=g.Sum(x=>x.Wamd??0m),BatterySales=g.Sum(x=>x.IsBattery?x.Total:0m),Sales=g.Sum(x=>x.Total)
         }).SingleOrDefaultAsync(ct)??new();
 
     // Daily posted totals use the same signed sales lines, return posting date and BR charges.
@@ -135,19 +138,27 @@ public static class SalesDetailReport
         var end=to.AddDays(1).ToDateTime(TimeOnly.MinValue);
         var utcStart=start.AddHours(-3);var utcEnd=end.AddHours(-3);
         return db.Database.SqlQuery<SalesDetailDeductions>($"""
-            SELECT e.Expenses,e.Commission,c.OldBatteryCash,x.ExchangeCredit,x.ExchangeReceipts
+            SELECT e.Expenses,e.Commission,c.OldBatteryCash,x.ExchangeCredit,x.ExchangeReceipts,
+                CONVERT(decimal(28,3),e.CashExpenses+c.CashOnly) CashExpenses
             FROM (
                 SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END),0)) Expenses,
                     CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN e.ReferralInvoiceId IS NOT NULL OR UPPER(l.Name)=N'COMMISSION' OR l.Code=N'COMMISSION'
-                        THEN CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END ELSE 0 END),0)) Commission
-                FROM dbo.Expenses e LEFT JOIN dbo.Lookups l ON l.Id=e.CategoryId
+                        THEN CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END ELSE 0 END),0)) Commission,
+                    CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN t.Code=N'CASH' THEN CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END ELSE 0 END),0)) CashExpenses
+                FROM dbo.Expenses e LEFT JOIN dbo.Lookups l ON l.Id=e.CategoryId LEFT JOIN dbo.Lookups t ON t.Id=e.PaymentTypeId
                 WHERE e.BranchId={branchId} AND e.ExpenseDate>={start} AND e.ExpenseDate<{end} AND e.OldBatteryCoreId IS NULL
             ) e CROSS JOIN (
-                SELECT CONVERT(decimal(28,3),
-                    COALESCE((SELECT SUM(CashUnitPrice*Quantity) FROM dbo.BatteryCores
-                      WHERE BranchId={branchId} AND CashReceiptNo IS NOT NULL AND ReceivedUtc>={utcStart} AND ReceivedUtc<{utcEnd}),0)
-                    +COALESCE((SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses
-                      WHERE BranchId={branchId} AND OldBatteryCoreId IS NOT NULL AND ExpenseDate>={start} AND ExpenseDate<{end}),0)) OldBatteryCash
+                SELECT CONVERT(decimal(28,3),s.Standalone+p.Linked) OldBatteryCash,
+                       CONVERT(decimal(28,3),s.Standalone+p.Cash) CashOnly
+                FROM (
+                    SELECT COALESCE(SUM(CashUnitPrice*Quantity),0) Standalone FROM dbo.BatteryCores
+                    WHERE BranchId={branchId} AND CashReceiptNo IS NOT NULL AND ReceivedUtc>={utcStart} AND ReceivedUtc<{utcEnd}
+                ) s CROSS JOIN (
+                    SELECT COALESCE(SUM(CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END),0) Linked,
+                        COALESCE(SUM(CASE WHEN t.Code=N'CASH' THEN CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END ELSE 0 END),0) Cash
+                    FROM dbo.Expenses e JOIN dbo.Lookups t ON t.Id=e.PaymentTypeId
+                    WHERE e.BranchId={branchId} AND e.OldBatteryCoreId IS NOT NULL AND e.ExpenseDate>={start} AND e.ExpenseDate<{end}
+                ) p
             ) c CROSS JOIN (
                 SELECT CONVERT(decimal(28,3),COALESCE(SUM(l.ExchangeCredit),0)) ExchangeCredit,COUNT_BIG(*) ExchangeReceipts
                 FROM dbo.BatteryCores b JOIN dbo.SalesLines l ON l.Id=b.RetailLineId

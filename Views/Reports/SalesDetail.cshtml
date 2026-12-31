@@ -7,6 +7,7 @@
     var serial=(Model.Page-1)*Garage_spare_parts.Data.ListPaging.PageSize;
     var count=ViewData["ListCount"] is int records?records:Model.Rows.Count;
     var canPrint=await Access.CanAsync("Reports","Print");
+    string SummaryClass(int tone)=>tone==3?"sales-final":tone==2?"sales-deduction":"sales-subtotal";
 }
 @await Html.PartialAsync("_ReportWorkspace", Model.WithExpenses?"sales-expenses":"sales-detail")
 <section class="form-panel sales-detail-report">
@@ -25,9 +26,20 @@
     @if(Model.Summary is not null)
     {
         @await Html.PartialAsync("_ReportGrid",Model.Summary)
-        <div class="sales-detail-meta"><span>Cash <strong>@Model.Totals.Cash.ToString("N3")</strong></span><span>KNET <strong>@Model.Totals.Knet.ToString("N3")</strong></span><span>@UiText.Pick("Other","أخرى") <strong>@Model.Totals.Other.ToString("N3")</strong></span><span>@UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)") <strong>@Model.Totals.Sales.ToString("N3")</strong></span></div>
-        @if(Model.CanViewCommission){<div class="sales-detail-meta"><span>@UiText.Pick("Commission paid (period)","العمولة المدفوعة للفترة") <strong>@Model.Deductions.Commission.ToString("N3")</strong></span></div>}
-        @if(Model.WithExpenses){<div class="sales-detail-meta"><span>@UiText.Pick("Other expenses","المصروفات الأخرى") <strong>@Model.Deductions.OtherExpenses.ToString("N3")</strong></span><span>@UiText.Pick("Old battery cash purchase","شراء البطاريات القديمة نقداً") <strong>@Model.Deductions.OldBatteryCash.ToString("N3")</strong></span><span>@UiText.Pick("Sales after deductions","المبيعات بعد الخصومات") <strong>@Model.SalesAfterDeductions.ToString("N3")</strong></span></div>}
+        @if(Model.WithExpenses)
+        {
+            <table class="data-table sales-detail-table"><tfoot>
+                @foreach(var row in Model.ExpenseSummary())
+                {
+                    <tr class="@SummaryClass(row.Tone)"><th scope="row">@row.Label</th><th class="amount-cell">@row.Amount.ToString("N3")</th></tr>
+                }
+            </tfoot></table>
+        }
+        else
+        {
+            <div class="sales-detail-meta"><span>Cash <strong>@Model.Totals.Cash.ToString("N3")</strong></span><span>KNET <strong>@Model.Totals.Knet.ToString("N3")</strong></span><span>@UiText.Pick("Other","أخرى") <strong>@Model.Totals.Other.ToString("N3")</strong></span><span>@UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)") <strong>@Model.Totals.Sales.ToString("N3")</strong></span></div>
+            @if(Model.CanViewCommission){<div class="sales-detail-meta"><span>@UiText.Pick("Commission paid (period)","العمولة المدفوعة للفترة") <strong>@Model.Deductions.Commission.ToString("N3")</strong></span></div>}
+        }
     }
     else
     {
@@ -67,27 +79,29 @@
             @if(Model.Rows.Count==0){<tr><td colspan="11" class="sales-empty">@UiText.Get("No records found.")</td></tr>}
             </tbody>
             <tfoot>
-                <tr class="@(Model.WithExpenses?"sales-subtotal":"sales-final")"><th colspan="6">@UiText.Pick("Grand total (full period)","الإجمالي للفترة")</th><th class="amount-cell">@Model.Totals.Cash.ToString("N3")</th><th class="amount-cell">@Model.Totals.Knet.ToString("N3")</th><th class="amount-cell">@Model.Totals.Other.ToString("N3")</th><th class="amount-cell">@Model.Totals.Sales.ToString("N3")</th><th></th></tr>
-                @if(Model.CanViewCommission && !Model.WithExpenses)
-                {
-                    <tr class="sales-subtotal"><th colspan="9">@UiText.Pick("Commission paid (period)","العمولة المدفوعة للفترة")</th><th class="amount-cell">@Model.Deductions.Commission.ToString("N3")</th><th></th></tr>
-                }
                 @if(Model.WithExpenses)
                 {
-                    <tr class="sales-subtotal"><th colspan="9">@UiText.Pick("POS exchange credit (already adjusted)","قيمة الاستبدال (محتسبة سابقاً)") <small>· @Model.Deductions.ExchangeReceipts @UiText.Pick("receipts","إيصالات")</small></th><th class="amount-cell">@Model.Deductions.ExchangeCredit.ToString("N3")</th><th></th></tr>
-                    <tr class="sales-deduction"><th colspan="9">@UiText.Pick("Less: expenses (excluding commission)","ناقص: المصروفات دون العمولة")</th><th class="amount-cell">@Model.Deductions.OtherExpenses.ToString("N3")</th><th></th></tr>
-                    <tr class="sales-deduction"><th colspan="9">@UiText.Pick("Less: commission","ناقص: العمولة")</th><th class="amount-cell">@Model.Deductions.Commission.ToString("N3")</th><th></th></tr>
-                    <tr class="sales-deduction"><th colspan="9">@UiText.Pick("Less: old battery cash purchase","ناقص: شراء البطاريات القديمة نقداً")</th><th class="amount-cell">@Model.Deductions.OldBatteryCash.ToString("N3")</th><th></th></tr>
-                    <tr class="sales-final"><th colspan="9">@UiText.Pick("Sales after deductions","المبيعات بعد الخصومات")</th><th class="amount-cell">@Model.SalesAfterDeductions.ToString("N3")</th><th></th></tr>
+                    @foreach(var row in Model.ExpenseSummary())
+                    {
+                        <tr class="@SummaryClass(row.Tone)"><th colspan="9" scope="row">@row.Label</th><th class="amount-cell">@row.Amount.ToString("N3")</th><th></th></tr>
+                    }
+                }
+                else
+                {
+                    <tr class="sales-final"><th colspan="6">@UiText.Pick("Grand total (full period)","الإجمالي للفترة")</th><th class="amount-cell">@Model.Totals.Cash.ToString("N3")</th><th class="amount-cell">@Model.Totals.Knet.ToString("N3")</th><th class="amount-cell">@Model.Totals.Other.ToString("N3")</th><th class="amount-cell">@Model.Totals.Sales.ToString("N3")</th><th></th></tr>
+                    @if(Model.CanViewCommission)
+                    {
+                        <tr class="sales-subtotal"><th colspan="9">@UiText.Pick("Commission paid (period)","العمولة المدفوعة للفترة")</th><th class="amount-cell">@Model.Deductions.Commission.ToString("N3")</th><th></th></tr>
+                    }
                 }
             </tfoot>
         </table>
     </div>
     }
-    <div class="sales-detail-meta"><span>@UiText.Pick("Net sales less recorded tender (credit / advances / other non-tender adjustments)","فرق صافي المبيعات والمدفوعات المسجلة (آجل / سلف / تسويات أخرى)"): <strong><bdi>@Model.Totals.NonTenderBalance.ToString("N3")</bdi></strong> KD</span></div>
+    @if(!Model.WithExpenses){<div class="sales-detail-meta"><span>@UiText.Pick("Net sales less recorded tender (credit / advances / other non-tender adjustments)","فرق صافي المبيعات والمدفوعات المسجلة (آجل / سلف / تسويات أخرى)"): <strong><bdi>@Model.Totals.NonTenderBalance.ToString("N3")</bdi></strong> KD</span></div>}
     @if(Model.Summary is not null || Model.Page>1||Model.HasNext){<partial name="_ListPager" />}
     <details class="report-info">
         <summary>@UiText.Pick("Report information","معلومات التقرير")</summary>
-        <p class="muted">@UiText.Pick("Cash, KNET and other actual tender (such as WAMD/LINK) are shown once per document, not allocated to categories. Category subtotals are net sales only. Later receipts and advances are not tender in this report; the net sales/tender difference may include credit, advances and unpaid return adjustments. BR shows replacement charges only. Returns use their posting date and negative amounts. Category and sales brand use the current product master; BR uses posted brand. POS exchange credit is informational (not deducted twice). Sales after deductions is not profit. Commission follows expense date, shown once per linked invoice; period total also includes payments for earlier invoices.","النقد وكي نت وطرق الدفع الفعلية الأخرى (مثل WAMD/LINK) مرة لكل مستند دون توزيع على الفئات. مجموع الفئة لصافي المبيعات فقط. لا تشمل المدفوعات اللاحقة والسلف، وقد يشمل الفرق الآجل والسلف وتسويات المرتجعات غير المدفوعة. يعرض BR رسوم الاستبدال فقط. المرتجعات سالبة في تاريخ ترحيلها. الفئة وعلامة المبيعات من بيانات الصنف الحالية، وعلامة الاستبدال من المستند المرحّل. قيمة الاستبدال للعلم ولا تخصم مرتين. المبيعات بعد الخصومات ليست ربحاً. العمولة حسب تاريخ المصروف، مرة لكل فاتورة مرتبطة؛ يشمل إجمالي الفترة أيضاً مدفوعات الفواتير السابقة.")</p>
+        <p class="muted">@UiText.Pick("Cash, KNET and other actual tender (such as WAMD/LINK) are shown once per document, not allocated to categories. Category subtotals are net sales only. Later receipts and advances are not tender in this report; the net sales/tender difference may include credit, advances and unpaid return adjustments. BR shows replacement charges only. Returns use their posting date and negative amounts. Category and sales brand use the current product master; BR uses posted brand. POS exchange credit is informational (not deducted twice). Expense includes commission, paid old batteries and other expenses, all payment modes. Cash is recorded cash tender less cash-paid expenses only; it is not the drawer closing. Commission follows the original invoice date.","النقد وكي نت وطرق الدفع الفعلية الأخرى (مثل WAMD/LINK) مرة لكل مستند دون توزيع على الفئات. مجموع الفئة لصافي المبيعات فقط. لا تشمل المدفوعات اللاحقة والسلف، وقد يشمل الفرق الآجل والسلف وتسويات المرتجعات غير المدفوعة. يعرض BR رسوم الاستبدال فقط. المرتجعات سالبة في تاريخ ترحيلها. الفئة وعلامة المبيعات من بيانات الصنف الحالية، وعلامة الاستبدال من المستند المرحّل. قيمة الاستبدال للعلم ولا تخصم مرتين. تشمل المصروفات العمولة والبطاريات القديمة المدفوعة والمصروفات الأخرى بجميع طرق الدفع. النقد هو المدفوع النقدي ناقص المصروفات النقدية فقط وليس إغلاق الصندوق. العمولة حسب تاريخ الفاتورة الأصلية.")</p>
     </details>
 </section>

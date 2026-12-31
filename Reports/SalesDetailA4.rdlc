@@ -121,6 +121,15 @@
         </Field>
       </Fields>
     </DataSet>
+    <DataSet Name="SalesExpenseFooter">
+      <Query><DataSourceName>Local</DataSourceName><CommandText>/* Supplied by the application */</CommandText></Query>
+      <Fields>
+        <Field Name="Position"><DataField>Position</DataField><rd:TypeName>System.Int32</rd:TypeName></Field>
+        <Field Name="Label"><DataField>Label</DataField><rd:TypeName>System.String</rd:TypeName></Field>
+        <Field Name="Amount"><DataField>Amount</DataField><rd:TypeName>System.Decimal</rd:TypeName></Field>
+        <Field Name="Tone"><DataField>Tone</DataField><rd:TypeName>System.Int32</rd:TypeName></Field>
+      </Fields>
+    </DataSet>
   </DataSets>
   <ReportParameters>
     <ReportParameter Name="Title">
@@ -806,6 +815,7 @@
             <Left>0in</Left>
             <Height>0.29in</Height>
             <Width>7.2in</Width>
+            <Visibility><Hidden>=Parameters!WithExpenses.Value</Hidden></Visibility>
             <Style>
               <BackgroundColor>=IIF(Parameters!WithExpenses.Value,"#EAF1F7","#17354D")</BackgroundColor>
               <Border>
@@ -888,6 +898,7 @@
             <Left>0in</Left>
             <Height>0.29in</Height>
             <Width>7.2in</Width>
+            <Visibility><Hidden>=Parameters!WithExpenses.Value</Hidden></Visibility>
             <Style>
               <BackgroundColor>#F4F7FA</BackgroundColor>
               <Border>
@@ -897,176 +908,7 @@
               </Border>
             </Style>
           </Rectangle>
-          <Rectangle Name="ExchangeBand">
-            <ReportItems>
-              <Textbox Name="ExchangeBlock0">
-                <CanGrow>true</CanGrow>
-                <Paragraphs>
-                  <Paragraph>
-                    <TextRuns>
-                      <TextRun>
-                        <Value>=Parameters!ExchangeLabel.Value</Value>
-                        <Style>
-                          <FontFamily>Arial</FontFamily>
-                          <FontSize>9pt</FontSize>
-                          <FontWeight>Bold</FontWeight>
-                          <Color>#17354D</Color>
-                        </Style>
-                      </TextRun>
-                    </TextRuns>
-                    <Style>
-                      <TextAlign>Right</TextAlign>
-                    </Style>
-                  </Paragraph>
-                </Paragraphs>
-                <Style>
-                  <Direction>=Parameters!Direction.Value</Direction>
-                  <PaddingLeft>3pt</PaddingLeft>
-                  <PaddingRight>3pt</PaddingRight>
-                  <PaddingTop>3pt</PaddingTop>
-                  <PaddingBottom>3pt</PaddingBottom>
-                  <VerticalAlign>Middle</VerticalAlign>
-                </Style>
-                <Top>0in</Top>
-                <Left>0.00in</Left>
-                <Height>0.29in</Height>
-                <Width>6.26in</Width>
-              </Textbox>
-              <Textbox Name="ExchangeBlock1">
-                <CanGrow>true</CanGrow>
-                <Paragraphs>
-                  <Paragraph>
-                    <TextRuns>
-                      <TextRun>
-                        <Value>=Format(First(Fields!ExchangeCredit.Value,"SalesDetailHeader"),"N3")</Value>
-                        <Style>
-                          <FontFamily>Arial</FontFamily>
-                          <FontSize>9pt</FontSize>
-                          <FontWeight>Bold</FontWeight>
-                          <Color>#17354D</Color>
-                        </Style>
-                      </TextRun>
-                    </TextRuns>
-                    <Style>
-                      <TextAlign>Right</TextAlign>
-                    </Style>
-                  </Paragraph>
-                </Paragraphs>
-                <Style>
-                  <Direction>=Parameters!Direction.Value</Direction>
-                  <PaddingLeft>3pt</PaddingLeft>
-                  <PaddingRight>3pt</PaddingRight>
-                  <PaddingTop>3pt</PaddingTop>
-                  <PaddingBottom>3pt</PaddingBottom>
-                  <VerticalAlign>Middle</VerticalAlign>
-                </Style>
-                <Top>0in</Top>
-                <Left>6.26in</Left>
-                <Height>0.29in</Height>
-                <Width>0.62in</Width>
-              </Textbox>
-            </ReportItems>
-            <Top>0.58in</Top>
-            <Left>0in</Left>
-            <Height>0.29in</Height>
-            <Width>7.2in</Width>
-            <Visibility>
-              <Hidden>=Not Parameters!WithExpenses.Value</Hidden>
-            </Visibility>
-            <Style>
-              <BackgroundColor>#EAF1F7</BackgroundColor>
-              <Border>
-                <Color>#D7E1E8</Color>
-                <Style>Solid</Style>
-                <Width>0.5pt</Width>
-              </Border>
-            </Style>
-          </Rectangle>
-          <Rectangle Name="ExpensesBand">
-            <ReportItems>
-              <Textbox Name="ExpensesBlock3">
-                <CanGrow>true</CanGrow>
-                <Paragraphs>
-                  <Paragraph>
-                    <TextRuns>
-                      <TextRun>
-                        <Value>=Parameters!ExpensesLabel.Value</Value>
-                        <Style>
-                          <FontFamily>Arial</FontFamily>
-                          <FontSize>9pt</FontSize>
-                          <FontWeight>Bold</FontWeight>
-                          <Color>#875516</Color>
-                        </Style>
-                      </TextRun>
-                    </TextRuns>
-                    <Style>
-                      <TextAlign>Right</TextAlign>
-                    </Style>
-                  </Paragraph>
-                </Paragraphs>
-                <Style>
-                  <Direction>=Parameters!Direction.Value</Direction>
-                  <PaddingLeft>3pt</PaddingLeft>
-                  <PaddingRight>3pt</PaddingRight>
-                  <PaddingTop>3pt</PaddingTop>
-                  <PaddingBottom>3pt</PaddingBottom>
-                  <VerticalAlign>Middle</VerticalAlign>
-                </Style>
-                <Top>0in</Top>
-                <Left>0.00in</Left>
-                <Height>0.29in</Height>
-                <Width>6.26in</Width>
-              </Textbox>
-              <Textbox Name="ExpensesBlock7">
-                <CanGrow>true</CanGrow>
-                <Paragraphs>
-                  <Paragraph>
-                    <TextRuns>
-                      <TextRun>
-                        <Value>=Format(First(Fields!Expenses.Value,"SalesDetailHeader"),"N3")</Value>
-                        <Style>
-                          <FontFamily>Arial</FontFamily>
-                          <FontSize>9pt</FontSize>
-                          <FontWeight>Bold</FontWeight>
-                          <Color>#875516</Color>
-                        </Style>
-                      </TextRun>
-                    </TextRuns>
-                    <Style>
-                      <TextAlign>Right</TextAlign>
-                    </Style>
-                  </Paragraph>
-                </Paragraphs>
-                <Style>
-                  <Direction>=Parameters!Direction.Value</Direction>
-                  <PaddingLeft>3pt</PaddingLeft>
-                  <PaddingRight>3pt</PaddingRight>
-                  <PaddingTop>3pt</PaddingTop>
-                  <PaddingBottom>3pt</PaddingBottom>
-                  <VerticalAlign>Middle</VerticalAlign>
-                </Style>
-                <Top>0in</Top>
-                <Left>6.26in</Left>
-                <Height>0.29in</Height>
-                <Width>0.62in</Width>
-              </Textbox>
-            </ReportItems>
-            <Top>0.87in</Top>
-            <Left>0in</Left>
-            <Height>0.29in</Height>
-            <Width>7.2in</Width>
-            <Visibility>
-              <Hidden>=Not Parameters!WithExpenses.Value</Hidden>
-            </Visibility>
-            <Style>
-              <BackgroundColor>#FFF5E3</BackgroundColor>
-              <Border>
-                <Color>#D7E1E8</Color>
-                <Style>Solid</Style>
-                <Width>0.5pt</Width>
-              </Border>
-            </Style>
-          </Rectangle>
+
           <Rectangle Name="CommissionBand">
             <ReportItems>
               <Textbox Name="CommissionBlock3">
@@ -1136,12 +978,12 @@
                 <Width>0.62in</Width>
               </Textbox>
             </ReportItems>
-            <Top>1.16in</Top>
+            <Top>0.58in</Top>
             <Left>0in</Left>
             <Height>0.29in</Height>
             <Width>7.2in</Width>
             <Visibility>
-              <Hidden>=Not Parameters!CanViewCommission.Value</Hidden>
+              <Hidden>=Parameters!WithExpenses.Value Or Not Parameters!CanViewCommission.Value</Hidden>
             </Visibility>
             <Style>
               <BackgroundColor>#FFF5E3</BackgroundColor>
@@ -1152,186 +994,31 @@
               </Border>
             </Style>
           </Rectangle>
-          <Rectangle Name="OldBatteryCashBand">
-            <ReportItems>
-              <Textbox Name="OldBatteryCashBlock0">
-                <CanGrow>true</CanGrow>
-                <Paragraphs>
-                  <Paragraph>
-                    <TextRuns>
-                      <TextRun>
-                        <Value>=Parameters!OldBatteryCashLabel.Value</Value>
-                        <Style>
-                          <FontFamily>Arial</FontFamily>
-                          <FontSize>9pt</FontSize>
-                          <FontWeight>Bold</FontWeight>
-                          <Color>#875516</Color>
-                        </Style>
-                      </TextRun>
-                    </TextRuns>
-                    <Style>
-                      <TextAlign>Right</TextAlign>
-                    </Style>
-                  </Paragraph>
-                </Paragraphs>
-                <Style>
-                  <Direction>=Parameters!Direction.Value</Direction>
-                  <PaddingLeft>3pt</PaddingLeft>
-                  <PaddingRight>3pt</PaddingRight>
-                  <PaddingTop>3pt</PaddingTop>
-                  <PaddingBottom>3pt</PaddingBottom>
-                  <VerticalAlign>Middle</VerticalAlign>
-                </Style>
-                <Top>0in</Top>
-                <Left>0.00in</Left>
-                <Height>0.29in</Height>
-                <Width>6.26in</Width>
-              </Textbox>
-              <Textbox Name="OldBatteryCashBlock1">
-                <CanGrow>true</CanGrow>
-                <Paragraphs>
-                  <Paragraph>
-                    <TextRuns>
-                      <TextRun>
-                        <Value>=Format(First(Fields!OldBatteryCash.Value,"SalesDetailHeader"),"N3")</Value>
-                        <Style>
-                          <FontFamily>Arial</FontFamily>
-                          <FontSize>9pt</FontSize>
-                          <FontWeight>Bold</FontWeight>
-                          <Color>#875516</Color>
-                        </Style>
-                      </TextRun>
-                    </TextRuns>
-                    <Style>
-                      <TextAlign>Right</TextAlign>
-                    </Style>
-                  </Paragraph>
-                </Paragraphs>
-                <Style>
-                  <Direction>=Parameters!Direction.Value</Direction>
-                  <PaddingLeft>3pt</PaddingLeft>
-                  <PaddingRight>3pt</PaddingRight>
-                  <PaddingTop>3pt</PaddingTop>
-                  <PaddingBottom>3pt</PaddingBottom>
-                  <VerticalAlign>Middle</VerticalAlign>
-                </Style>
-                <Top>0in</Top>
-                <Left>6.26in</Left>
-                <Height>0.29in</Height>
-                <Width>0.62in</Width>
-              </Textbox>
-            </ReportItems>
-            <Top>1.45in</Top>
-            <Left>0in</Left>
-            <Height>0.29in</Height>
-            <Width>7.2in</Width>
-            <Visibility>
-              <Hidden>=Not Parameters!WithExpenses.Value</Hidden>
-            </Visibility>
-            <Style>
-              <BackgroundColor>#FFF5E3</BackgroundColor>
-              <Border>
-                <Color>#D7E1E8</Color>
-                <Style>Solid</Style>
-                <Width>0.5pt</Width>
-              </Border>
-            </Style>
-          </Rectangle>
-          <Rectangle Name="AfterDeductionsBand">
-            <ReportItems>
-              <Textbox Name="AfterDeductionsBlock3">
-                <CanGrow>true</CanGrow>
-                <Paragraphs>
-                  <Paragraph>
-                    <TextRuns>
-                      <TextRun>
-                        <Value>=Parameters!AfterDeductionsLabel.Value</Value>
-                        <Style>
-                          <FontFamily>Arial</FontFamily>
-                          <FontSize>9pt</FontSize>
-                          <FontWeight>Bold</FontWeight>
-                          <Color>#FFFFFF</Color>
-                        </Style>
-                      </TextRun>
-                    </TextRuns>
-                    <Style>
-                      <TextAlign>Right</TextAlign>
-                    </Style>
-                  </Paragraph>
-                </Paragraphs>
-                <Style>
-                  <Direction>=Parameters!Direction.Value</Direction>
-                  <PaddingLeft>3pt</PaddingLeft>
-                  <PaddingRight>3pt</PaddingRight>
-                  <PaddingTop>3pt</PaddingTop>
-                  <PaddingBottom>3pt</PaddingBottom>
-                  <VerticalAlign>Middle</VerticalAlign>
-                </Style>
-                <Top>0in</Top>
-                <Left>0.00in</Left>
-                <Height>0.29in</Height>
-                <Width>6.26in</Width>
-              </Textbox>
-              <Textbox Name="AfterDeductionsBlock7">
-                <CanGrow>true</CanGrow>
-                <Paragraphs>
-                  <Paragraph>
-                    <TextRuns>
-                      <TextRun>
-                        <Value>=Format(First(Fields!AfterDeductions.Value,"SalesDetailHeader"),"N3")</Value>
-                        <Style>
-                          <FontFamily>Arial</FontFamily>
-                          <FontSize>9pt</FontSize>
-                          <FontWeight>Bold</FontWeight>
-                          <Color>#FFFFFF</Color>
-                        </Style>
-                      </TextRun>
-                    </TextRuns>
-                    <Style>
-                      <TextAlign>Right</TextAlign>
-                    </Style>
-                  </Paragraph>
-                </Paragraphs>
-                <Style>
-                  <Direction>=Parameters!Direction.Value</Direction>
-                  <PaddingLeft>3pt</PaddingLeft>
-                  <PaddingRight>3pt</PaddingRight>
-                  <PaddingTop>3pt</PaddingTop>
-                  <PaddingBottom>3pt</PaddingBottom>
-                  <VerticalAlign>Middle</VerticalAlign>
-                </Style>
-                <Top>0in</Top>
-                <Left>6.26in</Left>
-                <Height>0.29in</Height>
-                <Width>0.62in</Width>
-              </Textbox>
-            </ReportItems>
-            <Top>1.74in</Top>
-            <Left>0in</Left>
-            <Height>0.29in</Height>
-            <Width>7.2in</Width>
-            <Visibility>
-              <Hidden>=Not Parameters!WithExpenses.Value</Hidden>
-            </Visibility>
-            <Style>
-              <BackgroundColor>#17354D</BackgroundColor>
-              <Border>
-                <Color>#D7E1E8</Color>
-                <Style>Solid</Style>
-                <Width>0.5pt</Width>
-              </Border>
-            </Style>
-          </Rectangle>
+
+          <Tablix Name="SalesExpenseSummary">
+            <TablixBody>
+              <TablixColumns><TablixColumn><Width>6.26in</Width></TablixColumn><TablixColumn><Width>0.94in</Width></TablixColumn></TablixColumns>
+              <TablixRows><TablixRow><Height>0.29in</Height><TablixCells>
+                <TablixCell><CellContents><Textbox Name="ExpenseSummaryLabel"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Label.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>=IIf(Fields!Tone.Value=0,"Normal","Bold")</FontWeight><Color>=IIf(Fields!Tone.Value=3,"#FFFFFF",IIf(Fields!Tone.Value=2,"#875516","#17354D"))</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIf(Fields!Tone.Value=3,"#17354D",IIf(Fields!Tone.Value=1,"#EAF1F7",IIf(Fields!Tone.Value=2,"#FFF5E3","White")))</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+                <TablixCell><CellContents><Textbox Name="ExpenseSummaryAmount"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Format(Fields!Amount.Value,"N3")</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>=IIf(Fields!Tone.Value=0,"Normal","Bold")</FontWeight><Color>=IIf(Fields!Tone.Value=3,"#FFFFFF",IIf(Fields!Tone.Value=2,"#875516","#17354D"))</Color></Style></TextRun></TextRuns><Style><TextAlign>Right</TextAlign></Style></Paragraph></Paragraphs><Style><Border><Color>#D7E1E8</Color><Style>Solid</Style><Width>0.5pt</Width></Border><BackgroundColor>=IIf(Fields!Tone.Value=3,"#17354D",IIf(Fields!Tone.Value=1,"#EAF1F7",IIf(Fields!Tone.Value=2,"#FFF5E3","White")))</BackgroundColor><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom><VerticalAlign>Middle</VerticalAlign></Style></Textbox></CellContents></TablixCell>
+              </TablixCells></TablixRow></TablixRows>
+            </TablixBody>
+            <TablixColumnHierarchy><TablixMembers><TablixMember/><TablixMember/></TablixMembers></TablixColumnHierarchy>
+            <TablixRowHierarchy><TablixMembers><TablixMember><Group Name="ExpenseSummaryDetail"/><SortExpressions><SortExpression><Value>=Fields!Position.Value</Value></SortExpression></SortExpressions></TablixMember></TablixMembers></TablixRowHierarchy>
+            <DataSetName>SalesExpenseFooter</DataSetName>
+            <Top>0in</Top><Left>0in</Left><Height>0.29in</Height><Width>7.2in</Width>
+            <Visibility><Hidden>=Not Parameters!WithExpenses.Value</Hidden></Visibility><KeepTogether>true</KeepTogether><Style/>
+          </Tablix>
         </ReportItems>
         <KeepTogether>true</KeepTogether>
         <Top>3.000in</Top>
         <Left>0in</Left>
-        <Height>2.03in</Height>
+        <Height>0.87in</Height>
         <Width>7.2in</Width>
         <Style/>
       </Rectangle>
     </ReportItems>
-    <Height>5.040in</Height>
+    <Height>3.880in</Height>
     <Style/>
   </Body>
   <Width>7.2in</Width>

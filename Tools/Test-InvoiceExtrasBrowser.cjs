@@ -99,10 +99,12 @@ async function main(){
         const reportAmount=async label=>Number((await p.locator('.sales-detail-table tfoot tr').filter({has:p.getByText(label,{exact:true})}).locator('th.amount-cell').innerText()).replace(/,/g,''));
         assert.equal(await reportAmount('Commission paid (period)'),5);
         assert((await p.goto(base+'/Reports/SalesDetail'+period+'&withExpenses=true')).ok());
-        assert.equal(await reportAmount('Less: commission'),5);
-        assert.equal(await reportAmount('Sales after deductions'),79,'Commission must be deducted once');
+        assert.equal(await reportAmount('Total Sales'),95);
+        assert.equal(await reportAmount('Expense'),16,'Commission and old battery must be included once');
+        assert.equal(await reportAmount('Cash'),29);
         assert((await p.goto(base+'/Reports/SalesDetail'+period+'&withExpenses=true&view=summary')).ok());
-        assert.match(await p.locator('.sales-detail-meta').filter({hasText:/Commission/}).innerText(),/5\.000/);
+        assert.equal(await reportAmount('Expense'),16);
+        assert.equal(await reportAmount('Cash'),29);
         console.log('PASS actual sales reports: linked commission once, period commission 5, net sales after expenses 79.');
         assert((await p.goto(base+'/CashBook/Index?date='+today)).ok());
         const closeDate=p.locator('.erp-date-field:has(input[name=date]) [data-date-display]');
@@ -224,12 +226,27 @@ async function main(){
         const cashier=closing.locator('tr').filter({has:p.getByText('1000',{exact:true})});
         assert.equal(Number((await cashier.locator('td').last().innerText()).replace(/,/g,'')),4);
         assert((await p.goto(base+'/Reports/SalesDetail?from='+commissionDay+'&to='+commissionDay+'&withExpenses=true')).ok());
-        assert.equal(await reportAmount('Less: commission'),4);
-        assert.equal(await reportAmount('Less: old battery cash purchase'),6);
-        assert.equal(await reportAmount('Sales after deductions'),40);
+        assert.equal(await reportAmount('Total Sales'),50);
+        assert.equal(await reportAmount('Expense'),10);
+        assert.equal(await reportAmount('Credit / advances / adjustments'),50);
+        assert.equal(await reportAmount('Cash'),-10);
         assert((await p.goto(base+'/OldBatteryReturns/Report?period=range&source=cash&view=details&from='+commissionDay+'&to='+commissionDay)).ok());
         assert.match(await p.locator('.ob-table tbody').innerText(),/6\.000/);
         console.log('PASS historical commission and old battery payout in Day Closing, Sales with Expenses and Old Battery Report; due unchanged.');
+        const footerDay='2020-12-27';
+        assert((await p.goto(base+'/Reports/SalesDetail?from='+footerDay+'&to='+footerDay+'&withExpenses=true')).ok());
+        assert.equal(await reportAmount('Battery Sub Total'),50);
+        assert.equal(await reportAmount('Others Subtotal'),0);
+        assert.equal(await reportAmount('Total Sales'),50);
+        assert.equal(await reportAmount('KNET Amount'),10);
+        assert.equal(await reportAmount('WAMD'),20);
+        assert.equal(await reportAmount('Expense'),5);
+        assert.equal(await reportAmount('Cash portion of expense'),3);
+        assert.equal(await reportAmount('Cash'),17);
+        assert.equal(await p.getByText('Credit / advances / adjustments',{exact:true}).count(),0);
+        await p.screenshot({path:process.env.TEST_OUTPUT+'/sales-expense-footer.png',fullPage:true});
+        console.log('PASS actual approved footer: WAMD split, all expense modes total, cash only deducted.');
+
 
 
 

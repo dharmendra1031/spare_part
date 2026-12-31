@@ -11,7 +11,7 @@ public static class ReportGridPdf
         return new System.Text.UTF8Encoding(true).GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(text.ToString())).ToArray();
     }
     // Bind an existing authored report with the corresponding fixed dataset.
-    public static byte[] Render(ReportGrid grid,string title,string period,string total,CompanyProfile? company,Branch branch,string user,bool details=false)
+    public static byte[] Render(ReportGrid grid,string title,string period,string total,CompanyProfile? company,Branch branch,string user,bool details=false,bool highlightLast=false)
     {
         var layout=grid.Headers.Length switch
         {
@@ -22,6 +22,6 @@ public static class ReportGridPdf
             9=>ReportLayout.StockLedgerA4,
             _=>throw new ArgumentException("Unsupported fixed report columns")
         };
-        return SeparatedReportPdf.Render(layout,title+" · "+(details?UiText.Pick("Details","التفاصيل"):UiText.Pick("Summary","ملخص")),period,total,"",grid.Headers,grid.Rows,company,branch,user);
+        return SeparatedReportPdf.Render(layout,title+" · "+(details?UiText.Pick("Details","التفاصيل"):UiText.Pick("Summary","ملخص")),period,total,"",grid.Headers,grid.Rows,company,branch,user,highlightLast:highlightLast);
     }
 }
