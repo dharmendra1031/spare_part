@@ -160,10 +160,13 @@ async function main(){
         assert.equal(await dayModal.locator('a').filter({hasText:'PDF'}).getAttribute('target'),'_blank');
         assert.equal(p.url(),posUrl);
         assert.equal(await p.locator('#sales-form input[name="Token"]').inputValue(),token);
+        const singleScroll=()=>dayModal.locator('[data-day-closing-report]').evaluate(el=>el.scrollHeight<=el.clientHeight+1);
+        assert(await singleScroll(),'Day Closing table must not have its own vertical scrollbar');
         await p.screenshot({path:process.env.TEST_OUTPUT+'/pos-day-closing.png'});
         await p.setViewportSize({width:390,height:844});
         assert(await dayModal.isVisible());
         assert(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+        assert(await singleScroll(),'Mobile should also have one vertical scroll');
         await p.keyboard.press('Escape');
         await dayModal.waitFor({state:'hidden'});
         await p.setViewportSize({width:1440,height:900});

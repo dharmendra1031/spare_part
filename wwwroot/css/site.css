@@ -904,6 +904,7 @@ body.app-ready:has(#sales-form) .nav-backdrop:not([hidden]) {display:block;posit
 
 .pos-invoice-dialog[open]{overflow:hidden}
 .pos-dialog-results{flex:1 1 auto;min-block-size:0;overflow:auto}
+#pos-day-closing-body .table-scroll{max-block-size:none;overscroll-behavior-y:auto}
 /* Keep the main shell within the viewport. Only genuinely wide tables scroll horizontally. */
 .app{inline-size:100%;min-inline-size:0}
 .workspace{min-inline-size:0;max-inline-size:100%}
