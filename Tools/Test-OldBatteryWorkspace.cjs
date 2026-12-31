@@ -68,7 +68,8 @@ assert.ok(!sales.includes('id="pos-old-battery-save"')&&!sales.includes('id="pos
 assert.ok(read("wwwroot/js/sales.js").includes('event.preventDefault();')&&!read("wwwroot/js/sales.js").includes("async function postCashPurchase"));
 assert.ok(read("wwwroot/js/pos-save.js").includes("buying?panel.dataset.url:form.action"));
 const purchase=read("Controllers/SalesController.OldBattery.cs");
-assert.ok(purchase.includes('Param("@Quantity",SqlDbType.Int,1)')&&purchase.includes('Param("@Confirmed",SqlDbType.Bit,true)'));
-assert.ok(!purchase.includes("public int Quantity")&&!purchase.includes("public bool Confirmed"));
+assert.ok(purchase.includes('Param("@Quantity",SqlDbType.Int,input.Quantity)')&&purchase.includes('Param("@Confirmed",SqlDbType.Bit,true)'));
+assert.ok(purchase.includes("[Range(1,100)] public int Quantity")&&!purchase.includes("public bool Confirmed"));
+assert.ok(sales.includes('name="OldBatteryQuantity"')&&sales.includes('id="pos-exchange-quantity"'));
 assert.ok(!source.includes("OBJECT_ID(N'dbo.StandaloneOldBatteryReturns'"));
 console.log("PASS: posted POS exchange source, compact toolbar, fixed typed RDLC rows and header metrics.");

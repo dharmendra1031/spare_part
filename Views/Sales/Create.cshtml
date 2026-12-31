@@ -200,12 +200,16 @@
                     <input id="pos-capacity" type="hidden" name="OldBatteryCapacityAh" value="@input.OldBatteryCapacityAh">
                 }
                 <div class="field">
-                    <label for="pos-exchange-rate">@UiText.Pick("Old battery price (KD)","قيمة البطارية القديمة (د.ك)")</label>
+                    <label for="pos-exchange-quantity">@UiText.Pick("Quantity","الكمية")</label>
+                    <input id="pos-exchange-quantity" name="OldBatteryQuantity" type="number" min="1" max="100" step="1" value="@input.OldBatteryQuantity" required>
+                </div>
+                <div class="field">
+                    <label for="pos-exchange-rate">@UiText.Pick("Old battery unit price (KD)","سعر وحدة البطارية القديمة (د.ك)")</label>
                     <input id="pos-exchange-rate" name="OldBatteryUnitRate" type="number" min="0" max="999999999.999" step="0.001"
                            value="@(input.OldBatteryUnitRate?.ToString("0.000",culture))">
                     @if(input.OldBatteryReceived && !input.OldBatteryUnitRate.HasValue && input.OldBatteryCredit>0)
                     {
-                        <small>@UiText.Pick("Previous exchange total (KD). Enter a new price for one old battery.","إجمالي الاستبدال السابق في المسودة (د.ك). أدخل سعر البطارية الواحدة.") <bdi>@input.OldBatteryCredit.ToString("0.000",culture)</bdi></small>
+                        <small>@UiText.Pick("Previous exchange total (KD). Enter the unit price.","إجمالي الاستبدال السابق في المسودة (د.ك). أدخل سعر البطارية الواحدة.") <bdi>@input.OldBatteryCredit.ToString("0.000",culture)</bdi></small>
                     }
                 </div>
             </fieldset>

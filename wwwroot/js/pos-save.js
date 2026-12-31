@@ -51,13 +51,13 @@
         const panel=buying?document.getElementById("pos-exchange-panel"):null;
         const payload=buying?new FormData():new FormData(form);
         if(buying){
-            // The server owns quantity=1 and confirmed cash posting. Only
-            // actual operator data and the independent receipt token are sent.
+            // Send unit price and quantity separately; the server calculates the payout.
             for(const [name,value] of [
                 ["__RequestVerificationToken",form.querySelector('[name="__RequestVerificationToken"]').value],
                 ["Token",document.getElementById("pos-old-battery-token").value],
                 ["BranchId",panel.dataset.branch],["TerminalId",document.getElementById("terminal").value],
-                ["UnitPrice",document.getElementById("sale-total").value],
+                ["Quantity",document.getElementById("pos-exchange-quantity").value],
+                ["UnitPrice",document.getElementById("pos-exchange-rate").value],
                 ["Brand",document.getElementById("pos-exchange-brand").value.trim()],
                 ["Model",document.getElementById("pos-exchange-model").value.trim()]
             ])payload.set(name,value);
@@ -94,6 +94,7 @@
                     }
                 }catch{}
                 document.getElementById("pos-exchange-enabled").checked=false;
+                document.getElementById("pos-exchange-quantity").value="1";
                 for(const id of ["pos-exchange-rate","pos-exchange-brand","pos-exchange-model"])
                     document.getElementById(id).value="";
                 return;

@@ -170,6 +170,7 @@
     const exchangeEnabled=document.getElementById("pos-exchange-enabled"),exchangeFields=document.getElementById("pos-exchange-fields");
     const exchangeProduct=document.getElementById("pos-exchange-product"),exchangeRate=document.getElementById("pos-exchange-rate");
     const exchangeBrand=document.getElementById("pos-exchange-brand");
+    const exchangeQuantity=document.getElementById("pos-exchange-quantity");
     let wasBuying=false;
     const payout=document.getElementById("pos-exchange-panel");
     const payoutMessage=document.getElementById("pos-old-battery-message"),payoutReceipt=document.getElementById("pos-old-battery-receipt");
@@ -177,10 +178,16 @@
         .map(id=>document.getElementById(id)).filter(el=>el?.dataset?.purchaseLabel)
         .map(el=>({el,sale:el.textContent}));
     function emptyCart(){return ![...lines.children].some(row=>Number(product(row).value)>0);}
+    function oldBatteryQuantity(){
+        const value=exchangeQuantity.value.trim();
+        if(!/^\d{1,3}$/.test(value))return null;
+        const quantity=BigInt(value);
+        return quantity>=1n&&quantity<=100n?quantity:null;
+    }
     function cashPurchaseValue(){
         try{
-            const price=milli(exchangeRate?.value);
-            return price>0n&&price<=999999999999n ? price : null;
+            const price=milli(exchangeRate?.value),quantity=oldBatteryQuantity();
+            return quantity!==null&&price>0n&&price<=999999999999n ? price*quantity : null;
         }catch{return null;}
     }
     function canBuy(){
@@ -207,7 +214,9 @@
         if(payout)payout.hidden=false;
         const buying=syncCashPurchase();
         exchangeFields.hidden=exchangeFields.disabled=!exchangeEnabled.checked;
-        const amount=fils.pos(exchangeRate.value.trim()===""?"0":exchangeRate.value);
+        const rate=fils.pos(exchangeRate.value.trim()===""?"0":exchangeRate.value);
+        const quantity=oldBatteryQuantity();
+        const amount=rate===null||quantity===null?null:rate*quantity;
         const exchangeSummary=document.getElementById("pos-exchange-summary");
         if(exchangeSummary)exchangeSummary.hidden=!exchangeEnabled.checked||buying||!(amount>0n);
         if(!exchangeEnabled.checked||buying){exchangeProduct.value="";return null;}
@@ -220,7 +229,7 @@
         }
         const id=exchangeProduct.value;
         const brand=exchangeBrand?.value.trim()??"";
-        return {id,valid:amount!==null&&amount<=999999999999n&&brand.length<=80&&eligible.some(row=>product(row).value===id),amount:amount??0n};
+        return {id,valid:amount!==null&&rate>=0n&&amount<=999999999999n&&brand.length<=80&&eligible.some(row=>product(row).value===id),amount:amount??0n};
     }
     function sync(){
         if(form.isConnected===false || form.dataset.historyBound==="true")return;
@@ -529,6 +538,7 @@
             exchangeEnabled.checked=false;
             exchangeProduct.value="";
             exchangeRate.value="";
+            exchangeQuantity.value="1";
             for(const id of ["pos-exchange-model","pos-capacity"]){
                 const field=document.getElementById(id);
                 if(field)field.value="";

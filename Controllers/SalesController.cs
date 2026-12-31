@@ -160,12 +160,13 @@ public partial class SalesController : Controller
             const decimal maxExchangeCredit=999999999.999m;
             var unitRate=input.OldBatteryUnitRate??0m;
             if(unitRate<0 || unitRate>maxExchangeCredit ||
-                unitRate!=decimal.Round(unitRate,3) || input.OldBatteryQuantity!=1)
+                unitRate!=decimal.Round(unitRate,3) || input.OldBatteryQuantity is <1 or >100 ||
+                unitRate*input.OldBatteryQuantity>maxExchangeCredit)
                 ModelState.AddModelError(nameof(input.OldBatteryUnitRate),UiText.Pick(
-                    "Enter a valid optional exchange price for one old battery only.",
-                    "أدخل قيمة الاستبدال لبطارية قديمة واحدة فقط."));
+                    "Check old battery quantity (1–100) and optional unit price.",
+                    "تحقق من كمية البطاريات القديمة (١–١٠٠) وسعر الوحدة الاختياري."));
             else
-                input.OldBatteryCredit=unitRate;
+                input.OldBatteryCredit=unitRate*input.OldBatteryQuantity;
         }
         var serials=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var line in input.Lines)
@@ -298,7 +299,7 @@ public partial class SalesController : Controller
                 Param("@CorrectionReturnToken",SqlDbType.UniqueIdentifier,input.CorrectsInvoiceId.HasValue?(Guid?)Guid.NewGuid():null),
                 Param("@CorrectionReason",SqlDbType.NVarChar,input.CorrectionReason?.Trim(),250),Amount("@OriginalNetTotal",input.OriginalNetTotal),Amount("@OriginalPaid",input.OriginalPaid),Param("@CorrectionConfirmed",SqlDbType.Bit,input.CorrectionConfirmed),Param("@CorrectionRefunds",SqlDbType.NVarChar,input.CorrectsInvoiceId.HasValue?JsonSerializer.Serialize(input.OriginalRefunds):null,-1),
                 Param("@Counter",SqlDbType.Bit,counter),
-                Param("@CoreCount",SqlDbType.Int,1),
+                Param("@CoreCount",SqlDbType.Int,input.OldBatteryReceived?input.OldBatteryQuantity:1),
                 Param("@ExchangeProductId",SqlDbType.Int,input.OldBatteryReceived?input.OldBatteryProductId:null),
                 Param("@ExchangeBrandName",SqlDbType.NVarChar,input.OldBatteryReceived?input.OldBatteryBrandName:null,80),
                 Param("@ExchangeModel",SqlDbType.NVarChar,input.OldBatteryReceived?exchangeModel:null,80),

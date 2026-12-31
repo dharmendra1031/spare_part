@@ -4,6 +4,10 @@ on:
     branches: [development, development-invoice-extras]
     paths:
       - 'Migrations/20261231110000_InvoiceExtras.cs'
+      - 'Migrations/20261231140000_PosOldBatteryQuantity.cs'
+      - 'Views/Sales/Create.cshtml'
+      - 'wwwroot/js/sales.js'
+      - 'wwwroot/js/pos-save.js'
       - 'Controllers/SalesController*.cs'
       - 'Views/Sales/_PreviousInvoices.cshtml'
       - 'wwwroot/js/pos-invoice-history.js'
@@ -90,7 +94,7 @@ jobs:
           node Tools/Test-InvoiceExtrasBrowser.cjs
       - name: Reconcile after browser writes
         run: |
-          docker exec extras-ci-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$TEST_SQL_PASSWORD" -d Garage_spare_parts -b -Q "DECLARE @id int=(SELECT MAX(Id) FROM dbo.SalesInvoices),@core int; SELECT @core=c.Id FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=@id; IF (SELECT SUM(NetAmount+TaxAmount) FROM dbo.SalesLines WHERE InvoiceId=@id)<>50 OR (SELECT SUM(Amount) FROM dbo.SalesPayments WHERE InvoiceId=@id)<>50 OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE OldBatteryCoreId=@core)<>6 OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE ReferralInvoiceId=@id)<>2 THROW 50010,'Browser financial reconciliation failed.',1; SELECT 'PASS browser financial reconciliation' Result;"
+          docker exec extras-ci-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$TEST_SQL_PASSWORD" -d Garage_spare_parts -b -Q "DECLARE @id int=(SELECT MAX(Id) FROM dbo.SalesInvoices),@core int; SELECT @core=c.Id FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=@id; IF (SELECT SUM(NetAmount+TaxAmount) FROM dbo.SalesLines WHERE InvoiceId=@id)<>50 OR (SELECT SUM(Amount) FROM dbo.SalesPayments WHERE InvoiceId=@id)<>50 OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE OldBatteryCoreId=@core)<>6 OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE ReferralInvoiceId=@id)<>2 THROW 50010,'Browser financial reconciliation failed.',1; IF (SELECT COUNT(*) FROM dbo.BatteryCores WHERE CashBrand=N'CI multi old battery' AND Quantity=3 AND CashUnitPrice=5 AND CashReceiptNo IS NOT NULL)<>1 THROW 50011,'Browser multi-battery payout reconciliation failed.',1; SELECT 'PASS browser financial reconciliation' Result;"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

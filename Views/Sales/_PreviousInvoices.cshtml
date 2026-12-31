@@ -32,7 +32,7 @@
             <td><div class="pos-history-battery-price">
                 <input type="checkbox" data-history-battery checked="@hasBattery" disabled="@(batteryLocked||hasBattery||lines.Count==0)" aria-label="@UiText.Pick("Old battery received","استلام بطارية قديمة")">
                 <input type="number" data-history-battery-price min="0" max="999999999.999" step="0.001" inputmode="decimal"
-                    value="@(edit?.OldBatteryPrice?.ToString("0.000",culture))" disabled="@(!hasBattery||batteryLocked)" aria-label="@UiText.Pick("Old battery price (KD)","سعر البطارية القديمة (د.ك)")">
+                    value="@(edit?.OldBatteryPrice?.ToString("0.000",culture))" disabled="@(!hasBattery||batteryLocked)" aria-label="@UiText.Pick("Old battery total (KD)","إجمالي البطاريات القديمة (د.ك)")">
                 @if(hasBattery || lines.Count==1){
                     <input type="hidden" data-history-battery-line value="@(hasBattery?edit!.CoreLineId:selectedLine!.LineId)"
                         data-net="@(selectedLine?.NetAmount.ToString("0.000",culture))" data-tax="@(selectedLine?.TaxAmount.ToString("0.000",culture))" data-rate="@(selectedLine?.TaxRate.ToString("0.000",culture))">

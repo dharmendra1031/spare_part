@@ -41,7 +41,7 @@ async function run(source) {
             const exchangeProduct={value:""};
             Object.assign(els,{"pos-product-search-dialog":dialog,"pos-dialog-brand":dialogBrand,"pos-dialog-category":dialogCategory,"pos-product-query":input,"pos-open-product-search":trigger,
                 "pos-exchange-panel":{dataset:{url:"/Sales/BuyOldBattery",branch:"2",accounting:"true",print:"true",saved:"Saved",error:"Check history"}},"pos-exchange-enabled":{checked:false},"pos-exchange-fields":{},"pos-exchange-product":exchangeProduct,
-                "pos-filter-brand":{value:"",dataset:{filter:"brandId"}},"pos-filter-category":{value:"",dataset:{filter:"categoryId"}},"pos-exchange-rate":{value:"0"},"pos-exchange-brand":{value:"Brand not in Product Master"},"sale-exchange-total":{},"pos-exchange-summary":{},
+                "pos-filter-brand":{value:"",dataset:{filter:"brandId"}},"pos-filter-category":{value:"",dataset:{filter:"categoryId"}},"pos-exchange-rate":{value:"0"},"pos-exchange-quantity":{value:"1"},"pos-exchange-brand":{value:"Brand not in Product Master"},"sale-exchange-total":{},"pos-exchange-summary":{},
                 "pos-checkout-title":{textContent:"Invoice Summary",dataset:{purchaseLabel:"Old Battery Purchase"}},
                 "sale-total-label":{textContent:"Net Payable (KD)",dataset:{purchaseLabel:"Cash Payout (KD)"}},"pos-old-battery-token":{value:"same-token"},"pos-old-battery-message":{},
                 "pos-old-battery-receipt":{hidden:true},"pos-exchange-model":{value:""},
@@ -152,7 +152,7 @@ async function run(source) {
             e["pos-exchange-rate"].value="3.000";s.sync();
             eq(e["sale-total"].value,"3.000");eq(button.disabled,false);eq(s.submit.disabled,false);
             const first=s.post(true);s.post(true);eq(first.event.defaultPrevented,true);eq(s.payoutRequests.length,1);
-            eq(s.payoutRequests[0].data.get("Token"),"same-token");eq(s.payoutRequests[0].data.get("Quantity"),null);eq(s.payoutRequests[0].data.get("Confirmed"),null);
+            eq(s.payoutRequests[0].data.get("Token"),"same-token");eq(s.payoutRequests[0].data.get("Quantity"),"1");eq(s.payoutRequests[0].data.get("Confirmed"),null);
             eq(s.payoutRequests[0].data.get("UnitPrice"),"3.000");eq(s.submit.disabled,true);
             s.payoutRequests[0].resolve({ok:true,redirected:false,headers:{get:()=>"application/json"},json:async()=>({id:1,number:"OB-2-000001",nextToken:"next-token",receiptUrl:"/Sales/OldBatteryPurchaseReceipt/1"})});
             await first.posting;
@@ -160,6 +160,20 @@ async function run(source) {
             eq(s.printTabs.length,1);eq(s.printTabs[0].url,"/Sales/OldBatteryPurchaseReceipt/1?");
             eq(e["pos-exchange-enabled"].checked,false);eq(s.submit.disabled,true);eq(s.select.value,"");
             eq(e["sale-total-label"].textContent,"Net Payable (KD)");eq(s.submit.textContent,"Save invoice");
+        },
+        "Three old batteries at 5 KD pay 15 KD once and send separate unit price":async()=>{
+            const s=setup(false,true,"",false,false,true,true,0,true),e=s.els;
+            e["pos-exchange-enabled"].checked=true;e["pos-exchange-rate"].value="5.000";
+            for(const quantity of ["","0","1.5","101"]){
+                e["pos-exchange-quantity"].value=quantity;s.sync();eq(s.submit.disabled,true);
+            }
+            e["pos-exchange-quantity"].value="3";s.sync();
+            eq(e["sale-total"].value,"15.000");eq(s.submit.disabled,false);
+            const first=s.post(false);eq(s.payoutRequests.length,1);
+            eq(s.payoutRequests[0].data.get("Quantity"),"3");
+            eq(s.payoutRequests[0].data.get("UnitPrice"),"5.000");
+            s.payoutRequests[0].resolve({ok:true,redirected:false,headers:{get:()=>"application/json"},json:async()=>({id:4,number:"OB-2-000004",nextToken:"next-token"})});
+            await first.posting;eq(e["pos-exchange-quantity"].value,"1");
         },
         "Empty cart footer Save records cash receipt without opening print":async()=>{
             const s=setup(false,true,"",false,false,true,true,0,true);
@@ -356,7 +370,7 @@ async function run(source) {
                 s.els["pos-exchange-rate"].value=rate;s.sync();eq(s.submit.disabled,true);
             }
         },
-        "Two new batteries allow only one old battery credit":async()=>{
+        "Old battery quantity defaults to one and can be increased independently":async()=>{
             const s=setup(false,false,"",false,false,true);
             s.scan.value="111";s.enter();s.complete(0,true,"8.000","35.000");await s.flush();
             s.qty.value="2";s.tax.selectedOptions[0].dataset.rate="0";
@@ -368,6 +382,11 @@ async function run(source) {
             s.qty.value="5";s.sync();
             eq(s.els["sale-exchange-total"].textContent,"5.000");
             eq(s.els["sale-total"].value,"170.000");
+            s.qty.value="1";s.els["pos-exchange-quantity"].value="3";s.tender.value="20.000";s.sync();
+            eq(s.els["sale-exchange-total"].textContent,"15.000");eq(s.els["sale-total"].value,"20.000");eq(s.submit.disabled,false);
+            for(const quantity of ["","0","-1","1.5","101"]){
+                s.els["pos-exchange-quantity"].value=quantity;s.sync();eq(s.submit.disabled,true);
+            }
         },
         "Old battery credit is deducted once before VAT and cannot exceed the line":async()=>{
             const s=setup(false,false,"",false,false,true);s.scan.value="111";s.enter();

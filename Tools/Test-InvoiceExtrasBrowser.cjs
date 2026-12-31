@@ -103,6 +103,23 @@ async function main(){
         assert.equal(await closing.getByText('Recorded cash difference to reconcile',{exact:true}).count(),0);
         await p.screenshot({path:process.env.TEST_OUTPUT+'/day-closing-report.png',fullPage:true});
         console.log('PASS day closing actual SQL and MVC: 4 invoices, gross 190, returns 95, net collections 50, cash 45, old battery 11, commission 5, expected/count 129, zero difference.');
+        // Actual POS uses one quantity field in the existing panel, including the empty-cart cash purchase.
+        assert((await p.goto(base+'/Sales/Create')).ok());
+        await p.locator('#pos-exchange-enabled').check();
+        const quantity=p.locator('#pos-exchange-quantity');
+        assert.equal(await quantity.inputValue(),'1');
+        await quantity.fill('3');await p.locator('#pos-exchange-rate').fill('5.000');
+        await p.locator('#pos-exchange-brand').fill('CI multi old battery');
+        await p.waitForFunction(()=>document.getElementById('sale-total').value==='15.000');
+        const reply=p.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/Sales/BuyOldBattery'));
+        await p.locator('#sale-save').click();
+        const payout=await reply;const receipt=await payout.json();assert(payout.ok()&&receipt.id,JSON.stringify(receipt));
+        await p.waitForFunction(()=>document.getElementById('pos-exchange-quantity').value==='1');
+        await p.goto(base+'/OldBatteryReturns/Index');
+        const multi=p.locator('.ob-table tbody tr').filter({hasText:receipt.number});await multi.waitFor();
+        assert.match(await multi.innerText(),/15\.000/);
+        console.log('PASS actual POS: 3 old batteries × 5 KD, one 15 KD receipt; default restored.');
+
     }finally{await browser.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

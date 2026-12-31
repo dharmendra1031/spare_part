@@ -1556,8 +1556,13 @@ try {
         db.Products.Add(erProduct);await db.SaveChangesAsync();
         Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Exchange return opening',@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=erProduct.Id,Quantity=3,CostAmount=30}})));
         decimal ErBalance()=>Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={erProduct.Id}"));
-        string ErSale(decimal qty,decimal credit,decimal total)=>$"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=erProduct.Id,Quantity=qty,Rate=15,Discount=0,MasterRate=15}}))+$",@Payments={Pay(total)},@ConfirmedTotal={total},@Counter=1,@ExchangeProductId={erProduct.Id},@ExchangeCredit={credit}";
-        var erInvoice=Id(ErSale(2,3,27));
+        string ErSale(decimal qty,decimal credit,decimal total,int coreCount=1)=>$"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=erProduct.Id,Quantity=qty,Rate=15,Discount=0,MasterRate=15}}))+$",@Payments={Pay(total)},@ConfirmedTotal={total},@Counter=1,@ExchangeProductId={erProduct.Id},@ExchangeCredit={credit},@CoreCount={coreCount}";
+        RequireRejectWhole(ErSale(2,3,27,0),51712);
+        RequireRejectWhole(ErSale(2,3,27,101),51712);
+        var erInvoice=Id(ErSale(2,3,27,3));
+        var erReceipt=await OldBatteryHistory.PosExchanges(db,b1.Id).SingleAsync(x=>x.InvoiceId==erInvoice);
+        if(erReceipt.Quantity!=3||erReceipt.UnitPrice!=1||erReceipt.TotalPrice!=3)
+            throw new Exception("Independent old battery quantity and exchange credit did not reconcile.");
         var erLineId=Id($"SELECT Id FROM dbo.SalesLines WHERE InvoiceId={erInvoice}");
         var erCore=Id($"SELECT Id FROM dbo.BatteryCores WHERE RetailLineId={erLineId}");
         var erSalesSeries=Id($"SELECT NextNumber FROM dbo.DocumentSeries WHERE BranchId={b1.Id} AND Kind=8");
@@ -1580,7 +1585,7 @@ try {
         Exec(ErPost(erInvoice,erLineId,2,27,27,true,erToken));
         var erReturnId=Id($"SELECT Id FROM dbo.SalesReturns WHERE InvoiceId={erInvoice}");
         if(ErBalance()!=3||Id($"SELECT COUNT(*) FROM dbo.SalesPayments WHERE InvoiceId={erInvoice} AND ReturnId={erReturnId} AND PaymentCode=N'CASH' AND Amount=27")!=1||
-           Id($"SELECT COUNT(*) FROM dbo.BatteryCores WHERE Id={erCore} AND Status=4 AND DisposedBy={user.Id} AND DisposedUtc IS NOT NULL")!=1||
+           Id($"SELECT COUNT(*) FROM dbo.BatteryCores WHERE Id={erCore} AND Quantity=3 AND Status=4 AND DisposedBy={user.Id} AND DisposedUtc IS NOT NULL")!=1||
            Id($"SELECT COUNT(*) FROM dbo.AccessLog WHERE TargetId={erCore} AND TargetType=N'BatteryCore' AND Action=N'Old battery returned to customer'")!=1||
            ErOut()!=erOutBefore+27||ErOtherOut()!=erOtherBefore)
             throw new Exception("Exchange return did not restore original new-battery stock, refund 27 KD once, release the actual old battery or maintain branch cash isolation.");
