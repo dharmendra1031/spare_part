@@ -84,7 +84,8 @@ with sync_playwright() as p:
         assert page.locator("#br-total").input_value()=="0.000"
         assert field(page,"OldProductId").input_value()=="1"
         assert field(page,"OldSerial").input_value()=="ORIG-001"
-        assert "2027-01-01" in page.locator("[data-warranty]").inner_text()
+        assert "01-01-2027" in page.locator("[data-warranty]").inner_text()
+        assert page.locator("#br-purchase-date").input_value() == "01-01-2026"
         if not rtl:
             out=Path(os.environ.get("RUNNER_TEMP","."))/"quotation-layout"
             out.mkdir(parents=True,exist_ok=True)

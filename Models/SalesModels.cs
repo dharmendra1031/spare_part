@@ -108,7 +108,7 @@ public class SaleLineRow
         return units;
     }
     public string BatterySummary()=>string.Join("\n",BatteryUnits().Select(x=>string.Join(" · ",new string?[]{
-        x.BatterySerial,x.InstallationDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),
+        x.BatterySerial,x.InstallationDate?.ToString("dd-MM-yyyy",System.Globalization.CultureInfo.InvariantCulture),
         x.WarrantyMonths is short months ? $"{months} mo / شهر" : null
     }.Where(s=>!string.IsNullOrWhiteSpace(s)))));
     public string ProductCode { get; set; }="";

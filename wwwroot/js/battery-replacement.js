@@ -49,7 +49,7 @@
         serial.setAttribute("aria-required",String(Boolean(line?.requiresSerial)));
         field(item,"NewSerial").setAttribute("aria-required",String(Boolean(serialKey(serial.value))));
         const today=new Date(Date.now()+3*3600000).toISOString().slice(0,10);
-        item.row.querySelector("[data-warranty]").textContent=unit?.expiry?unit.expiry+" · "+(unit.expiry>=today?form.dataset.under:form.dataset.expired):(line?form.dataset.noWarranty:"");
+        item.row.querySelector("[data-warranty]").textContent=unit?.expiry?unit.expiry.split("-").reverse().join("-")+" · "+(unit.expiry>=today?form.dataset.under:form.dataset.expired):(line?form.dataset.noWarranty:"");
     }
     function refresh(){
         const empty=rows.querySelector(".br-empty-row");
@@ -211,7 +211,7 @@
             const data=await response.json();if(version!==invoiceVersion)return;
             invoiceData=data;
             by("br-customer").value=data.customerName||"";by("br-mobile").value=data.customerMobile||"";
-            by("br-purchase-date").value=data.purchaseDate||"";
+            by("br-purchase-date").value=data.purchaseDate?data.purchaseDate.split("-").reverse().join("-"):"";
             if(!items.length&&data.lines?.length)addRow({Quantity:1});
             else for(const item of items)autofill(item);
             say(data.lines?.length?"":form.dataset.noSerial);

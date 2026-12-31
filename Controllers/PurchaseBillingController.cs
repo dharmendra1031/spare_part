@@ -290,7 +290,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         ViewData["DirectSupplierName"]=row.SupplierName;
         ViewData["DirectSupplierMobile"]=printSource.SupplierMobile;
         ViewData["DirectNextNumber"]=row.Number;
-        ViewData["DirectTransactionDate"]=printSource.PostedUtc.AddHours(3).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+        ViewData["DirectTransactionDate"]=printSource.PostedUtc.AddHours(3).ToString("dd-MM-yyyy",System.Globalization.CultureInfo.InvariantCulture);
         return View("~/Views/Purchase/Edit.cshtml",new PurchaseInput{Id=id,Kind=PurchaseKind.Order,DirectStoreId=selectedStore,
             SupplierId=row.SupplierId,DocumentDate=row.InvoiceDate,DirectDueDate=row.DueDate,DirectTotal=row.Total,
             SupplierReference=row.SupplierReference,PaymentTerms=printSource.PaymentTerms,Note=note});

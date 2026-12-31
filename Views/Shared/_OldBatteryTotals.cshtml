@@ -10,13 +10,13 @@
     </div>
     <div class="ob-kpi ob-kpi-value">
         <span class="ob-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v10H3zM6 10v4m12-4v4M12 9v6"/></svg></span>
-        <div class="ob-kpi-copy"><span class="ob-kpi-title">@(Model.IsCashPurchase?UiText.Pick("Cash paid","النقد المدفوع"):Model.IsArchive||!Model.IsAll?UiText.Pick("Recorded value","القيمة المسجلة"):UiText.Pick("Exchange value","قيمة الاستبدال"))</span><strong dir="ltr">@((Model.IsAll?Model.Totals.ExchangeAmount:Model.Totals.Amount).ToString("N3")) <small>KD</small></strong></div>
+        <div class="ob-kpi-copy"><span class="ob-kpi-title">@(Model.IsCashPurchase?UiText.Pick("Paid amount","المبلغ المدفوع"):Model.IsArchive||!Model.IsAll?UiText.Pick("Recorded value","القيمة المسجلة"):UiText.Pick("Exchange value","قيمة الاستبدال"))</span><strong dir="ltr">@((Model.IsAll?Model.Totals.ExchangeAmount:Model.Totals.Amount).ToString("N3")) <small>KD</small></strong></div>
     </div>
     @if(Model.IsAll)
     {
         <div class="ob-kpi ob-kpi-value">
             <span class="ob-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v10H3zM6 10v4m12-4v4M12 9v6"/></svg></span>
-            <div class="ob-kpi-copy"><span class="ob-kpi-title">@UiText.Pick("Cash paid","النقد المدفوع")</span><strong dir="ltr">@Model.Totals.CashAmount.ToString("N3") <small>KD</small></strong></div>
+            <div class="ob-kpi-copy"><span class="ob-kpi-title">@UiText.Pick("Paid amount","المبلغ المدفوع")</span><strong dir="ltr">@Model.Totals.CashAmount.ToString("N3") <small>KD</small></strong></div>
         </div>
     }
 </div>

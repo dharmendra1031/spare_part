@@ -37,7 +37,7 @@
 }
 <div class="dashboard-overview compact-dashboard">
     <div class="page-heading compact-dashboard-heading">
-        <div><h1>@ViewData["Title"]</h1><p class="compact-dashboard-date">@DateTime.UtcNow.AddHours(3).ToString("dd MMM yyyy")</p></div>
+        <div><h1>@ViewData["Title"]</h1><p class="compact-dashboard-date">@DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy")</p></div>
         @if(await Access.IsAdminAsync() && ViewData["AdminBranchChoices"] is IReadOnlyList<DashboardBranchChoice> branchChoices)
         {
             var activeId=ViewData["ActiveBranchId"] is int id?id:0;
@@ -89,7 +89,7 @@
                     var values=new List<ChartValue>();
                     if(day.Sales.HasValue)values.Add(new ChartValue(UiText.Pick("Sales","المبيعات"),day.Sales,"green"));
                     if(day.Purchase.HasValue)values.Add(new ChartValue(UiText.Pick("Purchases","المشتريات"),day.Purchase,"blue"));
-                    trendPoints.Add(new ChartPoint(day.Date.ToString("dd MMM"),values));
+                    trendPoints.Add(new ChartPoint(day.Date.ToString("dd-MM-yyyy"),values));
                 }
                 @await Html.PartialAsync("_VisualChart",new VisualChart(UiText.Pick("Last 7 days","آخر ٧ أيام"),salesUnit,"KD",trendPoints))
             }

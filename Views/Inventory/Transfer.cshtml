@@ -49,7 +49,7 @@
             <div class="field stock-store-name"><label for="transfer-to-name">@UiText.Pick("To Store Name","اسم المخزن الوجهة")</label><input id="transfer-to-name" readonly value="@selected?.Name"></div>
         }
         <div class="field"><label for="transfer-number">@(readOnly?UiText.Pick("Trans No.","رقم المعاملة"):UiText.Pick("Trans No. (preview)","رقم المعاملة المتوقع"))</label><input id="transfer-number" value="@Model.ExpectedNumber" readonly dir="ltr" title="@(readOnly?null:UiText.Pick("Actual number is assigned on Save.","يخصص الرقم الفعلي عند الحفظ."))"></div>
-        <div class="field"><label for="transfer-date">@UiText.Pick("Trans Date","تاريخ المعاملة")</label><input id="transfer-date" value="@Model.PostingDate.ToString("yyyy-MM-dd",c)" readonly type="date"></div>
+        <div class="field"><label for="transfer-date">@UiText.Pick("Trans Date","تاريخ المعاملة")</label><input id="transfer-date" value="@Model.PostingDate.ToString("dd-MM-yyyy",c)" readonly type="text" dir="ltr"></div>
         @if(damage){
             <div class="field"><label for="damage-reference-number">@UiText.Pick("Reference No. (optional)","رقم المرجع (اختياري)")</label><input id="damage-reference-number" name="ReferenceNumber" readonly="@readOnly" maxlength="100" value="@input.ReferenceNumber"></div>
             <div class="field"><label for="damage-reference-date">@UiText.Pick("Reference Date (optional)","تاريخ المرجع (اختياري)")</label><input id="damage-reference-date" name="ReferenceDate" readonly="@readOnly" type="date" max="@Model.PostingDate.ToString("yyyy-MM-dd",c)" value="@(input.ReferenceDate?.ToString("yyyy-MM-dd",c))"></div>

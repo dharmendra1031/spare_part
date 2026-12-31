@@ -22,7 +22,7 @@ VALUES(N'1001',N'CI-BAT50',N'CI-BAT50',N'CI-BAT50',1,@category,@brand,@unit,25,5
 SET @product=CONVERT(int,SCOPE_IDENTITY());
 INSERT dbo.Customers(Code,Name,ArabicName,Mobile,Active) VALUES(N'1001',N'CI Credit Customer',N'عميل تجريبي',N'00000001',1);
 SET @customer=CONVERT(int,SCOPE_IDENTITY());
-DECLARE @lines nvarchar(max)=(SELECT @product ProductId,1 Quantity,50 Rate,0 Discount FOR JSON PATH),
+DECLARE @lines nvarchar(max)=(SELECT @product ProductId,1 Quantity,50 Rate,0 Discount,50 MasterRate FOR JSON PATH),
  @cash50 nvarchar(max)=(SELECT @cash PaymentTypeId,50 Amount FOR JSON PATH),
  @knet50 nvarchar(max)=(SELECT @knet PaymentTypeId,50 Amount FOR JSON PATH),
  @cash46 nvarchar(max)=(SELECT @cash PaymentTypeId,46 Amount FOR JSON PATH),

@@ -30,7 +30,7 @@ for language in ("en-KW", "ar-KW"):
     for expected in ("OB-2-000004", "2.500", "5.000"):
         assert expected in report, (language, report)
     if language == "en-KW":
-        for report_only in ("Period:", "Receipts", "Batteries received", "Standalone cash purchases"):
+        for report_only in ("Period:", "Receipts", "Batteries received", "Actual old battery purchases paid separately"):
             assert report_only in report and report_only not in receipt, (report_only, report, receipt)
         assert "Paid (KD)" in receipt, receipt
     print(f"PASS {language}: individual receipt vs cash purchase report PDF")

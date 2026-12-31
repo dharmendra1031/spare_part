@@ -89,7 +89,7 @@
         const last=new Date(start);
         last.setUTCMonth(last.getUTCMonth()+1,0);
         start.setUTCDate(Math.min(day,last.getUTCDate()));
-        if(start.getUTCFullYear()<=9999)output.textContent=start.toISOString().slice(0,10);
+        if(start.getUTCFullYear()<=9999)output.textContent=start.toISOString().slice(0,10).split("-").reverse().join("-");
     }
     function syncUnits(panel,quantity){
         if(!panel || panel.hidden)return;

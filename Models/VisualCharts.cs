@@ -27,7 +27,7 @@ public static class VisualCharts
             decimal sum=0;
             for(var d=a.DayNumber;d<=b.DayNumber;d++)
                 sum+=values.GetValueOrDefault(d-new DateOnly(2000,1,1).DayNumber);
-            var label=a==b?a.ToString("dd MMM"):a.ToString("dd MMM")+" – "+b.ToString("dd MMM");
+            var label=a==b?a.ToString("dd-MM-yyyy"):a.ToString("dd-MM-yyyy")+" – "+b.ToString("dd-MM-yyyy");
             result.Add(new ChartPoint(label,[new ChartValue("",sum,"green")]));
         }
         return result;

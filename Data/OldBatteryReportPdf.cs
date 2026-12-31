@@ -41,7 +41,7 @@ public static class OldBatteryReportPdf
             new("PeriodLabel",T("Period","الفترة")),
             new("ReceiptCountLabel",T("Receipts","الإيصالات")),
             new("BatteryCountLabel",T("Batteries received","البطاريات المستلمة")),
-            new("ExchangeTotalLabel",cashPurchase?T("Cash paid","النقد المدفوع"):archive?T("Recorded value","القيمة المسجلة"):T("Exchange value","قيمة الاستبدال")),
+            new("ExchangeTotalLabel",cashPurchase?T("Paid amount","المبلغ المدفوع"):archive?T("Recorded value","القيمة المسجلة"):T("Exchange value","قيمة الاستبدال")),
             new("Scope",cashPurchase?T("Actual old battery purchases paid separately","شراء البطاريات القديمة المدفوع بشكل مستقل"):archive?T("Archived standalone records only","الإيصالات المستقلة المؤرشفة فقط"):T("Posted POS old battery receipts including separate purchases","استلام البطاريات القديمة من نقطة البيع بما في ذلك الشراء المستقل")),
             new("NoRows",UiText.Get("No records found.")),
             new("Direction",UiText.Arabic?"RTL":"LTR"),

@@ -136,7 +136,7 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         ViewData["DirectStoreName"]=arabic && !string.IsNullOrEmpty(store.ArabicName)?store.ArabicName:store.Name;
         ViewData["DirectNextNumber"]=savedNumber??PurchaseNumberPreview(await db.DocumentSeries.AsNoTracking()
             .SingleOrDefaultAsync(x=>x.BranchId==storeId && x.Kind==(direct?DocumentKind.PurchaseInvoice:input.Kind==PurchaseKind.Quotation?DocumentKind.PurchaseQuote:DocumentKind.PurchaseOrder),ct));
-        ViewData["DirectTransactionDate"]=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+        ViewData["DirectTransactionDate"]=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)).ToString("dd-MM-yyyy",System.Globalization.CultureInfo.InvariantCulture);
         ViewData["DirectSupplierCode"]=supplier?.Code;
         ViewData["DirectSupplierName"]=supplier==null?null:arabic && !string.IsNullOrEmpty(supplier.ArabicName)?supplier.ArabicName:supplier.Name;
         ViewData["DirectSupplierMobile"]=supplier?.Mobile;

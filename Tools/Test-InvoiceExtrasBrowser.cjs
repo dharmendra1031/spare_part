@@ -69,7 +69,7 @@ async function main(){
         assert(!(await p.locator('body').innerText()).includes('Referral commission'),'Commission leaked onto the invoice details');
         await p.goto(base+'/OldBatteryReturns/Index?invoiceId='+id);
         assert.match(await p.locator('.ob-table tbody').innerText(),/6\.000/);
-        assert.match(await p.locator('.ob-table tbody').innerText(),/Cash purchase/i);
+        assert.match(await p.locator('.ob-table tbody').innerText(),/Paid purchase/i);
         console.log('PASS actual MVC popup: existing tick/price, Cash default, delta, change to separate purchase, commission hidden, mobile local scrolling, history value.');
     }finally{await browser.close();}
 }
