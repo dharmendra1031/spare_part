@@ -2,7 +2,7 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ ViewData["Title"] = UiText.Pick("Master Setup", "إعداد البيانات الأساسية"); }
 <div class="page-heading"><div><p class="eyebrow">@UiText.Pick("ADMINISTRATION", "الإدارة")</p><h1>@UiText.Pick("Master setup", "إعداد البيانات الأساسية")</h1></div></div>
-@if((await Access.CanAsync("Company", "Settings")) || (await Access.CanAsync("Branches", "View")) || (await Access.CanAsync("Customers", "View")) || (await Access.CanAsync("Suppliers", "View")) || (await Access.CanAsync("Lookup.PaymentType", "View")) || (await Access.CanAsync("Lookup.Tax", "View")) || (await Access.CanAsync("Lookup.Discount", "View")) || (await Access.CanAsync("Lookup.ExpenseCategory", "View")))
+@if((await Access.CanAsync("Company", "Settings")) || (await Access.CanAsync("Branches", "View")) || (await Access.CanAsync("Customers", "View")) || (await Access.CanAsync("Suppliers", "View")) || (await Access.CanAsync("Lookup.PaymentType", "View")) || (await Access.CanAsync("Lookup.Tax", "View")) || (await Access.CanAsync("Lookup.ExpenseCategory", "View")))
 {
     <section class="dashboard-section">
         <div class="section-heading"><h2>@UiText.Pick("Common Masters","البيانات الأساسية المشتركة")</h2></div>
@@ -30,10 +30,6 @@
     @if (await Access.CanAsync("Lookup.Tax", "View"))
     {
         <a class="master-tile" asp-controller="Lookups" asp-action="Index" asp-route-kind="Tax"><strong>@UiText.Pick("Tax / VAT Master", "الضريبة / القيمة المضافة")</strong><span>@UiText.Pick("Configurable percentages", "نسب قابلة للتعديل")</span></a>
-    }
-    @if (await Access.CanAsync("Lookup.Discount", "View"))
-    {
-        <a class="master-tile" asp-controller="Lookups" asp-action="Index" asp-route-kind="Discount"><strong>@UiText.Pick("Discount Master", "الخصومات")</strong><span>@UiText.Pick("Discount percentages", "نسب الخصم")</span></a>
     }
     @if (await Access.CanAsync("Lookup.ExpenseCategory", "View"))
     {

@@ -111,7 +111,7 @@ public class AccessControl(AppDbContext db, IHttpContextAccessor http, IOptions<
 
     public async Task<bool> CanSeeMastersAsync()
     {
-        foreach (var row in PermissionCatalog.Rows.Where(x => x.Module is not ("Sales" or "SalesQuotations" or "CustomerAccounts" or "Inventory" or "Purchase" or "SupplierAccounts" or "Expenses" or "CashBook" or "Reports" or "JobCards")))
+        foreach (var row in PermissionCatalog.Rows.Where(x => x.Module is not ("Sales" or "SalesQuotations" or "CustomerAccounts" or "Inventory" or "Purchase" or "SupplierAccounts" or "Expenses" or "CashBook" or "Reports" or "JobCards" or "Lookup.Discount")))
             if (await CanAsync(row.Module, row.Actions.Contains("View") ? "View" : "Settings")) return true;
         return false;
     }
