@@ -115,4 +115,24 @@ SELECT @line=Id FROM dbo.SalesLines WHERE InvoiceId=@inv;
 IF NOT EXISTS(SELECT 1 FROM dbo.BatteryCores WHERE RetailLineId=@line AND Status=1) OR (SELECT ExchangeCredit FROM dbo.SalesLines WHERE Id=@line)<>4
  THROW 50009,'Existing exchange fixture missing.',1;
 PRINT 'PASS existing priced exchange available for real popup browser test';
+-- Backdated manual expenses: selected payment date, not the entry timestamp.
+DECLARE @paidDate date='20201229',@today date=CONVERT(date,DATEADD(hour,3,SYSUTCDATETIME())),
+ @manualCategory int,@beforeToday decimal(28,3);
+INSERT dbo.Lookups(Kind,Code,Name,ArabicName,Active) VALUES(4,N'CI-BACKDATE',N'CI backdated expense',N'CI backdated expense',1);
+SET @manualCategory=CONVERT(int,SCOPE_IDENTITY());
+SELECT @beforeToday=OutAmount FROM dbo.CashDayTotals(@branch,@today);
+EXEC dbo.PostCashDay @BranchId=@branch,@UserId=@user,@BusinessDate=@paidDate,@Action=1,@Amount=100,@Note=N'CI historical cash opening';
+EXEC dbo.PostCashDay @BranchId=@branch,@UserId=@user,@BusinessDate=@paidDate,@Action=2,@Amount=100,@Note=N'CI original historical close',@ConfirmedExpected=100,@ConfirmedCount=0;
+SET @token=NEWID();
+EXEC dbo.PostExpense @BranchId=@branch,@UserId=@user,@Token=@token,@ExpenseDate=@paidDate,
+ @CategoryId=@manualCategory,@PaymentTypeId=@cash,@Amount=10,@Note=N'CI actual earlier payment';
+IF NOT EXISTS(SELECT 1 FROM dbo.Expenses WHERE RequestToken=@token AND ExpenseDate=@paidDate AND CONVERT(date,DATEADD(hour,3,PostedUtc))=@today)
+ THROW 50012,'Backdated expense lost real entry timestamp.',1;
+SET @token=NEWID();
+EXEC dbo.PostExpense @BranchId=@branch,@UserId=@user,@Token=@token,@ExpenseDate=@paidDate,
+ @CategoryId=@manualCategory,@PaymentTypeId=@knet,@Amount=3,@Note=N'CI earlier KNET expense';
+IF NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@paidDate) WHERE OutAmount=10 AND InAmount=0 AND ActivityCount=1)
+ OR (SELECT OutAmount FROM dbo.CashDayTotals(@branch,@today))<>@beforeToday
+ THROW 50013,'Backdated cash or KNET counted on wrong cash day.',1;
+PRINT 'PASS backdated expense: cash 10 on payment date, KNET 3 excluded from drawer, actual entry timestamp preserved';
 SELECT Number BrowserInvoice FROM dbo.SalesInvoices WHERE Id=@inv;

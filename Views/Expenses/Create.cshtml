@@ -5,11 +5,11 @@
 <form asp-action="Create" method="post" class="form-panel" data-enter-next data-save-print>
 <div asp-validation-summary="All" class="validation"></div><input asp-for="Token" type="hidden">
 <div class="form-grid">
-<div class="field"><label asp-for="ExpenseDate">@UiText.Get("Date")</label><input asp-for="ExpenseDate" type="date" required></div>
+<div class="field"><label asp-for="ExpenseDate">@UiText.Pick("Payment date","تاريخ الدفع")</label><input asp-for="ExpenseDate" type="date" required></div>
 <partial name="_ReferenceField" model='new ReferenceField("CategoryId","Expense category","ExpenseCategory",Model.CategoryId,true)' />
 <partial name="_ReferenceField" model='new ReferenceField("PaymentTypeId","Payment type","ExpensePaymentType",Model.PaymentTypeId,true)' />
 <div class="field"><label asp-for="Amount">@UiText.Pick("Amount (KD)","المبلغ (د.ك)")</label><input asp-for="Amount" type="number" min="0.001" step="0.001" required></div>
 <div class="field wide"><label asp-for="Note">@UiText.Pick("Description","الوصف")</label><textarea asp-for="Note" maxlength="250" required></textarea></div>
-</div><p class="muted">@UiText.Pick("Record an actual paid expense. Posting does not initiate a payment.","سجل مصروفاً مدفوعاً فعلياً. الترحيل لا ينفذ دفعة.")</p>
+</div><p class="muted">@UiText.Pick("Select the date the expense was actually paid. Posting does not initiate a payment.","اختر تاريخ دفع المصروف فعلياً. الترحيل لا ينفذ دفعة.")</p>
 <div class="form-actions transaction-save-footer"><button class="button primary" type="submit">@UiText.Get("Save")</button>@if(await Access.CanAsync("Expenses","View") && await Access.CanAsync("Expenses","Print")){<button class="button secondary" type="submit" name="print" value="true" >@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-action="Index">@UiText.Get("Cancel")</a></div>
 </form>

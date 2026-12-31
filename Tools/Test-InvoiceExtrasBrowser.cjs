@@ -190,6 +190,30 @@ async function main(){
         const multi=p.locator('.ob-table tbody tr').filter({hasText:receipt.number});await multi.waitFor();
         assert.match(await multi.innerText(),/15\.000/);
         console.log('PASS actual POS: 3 old batteries × 5 KD, one 15 KD receipt; default restored.');
+        // A historical posted closure is changed by a late cash entry, not by KNET.
+        const paidDate='2020-12-29';
+        assert((await p.goto(base+'/CashBook/Index?view=summary&date='+paidDate)).ok());
+        await closing.waitFor();
+        assert.equal(await number('Total operating expenses (excluding battery & commission)'),13);
+        assert.equal(await number('Less: cash operating expenses'),10);
+        assert.equal(await number('EXPECTED CLOSING CASH'),90);
+        assert.match(await closing.locator('tr').filter({has:p.getByText('ACTUAL CASH IN HAND',{exact:true})}).locator('td').last().innerText(),/—/);
+        assert.equal(await closing.getByText('Recorded cash difference to reconcile',{exact:true}).count(),0);
+        assert((await p.goto(base+'/CashBook/Index?date='+paidDate)).ok());
+        await p.locator('#counted').waitFor();
+        assert.equal(Number(await p.locator('input[name="ConfirmedExpected"]').inputValue()),90);
+        await p.locator('#counted').fill('90.000');
+        await p.locator('#close-note').fill('CI historical payment correction');
+        await p.locator('form:has(#counted) input[name="Confirmed"]').check();
+        await Promise.all([p.waitForNavigation(),p.getByRole('button',{name:'Post revised closing',exact:true}).click()]);
+        await p.getByRole('heading',{name:'Closing history'}).waitFor();
+        assert((await p.goto(base+'/CashBook/Index?view=summary&date='+paidDate)).ok());
+        assert.equal(await number('EXPECTED CLOSING CASH'),90);
+        assert.equal(await number('ACTUAL CASH IN HAND'),90);
+        assert.equal(await number('CASH DIFFERENCE'),0);
+        await p.screenshot({path:process.env.TEST_OUTPUT+'/backdated-expense-day-closing.png',fullPage:true});
+        console.log('PASS historical Day Closing: cash 10, KNET 3, expected 90, old close marked changed and revised through existing UI.');
+
 
     }finally{await browser.close();}
 }

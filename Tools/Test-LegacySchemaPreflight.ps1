@@ -1096,7 +1096,7 @@ try {
         Exec($"EXEC dbo.PostExpense {Common},@Token={Token()},@ExpenseDate={Q(date)},@CategoryId={expenseCategory.Id},@PaymentTypeId={cash.Id},@Amount=2.123,@Note=N'Period expense fixture'");
         var periodExpense=Id("SELECT Id FROM dbo.Expenses WHERE Note=N'Period expense fixture'");
         Exec($"EXEC dbo.PostExpense {Common},@Token={Token()},@ExpenseDate={Q(date)},@Note=N'Period reversal fixture',@OriginalId={periodExpense}");
-        Exec($"UPDATE dbo.Expenses SET ExpenseDate='2020-01-31' WHERE Id={periodExpense}; UPDATE dbo.Expenses SET ExpenseDate='2020-02-01' WHERE OriginalId={periodExpense};");
+        Exec($"UPDATE dbo.Expenses SET ExpenseDate='2020-01-31',PostedUtc='2020-01-31T12:00:00' WHERE Id={periodExpense}; UPDATE dbo.Expenses SET ExpenseDate='2020-02-01',PostedUtc='2020-02-01T12:00:00' WHERE OriginalId={periodExpense};");
         // Verify this historical schema before the invoice-extras columns exist.
         Task<decimal> HistoricalExpenses(int branch,DateOnly first,DateOnly last)=>db.Database.SqlQuery<decimal>($"""
             SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0)) AS Value
@@ -1505,6 +1505,45 @@ try {
     Console.WriteLine("UNIFIED OLD BATTERY REGISTER SQL PASS: both branches, repeated descriptions, original receipt IDs/metadata/audit, unchanged cash/stock/invoice totals, one physical table and idempotent legacy receipt replay.");
     if(!known.SequenceEqual(await db.Database.GetAppliedMigrationsAsync()))throw new Exception("Final old battery migration history incomplete.");
     if(await RetailMarginQuery.ExpensesAsync(db,b1.Id,new DateOnly(2020,1,1),new DateOnly(2020,1,31))!=2.123m || await RetailMarginQuery.ExpensesAsync(db,b1.Id,new DateOnly(2020,2,1),new DateOnly(2020,2,29))!=-2.123m || await RetailMarginQuery.ExpensesAsync(db,b2.Id,new DateOnly(2020,1,1),new DateOnly(2020,2,29))!=0m) throw new Exception("After final migration: business profit historical expense reversal incorrect.");
+    // A manual expense paid on an earlier date belongs to that cash day, even if entered today.
+    // Saved closure snapshots are immutable; a later revision includes the late entry.
+    {
+        var paidDate=new DateOnly(2020,12,29);
+        var refundDate=paidDate.AddDays(1);
+        var todayDate=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+        var paidSql=Q(paidDate.ToString("yyyy-MM-dd"));
+        var refundSql=Q(refundDate.ToString("yyyy-MM-dd"));
+        Task<CashActivity> Cash(int branch,DateOnly day)=>db.Database.SqlQuery<CashActivity>($"SELECT InAmount,OutAmount,ActivityCount FROM dbo.CashDayTotals({branch},{day})").SingleAsync();
+        var todayBefore=await Cash(b1.Id,todayDate);
+        var otherBefore=await Cash(b2.Id,paidDate);
+        Exec($"EXEC dbo.PostCashDay {Common},@BusinessDate={paidSql},@Action=1,@Amount=100,@Note=N'Backdate test opening'");
+        Exec($"EXEC dbo.PostCashDay {Common},@BusinessDate={paidSql},@Action=2,@Amount=100,@Note=N'Original closing',@ConfirmedExpected=100,@ConfirmedCount=0");
+        var cashDay=await db.Database.SqlQuery<CashDayRow>($"SELECT d.Id,d.BusinessDate,d.OpeningAmount,d.OpenedUtc,d.Note,u.UserName OpenedByName FROM dbo.CashDays d JOIN dbo.Users u ON u.UserId=d.OpenedBy WHERE d.BranchId={b1.Id} AND d.BusinessDate={paidDate}").SingleAsync();
+        Task<List<CashClosureRow>> Saved()=>db.Database.SqlQuery<CashClosureRow>($"SELECT c.Id,c.CashDayId,c.InAmount,c.OutAmount,c.ActivityCount,c.ExpectedAmount,c.CountedAmount,c.Note,c.ClosedUtc,u.UserName ClosedByName FROM dbo.CashClosures c JOIN dbo.Users u ON u.UserId=c.ClosedBy WHERE c.CashDayId={cashDay.Id}").OrderBy(c=>c.Id).ToListAsync();
+        var first=(await Saved()).Single();
+        Exec($"EXEC dbo.PostExpense {Common},@Token={Token()},@ExpenseDate={paidSql},@CategoryId={expenseCategory.Id},@PaymentTypeId={cash.Id},@Amount=10,@Note=N'Late cash expense fixture'");
+        var expenseId=Id("SELECT Id FROM dbo.Expenses WHERE Note=N'Late cash expense fixture'");
+        var dayActivity=await Cash(b1.Id,paidDate);
+        var todayAfter=await Cash(b1.Id,todayDate);
+        var otherAfter=await Cash(b2.Id,paidDate);
+        if(dayActivity.OutAmount!=10||dayActivity.InAmount!=0||dayActivity.ActivityCount!=1||todayAfter.OutAmount!=todayBefore.OutAmount||todayAfter.InAmount!=todayBefore.InAmount||otherBefore.OutAmount!=otherAfter.OutAmount)
+            throw new Exception("Backdated cash moved on the wrong date or branch.");
+        var live=await DayClosingReport.ReadAsync(db,b1.Id,paidDate,cashDay,dayActivity,first,false,default);
+        var original=await DayClosingReport.ReadAsync(db,b1.Id,paidDate,cashDay,dayActivity,first,true,default);
+        if(live.CashPayout(0)!=10||live.Expected!=90||!live.Changed||live.Actual.HasValue||live.UnreconciledCash!=0||
+           original.CashPayout(0)!=0||original.Expected!=100||original.Actual!=100||original.UnreconciledCash!=0)
+            throw new Exception("Late entry did not reconcile or original closure changed.");
+        Exec($"EXEC dbo.PostCashDay {Common},@BusinessDate={paidSql},@Action=2,@Amount=90,@Note=N'Revised closing',@PriorCloseId={first.Id},@ConfirmedExpected=90,@ConfirmedCount=1");
+        var closures=await Saved();
+        var revised=await DayClosingReport.ReadAsync(db,b1.Id,paidDate,cashDay,dayActivity,closures.Last(),true,default);
+        if(closures.Count!=2||closures.First().ExpectedAmount!=100||revised.CashPayout(0)!=10||revised.Expected!=90||revised.Actual!=90||revised.UnreconciledCash!=0)
+            throw new Exception("Historical day revision lost its late expense or original snapshot.");
+        Exec($"EXEC dbo.PostExpense {Common},@Token={Token()},@ExpenseDate={refundSql},@Note=N'Late expense reversal fixture',@OriginalId={expenseId}");
+        var refund=await Cash(b1.Id,refundDate);
+        if(refund.InAmount!=10||refund.OutAmount!=0||(await Cash(b1.Id,paidDate)).OutAmount!=10)
+            throw new Exception("Expense reversal did not preserve original payment day.");
+        Console.WriteLine("BACKDATED EXPENSE PASS: actual payment day, branch isolation, old closure preserved, revision and reversal.");
+    }
     // Verify the real forward migration, then exercise current EF writes and branch isolation.
     if(Id($"SELECT COUNT(*) FROM dbo.GeneralPreferences WHERE BranchId IN({b1.Id},{b2.Id},{newBranch.Id}) AND ShowOldBatteryDetails=1")!=3)
         throw new Exception("Existing branch invoice preferences were not preserved with the default Y.");

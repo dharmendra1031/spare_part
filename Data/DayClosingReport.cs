@@ -3,14 +3,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Garage_spare_parts.Data;
 
-// Read the same branch-local Kuwait posting day as CashDayTotals. A saved
+// Read the same branch-local cash day as CashDayTotals. A saved
 // closing keeps its recorded cash amounts; neither viewing nor printing posts cash.
 public static class DayClosingReport
 {
     public static async Task<DayClosingReportData> ReadAsync(AppDbContext db, int branch, DateOnly date,
         CashDayRow? day, CashActivity activity, CashClosureRow? closure, bool savedClosing, CancellationToken ct)
     {
-        var start = date.ToDateTime(TimeOnly.MinValue).AddHours(-3);
+        var expenseDate = date.ToDateTime(TimeOnly.MinValue);
+        var expenseCutoff = savedClosing && closure is not null ? closure.ClosedUtc : DateTime.MaxValue;
+        var start = expenseDate.AddHours(-3);
         var end = start.AddDays(1);
         if (savedClosing && closure is not null && closure.ClosedUtc < end)
             end = closure.ClosedUtc.AddTicks(1);
@@ -68,7 +70,11 @@ public static class DayClosingReport
                     ELSE CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(c.ArabicName,N''),c.Name) ELSE c.Name END END Name,
                     t.Code PaymentCode,CONVERT(decimal(28,3),CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END) Amount
                 FROM dbo.Expenses e JOIN dbo.Lookups c ON c.Id=e.CategoryId JOIN dbo.Lookups t ON t.Id=e.PaymentTypeId
-                WHERE e.BranchId={branch} AND e.PostedUtc>={start} AND e.PostedUtc<{end}
+                WHERE e.BranchId={branch} AND
+                    ((e.ReferralInvoiceId IS NULL AND e.OldBatteryCoreId IS NULL AND e.ExpenseDate={expenseDate}
+                        AND e.PostedUtc<={expenseCutoff})
+                     OR ((e.ReferralInvoiceId IS NOT NULL OR e.OldBatteryCoreId IS NOT NULL)
+                        AND e.PostedUtc>={start} AND e.PostedUtc<{end}))
                 UNION ALL
                 SELECT 1,N'Old battery purchase',N'CASH',CONVERT(decimal(28,3),c.CashUnitPrice*c.Quantity)
                 FROM dbo.BatteryCores c WHERE c.BranchId={branch} AND c.CashReceiptNo IS NOT NULL AND c.ReceivedUtc>={start} AND c.ReceivedUtc<{end}
