@@ -186,7 +186,7 @@ BEGIN
    BEGIN
      SET @coreLine=@OldBatteryLineId;
      IF @coreLine IS NULL AND (SELECT COUNT(*) FROM dbo.SalesLines l JOIN dbo.Lookups u ON u.Id=l.UnitId
-       WHERE l.InvoiceId=@InvoiceId AND l.Quantity>=1 AND (l.UnitCode=N'PCS' OR UPPER(LTRIM(RTRIM(u.Name))) IN(N'PCS',N'PIECE',N'PIECES')))=1)
+       WHERE l.InvoiceId=@InvoiceId AND l.Quantity>=1 AND (l.UnitCode=N'PCS' OR UPPER(LTRIM(RTRIM(u.Name))) IN(N'PCS',N'PIECE',N'PIECES')))=1
        SELECT @coreLine=l.Id FROM dbo.SalesLines l JOIN dbo.Lookups u ON u.Id=l.UnitId
        WHERE l.InvoiceId=@InvoiceId AND l.Quantity>=1 AND (l.UnitCode=N'PCS' OR UPPER(LTRIM(RTRIM(u.Name))) IN(N'PCS',N'PIECE',N'PIECES'));
      IF NOT EXISTS(SELECT 1 FROM dbo.SalesLines l JOIN dbo.Lookups u ON u.Id=l.UnitId
