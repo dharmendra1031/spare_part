@@ -26,6 +26,10 @@ on:
       - 'Tools/Test-OldBatteryReport.ps1'
       - 'Tools/Test-OldBatteryPdfText.py'
       - 'Tools/Test-OldBatteryWorkspace.cjs'
+      - 'Reports/DayClosing*'
+      - 'Data/DayClosing*'
+      - 'Tools/Test-DayClosing*'
+      - 'Controllers/CashBookController.cs'
       - 'Garage_spare_parts.csproj'
   workflow_dispatch:
 permissions:
@@ -51,6 +55,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
           & ./Tools/Test-OldBatteryReport.ps1
           & ./Tools/Test-SalesDetailReport.ps1
+          & ./Tools/Test-DayClosingReport.ps1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -62,6 +67,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Test-OldBatteryPdfText.py failed" }
           python Tools/Test-SalesDetailPdfText.py
           if ($LASTEXITCODE -ne 0) { throw "Test-SalesDetailPdfText.py failed" }
+          python Tools/Test-DayClosingPdfText.py
+          if ($LASTEXITCODE -ne 0) { throw "Test-DayClosingPdfText.py failed" }
           python Tools/Test-SalesDetailLayout.py
           if ($LASTEXITCODE -ne 0) { throw "Test-SalesDetailLayout.py failed" }
       - uses: actions/upload-artifact@v4

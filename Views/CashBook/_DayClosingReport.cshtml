@@ -1,0 +1,29 @@
+@model DayClosingReportData
+@using Garage_spare_parts.Data
+@{
+    var rows=DayClosingReport.Lines(Model);
+    string Money(decimal? value)=>value?.ToString("N3")??"—";
+}
+<div class="table-scroll" data-day-closing-report>
+    <table class="data-table" aria-label="@UiText.Pick("Day closing report","تقرير الإغلاق اليومي")">
+        <tbody>
+        @foreach(var row in rows)
+        {
+            if(row.Heading)
+            {
+                <tr class="day-closing-section" data-closing-section="@row.Section"><th scope="col">@row.Label</th><th scope="col">@(row.Section==2?UiText.Pick("Invoices","الفواتير"):"")</th><th scope="col">@(row.Section==2?UiText.Pick("Sales (KD)","المبيعات (د.ك)"):"")</th><th scope="col" class="amount-cell">@(row.Section==2?UiText.Pick("Commission (KD)","العمولة (د.ك)"):UiText.Pick("Amount (KD)","المبلغ (د.ك)"))</th></tr>
+            }
+            else if(row.Section==2)
+            {
+                <tr><td>@row.Label</td><td>@row.Count</td><td class="amount-cell">@Money(row.Amount)</td><td class="amount-cell">@Money(row.Commission)</td></tr>
+            }
+            else
+            {
+                <tr class="@(row.Strong?"day-closing-total":null)"><td>@row.Label</td><td>@row.Detail</td><td></td><td class="amount-cell">@(row.Count.HasValue?row.Count.Value.ToString():Money(row.Amount))</td></tr>
+            }
+        }
+        </tbody>
+    </table>
+</div>
+@if(Model.UnreconciledCash!=0){<p class="validation">@UiText.Pick("Recorded cash totals differ from the detailed entries. Review the closing before relying on it.","تختلف إجماليات النقد المسجلة عن القيود المفصلة. راجع الإغلاق قبل اعتماده.")</p>}
+@if(Model.Changed){<p class="muted">@UiText.Pick("Actual cash and difference require a revised closing.","يتطلب النقد الفعلي والفرق إغلاقاً مراجعاً.")</p>}

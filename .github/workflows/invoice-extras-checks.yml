@@ -7,6 +7,10 @@ on:
       - 'Controllers/SalesController*.cs'
       - 'Views/Sales/_PreviousInvoices.cshtml'
       - 'wwwroot/js/pos-invoice-history.js'
+      - 'Data/DayClosing*.cs'
+      - 'Models/DayClosingReportModels.cs'
+      - 'Controllers/CashBookController.cs'
+      - 'Views/CashBook/**'
       - 'Tools/Test-InvoiceExtras*'
       - '.github/workflows/invoice-extras-checks.yml'
   workflow_dispatch:

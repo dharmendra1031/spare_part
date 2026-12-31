@@ -1309,3 +1309,7 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .pos-history-extras-table [data-history-battery-mode]{width:9.6rem}
 .pos-history-settlement{display:grid;gap:.25rem;margin-block-start:.35rem;font-size:.8rem}
 .pos-history-settlement strong{color:var(--steel)}
+
+/* Existing daily closing report, five compact sections. */
+.day-closing-section th{background:#17354d;color:#fff;font-weight:650;vertical-align:middle}
+.day-closing-total td{background:#deeee9;color:#12483c;font-weight:700}

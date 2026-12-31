@@ -22,7 +22,8 @@
         <article class="visual-total"><span>@UiText.Pick("Expected cash (KD)","النقد المتوقع (د.ك)")</span><strong>@(Model.Expected?.ToString("N3")??"—")</strong></article>
     </div>
     @if(Model.Changed){<p class="muted">@UiText.Pick("Cash activity changed after the last closing.","تغيرت حركة النقد بعد الإغلاق الأخير.")</p>}
-    @if(Model.ReportRows is not null){@await Html.PartialAsync("_ReportGrid",Model.ReportRows)}
+    @if(Model.DayClosingReport is {} dayClosing){@await Html.PartialAsync("_DayClosingReport",dayClosing)}
+    else if(Model.ReportRows is not null){@await Html.PartialAsync("_ReportGrid",Model.ReportRows)}
     @if(ViewData["ListPages"] is int){<partial name="_ListPager"/>}
-    <details class="report-info"><summary>@UiText.Pick("Report information","معلومات التقرير")</summary><p>@UiText.Pick("Read-only daily closing report. Cash only; KNET, bank and card payments excluded. Details show actual saved closings and revisions, not invented cash entries.","تقرير إغلاق يومي للقراءة فقط. النقد فقط دون كي نت والبنك والبطاقة. التفاصيل تعرض الإغلاقات والمراجعات المحفوظة فعلياً.")</p></details>
+    <details class="report-info"><summary>@UiText.Pick("Report information","معلومات التقرير")</summary><p>@UiText.Pick("Read-only daily closing. The full report includes sales, actual payment modes and payouts; expected cash excludes non-cash payments. Details show saved closings and revisions.","تقرير إغلاق يومي للقراءة فقط. يعرض التقرير المبيعات وطرق الدفع والمدفوعات؛ النقد المتوقع لا يشمل المدفوعات غير النقدية. تعرض التفاصيل الإغلاقات والمراجعات المحفوظة.")</p></details>
 </section>

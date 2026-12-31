@@ -71,6 +71,38 @@ async function main(){
         assert.match(await p.locator('.ob-table tbody').innerText(),/6\.000/);
         assert.match(await p.locator('.ob-table tbody').innerText(),/Paid purchase/i);
         console.log('PASS actual MVC popup: existing tick/price, Cash default, delta, change to separate purchase, commission hidden, mobile local scrolling, history value.');
+        // The same transactions must reconcile in the existing day close, not in a new posting flow.
+        const today=new Date(Date.now()+3*3600000).toISOString().slice(0,10);
+        assert((await p.goto(base+'/CashBook/Index?date='+today)).ok());
+        await p.locator('#opening').fill('100.000');
+        await p.locator('#open-note').fill('CI opening cash');
+        await p.locator('form:has(#opening) input[name="Confirmed"]').check();
+        await p.getByRole('button',{name:'Post opening',exact:true}).click();
+        await p.locator('#counted').waitFor();
+        const expected=p.locator('input[name="ConfirmedExpected"]');
+        assert.equal(Number(await expected.inputValue()),129,'Cash-only expected closing must be 129 KD');
+        await p.locator('#counted').fill('129.000');
+        await p.locator('#close-note').fill('CI actual closing cash');
+        await p.locator('form:has(#counted) input[name="Confirmed"]').check();
+        await p.getByRole('button',{name:'Post closing',exact:true}).click();
+        await p.getByRole('heading',{name:'Closing history'}).waitFor();
+        assert((await p.goto(base+'/CashBook/Index?view=summary&date='+today)).ok());
+        const closing=p.locator('[data-day-closing-report]');await closing.waitFor();
+        assert.equal(await closing.locator('[data-closing-section]').count(),5);
+        const number=async label=>Number((await closing.locator('tr').filter({has:p.getByText(label,{exact:true})}).locator('td').last().innerText()).replace(/,/g,''));
+        assert.equal(await number('Total invoices'),4);
+        assert.equal(await number('Gross sales'),190);
+        assert.equal(await number('Net sales'),95);
+        assert.equal(await number('Cash received (net)'),45);
+        assert.equal(await number('Total net collection'),50);
+        assert.equal(await number('Less: old battery cash'),11);
+        assert.equal(await number('Less: commission cash'),5);
+        assert.equal(await number('EXPECTED CLOSING CASH'),129);
+        assert.equal(await number('ACTUAL CASH IN HAND'),129);
+        assert.equal(await number('CASH DIFFERENCE'),0);
+        assert.equal(await closing.getByText('Recorded cash difference to reconcile',{exact:true}).count(),0);
+        await p.screenshot({path:process.env.TEST_OUTPUT+'/day-closing-report.png',fullPage:true});
+        console.log('PASS day closing actual SQL and MVC: 4 invoices, gross 190, returns 95, net collections 50, cash 45, old battery 11, commission 5, expected/count 129, zero difference.');
     }finally{await browser.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

@@ -18,6 +18,8 @@ public sealed class CashBookController(AppDbContext db,AccessControl access):Con
         SELECT c.Id,c.CashDayId,c.InAmount,c.OutAmount,c.ActivityCount,c.ExpectedAmount,c.CountedAmount,c.Note,c.ClosedUtc,u.UserName ClosedByName
         FROM dbo.CashClosures c JOIN dbo.CashDays d ON d.Id=c.CashDayId JOIN dbo.Users u ON u.UserId=c.ClosedBy WHERE d.BranchId={BranchId}
         """);
+    // Detailed sales and expense/commission information respects existing module permissions.
+    private async Task<bool> CanViewDayClosing() => await access.CanAsync("Sales","View") && await access.CanAsync("Expenses","View");
     [HttpGet]
     public async Task<IActionResult> Index(DateOnly? date,CancellationToken ct,string? view=null,bool pdf=false,int page=1)
     {
@@ -51,16 +53,19 @@ public sealed class CashBookController(AppDbContext db,AccessControl access):Con
             else grid=new ReportGrid([UiText.Get("Date"),UiText.Pick("Opening (KD)","افتتاحي (د.ك)"),UiText.Pick("Cash in (KD)","وارد (د.ك)"),UiText.Pick("Cash out (KD)","صادر (د.ك)"),
                     UiText.Pick("Expected (KD)","متوقع (د.ك)"),UiText.Pick("Counted at last close (KD)","المعدود عند آخر إغلاق (د.ك)"),UiText.Pick("Last closing difference (KD)","فرق آخر إغلاق (د.ك)")],
                 [new object?[]{day.ToString("dd-MM-yyyy"),opening?.OpeningAmount,activity.InAmount,activity.OutAmount,model.Expected,latest?.CountedAmount,latest?.Difference}]);
+            var dayClosing = !details && await CanViewDayClosing()
+                ? await DayClosingReport.ReadAsync(db,BranchId,day,opening,activity,latest,false,ct) : null;
             await read.CommitAsync(ct);
             if(pdf)
             {
                 var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
                 var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
                 Response.Headers.CacheControl="no-store";
+                if(dayClosing is not null) return File(DayClosingReportPdf.Render(dayClosing,company,branch,User.Identity?.Name??""),"application/pdf");
                 return File(ReportGridPdf.Render(grid,UiText.Pick("Daily closing","الإغلاق اليومي"),day.ToString("dd-MM-yyyy"),
                     UiText.Pick("Cash only; excludes KNET and bank","النقد فقط دون كي نت والبنك"),company,branch,User.Identity?.Name??"",details),"application/pdf");
             }
-            return View("Report",model with{ReportDetails=details,ReportRows=grid});
+            return View("Report",model with{ReportDetails=details,ReportRows=grid,DayClosingReport=dayClosing});
         }
         await read.CommitAsync(ct);
         return View(new CashBookPage(day,Today,opening,activity,closings));
@@ -100,11 +105,19 @@ public sealed class CashBookController(AppDbContext db,AccessControl access):Con
     public async Task<IActionResult> Print(int id,CancellationToken ct)
     {
         if(!ModelState.IsValid || id<=0) return BadRequest();
+        await using var read=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct);
         var close=await Closures().SingleOrDefaultAsync(x=>x.Id==id,ct);
         if(close is null) return NotFound();
         var day=await Days().SingleAsync(x=>x.Id==close.CashDayId,ct);
+        DayClosingReportData? dayClosing=null;
+        if(await CanViewDayClosing())
+        {
+            var activity=await db.Database.SqlQuery<CashActivity>($"SELECT InAmount,OutAmount,ActivityCount FROM dbo.CashDayTotals({BranchId},{day.BusinessDate})").SingleAsync(ct);
+            dayClosing=await DayClosingReport.ReadAsync(db,BranchId,day.BusinessDate,day,activity,close,true,ct);
+        }
+        await read.CommitAsync(ct);
         Response.Headers.CacheControl="no-store";
         return await OperationalDocumentPdf.ExportAsync(db,BranchId,access.UserId,User.Identity?.Name??"","CashClosure",id,
-            (company,branch,user)=>CashBookPdf.Render(day,close,company,branch,user),ct);
+            (company,branch,user)=>dayClosing is null?CashBookPdf.Render(day,close,company,branch,user):DayClosingReportPdf.Render(dayClosing,company,branch,user),ct);
     }
 }
