@@ -19,6 +19,10 @@
         {
             <button class="button secondary" id="pos-find-invoice" type="button" aria-haspopup="dialog" aria-controls="pos-invoice-dialog">@UiText.Pick("Previous Invoices","الفواتير السابقة")</button>
         }
+        @if(ViewData["PosDayClosing"] is true)
+        {
+            <button class="button secondary" id="pos-day-closing-open" type="button" aria-haspopup="dialog" aria-controls="pos-day-closing-dialog">@UiText.Pick("Day Closing","الإغلاق اليومي")</button>
+        }
         <partial name="_LanguageChooser" />
         @if (User.Identity?.IsAuthenticated == true)
         {
@@ -51,3 +55,14 @@
         }
     </div>
 </header>
+@if(ViewData["PosDayClosing"] is true)
+{
+    <dialog id="pos-day-closing-dialog" class="pos-invoice-dialog" aria-labelledby="pos-day-closing-title"
+        data-url="@Url.Action("Index","CashBook",new{view="summary",popup=true})"
+        data-loading="@UiText.Pick("Loading day closing…","جار تحميل الإغلاق اليومي…")"
+        data-error="@UiText.Pick("Unable to load report. Close and try again.","تعذر تحميل التقرير. أغلقه وحاول مرة أخرى.")">
+        <div class="pos-dialog-heading"><h2 id="pos-day-closing-title">@UiText.Pick("Day Closing","الإغلاق اليومي")</h2><button type="button" class="button secondary" id="pos-day-closing-close">@UiText.Get("Close")</button></div>
+        <p id="pos-day-closing-status" role="status" hidden></p>
+        <div id="pos-day-closing-body" class="pos-dialog-results"></div>
+    </dialog>
+}

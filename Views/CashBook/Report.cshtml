@@ -1,8 +1,10 @@
 @model CashBookPage
 @inject Garage_spare_parts.Data.AccessControl Access
-@{ViewData["Title"]=UiText.Pick("Daily Closing / Cash Book","الإغلاق اليومي / دفتر النقد");ViewData["VisualCharts"]=true;ViewData["InlineListPager"]=true;}
-@await Html.PartialAsync("_ReportWorkspace","daily-closing")
-<section class="form-panel report-flow">
+@{ViewData["Title"]=UiText.Pick("Daily Closing / Cash Book","الإغلاق اليومي / دفتر النقد");ViewData["VisualCharts"]=true;ViewData["InlineListPager"]=true;var popup=ViewData["DayClosingPopup"] is true;}
+@if(!popup){@await Html.PartialAsync("_ReportWorkspace","daily-closing")}
+<section class="@(popup?"":"form-panel report-flow")" data-day-closing-popup-content="@(popup?"true":null)">
+    @if(!popup)
+    {
     <form method="get" asp-action="Index" data-report-auto class="report-filter-form">
         <div class="form-grid">
             @await Html.PartialAsync("_ReportSelector","daily-closing")
@@ -15,6 +17,17 @@
         </div>
     </form>
     <h2>@ViewData["Title"]</h2>
+    }
+    else
+    {
+        <div class="pos-dialog-heading">
+            <strong>@UiText.Get("Date"): <bdi>@Model.Date.ToString("dd-MM-yyyy")</bdi></strong>
+            <div class="form-actions">
+                <a class="button secondary" asp-controller="CashBook" asp-action="Index" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")" target="_blank" rel="noopener">@UiText.Pick("Cash book entry","قيد النقد")</a>
+                @if(await Access.CanAsync("Reports","Print")&&await Access.CanAsync("CashBook","Print")){<a class="button secondary" asp-controller="CashBook" asp-action="Index" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")" asp-route-view="summary" asp-route-pdf="true" target="_blank" rel="noopener">PDF</a>}
+            </div>
+        </div>
+    }
     <div class="visual-report-totals">
         <article class="visual-total blue"><span>@UiText.Pick("Opening (KD)","افتتاحي (د.ك)")</span><strong>@(Model.Day?.OpeningAmount.ToString("N3")??"—")</strong></article>
         <article class="visual-total green"><span>@UiText.Pick("Cash in (KD)","وارد نقدي (د.ك)")</span><strong>@Model.Activity.InAmount.ToString("N3")</strong></article>

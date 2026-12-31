@@ -1,6 +1,11 @@
 @model SaleEditor
 @inject Garage_spare_parts.Data.AccessControl Access
 @{var mode=ViewData["PosMode"] as string;var customerMode=mode=="customer";var barcodeMode=mode=="barcode";ViewData["Title"]=customerMode?UiText.Pick("Customer Sale","بيع للعميل"):barcodeMode?UiText.Pick("Barcode Scan","مسح الباركود"):UiText.Pick("Counter POS","مبيعات نقطة البيع");var input=Model.Input;var culture=System.Globalization.CultureInfo.InvariantCulture;var canViewSales=await Access.CanAsync("Sales","View");var canPrint=await Access.CanAsync("Sales","Print");var canQuickCustomer=!barcodeMode && Model.Settings.Customer && canViewSales && await Access.CanAsync("Customers","Add");var counterA4=!barcodeMode && !input.CorrectsInvoiceId.HasValue;var simpleCounter=counterA4&&!customerMode;var counterReady=!simpleCounter||Model.Terminals.Any(x=>x.Id==input.TerminalId);ViewData["PosPreviousInvoices"]=simpleCounter&&canViewSales;var canViewCustomerAccounts=!barcodeMode && Model.Settings.Customer && await Access.CanAsync("CustomerAccounts","View");}
+@{
+    var canDayClosing=simpleCounter && canViewSales && await Access.CanAsync("CashBook","View") && await Access.CanAsync("Reports","View");
+    ViewData["PosDayClosing"]=canDayClosing;
+    if(canDayClosing) ViewData["VisualCharts"]=true;
+}
 @if(!counterReady)
 {
     <p class="notice" role="status">
@@ -375,4 +380,4 @@
     <footer class="pos-customer-popup-footer"><button type="button" id="pos-customer-popup-retry" class="button secondary" hidden>@UiText.Pick("Retry","إعادة المحاولة")</button></footer>
 </dialog>
 }
-@section Scripts { @if(simpleCounter){<link rel="stylesheet" href="~/css/battery-counter.css" asp-append-version="true"><script src="~/js/pos-clock.js" asp-append-version="true" defer></script>} <script src="~/js/pos-product-cards.js" asp-append-version="true" defer></script><script src="~/js/sales.js" asp-append-version="true" defer></script><script src="~/js/pos-invoice-history.js" asp-append-version="true" defer></script><script src="~/js/sales-return.js" asp-append-version="true" defer></script><script src="~/js/pos-save.js" asp-append-version="true" defer></script>@if(!simpleCounter && canQuickCustomer){<script src="~/js/pos-quick-customer.js" asp-append-version="true" defer></script>} }
+@section Scripts { @if(simpleCounter){<link rel="stylesheet" href="~/css/battery-counter.css" asp-append-version="true"><script src="~/js/pos-clock.js" asp-append-version="true" defer></script> @if(canDayClosing){<script src="~/js/pos-day-closing.js" asp-append-version="true" defer></script>}} <script src="~/js/pos-product-cards.js" asp-append-version="true" defer></script><script src="~/js/sales.js" asp-append-version="true" defer></script><script src="~/js/pos-invoice-history.js" asp-append-version="true" defer></script><script src="~/js/sales-return.js" asp-append-version="true" defer></script><script src="~/js/pos-save.js" asp-append-version="true" defer></script>@if(!simpleCounter && canQuickCustomer){<script src="~/js/pos-quick-customer.js" asp-append-version="true" defer></script>} }

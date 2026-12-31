@@ -147,8 +147,32 @@ async function main(){
         assert.equal(await closing.getByText('Recorded cash difference to reconcile',{exact:true}).count(),0);
         await p.screenshot({path:process.env.TEST_OUTPUT+'/day-closing-report.png',fullPage:true});
         console.log('PASS day closing actual SQL and MVC: 4 invoices, gross 190, returns 95, net collections 50, cash 45, old battery 11, commission 5, expected/count 129, zero difference.');
-        // Actual POS uses one quantity field in the existing panel, including the empty-cart cash purchase.
+        // Direct read-only Day Closing modal keeps the POS transaction intact.
         assert((await p.goto(base+'/Sales/Create')).ok());
+        const posUrl=p.url(), token=await p.locator('#sales-form input[name="Token"]').inputValue();
+        await p.locator('#pos-day-closing-open').click();
+        const dayModal=p.locator('#pos-day-closing-dialog');
+        await dayModal.locator('[data-day-closing-popup-content="true"]').waitFor();
+        assert(await dayModal.isVisible());
+        assert.equal(await dayModal.locator('[data-closing-section]').count(),5);
+        const expectedRow=dayModal.locator('tr').filter({has:p.getByText('EXPECTED CLOSING CASH',{exact:true})});
+        assert.equal(Number((await expectedRow.locator('td').last().innerText()).replace(/,/g,'')),129);
+        assert.equal(await dayModal.locator('a').filter({hasText:'PDF'}).getAttribute('target'),'_blank');
+        assert.equal(p.url(),posUrl);
+        assert.equal(await p.locator('#sales-form input[name="Token"]').inputValue(),token);
+        await p.screenshot({path:process.env.TEST_OUTPUT+'/pos-day-closing.png'});
+        await p.setViewportSize({width:390,height:844});
+        assert(await dayModal.isVisible());
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+        await p.keyboard.press('Escape');
+        await dayModal.waitFor({state:'hidden'});
+        await p.setViewportSize({width:1440,height:900});
+        await p.locator('#pos-day-closing-open').click();
+        await dayModal.locator('[data-day-closing-popup-content="true"]').waitFor();
+        await p.locator('#pos-day-closing-close').click();
+        assert.equal(await p.locator('#sales-form input[name="Token"]').inputValue(),token);
+        console.log('PASS direct Day Closing popup: same five-section report, 129 KD, PDF link, mobile, close and reopen without losing current POS.');
+        // Actual POS uses one quantity field in the existing panel, including the empty-cart cash purchase.
         await p.locator('#pos-exchange-enabled').check();
         const quantity=p.locator('#pos-exchange-quantity');
         assert.equal(await quantity.inputValue(),'1');

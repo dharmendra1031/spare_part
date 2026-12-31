@@ -21,10 +21,10 @@ public sealed class CashBookController(AppDbContext db,AccessControl access):Con
     // Detailed sales and expense/commission information respects existing module permissions.
     private async Task<bool> CanViewDayClosing() => await access.CanAsync("Sales","View") && await access.CanAsync("Expenses","View");
     [HttpGet]
-    public async Task<IActionResult> Index(DateOnly? date,CancellationToken ct,string? view=null,bool pdf=false,int page=1)
+    public async Task<IActionResult> Index(DateOnly? date,CancellationToken ct,string? view=null,bool pdf=false,int page=1,bool popup=false)
     {
         var day=date??Today;
-        if(!ModelState.IsValid || day.Year<1900 || day>Today || view is not (null or "summary" or "details")) return BadRequest();
+        if(!ModelState.IsValid || day.Year<1900 || day>Today || view is not (null or "summary" or "details") || (popup && (view!="summary" || pdf))) return BadRequest();
         if(view is not null && !await access.CanAsync("Reports","View"))return Forbid();
         if(pdf && (view is null || !await access.CanAsync("Reports","Print") || !await access.CanAsync("CashBook","Print")))return Forbid();
         await using var read=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct);
@@ -65,7 +65,14 @@ public sealed class CashBookController(AppDbContext db,AccessControl access):Con
                 return File(ReportGridPdf.Render(grid,UiText.Pick("Daily closing","الإغلاق اليومي"),day.ToString("dd-MM-yyyy"),
                     UiText.Pick("Cash only; excludes KNET and bank","النقد فقط دون كي نت والبنك"),company,branch,User.Identity?.Name??"",details),"application/pdf");
             }
-            return View("Report",model with{ReportDetails=details,ReportRows=grid,DayClosingReport=dayClosing});
+            var report=model with{ReportDetails=details,ReportRows=grid,DayClosingReport=dayClosing};
+            if(popup)
+            {
+                ViewData["DayClosingPopup"]=true;
+                Response.Headers.CacheControl="no-store";
+                return PartialView("Report",report);
+            }
+            return View("Report",report);
         }
         await read.CommitAsync(ct);
         return View(new CashBookPage(day,Today,opening,activity,closings));
