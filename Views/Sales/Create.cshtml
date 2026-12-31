@@ -330,6 +330,10 @@
 @if(canViewSales){
 <dialog id="pos-invoice-dialog" class="pos-invoice-dialog" aria-labelledby="pos-invoice-title"
     data-search-url="@Url.Action("PreviousInvoices")" data-detail-url="@Url.Action("PreviousInvoice")"
+    data-extras-url="@Url.Action("SaveInvoiceExtras")"
+    data-extras-error="@UiText.Pick("Check invoice amounts and payment methods.","تحقق من مبالغ الفاتورة وطرق الدفع.")"
+    data-extras-refund="@UiText.Pick("Refund","رد مبلغ")" data-extras-collect="@UiText.Pick("Collect","قبض")"
+    data-extras-uncertain="@UiText.Pick("Save result uncertain. Reload the invoice before retrying.","نتيجة الحفظ غير مؤكدة. أعد تحميل الفاتورة قبل إعادة المحاولة.")"
     data-loading="@UiText.Pick("Loading…","جار التحميل…")"
     data-error="@UiText.Pick("Unable to load invoice. Try again.","تعذر تحميل الفاتورة. حاول مرة أخرى.")">
     <div class="pos-dialog-heading"><h2 id="pos-invoice-title">@UiText.Pick("Find previous invoice","بحث عن فاتورة سابقة")</h2><button type="button" class="button secondary" id="pos-invoice-close">@UiText.Get("Close")</button></div>

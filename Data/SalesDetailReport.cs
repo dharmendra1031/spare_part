@@ -132,16 +132,19 @@ public static class SalesDetailReport
             SELECT e.Expenses,c.OldBatteryCash,x.ExchangeCredit,x.ExchangeReceipts
             FROM (
                 SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END),0)) Expenses
-                FROM dbo.Expenses WHERE BranchId={branchId} AND ExpenseDate>={start} AND ExpenseDate<{end}
+                FROM dbo.Expenses WHERE BranchId={branchId} AND ExpenseDate>={start} AND ExpenseDate<{end} AND OldBatteryCoreId IS NULL
             ) e CROSS JOIN (
-                SELECT CONVERT(decimal(28,3),COALESCE(SUM(CashUnitPrice*Quantity),0)) OldBatteryCash
-                FROM dbo.BatteryCores WHERE BranchId={branchId} AND CashReceiptNo IS NOT NULL
-                    AND ReceivedUtc>={utcStart} AND ReceivedUtc<{utcEnd}
+                SELECT CONVERT(decimal(28,3),
+                    COALESCE((SELECT SUM(CashUnitPrice*Quantity) FROM dbo.BatteryCores
+                      WHERE BranchId={branchId} AND CashReceiptNo IS NOT NULL AND ReceivedUtc>={utcStart} AND ReceivedUtc<{utcEnd}),0)
+                    +COALESCE((SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses
+                      WHERE BranchId={branchId} AND OldBatteryCoreId IS NOT NULL AND ExpenseDate>={start} AND ExpenseDate<{end}),0)) OldBatteryCash
             ) c CROSS JOIN (
                 SELECT CONVERT(decimal(28,3),COALESCE(SUM(l.ExchangeCredit),0)) ExchangeCredit,COUNT_BIG(*) ExchangeReceipts
                 FROM dbo.BatteryCores b JOIN dbo.SalesLines l ON l.Id=b.RetailLineId
                 JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId AND i.BranchId=b.BranchId AND i.RequestToken=b.RequestToken
                 WHERE b.BranchId={branchId} AND i.PostedUtc>={utcStart} AND i.PostedUtc<{utcEnd}
+                    AND NOT EXISTS(SELECT 1 FROM dbo.Expenses e WHERE e.OldBatteryCoreId=b.Id AND e.OriginalId IS NULL AND NOT EXISTS(SELECT 1 FROM dbo.Expenses r WHERE r.OriginalId=e.Id))
             ) x
             """).SingleAsync(ct);
     }

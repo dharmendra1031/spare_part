@@ -116,11 +116,11 @@ public partial class SalesController
                 FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
                 WHERE i.BranchId={BranchId} AND i.CustomerId={customerId} GROUP BY i.Id,i.Number,i.PostedUtc
                 UNION ALL
-                SELECT p.Id,i.Id,CASE WHEN p.ReturnId IS NOT NULL THEN 5 WHEN p.OriginalId IS NOT NULL THEN 3 ELSE 2 END,
+                SELECT p.Id,i.Id,CASE WHEN p.IsExchangeAdjustment=1 THEN 12 WHEN p.ReturnId IS NOT NULL THEN 5 WHEN p.OriginalId IS NOT NULL THEN 3 ELSE 2 END,
                     COALESCE(p.ReceiptNumber,r.Number,i.Number),i.Number,p.PaymentCode,p.Reference,p.PostedUtc,
-                    CASE WHEN p.ReturnId IS NOT NULL OR p.OriginalId IS NOT NULL THEN p.Amount ELSE CONVERT(decimal(18,3),0) END,
-                    CASE WHEN p.ReturnId IS NULL AND p.OriginalId IS NULL THEN p.Amount ELSE CONVERT(decimal(18,3),0) END,
-                    CONVERT(bit,CASE WHEN p.ReturnId IS NULL AND p.OriginalId IS NULL AND NOT EXISTS(SELECT 1 FROM dbo.SalesPayments v WHERE v.OriginalId=p.Id)
+                    CASE WHEN p.IsExchangeAdjustment=1 AND p.Amount<0 THEN -p.Amount WHEN p.ReturnId IS NOT NULL OR p.OriginalId IS NOT NULL THEN p.Amount ELSE CONVERT(decimal(18,3),0) END,
+                    CASE WHEN p.IsExchangeAdjustment=1 AND p.Amount<0 THEN CONVERT(decimal(18,3),0) WHEN p.ReturnId IS NULL AND p.OriginalId IS NULL THEN p.Amount ELSE CONVERT(decimal(18,3),0) END,
+                    CONVERT(bit,CASE WHEN p.ReturnId IS NULL AND p.OriginalId IS NULL AND p.IsExchangeAdjustment=0 AND NOT EXISTS(SELECT 1 FROM dbo.SalesPayments v WHERE v.OriginalId=p.Id)
                       AND NOT EXISTS(SELECT 1 FROM dbo.SalesReturns v WHERE v.InvoiceId=i.Id) THEN 1 ELSE 0 END),CONVERT(bit,CASE WHEN p.ReceiptNumber IS NOT NULL AND p.ReturnId IS NULL THEN 1 ELSE 0 END)
                 FROM dbo.SalesPayments p JOIN dbo.SalesInvoices i ON i.Id=p.InvoiceId LEFT JOIN dbo.SalesReturns r ON r.Id=p.ReturnId
                 WHERE i.BranchId={BranchId} AND i.CustomerId={customerId}
@@ -161,7 +161,7 @@ public partial class SalesController
             var opening=await entries.Where(x=>x.PostedUtc<begin).OrderByDescending(x=>x.PostedUtc)
                 .ThenByDescending(x=>x.EntryKind).ThenByDescending(x=>x.Id).Select(x=>(decimal?)x.Balance).FirstOrDefaultAsync(ct)??0m;
             var period=entries.Where(x=>x.PostedUtc>=begin && x.PostedUtc<end);
-            if(mode=="payments") period=period.Where(x=>x.EntryKind==2 || x.EntryKind==3 || x.EntryKind==8 || x.EntryKind==9 || x.EntryKind==10 || x.EntryKind==11);
+            if(mode=="payments") period=period.Where(x=>x.EntryKind==2 || x.EntryKind==3 || x.EntryKind==8 || x.EntryKind==9 || x.EntryKind==10 || x.EntryKind==11 || x.EntryKind==12);
             if(mode=="refunds") period=period.Where(x=>x.EntryKind==5);
             if(view=="summary")
             {

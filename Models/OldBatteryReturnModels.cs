@@ -12,6 +12,7 @@ public sealed class OldBatteryHistoryRow
     public decimal TotalPrice { get; set; }
     public bool ReturnedToCustomer { get; set; }
     public bool IsCashPurchase { get; set; }
+    public string? PaymentCode {get;set;}
 }
 
 public sealed class OldBatteryReturnTotals

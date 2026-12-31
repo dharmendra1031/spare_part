@@ -58,7 +58,9 @@ public partial class SalesController : Controller
         var listQuery=query.OrderByDescending(x=>x.Number==(invoiceNo??q)).ThenByDescending(x=>x.Id);
         page=await Garage_spare_parts.Data.ListPaging.PrepareAsync(this,listQuery,page,ct);
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
-        return PartialView("_PreviousInvoices",new SaleHistory(q,page,rows.Count>10,rows.Take(10).ToList(),null));
+        var visible=rows.Take(10).ToList();
+        var extras=await InvoiceExtrasAsync(visible,ct);
+        return PartialView("_PreviousInvoices",new SaleHistory(q,page,rows.Count>10,visible,null){Extras=extras});
     }
 
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
@@ -76,7 +78,7 @@ public partial class SalesController : Controller
         var original=await ReturnData(id,ct);
         if(original is null)return NotFound();
         var invoice=original.Invoice;
-        if(invoice.HasWarranty || invoice.HasExchange)return Conflict(UiText.Pick("Warranty or exchange invoice cannot be corrected. Original records are retained.","لا يمكن تصحيح فاتورة الضمان أو الاستبدال. تبقى السجلات الأصلية محفوظة."));
+        if(invoice.HasWarranty || invoice.HasExchange || invoice.HasOldBattery)return Conflict(UiText.Pick("Warranty or exchange invoice cannot be corrected. Original records are retained.","لا يمكن تصحيح فاتورة الضمان أو الاستبدال. تبقى السجلات الأصلية محفوظة."));
         if(!invoice.CanCorrect)return Conflict(UiText.Pick("Invoice cannot be corrected. Check delivery, returns and paid invoice settings.","لا يمكن تصحيح الفاتورة. تحقق من التسليم والمرتجعات وإعدادات المدفوع."));
         var lines=await db.Database.SqlQuery<SaleLineInput>($"""
             SELECT l.ProductId,l.Quantity,l.Rate,l.Discount,l.TaxId
@@ -565,8 +567,11 @@ public partial class SalesController : Controller
         CONVERT(bit,CASE WHEN r.Number IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dbo.SalesLines sl WHERE sl.InvoiceId=i.Id AND sl.Quantity>COALESCE((SELECT SUM(x.Quantity) FROM dbo.SalesReturnLines x WHERE x.InvoiceId=i.Id AND x.LineId=sl.Id),0)) THEN 1 ELSE 0 END) Returned,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.AccessLog al WHERE al.TargetType=N'SalesInvoice' AND al.TargetId=i.Id AND al.Action=N'Invoice cancelled') THEN 1 ELSE 0 END) Cancelled,
         CONVERT(bit,0) Delivered,
-        CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=i.Id AND c.RequestToken=i.RequestToken) THEN 1 ELSE 0 END) HasExchange,
-        CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=i.Id AND c.RequestToken=i.RequestToken AND c.BranchId=i.BranchId AND c.Status=1) THEN 1 ELSE 0 END) ExchangeHeld,
+        CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=i.Id AND c.RequestToken=i.RequestToken) THEN 1 ELSE 0 END) HasOldBattery,
+        CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=i.Id AND c.RequestToken=i.RequestToken
+            AND NOT EXISTS(SELECT 1 FROM dbo.Expenses e WHERE e.OldBatteryCoreId=c.Id AND e.OriginalId IS NULL AND NOT EXISTS(SELECT 1 FROM dbo.Expenses r WHERE r.OriginalId=e.Id))) THEN 1 ELSE 0 END) HasExchange,
+        CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=i.Id AND c.RequestToken=i.RequestToken AND c.BranchId=i.BranchId AND c.Status=1
+            AND NOT EXISTS(SELECT 1 FROM dbo.Expenses e WHERE e.OldBatteryCoreId=c.Id AND e.OriginalId IS NULL AND NOT EXISTS(SELECT 1 FROM dbo.Expenses r WHERE r.OriginalId=e.Id))) THEN 1 ELSE 0 END) ExchangeHeld,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.SalesLines w WHERE w.InvoiceId=i.Id AND (w.BatterySerial IS NOT NULL OR w.InstallationDate IS NOT NULL OR w.WarrantyMonths IS NOT NULL OR (NULLIF(LTRIM(RTRIM(w.ExtraBatteryUnits)),N'') IS NOT NULL AND (ISJSON(w.ExtraBatteryUnits)<>1 OR EXISTS(SELECT 1 FROM OPENJSON(CASE WHEN ISJSON(w.ExtraBatteryUnits)=1 THEN w.ExtraBatteryUnits ELSE N'[]' END)))))) THEN 1 ELSE 0 END) HasWarranty,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.BatteryReplacements br WHERE br.InvoiceId=i.Id) THEN 1 ELSE 0 END) HasReplacement,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.SalesQuotations q WHERE q.InvoiceId=i.Id) THEN 1 ELSE 0 END) QuotationLinked,
@@ -602,9 +607,9 @@ public partial class SalesController : Controller
             """).OrderBy(x=>x.ProductCode).ToListAsync(ct);
         var payments=await db.Database.SqlQuery<SalePaymentRow>($"""
             SELECT p.Id,COALESCE(p.ReceiptNumber,r.Number,i.Number) Number,p.PaymentCode,p.Reference,p.PostedUtc,p.CashReceived,p.ChangeAmount,
-            CASE WHEN p.ReturnId IS NOT NULL THEN 5 WHEN p.OriginalId IS NOT NULL THEN 3 ELSE 2 END EntryKind,
+            CASE WHEN p.IsExchangeAdjustment=1 THEN 12 WHEN p.ReturnId IS NOT NULL THEN 5 WHEN p.OriginalId IS NOT NULL THEN 3 ELSE 2 END EntryKind,
             CASE WHEN p.OriginalId IS NULL AND p.ReturnId IS NULL THEN p.Amount ELSE -p.Amount END Amount,
-            CONVERT(bit,CASE WHEN i.CustomerId IS NOT NULL AND p.OriginalId IS NULL AND p.ReturnId IS NULL
+            CONVERT(bit,CASE WHEN i.CustomerId IS NOT NULL AND p.OriginalId IS NULL AND p.ReturnId IS NULL AND p.IsExchangeAdjustment=0
              AND NOT EXISTS(SELECT 1 FROM dbo.SalesPayments v WHERE v.OriginalId=p.Id)
              AND NOT EXISTS(SELECT 1 FROM dbo.SalesReturns v WHERE v.InvoiceId=i.Id) THEN 1 ELSE 0 END) Reversible
             FROM dbo.SalesPayments p JOIN dbo.SalesInvoices i ON i.Id=p.InvoiceId LEFT JOIN dbo.SalesReturns r ON r.Id=p.ReturnId

@@ -29,8 +29,20 @@ public partial class SalesController
         var tenders=await db.Database.SqlQuery<ReturnTender>($"""
             SELECT PaymentTypeId,PaymentCode,CONVERT(decimal(18,3),SUM(CASE WHEN OriginalId IS NULL AND ReturnId IS NULL THEN Amount ELSE -Amount END)) Amount
             FROM dbo.SalesPayments WHERE InvoiceId={id} GROUP BY PaymentTypeId,PaymentCode
-            HAVING SUM(CASE WHEN OriginalId IS NULL AND ReturnId IS NULL THEN Amount ELSE -Amount END)>0
-            """).OrderBy(x=>x.PaymentCode).ToListAsync(ct);
+            HAVING SUM(CASE WHEN OriginalId IS NULL AND ReturnId IS NULL THEN Amount ELSE -Amount END)<>0
+            """).OrderBy(x=>x.PaymentTypeId).ThenBy(x=>x.PaymentCode).ToListAsync(ct);
+        // A late refund can use a different mode from the original sale. Offset
+        // negative tender buckets consistently with PostSalesReturn.
+        var offset=-tenders.Where(t=>t.Amount<0).Sum(t=>t.Amount);
+        if(offset>0 && invoice.HasOldBattery)
+        {
+            foreach(var tender in tenders.Where(t=>t.Amount>0))
+            {
+                var applied=Math.Min(offset,tender.Amount);
+                tender.Amount-=applied;offset-=applied;
+            }
+        }
+        tenders=tenders.Where(t=>t.Amount>0).OrderBy(t=>t.PaymentCode).ToList();
         ExchangeCoreHandback? exchangeCore=null;
         if(invoice.HasExchange)
         {

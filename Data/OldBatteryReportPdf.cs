@@ -22,7 +22,7 @@ public static class OldBatteryReportPdf
         data.ReadXmlSchema(schema);
         var details=data.Tables["OldBatteryRows"]!;
         foreach(var row in rows)
-            details.Rows.Add(row.Reference,row.ReceivedUtc.AddHours(3),row.Identity+(row.ReturnedToCustomer?UiText.Pick(" (returned to customer)"," (أعيدت للعميل)"):""),row.Quantity,row.UnitPrice,row.TotalPrice);
+            details.Rows.Add(row.Reference,row.ReceivedUtc.AddHours(3),row.Identity+(row.InvoiceId.HasValue && row.IsCashPurchase?" · "+row.PaymentCode:"")+(row.ReturnedToCustomer?UiText.Pick(" (returned to customer)"," (أعيدت للعميل)"):""),row.Quantity,row.UnitPrice,row.TotalPrice);
         string T(string en,string ar)=>UiText.Pick(en,ar);
         var companyNames=new[]{company?.ArabicName,company?.Name}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
         var companyText=companyNames.Length>0?string.Join("\n",companyNames):branch.Name;
@@ -42,7 +42,7 @@ public static class OldBatteryReportPdf
             new("ReceiptCountLabel",T("Receipts","الإيصالات")),
             new("BatteryCountLabel",T("Batteries received","البطاريات المستلمة")),
             new("ExchangeTotalLabel",cashPurchase?T("Cash paid","النقد المدفوع"):archive?T("Recorded value","القيمة المسجلة"):T("Exchange value","قيمة الاستبدال")),
-            new("Scope",cashPurchase?T("Standalone cash purchases · actual cash paid","شراء نقدي مستقل · النقد المدفوع فعلياً"):archive?T("Archived standalone records only","الإيصالات المستقلة المؤرشفة فقط"):T("Posted POS old battery exchanges only · all original receipts including returned batteries","استبدالات نقطة البيع المرحلة · كل إيصالات الاستلام الأصلية بما فيها المعادة")),
+            new("Scope",cashPurchase?T("Actual old battery purchases paid separately","شراء البطاريات القديمة المدفوع بشكل مستقل"):archive?T("Archived standalone records only","الإيصالات المستقلة المؤرشفة فقط"):T("Posted POS old battery receipts including separate purchases","استلام البطاريات القديمة من نقطة البيع بما في ذلك الشراء المستقل")),
             new("NoRows",UiText.Get("No records found.")),
             new("Direction",UiText.Arabic?"RTL":"LTR"),
             new("PrintInfo",T("Printed by","طبع بواسطة")+": "+printedBy+" | "+T("Printed on","طبع في")+": "+DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")),

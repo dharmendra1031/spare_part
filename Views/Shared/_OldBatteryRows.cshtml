@@ -16,7 +16,7 @@
             <tr>
                 <td dir="ltr">@if(row.InvoiceId is int invoiceId){<a class="ob-invoice-link" asp-controller="Sales" asp-action="Details" asp-route-id="@invoiceId">@row.Reference</a>}else if(row.IsCashPurchase && canPrint){<a class="ob-invoice-link" asp-controller="Sales" asp-action="OldBatteryPurchaseReceipt" asp-route-id="@row.Id" target="_blank" rel="noopener">@row.Reference</a>}else{<strong>@row.Reference</strong>}</td>
                 <td><bdi>@KuwaitTime.Format(row.ReceivedUtc)</bdi></td>
-                <td>@(row.IsCashPurchase?UiText.Pick("Cash purchase","شراء نقدي"):row.InvoiceId.HasValue?UiText.Pick("POS exchange","استبدال نقطة البيع"):UiText.Pick("Archived","مؤرشف"))</td>
+                <td>@(row.IsCashPurchase?UiText.Pick("Cash purchase","شراء نقدي")+(row.PaymentCode is not null? " · "+row.PaymentCode:""):row.InvoiceId.HasValue?UiText.Pick("POS exchange","استبدال نقطة البيع"):UiText.Pick("Archived","مؤرشف"))</td>
                 <td><strong>@row.Identity</strong>@if(row.ReturnedToCustomer){<small> @UiText.Pick("Returned to customer","أعيدت للعميل")</small>}</td>
                 <td class="amount-cell" dir="ltr">@row.Quantity</td>
                 <td class="amount-cell" dir="ltr">@row.UnitPrice.ToString("0.000")</td>

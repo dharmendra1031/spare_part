@@ -40,6 +40,6 @@ public static class RetailMarginQuery
  public static Task<decimal> ExpensesAsync(AppDbContext db,int branch,DateOnly first,DateOnly last,CancellationToken ct=default)=>db.Database.SqlQuery<decimal>($"""
  SELECT CONVERT(decimal(28,3),COALESCE(SUM(CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END),0)) AS Value
  FROM dbo.Expenses e
- WHERE e.BranchId={branch} AND e.ExpenseDate>={first.ToDateTime(TimeOnly.MinValue)} AND e.ExpenseDate<={last.ToDateTime(TimeOnly.MinValue)}
+ WHERE e.BranchId={branch} AND e.OldBatteryCoreId IS NULL AND e.ExpenseDate>={first.ToDateTime(TimeOnly.MinValue)} AND e.ExpenseDate<={last.ToDateTime(TimeOnly.MinValue)}
  """).SingleAsync(ct);
 }

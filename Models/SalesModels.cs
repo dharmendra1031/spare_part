@@ -79,13 +79,14 @@ public class SaleInvoiceRow
     public bool Delivered { get; set; }
     public bool QuotationLinked { get; set; }
     public bool HasExchange { get; set; }
+    public bool HasOldBattery { get; set; }
     public bool ExchangeHeld { get; set; }
     public bool HasWarranty { get; set; }
     public bool HasReplacement { get; set; }
     public bool AllowPaidInvoiceEditCancel { get; set; }
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCancel => !HasReplacement && !HasExchange && !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && (Paid==0 || AllowPaidInvoiceEditCancel);
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanReturnExchange => HasExchange && ExchangeHeld && !HasReplacement && !Returned && !Cancelled && !Delivered && AdvanceAllocated==0 && ReturnNumber is null;
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCorrect => !HasWarranty && CanCancel && ReturnNumber is null && !QuotationLinked;
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool CanCorrect => !HasWarranty && !HasOldBattery && CanCancel && ReturnNumber is null && !QuotationLinked;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal NetTotal=>Total-ReturnedAmount;
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public decimal Due=>NetTotal-Paid;
 }
@@ -148,7 +149,10 @@ public class SalePaymentRow
     public decimal? ChangeAmount { get; set; }
 }
 public record SaleDetail(SaleInvoiceRow Invoice,IReadOnlyList<SaleLineRow> Lines,IReadOnlyList<SalePaymentRow> Payments);
-public record SaleHistory(string Search,int Page,bool HasNext,IReadOnlyList<SaleInvoiceRow> Rows,int? CustomerId);
+public record SaleHistory(string Search,int Page,bool HasNext,IReadOnlyList<SaleInvoiceRow> Rows,int? CustomerId)
+{
+    public InvoiceExtrasLookup? Extras {get;init;}
+}
 
 public class SaleReceiptInput
 {
@@ -211,7 +215,7 @@ public static class SaleText
     public static string Entry(int kind)=>kind switch {
         1=>UiText.Pick("Invoice","فاتورة"),2=>UiText.Pick("Receipt","قبض"),
         3=>UiText.Pick("Receipt reversal","عكس قبض"),4=>UiText.Pick("Sales return","مرتجع مبيعات"),
-        5=>UiText.Pick("Refund","رد مبلغ"),6=>UiText.Pick("Opening balance","رصيد افتتاحي"),7=>UiText.Pick("Adjustment","تسوية"),8=>UiText.Pick("Advance","دفعة مقدمة"),9=>UiText.Pick("Advance reversal","عكس دفعة مقدمة"),10=>UiText.Pick("Opening settlement","تسوية الرصيد الافتتاحي"),11=>UiText.Pick("Opening settlement reversal","عكس تسوية الرصيد الافتتاحي"),_=>""
+        5=>UiText.Pick("Refund","رد مبلغ"),6=>UiText.Pick("Opening balance","رصيد افتتاحي"),7=>UiText.Pick("Adjustment","تسوية"),8=>UiText.Pick("Advance","دفعة مقدمة"),9=>UiText.Pick("Advance reversal","عكس دفعة مقدمة"),10=>UiText.Pick("Opening settlement","تسوية الرصيد الافتتاحي"),11=>UiText.Pick("Opening settlement reversal","عكس تسوية الرصيد الافتتاحي"),12=>UiText.Pick("Old battery payment adjustment","تسوية دفع البطارية القديمة"),_=>""
     };
 }
 

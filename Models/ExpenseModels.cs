@@ -24,5 +24,6 @@ public class ExpenseRow
     public string? UserName { get; set; }
     public string? OriginalNumber { get; set; }
     public bool Reversed { get; set; }
+    public bool InvoiceLinked { get; set; }
 }
 public record ExpenseList(DateOnly From,DateOnly To,int? CategoryId,int Page,bool HasNext,decimal NetTotal,bool CanReverse,IReadOnlyList<ExpenseRow> Rows);

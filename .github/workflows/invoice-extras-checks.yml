@@ -1,0 +1,96 @@
+name: Invoice extras acceptance
+on:
+  push:
+    branches: [development, development-invoice-extras]
+    paths:
+      - 'Migrations/20261231110000_InvoiceExtras.cs'
+      - 'Controllers/SalesController*.cs'
+      - 'Views/Sales/_PreviousInvoices.cshtml'
+      - 'wwwroot/js/pos-invoice-history.js'
+      - 'Tools/Test-InvoiceExtras*'
+      - '.github/workflows/invoice-extras-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: invoice-extras-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  actual-mvc-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Release build
+        run: dotnet build Garage_spare_parts.csproj -c Release
+      - name: Dedicated disposable SQL Server
+        run: |
+          set -euo pipefail
+          PASS="Test!$(openssl rand -hex 18)A1"
+          PIN="$(shuf -i 10000000-99999999 -n 1)"
+          echo "::add-mask::$PASS"
+          echo "::add-mask::$PIN"
+          echo "TEST_SQL_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "TEST_PIN=$PIN" >> "$GITHUB_ENV"
+          echo "ConnectionStrings__DefaultConnection=Server=127.0.0.1,1433;Database=Garage_spare_parts;User Id=sa;Password=$PASS;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          echo "DevelopmentAdmin__UserName=1000" >> "$GITHUB_ENV"
+          echo "DevelopmentAdmin__Password=$PIN" >> "$GITHUB_ENV"
+          echo "ASPNETCORE_ENVIRONMENT=Development" >> "$GITHUB_ENV"
+          echo "DOTNET_ENVIRONMENT=Development" >> "$GITHUB_ENV"
+          echo "ASPNETCORE_URLS=http://127.0.0.1:5077" >> "$GITHUB_ENV"
+          docker run --name extras-ci-sql -d -p 127.0.0.1:1433:1433 -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD="$PASS" -e MSSQL_MEMORY_LIMIT_MB=2300 mcr.microsoft.com/mssql/server:2022-latest
+          for i in $(seq 1 90); do
+            if docker exec extras-ci-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$PASS" -Q "SELECT 1" >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Apply real migration chain
+        run: |
+          set -euo pipefail
+          dotnet run --project Garage_spare_parts.csproj -c Release --no-build --no-launch-profile -- --upgrade-database
+          dotnet run --project Garage_spare_parts.csproj -c Release --no-build --no-launch-profile -- --initialize-development
+      - name: Real SQL financial tests
+        run: |
+          set -euo pipefail
+          docker cp Tools/Test-InvoiceExtras.sql extras-ci-sql:/tmp/acceptance.sql
+          docker exec extras-ci-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$TEST_SQL_PASSWORD" -d Garage_spare_parts -b -v IsolatedRunner=yes -i /tmp/acceptance.sql
+          INV=$(docker exec extras-ci-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$TEST_SQL_PASSWORD" -d Garage_spare_parts -b -h -1 -W -Q "SET NOCOUNT ON; SELECT TOP(1) Number FROM dbo.SalesInvoices ORDER BY Id DESC" | tr -d '\r' | xargs)
+          echo "TEST_INVOICE=$INV" >> "$GITHUB_ENV"
+      - name: Install browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/extras-node" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/extras-node/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Actual existing popup
+        env:
+          NODE_PATH: ${{ runner.temp }}/extras-node/node_modules
+          TEST_OUTPUT: ${{ runner.temp }}/extras-results
+        run: |
+          set -euo pipefail
+          mkdir -p "$TEST_OUTPUT"
+          dotnet run --project Garage_spare_parts.csproj --no-build --no-launch-profile -c Release >"$RUNNER_TEMP/extras-app.log" 2>&1 &
+          APP_PID=$!
+          trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 80); do
+            if curl -fsS http://127.0.0.1:5077/Account/Login -o /dev/null; then break; fi
+            if ! kill -0 "$APP_PID" 2>/dev/null; then tail -60 "$RUNNER_TEMP/extras-app.log"; exit 1; fi
+            sleep 2
+          done
+          node Tools/Test-InvoiceExtrasBrowser.cjs
+      - name: Reconcile after browser writes
+        run: |
+          docker exec extras-ci-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$TEST_SQL_PASSWORD" -d Garage_spare_parts -b -Q "DECLARE @id int=(SELECT MAX(Id) FROM dbo.SalesInvoices),@core int; SELECT @core=c.Id FROM dbo.BatteryCores c JOIN dbo.SalesLines l ON l.Id=c.RetailLineId WHERE l.InvoiceId=@id; IF (SELECT SUM(NetAmount+TaxAmount) FROM dbo.SalesLines WHERE InvoiceId=@id)<>50 OR (SELECT SUM(Amount) FROM dbo.SalesPayments WHERE InvoiceId=@id)<>50 OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE OldBatteryCoreId=@core)<>6 OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE ReferralInvoiceId=@id)<>2 THROW 50010,'Browser financial reconciliation failed.',1; SELECT 'PASS browser financial reconciliation' Result;"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: invoice-extras-evidence
+          path: ${{ runner.temp }}/extras-results/
+          if-no-files-found: ignore
+          retention-days: 7

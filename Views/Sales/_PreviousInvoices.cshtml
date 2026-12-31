@@ -1,11 +1,73 @@
 @model SaleHistory
-<div data-pos-history-list class="table-scroll"><table class="data-table">
-<thead><tr><th>@UiText.Pick("Invoice no.","رقم الفاتورة")</th><th>@UiText.Get("Date")</th><th>@UiText.Get("Customer")</th><th>@UiText.Get("Mobile")</th><th>@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th><th>@UiText.Pick("Due","المتبقي")</th><th></th></tr></thead>
+@{
+    var extras=Model.Extras;
+    var canCommission=extras?.CanCommission==true;
+    var modes=extras?.PaymentTypes??Array.Empty<LookupItem>();
+    var defaultMode=modes.FirstOrDefault(x=>x.Code=="CASH")?.Id??modes.FirstOrDefault()?.Id;
+    var culture=System.Globalization.CultureInfo.InvariantCulture;
+}
+<div data-pos-history-list class="table-scroll"><table class="data-table @(extras is null?"":"pos-history-extras-table")">
+<thead><tr><th>@UiText.Pick("Invoice no.","رقم الفاتورة")</th><th>@UiText.Get("Date")</th><th>@UiText.Get("Customer")</th><th>@UiText.Get("Mobile")</th><th>@UiText.Pick("Total (KD)","الإجمالي (د.ك)")</th><th>@UiText.Pick("Due","المتبقي")</th>
+@if(extras is not null){<th>@UiText.Pick("Old battery (KD)","البطارية القديمة (د.ك)")</th><th>@UiText.Pick("Payment mode","طريقة الدفع")</th>
+@if(canCommission){<th>@UiText.Pick("Commission (KD)","العمولة (د.ك)")</th><th>@UiText.Pick("Payment mode","طريقة الدفع")</th>}}
+<th></th></tr></thead>
 <tbody>
 @foreach(var row in Model.Rows){
-    <tr><td>@row.Number @if(row.Cancelled){<small>— @UiText.Pick("Cancelled","ملغاة")</small>}else if(row.Returned){<small>— @UiText.Pick("Fully returned","مرتجع بالكامل")</small>}</td><td>@row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</td><td>@row.CustomerName</td><td>@row.CustomerMobile</td><td>@row.NetTotal.ToString("N3")</td><td>@row.Due.ToString("N3")</td><td><button type="button" class="button secondary" data-pos-invoice-id="@row.Id" data-pos-invoice-number="@row.Number">@UiText.Pick("Open","فتح")</button></td></tr>
+    var edit=extras?.Rows.SingleOrDefault(x=>x.InvoiceId==row.Id);
+    var lines=extras?.Lines.Where(x=>x.InvoiceId==row.Id).ToList()??new List<InvoiceExtrasLine>();
+    var hasBattery=edit?.CoreId is not null;
+    var locked=row.Cancelled || row.ReturnNumber is not null || row.HasReplacement || edit is null;
+    var batteryLocked=locked || (hasBattery && edit!.CoreStatus!=1) || row.AdvanceAllocated!=0;
+    var selectedMode=edit?.OldBatteryPaymentTypeId??(edit?.ExchangeCredit>0?0:defaultMode);
+    var selectedLine=hasBattery?lines.SingleOrDefault(l=>l.LineId==edit!.CoreLineId):lines.Count==1?lines[0]:null;
+    var commissionMode=edit?.CommissionPaymentTypeId??defaultMode;
+    <tr data-invoice-extras="@(extras is not null?"true":null)" data-invoice-id="@row.Id" data-version="@(edit is null?"":Convert.ToBase64String(edit.Version))"
+        data-total="@row.Total.ToString("0.000",culture)" data-paid="@row.Paid.ToString("0.000",culture)" data-locked="@locked.ToString().ToLowerInvariant()"
+        data-battery-locked="@batteryLocked.ToString().ToLowerInvariant()" data-existing-battery="@hasBattery.ToString().ToLowerInvariant()"
+        data-original-credit="@((edit?.ExchangeCredit??0).ToString("0.000",culture))">
+        <td>@row.Number @if(row.Cancelled){<small>— @UiText.Pick("Cancelled","ملغاة")</small>}else if(row.Returned){<small>— @UiText.Pick("Fully returned","مرتجع بالكامل")</small>}</td>
+        <td>@row.PostedUtc.AddHours(3).ToString("dd-MM-yyyy HH:mm")</td><td>@row.CustomerName</td><td>@row.CustomerMobile</td><td>@row.NetTotal.ToString("N3")</td><td>@row.Due.ToString("N3")</td>
+        @if(extras is not null)
+        {
+            <td><div class="pos-history-battery-price">
+                <input type="checkbox" data-history-battery checked="@hasBattery" disabled="@(batteryLocked||hasBattery||lines.Count==0)" aria-label="@UiText.Pick("Old battery received","استلام بطارية قديمة")">
+                <input type="number" data-history-battery-price min="0" max="999999999.999" step="0.001" inputmode="decimal"
+                    value="@(edit?.OldBatteryPrice?.ToString("0.000",culture))" disabled="@(!hasBattery||batteryLocked)" aria-label="@UiText.Pick("Old battery price (KD)","سعر البطارية القديمة (د.ك)")">
+                @if(hasBattery || lines.Count==1){
+                    <input type="hidden" data-history-battery-line value="@(hasBattery?edit!.CoreLineId:selectedLine!.LineId)"
+                        data-net="@(selectedLine?.NetAmount.ToString("0.000",culture))" data-tax="@(selectedLine?.TaxAmount.ToString("0.000",culture))" data-rate="@(selectedLine?.TaxRate.ToString("0.000",culture))">
+                }
+                else if(lines.Count>1){
+                    <select data-history-battery-line data-native-select data-enter-native hidden disabled aria-label="@UiText.Pick("Invoice item","صنف الفاتورة")">
+                        <option value="">@UiText.Pick("Select item","اختر الصنف")</option>
+                        @foreach(var line in lines){<option value="@line.LineId" data-net="@line.NetAmount.ToString("0.000",culture)" data-tax="@line.TaxAmount.ToString("0.000",culture)" data-rate="@line.TaxRate.ToString("0.000",culture)">@line.Name</option>}
+                    </select>
+                }
+            </div></td>
+            <td><select data-history-battery-mode data-native-select data-enter-native disabled="@(!hasBattery||batteryLocked)" aria-label="@UiText.Pick("Old battery payment mode","طريقة دفع البطارية القديمة")">
+                @foreach(var mode in modes){<option value="@mode.Id" selected="@(mode.Id==selectedMode)">@(UiText.Arabic?mode.ArabicName??mode.Name:mode.Name)</option>}
+                <option value="0" selected="@(selectedMode==0)">@UiText.Pick("Adjust in invoice","خصم من الفاتورة")</option>
+            </select>
+            <div data-history-settlement hidden class="pos-history-settlement">
+                <strong data-history-settlement-amount></strong>
+                <select data-history-settlement-mode data-native-select data-enter-native aria-label="@UiText.Pick("Invoice difference payment method","طريقة دفع فرق الفاتورة")">
+                    @foreach(var mode in modes){<option value="@mode.Id" selected="@(mode.Id==defaultMode)">@(UiText.Arabic?mode.ArabicName??mode.Name:mode.Name)</option>}
+                </select>
+            </div></td>
+            @if(canCommission)
+            {
+                <td><input type="number" data-history-commission min="0" max="999999999.999" step="0.001" inputmode="decimal" value="@(edit?.Commission?.ToString("0.000",culture))" disabled="@locked" aria-label="@UiText.Pick("Commission (KD)","العمولة (د.ك)")"></td>
+                <td><select data-history-commission-mode data-native-select data-enter-native disabled="@(locked||edit?.Commission is null or 0)" aria-label="@UiText.Pick("Commission payment mode","طريقة دفع العمولة")">
+                    @foreach(var mode in modes){<option value="@mode.Id" selected="@(mode.Id==commissionMode)">@(UiText.Arabic?mode.ArabicName??mode.Name:mode.Name)</option>}
+                </select></td>
+            }
+        }
+        <td><div class="pos-history-row-actions"><button type="button" class="button secondary" data-pos-invoice-id="@row.Id" data-pos-invoice-number="@row.Number">@UiText.Pick("Open","فتح")</button>
+            @if(extras is not null){<button type="button" class="button primary" data-history-extras-save disabled="@(locked||(batteryLocked&&!canCommission))">@UiText.Get("Save")</button>}
+        </div></td>
+    </tr>
 }
-@if(Model.Rows.Count==0){<tr><td colspan="7">@UiText.Get("No records found.")</td></tr>}
+@if(Model.Rows.Count==0){<tr><td colspan="@(extras is null?7:canCommission?11:9)">@UiText.Get("No records found.")</td></tr>}
 </tbody></table></div>
 @{var last=ViewData["ListPages"] is int n?n:1;}
 <div class="pager list-pager">

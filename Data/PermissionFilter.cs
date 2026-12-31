@@ -133,6 +133,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
             {
                 "Index" or "Details" or "ReturnDocument" => await access.CanAsync("Sales","View"),
                 "PreviousInvoices" or "PreviousInvoice" => (await access.SettingsAsync())!.SpareParts && await access.CanAsync("Sales","View"),
+                "SaveInvoiceExtras" => (await access.SettingsAsync()) is {SpareParts:true,Sales:true,Accounting:true} && await access.CanAsync("Sales","Post") && await access.CanAsync("Sales","Approve"),
                 "Print" => await access.CanAsync("Sales","Print"),
                 "Accounts" or "Ledger" => await access.CanAsync("CustomerAccounts","View"),
                 "PosCustomerReceipt" => await access.CanAsync("CustomerAccounts","View") && await access.CanAsync("CustomerAccounts","Post") && await access.CanAsync("Sales","View") && await access.CanAsync("Sales","Add") && await access.CanAsync("Sales","Post"),

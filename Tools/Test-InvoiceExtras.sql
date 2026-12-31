@@ -1,0 +1,118 @@
+-- Only the disposable CI SQL container, never an existing customer database.
+SET NOCOUNT ON;
+IF '$(IsolatedRunner)'<>N'yes' OR DB_NAME()<>N'Garage_spare_parts'
+ OR EXISTS(SELECT 1 FROM dbo.Products) OR EXISTS(SELECT 1 FROM dbo.SalesInvoices)
+ THROW 50000,'Invoice extras test requires a fresh isolated CI database.',1;
+UPDATE dbo.ModuleSettings SET SpareParts=1,Inventory=1,NegativeStock=1,Sales=1,Customer=1,Accounting=1,Reports=1,CreditSales=1,SplitPayment=1,Vat=0;
+UPDATE dbo.GeneralPreferences SET RequireCustomer=0,RequireCustomerMobile=0,AllowPaidInvoiceEditCancel=1,Language=N'en-KW';
+IF NOT EXISTS(SELECT 1 FROM dbo.Lookups WHERE Kind=6 AND Code=N'BATTERY')
+ INSERT dbo.Lookups(Kind,Code,Name,ArabicName,Active) VALUES(6,N'BATTERY',N'BATTERY',N'بطارية',1);
+INSERT dbo.Lookups(Kind,Code,Name,ArabicName,Active) VALUES(7,N'9001',N'CI Battery',N'CI Battery',1);
+DECLARE @unit int=(SELECT Id FROM dbo.Lookups WHERE Kind=5 AND Code=N'PCS'),
+ @category int=(SELECT Id FROM dbo.Lookups WHERE Kind=6 AND Code=N'BATTERY'),
+ @brand int=(SELECT Id FROM dbo.Lookups WHERE Kind=7 AND Code=N'9001'),
+ @branch int=(SELECT MIN(Id) FROM dbo.Branches WHERE Active=1),
+ @user int=(SELECT UserId FROM dbo.Users WHERE UserName=N'1000'),
+ @cash int=(SELECT Id FROM dbo.Lookups WHERE Kind=1 AND Code=N'CASH'),
+ @knet int=(SELECT Id FROM dbo.Lookups WHERE Kind=1 AND Code=N'KNET'),
+ @terminal int,@product int,@customer int;
+SELECT @terminal=MIN(Id) FROM dbo.PosTerminals WHERE BranchId=@branch AND Active=1;
+INSERT dbo.Products(Code,Name,ArabicName,Barcode,BarcodeFormat,CategoryId,BrandId,UnitId,PurchasePrice,SellingPrice,MinimumStock,Active,Description)
+VALUES(N'1001',N'CI-BAT50',N'CI-BAT50',N'CI-BAT50',1,@category,@brand,@unit,25,50,0,1,N'Fictional acceptance battery');
+SET @product=CONVERT(int,SCOPE_IDENTITY());
+INSERT dbo.Customers(Code,Name,ArabicName,Mobile,Active) VALUES(N'1001',N'CI Credit Customer',N'عميل تجريبي',N'00000001',1);
+SET @customer=CONVERT(int,SCOPE_IDENTITY());
+DECLARE @lines nvarchar(max)=(SELECT @product ProductId,1 Quantity,50 Rate,0 Discount FOR JSON PATH),
+ @cash50 nvarchar(max)=(SELECT @cash PaymentTypeId,50 Amount FOR JSON PATH),
+ @knet50 nvarchar(max)=(SELECT @knet PaymentTypeId,50 Amount FOR JSON PATH),
+ @cash46 nvarchar(max)=(SELECT @cash PaymentTypeId,46 Amount FOR JSON PATH),
+ @token uniqueidentifier=NEWID(),@inv int,@line int,@version binary(8),@core int,@stock decimal(18,3),@count int;
+-- Customer owes 50, old battery is actually bought for 5, commission 2.
+EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,@CustomerId=@customer,@Token=@token,
+ @Lines=@lines,@Payments=N'[]',@ConfirmedTotal=50,@Counter=1;
+SELECT @inv=Id,@version=ExtrasVersion FROM dbo.SalesInvoices WHERE RequestToken=@token;
+SELECT @line=Id FROM dbo.SalesLines WHERE InvoiceId=@inv;
+SELECT @stock=Quantity FROM dbo.StockBalances WHERE BranchId=@branch AND ProductId=@product;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@inv,@Version=@version,@ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,
+ @OldBatteryReceived=1,@OldBatteryLineId=@line,@OldBatteryPrice=5,@OldBatteryPaymentTypeId=@cash,@Commission=2,@CommissionPaymentTypeId=@cash;
+SELECT @core=Id FROM dbo.BatteryCores WHERE RetailLineId=@line;
+IF @core IS NULL OR (SELECT NetAmount FROM dbo.SalesLines WHERE Id=@line)<>50 OR EXISTS(SELECT 1 FROM dbo.SalesPayments WHERE InvoiceId=@inv)
+ OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE OldBatteryCoreId=@core)<>5
+ OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE ReferralInvoiceId=@inv)<>2
+ OR (SELECT Quantity FROM dbo.StockBalances WHERE BranchId=@branch AND ProductId=@product)<>@stock
+ THROW 50001,'Credit 50 / cash old battery 5 / commission 2 failed.',1;
+PRINT 'PASS credit due 50, old battery cash out 5, commission cash out 2; original stock unchanged';
+-- Stale save cannot create duplicate core or duplicate payout.
+BEGIN TRY
+ EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@inv,@Version=@version,@ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,
+ @OldBatteryReceived=1,@OldBatteryLineId=@line,@OldBatteryPrice=5,@OldBatteryPaymentTypeId=@cash,@Commission=2,@CommissionPaymentTypeId=@cash;
+ THROW 50002,'Stale save unexpectedly succeeded.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53203 THROW; END CATCH;
+SELECT @version=ExtrasVersion FROM dbo.SalesInvoices WHERE Id=@inv;
+SELECT @count=COUNT(*) FROM dbo.Expenses WHERE OldBatteryCoreId=@core OR ReferralInvoiceId=@inv;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@inv,@Version=@version,@ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,
+ @OldBatteryReceived=1,@OldBatteryLineId=@line,@OldBatteryPrice=5,@OldBatteryPaymentTypeId=@cash,@Commission=2,@CommissionPaymentTypeId=@cash;
+IF (SELECT COUNT(*) FROM dbo.Expenses WHERE OldBatteryCoreId=@core OR ReferralInvoiceId=@inv)<>@count
+ OR (SELECT COUNT(*) FROM dbo.BatteryCores WHERE RetailLineId=@line)<>1 THROW 50003,'Repeated save duplicated records.',1;
+SELECT @version=ExtrasVersion FROM dbo.SalesInvoices WHERE Id=@inv;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@inv,@Version=@version,@ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,
+ @OldBatteryReceived=1,@OldBatteryLineId=@line,@OldBatteryPrice=7,@OldBatteryPaymentTypeId=@knet,@Commission=3,@CommissionPaymentTypeId=@cash;
+IF (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE OldBatteryCoreId=@core)<>7
+ OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE ReferralInvoiceId=@inv)<>3
+ OR (SELECT NetAmount FROM dbo.SalesLines WHERE Id=@line)<>50 THROW 50004,'Edited amount/payment mode mismatch.',1;
+PRINT 'PASS stale protection, no duplicate, paid mode edit, same old battery receipt';
+-- Switch the very same receipt from actual payout to invoice deduction.
+SELECT @version=ExtrasVersion FROM dbo.SalesInvoices WHERE Id=@inv;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@inv,@Version=@version,@ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,
+ @OldBatteryReceived=1,@OldBatteryLineId=@line,@OldBatteryPrice=5,@OldBatteryPaymentTypeId=0,@Commission=3,@CommissionPaymentTypeId=@cash;
+IF (SELECT NetAmount FROM dbo.SalesLines WHERE Id=@line)<>45 OR (SELECT ExchangeCredit FROM dbo.SalesLines WHERE Id=@line)<>5
+ OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE OldBatteryCoreId=@core)<>0
+ OR EXISTS(SELECT 1 FROM dbo.SalesPayments WHERE InvoiceId=@inv) THROW 50005,'Credit invoice deduction not reconciled.',1;
+PRINT 'PASS adjust in invoice: due 45, paid old-battery expense reversed, no phantom cash';
+-- Fully paid card invoice: late bill deduction with actual cash refund.
+SET @token=NEWID();
+EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,@CustomerId=@customer,@Token=@token,
+ @Lines=@lines,@Payments=@knet50,@ConfirmedTotal=50,@Counter=1;
+SELECT @inv=Id,@version=ExtrasVersion FROM dbo.SalesInvoices WHERE RequestToken=@token;
+SELECT @line=Id FROM dbo.SalesLines WHERE InvoiceId=@inv;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@inv,@Version=@version,@ExpectedTotal=50,@ExpectedPaid=50,@ExpectedSettlement=-5,
+ @OldBatteryReceived=1,@OldBatteryLineId=@line,@OldBatteryPrice=5,@OldBatteryPaymentTypeId=0,@SettlementPaymentTypeId=@cash;
+IF (SELECT NetAmount FROM dbo.SalesLines WHERE Id=@line)<>45
+ OR (SELECT SUM(Amount) FROM dbo.SalesPayments WHERE InvoiceId=@inv)<>45
+ OR NOT EXISTS(SELECT 1 FROM dbo.SalesPayments WHERE InvoiceId=@inv AND PaymentCode=N'KNET' AND Amount=50 AND IsExchangeAdjustment=0)
+ OR NOT EXISTS(SELECT 1 FROM dbo.SalesPayments WHERE InvoiceId=@inv AND PaymentCode=N'CASH' AND Amount=-5 AND IsExchangeAdjustment=1)
+ THROW 50006,'Paid invoice refund reconciliation failed.',1;
+-- Cross-mode refund must not exceed the revised actual net receipt.
+DECLARE @returnLines nvarchar(max)=(SELECT @line LineId,1 Quantity FOR JSON PATH),
+ @refunds nvarchar(max)=(SELECT @knet PaymentTypeId,N'KNET' PaymentCode,45 Amount FOR JSON PATH);
+SET @token=NEWID();
+EXEC dbo.PostSalesReturn @BranchId=@branch,@UserId=@user,@InvoiceId=@inv,@Token=@token,@Note=N'CI full exchange return',
+ @ConfirmedRefund=45,@Confirmed=1,@Lines=@returnLines,@Refunds=@refunds,@ConfirmedReturnAmount=45,@OldBatteryHandedBack=1;
+IF NOT EXISTS(SELECT 1 FROM dbo.BatteryCores WHERE RetailLineId=@line AND Status=4)
+ OR (SELECT SUM(CASE WHEN OriginalId IS NULL AND ReturnId IS NULL THEN Amount ELSE -Amount END) FROM dbo.SalesPayments WHERE InvoiceId=@inv)<>0
+ THROW 50007,'Full exchange return after late adjustment did not reconcile.',1;
+PRINT 'PASS paid card 50, actual cash refund 5, full remaining refund 45 with physical old battery handback';
+-- Separate purchase remains the shop's battery when the new product is returned.
+SET @token=NEWID();
+EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,@CustomerId=@customer,@Token=@token,
+ @Lines=@lines,@Payments=N'[]',@ConfirmedTotal=50,@Counter=1;
+SELECT @inv=Id,@version=ExtrasVersion FROM dbo.SalesInvoices WHERE RequestToken=@token;
+SELECT @line=Id FROM dbo.SalesLines WHERE InvoiceId=@inv;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@inv,@Version=@version,@ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,
+ @OldBatteryReceived=1,@OldBatteryLineId=@line,@OldBatteryPrice=5,@OldBatteryPaymentTypeId=@cash;
+SET @returnLines=(SELECT @line LineId,1 Quantity FOR JSON PATH);
+SET @token=NEWID();
+EXEC dbo.PostSalesReturn @BranchId=@branch,@UserId=@user,@InvoiceId=@inv,@Token=@token,@Note=N'CI ordinary return',
+ @ConfirmedRefund=0,@Confirmed=1,@Lines=@returnLines,@Refunds=N'[]',@ConfirmedReturnAmount=50,@OldBatteryHandedBack=0;
+IF NOT EXISTS(SELECT 1 FROM dbo.BatteryCores WHERE RetailLineId=@line AND Status=1) THROW 50008,'Separate purchase incorrectly handed back.',1;
+PRINT 'PASS separate cash purchase remains retained after ordinary credit sale return';
+-- Existing priced exchange must open checked with amount, not new Cash payout.
+SET @token=NEWID();
+EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,@CustomerId=@customer,@Token=@token,
+ @Lines=@lines,@Payments=@cash46,@ConfirmedTotal=46,@Counter=1,@ExchangeProductId=@product,@ExchangeCredit=4;
+SELECT @inv=Id FROM dbo.SalesInvoices WHERE RequestToken=@token;
+SELECT @line=Id FROM dbo.SalesLines WHERE InvoiceId=@inv;
+IF NOT EXISTS(SELECT 1 FROM dbo.BatteryCores WHERE RetailLineId=@line AND Status=1) OR (SELECT ExchangeCredit FROM dbo.SalesLines WHERE Id=@line)<>4
+ THROW 50009,'Existing exchange fixture missing.',1;
+PRINT 'PASS existing priced exchange available for real popup browser test';
+SELECT Number BrowserInvoice FROM dbo.SalesInvoices WHERE Id=@inv;

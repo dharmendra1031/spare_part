@@ -48,7 +48,8 @@ public class ExpensesController(AppDbContext db,AccessControl access) : Controll
             SELECT e.Id,e.Number,e.CategoryId,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(c.ArabicName,N''),c.Name) ELSE c.Name END Category,
             CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END PaymentType,
             e.ExpenseDate,CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END Amount,e.Note,u.UserName,o.Number OriginalNumber,
-            CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.Expenses r WHERE r.OriginalId=e.Id) THEN 1 ELSE 0 END) Reversed
+            CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.Expenses r WHERE r.OriginalId=e.Id) THEN 1 ELSE 0 END) Reversed,
+            CONVERT(bit,CASE WHEN e.ReferralInvoiceId IS NOT NULL OR e.OldBatteryCoreId IS NOT NULL THEN 1 ELSE 0 END) InvoiceLinked
             FROM dbo.Expenses e JOIN dbo.Lookups c ON c.Id=e.CategoryId JOIN dbo.Lookups p ON p.Id=e.PaymentTypeId
             JOIN dbo.Users u ON u.UserId=e.UserId LEFT JOIN dbo.Expenses o ON o.Id=e.OriginalId
             WHERE e.BranchId={BranchId}

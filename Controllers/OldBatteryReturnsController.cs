@@ -26,7 +26,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         if(invoiceId.HasValue)source="pos";
         var rows=source switch
         {
-            "cash"=>OldBatteryHistory.CashPurchases(db,BranchId),
+            "cash"=>OldBatteryHistory.PaidPurchases(db,BranchId),
             "pos"=>OldBatteryHistory.PosExchanges(db,BranchId),
             _=>OldBatteryHistory.All(db,BranchId)
         };
@@ -71,7 +71,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         var archive=source=="archive";
         var cash=source=="cash";
         if(archive&&!hasArchive)return NotFound();
-        var rows=(archive?OldBatteryHistory.Archive(db,BranchId):cash?OldBatteryHistory.CashPurchases(db,BranchId):OldBatteryHistory.PosExchanges(db,BranchId))
+        var rows=(archive?OldBatteryHistory.Archive(db,BranchId):cash?OldBatteryHistory.PaidPurchases(db,BranchId):OldBatteryHistory.PosExchanges(db,BranchId))
             .Where(x=>x.ReceivedUtc>=start && x.ReceivedUtc<end);
         var ordered=rows.OrderByDescending(x=>x.ReceivedUtc).ThenByDescending(x=>x.Id);
         var branchName=(await access.CurrentBranchAsync())!;
@@ -92,7 +92,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
             {
                 var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
                 var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
-                var title=archive?UiText.Pick("Archived old batteries","البطاريات القديمة المؤرشفة"):cash?UiText.Pick("Old battery cash purchases","شراء البطاريات القديمة نقداً"):UiText.Pick("POS old battery exchange","استبدال البطاريات القديمة");
+                var title=archive?UiText.Pick("Archived old batteries","البطاريات القديمة المؤرشفة"):cash?UiText.Pick("Old battery paid purchases","شراء البطاريات القديمة"):UiText.Pick("POS old battery receipts","استلام البطاريات القديمة");
                 return File(ReportGridPdf.Render(grid,title,ReportPeriod.Range(from.Value,to.Value),UiText.Pick("Recorded value (KD)","القيمة المسجلة (د.ك)")+" "+total.Amount.ToString("N3"),company,branch,User.Identity?.Name??""),"application/pdf");
             }
             return View(new OldBatteryReturnReportPage(branchName,period,from.Value,to.Value,total,[],page,false,archive,hasArchive,cash){Summary=grid});
