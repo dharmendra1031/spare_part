@@ -106,6 +106,39 @@ EXEC dbo.PostSalesReturn @BranchId=@branch,@UserId=@user,@InvoiceId=@inv,@Token=
  @ConfirmedRefund=0,@Confirmed=1,@Lines=@returnLines,@Refunds=N'[]',@ConfirmedReturnAmount=50,@OldBatteryHandedBack=0;
 IF NOT EXISTS(SELECT 1 FROM dbo.BatteryCores WHERE RetailLineId=@line AND Status=1) THROW 50008,'Separate purchase incorrectly handed back.',1;
 PRINT 'PASS separate cash purchase remains retained after ordinary credit sale return';
+-- Late referral commission is attributed to the invoice's local date.
+DECLARE @commissionDay date='20201228',@commissionToday date=CONVERT(date,DATEADD(hour,3,SYSUTCDATETIME())),
+ @historicalInvoice int,@historicalVersion binary(8),@currentOut decimal(28,3),@currentIn decimal(28,3);
+SET @token=NEWID();
+EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,@CustomerId=@customer,@Token=@token,
+ @Lines=@lines,@Payments=N'[]',@ConfirmedTotal=50,@Counter=1;
+SELECT @historicalInvoice=Id FROM dbo.SalesInvoices WHERE RequestToken=@token;
+-- Synthetic historical invoice in disposable CI only.
+UPDATE dbo.SalesInvoices SET PostedUtc='2020-12-28T12:00:00' WHERE Id=@historicalInvoice;
+SELECT @currentOut=OutAmount,@currentIn=InAmount FROM dbo.CashDayTotals(@branch,@commissionToday);
+EXEC dbo.PostCashDay @BranchId=@branch,@UserId=@user,@BusinessDate=@commissionDay,@Action=1,@Amount=100,@Note=N'CI historical commission opening';
+EXEC dbo.PostCashDay @BranchId=@branch,@UserId=@user,@BusinessDate=@commissionDay,@Action=2,@Amount=100,@Note=N'CI historical commission close',@ConfirmedExpected=100,@ConfirmedCount=0;
+SELECT @historicalVersion=ExtrasVersion FROM dbo.SalesInvoices WHERE Id=@historicalInvoice;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@historicalInvoice,@Version=@historicalVersion,
+ @ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,@OldBatteryReceived=0,@Commission=5,@CommissionPaymentTypeId=@cash;
+IF NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@commissionDay) WHERE OutAmount=5 AND InAmount=0)
+ THROW 50014,'Late commission did not affect original invoice cash day.',1;
+SELECT @historicalVersion=ExtrasVersion FROM dbo.SalesInvoices WHERE Id=@historicalInvoice;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@historicalInvoice,@Version=@historicalVersion,
+ @ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,@OldBatteryReceived=0,@Commission=3,@CommissionPaymentTypeId=@knet;
+IF NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@commissionDay) WHERE OutAmount=5 AND InAmount=5)
+ THROW 50015,'Cash-to-KNET commission change was not reconciled.',1;
+SELECT @historicalVersion=ExtrasVersion FROM dbo.SalesInvoices WHERE Id=@historicalInvoice;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@historicalInvoice,@Version=@historicalVersion,
+ @ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,@OldBatteryReceived=0,@Commission=4,@CommissionPaymentTypeId=@cash;
+IF NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@commissionDay) WHERE OutAmount=9 AND InAmount=5 AND ActivityCount=3)
+ OR NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@commissionToday) WHERE OutAmount=@currentOut AND InAmount=@currentIn)
+ OR EXISTS(SELECT 1 FROM dbo.Expenses WHERE ReferralInvoiceId=@historicalInvoice AND (ExpenseDate<>@commissionDay OR CONVERT(date,DATEADD(hour,3,PostedUtc))<>@commissionToday))
+ OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE ReferralInvoiceId=@historicalInvoice)<>4
+ OR (SELECT SUM(NetAmount+TaxAmount) FROM dbo.SalesLines WHERE InvoiceId=@historicalInvoice)<>50
+ OR EXISTS(SELECT 1 FROM dbo.SalesPayments WHERE InvoiceId=@historicalInvoice)
+ THROW 50016,'Historical commission amount, date, mode or invoice balance changed incorrectly.',1;
+PRINT 'PASS late commission: original invoice date, Cash/KNET edits, actual timestamp, unchanged due 50 and today cash';
 -- Existing priced exchange must open checked with amount, not new Cash payout.
 SET @token=NEWID();
 EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,@CustomerId=@customer,@Token=@token,

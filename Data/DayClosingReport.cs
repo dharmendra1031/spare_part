@@ -29,7 +29,7 @@ public static class DayClosingReport
                 UNION ALL
                 SELECT i.UserId,0,CONVERT(decimal(28,3),0),CONVERT(decimal(28,3),CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END)
                 FROM dbo.Expenses e JOIN dbo.SalesInvoices i ON i.Id=e.ReferralInvoiceId AND i.BranchId=e.BranchId
-                WHERE e.BranchId={branch} AND e.PostedUtc>={start} AND e.PostedUtc<{end}
+                WHERE e.BranchId={branch} AND e.ExpenseDate={expenseDate} AND e.PostedUtc<={expenseCutoff}
             ) x JOIN dbo.Users u ON u.UserId=x.UserId GROUP BY u.UserName
             """).OrderByDescending(x => x.Sales).ThenBy(x => x.Name).ToListAsync(ct);
         var sales = await db.Database.SqlQuery<DayClosingSales>($"""
@@ -71,10 +71,9 @@ public static class DayClosingReport
                     t.Code PaymentCode,CONVERT(decimal(28,3),CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END) Amount
                 FROM dbo.Expenses e JOIN dbo.Lookups c ON c.Id=e.CategoryId JOIN dbo.Lookups t ON t.Id=e.PaymentTypeId
                 WHERE e.BranchId={branch} AND
-                    ((e.ReferralInvoiceId IS NULL AND e.OldBatteryCoreId IS NULL AND e.ExpenseDate={expenseDate}
+                    ((e.OldBatteryCoreId IS NULL AND e.ExpenseDate={expenseDate}
                         AND e.PostedUtc<={expenseCutoff})
-                     OR ((e.ReferralInvoiceId IS NOT NULL OR e.OldBatteryCoreId IS NOT NULL)
-                        AND e.PostedUtc>={start} AND e.PostedUtc<{end}))
+                     OR (e.OldBatteryCoreId IS NOT NULL AND e.PostedUtc>={start} AND e.PostedUtc<{end}))
                 UNION ALL
                 SELECT 1,N'Old battery purchase',N'CASH',CONVERT(decimal(28,3),c.CashUnitPrice*c.Quantity)
                 FROM dbo.BatteryCores c WHERE c.BranchId={branch} AND c.CashReceiptNo IS NOT NULL AND c.ReceivedUtc>={start} AND c.ReceivedUtc<{end}
