@@ -218,14 +218,18 @@ async function main(){
         assert.equal(await number('Total invoices'),1);
         assert.equal(await number('Gross sales'),50);
         assert.equal(await number('Less: commission cash'),4);
-        assert.equal(await number('EXPECTED CLOSING CASH'),96);
+        assert.equal(await number('Less: old battery cash'),6);
+        assert.equal(await number('EXPECTED CLOSING CASH'),90);
         assert.equal(await closing.getByText('Recorded cash difference to reconcile',{exact:true}).count(),0);
         const cashier=closing.locator('tr').filter({has:p.getByText('1000',{exact:true})});
         assert.equal(Number((await cashier.locator('td').last().innerText()).replace(/,/g,'')),4);
         assert((await p.goto(base+'/Reports/SalesDetail?from='+commissionDay+'&to='+commissionDay+'&withExpenses=true')).ok());
         assert.equal(await reportAmount('Less: commission'),4);
-        assert.equal(await reportAmount('Sales after deductions'),46);
-        console.log('PASS historical commission in Day Closing, user-wise sales, and Sales with Expenses; due unchanged.');
+        assert.equal(await reportAmount('Less: old battery cash purchase'),6);
+        assert.equal(await reportAmount('Sales after deductions'),40);
+        assert((await p.goto(base+'/OldBatteryReturns/Report?period=range&source=cash&view=details&from='+commissionDay+'&to='+commissionDay)).ok());
+        assert.match(await p.locator('.ob-table tbody').innerText(),/6\.000/);
+        console.log('PASS historical commission and old battery payout in Day Closing, Sales with Expenses and Old Battery Report; due unchanged.');
 
 
 

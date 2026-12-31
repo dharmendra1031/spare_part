@@ -140,6 +140,31 @@ IF NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@commissionDay) WHERE OutA
  OR EXISTS(SELECT 1 FROM dbo.SalesPayments WHERE InvoiceId=@historicalInvoice)
  THROW 50016,'Historical commission amount, date, mode or invoice balance changed incorrectly.',1;
 PRINT 'PASS late commission: original invoice date, Cash/KNET edits, actual timestamp, unchanged due 50 and today cash';
+-- Late linked old battery payout uses the same accounting date, without changing invoice due.
+DECLARE @historicalLine int=(SELECT Id FROM dbo.SalesLines WHERE InvoiceId=@historicalInvoice),@historicalCore int;
+SELECT @historicalVersion=ExtrasVersion FROM dbo.SalesInvoices WHERE Id=@historicalInvoice;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@historicalInvoice,@Version=@historicalVersion,
+ @ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,@OldBatteryReceived=1,@OldBatteryLineId=@historicalLine,@OldBatteryPrice=5,@OldBatteryPaymentTypeId=@cash;
+SELECT @historicalCore=Id FROM dbo.BatteryCores WHERE RetailLineId=@historicalLine;
+IF NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@commissionDay) WHERE OutAmount=14 AND InAmount=5)
+ THROW 50017,'Late old battery cash payout did not affect invoice day.',1;
+SELECT @historicalVersion=ExtrasVersion FROM dbo.SalesInvoices WHERE Id=@historicalInvoice;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@historicalInvoice,@Version=@historicalVersion,
+ @ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,@OldBatteryReceived=1,@OldBatteryLineId=@historicalLine,@OldBatteryPrice=7,@OldBatteryPaymentTypeId=@knet;
+IF NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@commissionDay) WHERE OutAmount=14 AND InAmount=10)
+ THROW 50018,'Historical old battery Cash to KNET change failed.',1;
+SELECT @historicalVersion=ExtrasVersion FROM dbo.SalesInvoices WHERE Id=@historicalInvoice;
+EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@historicalInvoice,@Version=@historicalVersion,
+ @ExpectedTotal=50,@ExpectedPaid=0,@ExpectedSettlement=0,@OldBatteryReceived=1,@OldBatteryLineId=@historicalLine,@OldBatteryPrice=6,@OldBatteryPaymentTypeId=@cash;
+IF NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@commissionDay) WHERE OutAmount=20 AND InAmount=10 AND ActivityCount=6)
+ OR NOT EXISTS(SELECT 1 FROM dbo.CashDayTotals(@branch,@commissionToday) WHERE OutAmount=@currentOut AND InAmount=@currentIn)
+ OR EXISTS(SELECT 1 FROM dbo.Expenses WHERE OldBatteryCoreId=@historicalCore AND (ExpenseDate<>@commissionDay OR CONVERT(date,DATEADD(hour,3,PostedUtc))<>@commissionToday))
+ OR (SELECT SUM(CASE WHEN OriginalId IS NULL THEN Amount ELSE -Amount END) FROM dbo.Expenses WHERE OldBatteryCoreId=@historicalCore)<>6
+ OR (SELECT SUM(NetAmount+TaxAmount) FROM dbo.SalesLines WHERE InvoiceId=@historicalInvoice)<>50
+ OR EXISTS(SELECT 1 FROM dbo.SalesPayments WHERE InvoiceId=@historicalInvoice)
+ THROW 50019,'Historical old battery payout did not reconcile.',1;
+PRINT 'PASS old battery payout: old invoice date, Cash/KNET edits, actual entry timestamp, due 50 unchanged';
+
 -- Existing priced exchange must open checked with amount, not new Cash payout.
 SET @token=NEWID();
 EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,@CustomerId=@customer,@Token=@token,

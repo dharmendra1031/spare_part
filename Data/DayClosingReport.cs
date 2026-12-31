@@ -40,7 +40,7 @@ public static class DayClosingReport
                 COALESCE((SELECT SUM(c.Quantity) FROM dbo.BatteryCores c WHERE c.BranchId={branch} AND
                     ((c.CashReceiptNo IS NOT NULL AND c.ReceivedUtc>={start} AND c.ReceivedUtc<{end}) OR
                     EXISTS(SELECT 1 FROM dbo.Expenses e WHERE e.OldBatteryCoreId=c.Id AND e.BranchId={branch} AND e.OriginalId IS NULL
-                        AND e.PostedUtc>={start} AND e.PostedUtc<{end} AND NOT EXISTS(SELECT 1 FROM dbo.Expenses r WHERE r.OriginalId=e.Id AND r.PostedUtc<{end})))),0) OldBatteryCount,
+                        AND e.ExpenseDate={expenseDate} AND e.PostedUtc<={expenseCutoff} AND NOT EXISTS(SELECT 1 FROM dbo.Expenses r WHERE r.OriginalId=e.Id AND r.PostedUtc<={expenseCutoff})))),0) OldBatteryCount,
                 CONVERT(decimal(28,3),COALESCE((SELECT SUM(x.Amount) FROM (
                     SELECT CASE WHEN p.OriginalId IS NULL THEN -p.Amount ELSE p.Amount END Amount FROM dbo.SupplierPayments p JOIN dbo.Lookups t ON t.Id=p.PaymentTypeId
                     WHERE p.BranchId={branch} AND t.Code=N'CASH' AND p.PostedUtc>={start} AND p.PostedUtc<{end}
@@ -70,10 +70,7 @@ public static class DayClosingReport
                     ELSE CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(c.ArabicName,N''),c.Name) ELSE c.Name END END Name,
                     t.Code PaymentCode,CONVERT(decimal(28,3),CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END) Amount
                 FROM dbo.Expenses e JOIN dbo.Lookups c ON c.Id=e.CategoryId JOIN dbo.Lookups t ON t.Id=e.PaymentTypeId
-                WHERE e.BranchId={branch} AND
-                    ((e.OldBatteryCoreId IS NULL AND e.ExpenseDate={expenseDate}
-                        AND e.PostedUtc<={expenseCutoff})
-                     OR (e.OldBatteryCoreId IS NOT NULL AND e.PostedUtc>={start} AND e.PostedUtc<{end}))
+                WHERE e.BranchId={branch} AND e.ExpenseDate={expenseDate} AND e.PostedUtc<={expenseCutoff}
                 UNION ALL
                 SELECT 1,N'Old battery purchase',N'CASH',CONVERT(decimal(28,3),c.CashUnitPrice*c.Quantity)
                 FROM dbo.BatteryCores c WHERE c.BranchId={branch} AND c.CashReceiptNo IS NOT NULL AND c.ReceivedUtc>={start} AND c.ReceivedUtc<{end}

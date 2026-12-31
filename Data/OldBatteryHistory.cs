@@ -7,9 +7,9 @@ namespace Garage_spare_parts.Data;
 // The invoice request token distinguishes a POS exchange from later physical custody entries.
 public static class OldBatteryHistory
 {
-    public static IQueryable<OldBatteryHistoryRow> PosExchanges(AppDbContext db,int branchId) =>
+    public static IQueryable<OldBatteryHistoryRow> PosExchanges(AppDbContext db,int branchId,bool reportDate=false) =>
         db.Database.SqlQuery<OldBatteryHistoryRow>($"""
-            SELECT c.Id,i.Id InvoiceId,i.Number Reference,c.ReceivedUtc,c.[Identity],c.Quantity,
+            SELECT c.Id,i.Id InvoiceId,i.Number Reference,CASE WHEN {reportDate}=1 THEN i.PostedUtc ELSE c.ReceivedUtc END ReceivedUtc,c.[Identity],c.Quantity,
                 CONVERT(decimal(18,3),COALESCE(p.Amount,l.ExchangeCredit)/NULLIF(CONVERT(decimal(18,3),c.Quantity),0)) UnitPrice,
                 CONVERT(decimal(18,3),COALESCE(p.Amount,l.ExchangeCredit)) TotalPrice,
                 CONVERT(bit,CASE WHEN c.Status=4 THEN 1 ELSE 0 END) ReturnedToCustomer,
@@ -47,8 +47,8 @@ public static class OldBatteryHistory
     public static IQueryable<OldBatteryHistoryRow> All(AppDbContext db,int branchId) =>
         PosExchanges(db,branchId).Concat(CashPurchases(db,branchId));
 
-    public static IQueryable<OldBatteryHistoryRow> PaidPurchases(AppDbContext db,int branchId) =>
-        CashPurchases(db,branchId).Concat(PosExchanges(db,branchId).Where(x=>x.IsCashPurchase));
+    public static IQueryable<OldBatteryHistoryRow> PaidPurchases(AppDbContext db,int branchId,bool reportDate=false) =>
+        CashPurchases(db,branchId).Concat(PosExchanges(db,branchId,reportDate).Where(x=>x.IsCashPurchase));
 
     public static Task<bool> HasArchiveAsync(AppDbContext db,int branchId,CancellationToken ct) =>
         Archive(db,branchId).AnyAsync(ct);

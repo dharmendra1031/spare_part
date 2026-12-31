@@ -71,7 +71,7 @@ public sealed class OldBatteryReturnsController(AppDbContext db,AccessControl ac
         var archive=source=="archive";
         var cash=source=="cash";
         if(archive&&!hasArchive)return NotFound();
-        var rows=(archive?OldBatteryHistory.Archive(db,BranchId):cash?OldBatteryHistory.PaidPurchases(db,BranchId):OldBatteryHistory.PosExchanges(db,BranchId))
+        var rows=(archive?OldBatteryHistory.Archive(db,BranchId):cash?OldBatteryHistory.PaidPurchases(db,BranchId,reportDate:true):OldBatteryHistory.PosExchanges(db,BranchId,reportDate:true))
             .Where(x=>x.ReceivedUtc>=start && x.ReceivedUtc<end);
         var ordered=rows.OrderByDescending(x=>x.ReceivedUtc).ThenByDescending(x=>x.Id);
         var branchName=(await access.CurrentBranchAsync())!;
