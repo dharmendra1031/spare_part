@@ -150,6 +150,7 @@ BEGIN
    IF @case=9 SELECT @lateInvoice=@inv,@lateLine=@line,@lateTotal=@total;
    IF @case=14
    BEGIN
+      SELECT @version=ExtrasVersion FROM dbo.SalesInvoices WHERE Id=@inv;
       EXEC dbo.SaveInvoiceExtras @BranchId=@branch,@UserId=@user,@InvoiceId=@inv,@Version=@version,@ExpectedTotal=@total,@ExpectedPaid=@paid,
          @ExpectedSettlement=0,@OldBatteryReceived=1,@OldBatteryLineId=@line,@OldBatteryPrice=0,@OldBatteryPaymentTypeId=0;
       IF NOT EXISTS(SELECT 1 FROM dbo.BatteryCores WHERE RetailLineId=@line) THROW 54004,'Unpriced old battery lost.',1;
