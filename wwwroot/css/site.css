@@ -1309,6 +1309,14 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .pos-history-extras-table [data-history-battery-mode]{width:9.6rem}
 .pos-history-settlement{display:grid;gap:.25rem;margin-block-start:.35rem;font-size:.8rem}
 .pos-history-settlement strong{color:var(--steel)}
+#sales-form .pos-summary > div[data-bound-commission],
+#sales-form.pos-simple-counter .pos-summary > div[data-bound-commission] {
+    grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:.5rem;
+    padding:.45rem .55rem; border:1px solid #e2c38c; border-radius:5px; background:#fff5df; color:#78470b;
+}
+#sales-form .pos-summary [data-bound-commission] strong {font-size:.9rem;font-weight:700;}
+#sales-form .pos-summary [data-bound-commission] p {font-size:clamp(1.25rem,2vw,1.75rem);font-weight:800;margin:0;}
+
 
 /* Existing daily closing report, five compact sections. */
 .day-closing-section th{background:#17354d;color:#fff;font-weight:650;vertical-align:middle}

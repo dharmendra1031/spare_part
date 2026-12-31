@@ -75,6 +75,13 @@ async function main(){
         await boundCommission.waitFor();
         assert.match(await boundCommission.innerText(),/Referral commission/);
         assert.match(await boundCommission.innerText(),/2\.000/);
+        assert(await boundCommission.locator("p").evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=20 && Number(getComputedStyle(el).fontWeight)>=750));
+        await boundCommission.scrollIntoViewIfNeeded();
+        await p.screenshot({path:process.env.TEST_OUTPUT+'/bound-invoice-commission.png'});
+        await p.setViewportSize({width:390,height:844});
+        assert(await boundCommission.isVisible());
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+        await p.setViewportSize({width:1440,height:900});
         await p.locator('[data-history-resume]').click();
         await p.goto(base+'/Sales/Details/'+id);
         assert(!(await p.locator('body').innerText()).includes('Referral commission'),'Commission leaked onto the invoice details');
