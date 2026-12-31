@@ -29,6 +29,9 @@ jobs:
       - name: Release build
         id: build
         run: dotnet build Garage_spare_parts.csproj -c Release
+      - name: Financial property-based tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test Tests/CalculationTests/CalculationTests.csproj -c Release --logger "console;verbosity=normal"
       - name: Simplified database model contract
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
