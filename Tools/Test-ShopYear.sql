@@ -106,12 +106,12 @@ BEGIN
    SET @scenario=CONCAT('day ',@day+1,' customer scenario ',@case);
    BEGIN TRY
    SELECT @rate=50+((@day*37+@case*113)%16000)/1000.0,@qty=CASE WHEN @case=12 THEN 2 ELSE 1 END,
-          @discount=CASE WHEN @case=13 THEN 1.123 ELSE 0 END,@exchange=NULL,@credit=0,
+          @discount=CASE WHEN @case=13 THEN 1.123 ELSE 0 END,@exchange=NULL,@credit=NULL,
           @pCash=0,@pKnet=0,@pWamd=0,@pLink=0,@cust=NULL;
    SELECT @customer=Id FROM #Customers WHERE Seq=1+(@day+@case)%20;
    IF @case<>1 SET @cust=@customer;
    IF @case=8 SELECT @exchange=@product,@credit=4.125;
-   SET @total=@qty*@rate-@discount-@credit+CASE WHEN @case=10 THEN 10 ELSE 0 END;
+   SET @total=@qty*@rate-@discount-COALESCE(@credit,0)+CASE WHEN @case=10 THEN 10 ELSE 0 END;
    IF @case IN(1,8,11,12,13,14) SET @pCash=@total;
    IF @case=2 SET @pKnet=@total;
    IF @case=3 SET @pWamd=@total;
