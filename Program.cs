@@ -49,9 +49,12 @@ builder.Services.AddControllersWithViews(options =>
     options.ModelBindingMessageProvider.SetValueMustBeANumberAccessor(name => string.Format(Garage_spare_parts.Models.UiText.Get("{0} must be a number."), name));
 }).AddDataAnnotationsLocalization(options => options.DataAnnotationLocalizerProvider = (_, factory) =>
     factory.Create("Resources.UiStrings", typeof(Garage_spare_parts.Models.UiText).Assembly.GetName().Name!));
-builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(
-    builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("Configure ConnectionStrings:DefaultConnection.")));
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Configure ConnectionStrings:DefaultConnection.");
+var demoDatabase = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString).InitialCatalog;
+if (!string.Equals(demoDatabase, "DBGSP_AlSidra", StringComparison.OrdinalIgnoreCase))
+    throw new InvalidOperationException("Al Sidra demo must use the DBGSP_AlSidra database.");
+builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(connectionString));
 var numericAdminBootstrap = createAdmin && !initializeDevelopment && !upgradeDatabase &&
     builder.Configuration["Admin:Password"] is { Length: > 0 } adminPassword &&
     adminPassword.All(char.IsAsciiDigit);
