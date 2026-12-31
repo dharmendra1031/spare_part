@@ -44,7 +44,7 @@ public sealed class CashBookInput
     [BindRequired] public DateOnly Date {get;set;}
     [Range(1,2)] public int Action {get;set;}
     [BindRequired,Range(typeof(decimal),"0","999999999999999.999")] public decimal Amount {get;set;}
-    [Required,StringLength(250)] public string Note {get;set;}="";
+    [StringLength(250)] public string? Note {get;set;}
     public int? PriorCloseId {get;set;}
     public decimal? ConfirmedExpected {get;set;}
     public long? ConfirmedCount {get;set;}

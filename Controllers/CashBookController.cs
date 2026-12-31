@@ -73,7 +73,7 @@ public sealed class CashBookController(AppDbContext db,AccessControl access):Con
     [HttpPost]
     public async Task<IActionResult> Post(CashBookInput input,CancellationToken ct)
     {
-        if(!ModelState.IsValid || !input.Confirmed || input.Date.Year<1900 || input.Date>Today || input.Amount!=decimal.Round(input.Amount,3) || string.IsNullOrWhiteSpace(input.Note)) return BadRequest();
+        if(!ModelState.IsValid || !input.Confirmed || input.Date.Year<1900 || input.Date>Today || input.Amount!=decimal.Round(input.Amount,3) || (input.Action==2 && string.IsNullOrWhiteSpace(input.Note))) return BadRequest();
         if(!await access.CanAsync("CashBook",input.Action==1?"Add":"Post")) return Forbid();
         if(input.Action==2 && input.PriorCloseId.HasValue && !await access.CanAsync("CashBook","Approve")) return Forbid();
         await db.Database.OpenConnectionAsync(ct);
@@ -90,7 +90,7 @@ public sealed class CashBookController(AppDbContext db,AccessControl access):Con
             }
             Add("@BranchId",SqlDbType.Int,BranchId);Add("@UserId",SqlDbType.Int,access.UserId!.Value);
             Add("@BusinessDate",SqlDbType.Date,input.Date.ToDateTime(TimeOnly.MinValue));Add("@Action",SqlDbType.Int,input.Action);Add("@Amount",SqlDbType.Decimal,input.Amount);
-            Add("@Note",SqlDbType.NVarChar,input.Note.Trim(),250);Add("@PriorCloseId",SqlDbType.Int,input.PriorCloseId);
+            Add("@Note",SqlDbType.NVarChar,string.IsNullOrWhiteSpace(input.Note)?UiText.Pick("No opening note provided","لم يتم إدخال ملاحظة افتتاحية"):input.Note.Trim(),250);Add("@PriorCloseId",SqlDbType.Int,input.PriorCloseId);
             Add("@ConfirmedExpected",SqlDbType.Decimal,input.ConfirmedExpected);Add("@ConfirmedCount",SqlDbType.BigInt,input.ConfirmedCount);
             await cmd.ExecuteScalarAsync(ct);
         }

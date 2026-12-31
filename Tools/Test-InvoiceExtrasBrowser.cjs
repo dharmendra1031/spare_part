@@ -86,15 +86,22 @@ async function main(){
         assert.equal(await p.locator('#opening').inputValue(),'0.000');
         assert.equal(await p.locator('form:has(#opening) input[name="Confirmed"]').isChecked(),false);
         await p.locator('#opening').fill('100.000');
-        await p.locator('#open-note').fill('CI opening cash');
+        assert.equal(await p.locator('#open-note').evaluate(el=>el.required),false);
+        assert.equal(await p.locator('#open-note').inputValue(),'');
         await p.locator('form:has(#opening) input[name="Confirmed"]').check();
         await p.getByRole('button',{name:'Post opening',exact:true}).click();
         await p.locator('#counted').waitFor();
         const expected=p.locator('input[name="ConfirmedExpected"]');
         assert.equal(Number(await expected.inputValue()),129,'Cash-only expected closing must be 129 KD');
         await p.locator('#counted').fill('129.000');
-        await p.locator('#close-note').fill('CI actual closing cash');
+        assert.equal(await p.locator('#close-note').evaluate(el=>el.required),true);
         await p.locator('form:has(#counted) input[name="Confirmed"]').check();
+        const missingReason=await p.locator('form:has(#counted)').evaluate(async form=>{
+            const data=new FormData(form);data.delete('Note');
+            return (await fetch(form.action,{method:'POST',body:data})).status;
+        });
+        assert.equal(missingReason,400,'Closing must still reject a missing reason');
+        await p.locator('#close-note').fill('CI actual closing cash');
         await p.getByRole('button',{name:'Post closing',exact:true}).click();
         await p.getByRole('heading',{name:'Closing history'}).waitFor();
         assert((await p.goto(base+'/CashBook/Index?view=summary&date='+today)).ok());
