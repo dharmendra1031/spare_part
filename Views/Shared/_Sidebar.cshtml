@@ -135,7 +135,15 @@
             <a class="nav-link" asp-controller="PurchaseBilling" asp-action="Aging"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#nav-icon-history"></use></svg><span class="nav-link-title">@UiText.Pick("Payable Aging","أعمار مستحقات الموردين")</span></a>
         }
             }
-        @if(await Access.CanAsync("CashBook","View")){<p class="nav-label" data-nav-group="cash-book"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#nav-icon-wallet"></use></svg>@UiText.Pick("Cash Book","دفتر النقد")</p><a class="nav-link" asp-controller="CashBook" asp-action="Index"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#nav-icon-wallet"></use></svg><span class="nav-link-title">@UiText.Pick("Daily Cash Book / Daily Closing","دفتر النقد والإغلاق اليومي")</span></a>}
+        @if(await Access.CanAsync("CashBook","View"))
+        {
+            <p class="nav-label" data-nav-group="cash-book"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#nav-icon-wallet"></use></svg>@UiText.Pick("Cash Book","دفتر النقد")</p>
+            <a class="nav-link" asp-controller="CashBook" asp-action="Index"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#nav-icon-wallet"></use></svg><span class="nav-link-title">@UiText.Pick("Daily Cash Book","دفتر النقد اليومي")</span></a>
+            @if(!allReportScope && await Access.CanAsync("Reports","View"))
+            {
+                <a class="nav-link" asp-controller="CashBook" asp-action="Index" asp-route-view="summary"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#nav-icon-chart"></use></svg><span class="nav-link-title">@UiText.Pick("Day Closing","الإغلاق اليومي")</span></a>
+            }
+        }
         @if (await Access.CanAsync("Expenses","View"))
         {
             <p class="nav-label" data-nav-group="expenses"><svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#nav-icon-receipt"></use></svg>@UiText.Pick("Expense Management","المصروفات")</p>
