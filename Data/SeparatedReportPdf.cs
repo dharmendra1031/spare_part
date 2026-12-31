@@ -17,7 +17,7 @@ internal static class SeparatedReportPdf
 {
     internal static byte[] Render(ReportLayout layout,string title,string period,string total,string scope,string[] headers,
         IEnumerable<object?[]> rows,CompanyProfile? company,Branch? branch,string printedBy,
-        string? companyLabel=null,string? branchLabel=null,bool highlightLast=false)
+        string? companyLabel=null,string? branchLabel=null)
     {
         var columns=layout switch
         {
@@ -70,7 +70,7 @@ internal static class SeparatedReportPdf
             new("NoRows",UiText.Get("No records found.")),new("Direction",UiText.Arabic?"RTL":"LTR"),
             new("PrintInfo",T("Printed by","طبع بواسطة")+": "+printedBy+"   |   "+T("Print date","تاريخ الطباعة")+": "+DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm"))
         ]);
-        if(layout==ReportLayout.FinancialSummary)parameters.Add(new("HighlightLast",daily||highlightLast?"true":"false"));
+        if(layout==ReportLayout.FinancialSummary)parameters.Add(new("HighlightLast",daily?"true":"false"));
         report.SetParameters(parameters);
         // The project-wide A4 frame is a fixed print finishing step, not an RDLC edit.
         return A4ReportFrame.Add(report.Render("PDF"));

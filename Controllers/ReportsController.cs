@@ -50,7 +50,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
                     var footer=model.ExpenseSummary().Select(x=>new object?[]{x.Label,"","","",x.Amount,""});
                     grid=grid with {Rows=grid.Rows.Concat(footer).ToList()};
                 }
-                return File(ReportGridPdf.Render(grid,model.Title,ReportPeriod.Range(first,last),label,company,branch,User.Identity?.Name??"",highlightLast:withExpenses),"application/pdf");
+                return File(ReportGridPdf.Render(grid,model.Title,ReportPeriod.Range(first,last),label,company,branch,User.Identity?.Name??""),"application/pdf");
             }
             return View(model);
         }
