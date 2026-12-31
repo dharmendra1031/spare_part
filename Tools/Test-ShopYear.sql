@@ -126,6 +126,7 @@ BEGIN
       (VALUES(@product,1,@rate,0,50),(@other,1,10,0,10)) l(ProductId,Quantity,Rate,Discount,MasterRate) FOR JSON PATH);
    SET @payments=(SELECT PaymentTypeId,Amount,CASE WHEN PaymentTypeId=@cash AND @case=1 THEN Amount+5 ELSE NULL END CashReceived
       FROM (VALUES(@cash,@pCash),(@knet,@pKnet),(@wamd,@pWamd),(@link,@pLink)) t(PaymentTypeId,Amount) WHERE Amount>0 FOR JSON PATH);
+   IF @paid=0 SET @payments=N'[]';
    SET @token=NEWID();
    EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,@CustomerId=@cust,@Token=@token,
        @Lines=@lines,@Payments=@payments,@ConfirmedTotal=@total,@Counter=1,@ExchangeProductId=@exchange,@ExchangeCredit=@credit;
