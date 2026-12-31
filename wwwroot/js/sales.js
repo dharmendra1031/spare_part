@@ -80,7 +80,9 @@
     const qtyText=(row,n)=>wholeQty(row)?String(n/1000n):format(n).replace(/0+$/,"").replace(/\.$/,"");
     function updateExpiry(panel){
         const output=panel.querySelector("[data-expiry]");
-        const start=panel.querySelector('input[type="date"]').valueAsDate;
+        const date=panel.querySelector('input[type="date"]');
+        window.DateFields?.refresh(date);
+        const start=date.valueAsDate;
         const months=panel.querySelector('input[type="number"]').valueAsNumber;
         output.textContent="—";
         if(!start || !Number.isInteger(months) || months<1 || months>1200)return;
@@ -100,6 +102,7 @@
         const rows=[...panel.querySelectorAll("[data-unit]")];
         while(rows.length<count){
             const row=first.cloneNode(true),n=rows.length;
+            window.DateFields?.unwrap(row);
             for(const field of row.querySelectorAll("input,output")){
                 const label=row.querySelector('label[for="'+field.id+'"]');
                 field.id+="-"+n;
@@ -630,6 +633,7 @@
             if(panel && !panel.hidden){
                 panel.querySelector('input[type="date"]').value=panel.dataset.today;
                 panel.querySelector('input[type="number"]').value="12";
+                updateExpiry(panel.querySelector("[data-unit]"));
             }
         }
         const cart=lines.closest?.(".pos-cart-scroll");

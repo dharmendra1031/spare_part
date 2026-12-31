@@ -76,7 +76,7 @@
         }catch(e){if(seq===sequence && e.name!=="AbortError" && dialog.open)status(dialog.dataset.error);}
     }
     function find(wanted=1,autoOpen=false){
-        if(saving)return;
+        if(saving || Object.values(extraFields).some(input=>input && window.DateFields?.valid(input)===false))return;
         page=wanted;
         lastQuery={invoiceNo:query.value.trim(),customerName:customer.value.trim(),mobileNo:mobile.value.trim()};
         for(const [key,field] of Object.entries(extraFields))if(field)lastQuery[key]=field.value.trim();
@@ -86,7 +86,7 @@
         query.value=lastQuery.invoiceNo;
         customer.value=lastQuery.customerName;
         mobile.value=lastQuery.mobileNo;
-        for(const [key,field] of Object.entries(extraFields))if(field)field.value=lastQuery[key]||"";
+        for(const [key,field] of Object.entries(extraFields))if(field){field.value=lastQuery[key]||"";window.DateFields?.refresh(field, true);}
         find(wanted);
     }
     function openLookup(){
@@ -96,7 +96,7 @@
         query.value=phone?"":term;
         mobile.value=phone?term:"";
         customer.value="";
-        for(const field of Object.values(extraFields))if(field)field.value="";
+        for(const field of Object.values(extraFields))if(field){field.value="";window.DateFields?.refresh(field, true);}
         dialog.showModal();find(1,true);query.focus();
     }
     if(open.posHistoryHandler)open.removeEventListener("click",open.posHistoryHandler);

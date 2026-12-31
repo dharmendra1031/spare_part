@@ -21,6 +21,11 @@ async function main(){
         }
         await p.locator('#pos-find-invoice').click();
         const dialog=p.locator('#pos-invoice-dialog');await dialog.waitFor();
+        const fromDate=dialog.locator('.erp-date-field:has(#pos-invoice-from) [data-date-display]');
+        await fromDate.fill('31-12-2026');
+        assert.equal(await p.locator('#pos-invoice-from').inputValue(),'2026-12-31');
+        await fromDate.fill('');
+        assert.equal(await p.locator('#pos-invoice-from').inputValue(),'');
         const row=dialog.locator('tr[data-invoice-extras="true"]').filter({hasText:process.env.TEST_INVOICE});
         // Search exact invoice; editor must stay in the existing popup.
         await p.locator('#pos-invoice-query').fill(process.env.TEST_INVOICE);
@@ -74,6 +79,10 @@ async function main(){
         // The same transactions must reconcile in the existing day close, not in a new posting flow.
         const today=new Date(Date.now()+3*3600000).toISOString().slice(0,10);
         assert((await p.goto(base+'/CashBook/Index?date='+today)).ok());
+        const closeDate=p.locator('.erp-date-field:has(input[name=date]) [data-date-display]');
+        assert.equal(await closeDate.inputValue(),today.split('-').reverse().join('-'));
+        assert.equal(await p.locator('input[name=date]').first().inputValue(),today);
+        console.log('PASS actual POS invoice date and Cash Book date format / ISO value.');
         await p.locator('#opening').fill('100.000');
         await p.locator('#open-note').fill('CI opening cash');
         await p.locator('form:has(#opening) input[name="Confirmed"]').check();

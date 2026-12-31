@@ -7,6 +7,8 @@ on:
       - 'Migrations/20261231140000_PosOldBatteryQuantity.cs'
       - 'Views/Sales/Create.cshtml'
       - 'wwwroot/js/sales.js'
+      - 'wwwroot/js/date-fields.js'
+      - 'Tools/Test-DateFields.cjs'
       - 'wwwroot/js/pos-save.js'
       - 'Controllers/SalesController*.cs'
       - 'Views/Sales/_PreviousInvoices.cshtml'
@@ -76,6 +78,10 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/extras-node" --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/extras-node/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Date field browser regression
+        env:
+          NODE_PATH: ${{ runner.temp }}/extras-node/node_modules
+        run: node Tools/Test-DateFields.cjs
       - name: Actual existing popup
         env:
           NODE_PATH: ${{ runner.temp }}/extras-node/node_modules

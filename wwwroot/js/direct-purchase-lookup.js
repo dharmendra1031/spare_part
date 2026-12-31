@@ -44,6 +44,7 @@
         dialog.close();
     }
     async function load(){
+        if(kind==="invoice" && Object.values(invoiceFields).some(input=>input && window.DateFields?.valid(input)===false))return;
         request?.abort();
         const controller=new AbortController();request=controller;
         body.replaceChildren();prev.disabled=next.disabled=true;status.hidden=false;status.textContent=dialog.dataset.loading;
@@ -81,7 +82,7 @@
         if(target==="invoice"&&Number(field("SupplierId").value)<=0){form.querySelector('[data-direct-lookup="supplier"]').click();return;}
         kind=target;opener=button;page=1;query.value="";
         if(invoiceFilters)invoiceFilters.hidden=kind!=="invoice";
-        for(const input of Object.values(invoiceFields))if(input)input.value="";
+        for(const input of Object.values(invoiceFields))if(input){input.value="";window.DateFields?.refresh(input, true);}
         mobileHead.hidden=kind!=="supplier";invoiceHeads.forEach(x=>x.hidden=kind!=="invoice"&&kind!=="source");
         const codeHead=el("[data-direct-code-head]"),nameHead=el("[data-direct-name-head]");
         if(codeHead)codeHead.textContent=kind==="source"?dialog.dataset.sourceNumber:kind==="invoice"?dialog.dataset.invoiceNumber:dialog.dataset.codeLabel;

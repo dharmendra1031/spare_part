@@ -1313,3 +1313,11 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 /* Existing daily closing report, five compact sections. */
 .day-closing-section th{background:#17354d;color:#fff;font-weight:650;vertical-align:middle}
 .day-closing-total td{background:#deeee9;color:#12483c;font-weight:700}
+
+/* Fixed date format, with the existing native calendar and submitted value. */
+.erp-date-field { display: block; position: relative; min-inline-size: 0; }
+.erp-date-field > input[data-date-display] { padding-inline-end: 2.3rem !important; text-align: start !important; }
+.erp-date-field > input.erp-date-value { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.erp-date-picker { position: absolute; inset-inline-end: 3px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; }
+.erp-date-picker:disabled { cursor: default; opacity: .5; }
+.erp-date-picker:not(:disabled):hover { background: #e2e8f0; }
