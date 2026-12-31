@@ -28,8 +28,8 @@ EXEC sys.sp_executesql @sql;
 """);
         migrationBuilder.Sql("""
 DECLARE @sql nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'dbo.CashDayTotals',N'IF')),
- @old nvarchar(500)=N'((e.OldBatteryCoreId IS NULL AND e.ExpenseDate=@BusinessDate)
- OR (e.OldBatteryCoreId IS NOT NULL AND e.PostedUtc>=d.StartUtc AND e.PostedUtc<d.EndUtc))';
+ @old nvarchar(500)=N'((e.OldBatteryCoreId IS NULL AND e.ExpenseDate=@BusinessDate)'+NCHAR(10)
+ +N' OR (e.OldBatteryCoreId IS NOT NULL AND e.PostedUtc>=d.StartUtc AND e.PostedUtc<d.EndUtc))';
 IF @sql IS NOT NULL SET @sql=REPLACE(@sql,NCHAR(13)+NCHAR(10),NCHAR(10));
 IF @sql IS NULL OR DATALENGTH(@sql)-DATALENGTH(REPLACE(@sql COLLATE Latin1_General_100_BIN2,@old,N''))<>DATALENGTH(@old)
  THROW 53212,'Unexpected cash day expense date definition. Stop upgrade.',1;
