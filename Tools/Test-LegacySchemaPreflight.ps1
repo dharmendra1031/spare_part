@@ -2546,9 +2546,11 @@ try {
                 foreach(var backKind in new[]{"sales","branch-sales","collection","cashier-collection","branch-collection","sales-return","refund"})
                 {
                     var backExpected=backKind is "sales" or "branch-sales"?16m:backKind is "collection" or "cashier-collection" or "branch-collection"?8m:0m;
-                    if(await AnalysisMovement(b1.Id).Index(backKind,backSaleDay,backSaleDay,view:backView) is not ViewResult backFinancial ||
-                       backFinancial.Model is not ReportSummaryPage backSummary||backSummary.NetTotal!=backExpected)
-                        throw new Exception($"Backdated {backKind} {backView} total did not reconcile.");
+                    var backResult=await AnalysisMovement(b1.Id).Index(backKind,backSaleDay,backSaleDay,view:backView);
+                    if(backResult is not ViewResult backFinancial || backFinancial.Model is not ReportSummaryPage backSummary)
+                        throw new Exception($"Backdated {backKind} {backView} unavailable: {backResult.GetType().Name}.");
+                    if(backSummary.NetTotal!=backExpected)
+                        throw new Exception($"Backdated {backKind} {backView}: expected {backExpected}, actual {backSummary.NetTotal}; rows: {string.Join("; ",backSummary.Rows.Select(x=>$"{x.Id}/{x.Code}/{x.NetAmount}"))}.");
                 }
                 if(await AnalysisMovement(b1.Id).Index("daily-sales",backSaleDay,backSaleDay,view:backView) is not ViewResult backDaily||
                     backDaily.Model is not DailySalesWorkspace backWorkspace||backWorkspace.Invoices!=2||backWorkspace.Net!=16)
