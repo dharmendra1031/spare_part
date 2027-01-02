@@ -398,7 +398,8 @@ public partial class SalesController : Controller
                 Param("@ExchangeModel",SqlDbType.NVarChar,input.OldBatteryReceived?exchangeModel:null,80),
                 new SqlParameter("@ExchangeCredit",SqlDbType.Decimal){Precision=28,Scale=9,Value=input.OldBatteryReceived?(object)input.OldBatteryCredit:DBNull.Value});
             if(contactTx!=null)await contactTx.CommitAsync(ct);
-            HttpContext.Session.SetInt32("PosTerminalId",input.TerminalId);
+            if(HttpContext.Session.GetInt32("PosTerminalId")!=input.TerminalId)
+                HttpContext.Session.SetInt32("PosTerminalId",input.TerminalId);
             if(print || !counter) TempData["NewInvoicePrint"]=id;
             if(ajax) return Json(new {id,invoiceUrl=Url.Action(nameof(Details),new {id,print}),
                 printUrl=print?Url.Action(nameof(Print),new {id}):null,

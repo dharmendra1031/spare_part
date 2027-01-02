@@ -2673,6 +2673,11 @@ try {
             var secondApproval=await BackdateController(backCashier,b1.Id).AuthorizeInvoiceDate(Guid.NewGuid(),openBackDay,extraDatePassword,default);
             if(secondApproval is not JsonResult secondApproved)throw new Exception("Batch reauthorization failed.");
             var secondGrant=JsonSerializer.SerializeToElement(secondApproved.Value).GetProperty("approval").GetString();
+            // A different selected day must revoke the earlier server grant, even in another tab.
+            var changedDay=await BackdateController(backCashier,b1.Id).AuthorizeInvoiceDate(Guid.NewGuid(),openBackDay.AddDays(-1),extraDatePassword,default);
+            if(changedDay is not JsonResult ||
+               await BackdateController(backCashier,b1.Id).Create(BackdatedInput(Guid.NewGuid(),openBackDay,secondGrant),false,default) is not BadRequestObjectResult)
+                throw new Exception("Changing the approved day retained the previous approval.");
             BranchContext.Set(backSession,backCashier.Id,b2.Id);
             BranchContext.Set(backSession,backCashier.Id,b1.Id);
             if(await BackdateController(backCashier,b1.Id).Create(BackdatedInput(Guid.NewGuid(),openBackDay,secondGrant),false,default) is not BadRequestObjectResult)
@@ -2690,14 +2695,17 @@ try {
             // A later receipt/refund belongs to its actual day, not the earlier invoice.
             var backTodayCash=await ReadBackActivity(b1.Id,backToday);
             Exec($"EXEC dbo.PostCustomerReceipt {Common},@InvoiceId={backCreditInvoice},@Token={Token()},@PaymentTypeId={cash.Id},@Amount=8");
-            var backRefund=Id($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={backCashInvoice},@Token={Token()},@Note=N'Backdated invoice later refund',@ConfirmedRefund=8,@Confirmed=1,@ConfirmedReturnAmount=8");
+            Exec($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={backCashInvoice},@Token={Token()},@Note=N'Backdated invoice later refund',@ConfirmedRefund=8,@Confirmed=1,@ConfirmedReturnAmount=8");
+            // Read the actual return identity, not the first result set of the nested stock procedure.
+            var backRefund=Id($"SELECT Id FROM dbo.SalesReturns WHERE InvoiceId={backCashInvoice}");
             var backTodayAfter=await ReadBackActivity(b1.Id,backToday);
             var backOldAfter=await ReadBackActivity(b1.Id,backSaleDay);
+            var actualReturn=await SalesDetailReport.PostedRows(db,b1.Id,backToday,backToday,true).Where(x=>x.DocumentId==backRefund&&x.IsReturn).ToListAsync();
+            var actualOldSales=(await SalesDetailReport.TotalsAsync(SalesDetailReport.PostedRows(db,b1.Id,backSaleDay,backSaleDay,true))).Sales;
             if(backTodayAfter.InAmount!=backTodayCash.InAmount+8||backTodayAfter.OutAmount!=backTodayCash.OutAmount+8||
                backOldAfter.InAmount!=8||backOldAfter.OutAmount!=0||
-               !await SalesDetailReport.PostedRows(db,b1.Id,backToday,backToday,true).AnyAsync(x=>x.DocumentId==backRefund&&x.IsReturn&&x.Total==-8)||
-               (await SalesDetailReport.TotalsAsync(SalesDetailReport.PostedRows(db,b1.Id,backSaleDay,backSaleDay,true))).Sales!=16)
-                throw new Exception("Later receipt or return was incorrectly backdated.");
+               actualReturn.Count!=1||actualReturn.Sum(x=>x.Total)!=-8||actualOldSales!=16)
+                throw new Exception($"Later receipt/return date mismatch: today cash {backTodayCash.InAmount}/{backTodayCash.OutAmount} -> {backTodayAfter.InAmount}/{backTodayAfter.OutAmount}; old cash {backOldAfter.InAmount}/{backOldAfter.OutAmount}; return ID {backRefund}, report {actualReturn.Count}/{actualReturn.Sum(x=>x.Total)}; old sales {actualOldSales}.");
             Console.WriteLine("BACKDATED LATER RECEIPT/RETURN PASS: actual cash day preserved.");
 
 
