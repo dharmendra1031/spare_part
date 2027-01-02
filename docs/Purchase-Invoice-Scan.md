@@ -43,6 +43,10 @@ manual purchase and Excel import remain available.
   Never merge different buyers/suppliers. Multi-page invoices must have their remaining
   rows manually added before review and posting.
 - The supplier invoice reference, tax/discount details and actual payment method still
-  require checking; no supplier/product is created automatically.
+  require checking; an unreadable date stays blank and must be entered manually.
+  Internal product codes and barcodes are not treated as supplier part numbers.
+  Branded products must match the printed brand or the exact brand prefix in a
+  combined description; ambiguous or unmatched products require review.
+  No supplier/product is created automatically.
 - Existing purchase duplicate protection, active branch, authorization and SQL
   transaction remain authoritative.

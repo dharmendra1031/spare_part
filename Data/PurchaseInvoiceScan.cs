@@ -38,7 +38,10 @@ public static class PurchaseInvoiceScan
             if(extension==".xlsx")
             {
                 if(page!=1)throw new InvalidDataException("Excel imports the first worksheet.");
-                return ReadExcel(path);
+                try {return ReadExcel(path);}
+                catch(InvalidDataException){throw;}
+                catch(Exception ex) when(ex is not OutOfMemoryException and not OperationCanceledException)
+                {throw new InvalidDataException("Unable to read the Excel workbook. Check its format.",ex);}
             }
             if(extension!=".pdf"&&page!=1)
                 throw new InvalidDataException("An image has only one page.");

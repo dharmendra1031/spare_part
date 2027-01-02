@@ -185,6 +185,11 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         input.SupplierReference=scan.InvoiceNumber?.Length<=100?scan.InvoiceNumber:null;
         if(scan.InvoiceDate.HasValue&&scan.InvoiceDate.Value.Year>=1900&&scan.InvoiceDate.Value<=input.DocumentDate)
             input.DocumentDate=scan.InvoiceDate.Value;
+        else
+        {
+            input.DocumentDate=default; // An unreadable date must not silently become today's date.
+            scan.Warnings.Add("Enter the date printed on the supplier invoice.");
+        }
         input.PaymentTerms=scan.PaymentTerms is "Cash" or "Credit"?scan.PaymentTerms:"";
         if(PurchaseInvoiceScan.TryNumber(scan.PrintedTotal,out var total)&&total>0)input.ScanExpectedTotal=total;
         if(PurchaseInvoiceScan.TryNumber(scan.PrintedQuantity,out var qty)&&qty>0)input.ScanExpectedQuantity=qty;
@@ -201,25 +206,28 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
             join b in db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Brand) on p.BrandId equals (int?)b.Id into brands
             from b in brands.DefaultIfEmpty()
             where p.Active&&u.Active&&u.Kind==LookupKind.Unit
-            select new {p.Id,p.Name,p.Code,p.Barcode,p.OemNumber,p.AlternateNumber,
+            select new {p.Id,p.Name,p.OemNumber,p.AlternateNumber,
                 Brand=b==null?"":b.Name,Unit=u.Code}).ToListAsync(ct);
         foreach(var row in scan.Rows.Take(100))
         {
             var part=PurchaseInvoiceScan.PartKey(row.PartNumber);
             var brand=PurchaseInvoiceScan.Normalize(row.Brand);
-            var matches=products.Where(p=>part.Length>0&&new[]{p.Name,p.Code,p.Barcode,p.OemNumber,p.AlternateNumber}
-                .Any(n=>PurchaseInvoiceScan.PartKey(n)==part)&&
-                (brand.Length==0||PurchaseInvoiceScan.Normalize(p.Brand)==brand)).ToList();
-            // In combined descriptions, an exact brand phrase can disambiguate identical part numbers.
-            if(brand.Length==0&&matches.Count>1)
-            {
-                var description=" "+PurchaseInvoiceScan.PartKey(row.Description)+" ";
-                var branded=matches.Where(p=>!string.IsNullOrWhiteSpace(p.Brand)&&
-                    description.Contains(" "+PurchaseInvoiceScan.PartKey(p.Brand)+" ",StringComparison.Ordinal)).ToList();
-                if(branded.Count==1)matches=branded;
-            }
-            if(row.Confidence<0.95m||matches.Count!=1)
-            {row.Match="Review product / part number";continue;}
+            var description=PurchaseInvoiceScan.PartKey(row.Description)+" ";
+            if(row.Confidence<0.95m)
+            {row.Match="Low scan confidence";continue;}
+
+            // A supplier's Part No. is not our internally assigned product code or barcode.
+            // A branded product needs the printed brand or a matching brand prefix in the description.
+            var candidates=products.Where(p=>part.Length>0&&
+                (brand.Length>0?PurchaseInvoiceScan.Normalize(p.Brand)==brand:
+                    string.IsNullOrWhiteSpace(p.Brand)||description.StartsWith(PurchaseInvoiceScan.PartKey(p.Brand)+" ",StringComparison.Ordinal))).ToList();
+            var matches=candidates.Where(p=>PurchaseInvoiceScan.PartKey(p.Name)==part).ToList();
+            // OEM/alternate references are only safe when the supplier brand is also known.
+            if(matches.Count==0)
+                matches=candidates.Where(p=>!string.IsNullOrWhiteSpace(p.Brand)&&
+                    (PurchaseInvoiceScan.PartKey(p.OemNumber)==part||PurchaseInvoiceScan.PartKey(p.AlternateNumber)==part)).ToList();
+            if(matches.Count!=1)
+            {row.Match=matches.Count==0?"Product / brand not matched":"Multiple product matches";continue;}
             if(!PurchaseInvoiceScan.TryNumber(row.Quantity,out var quantity)||quantity<=0||quantity>999999999||
                 !PurchaseInvoiceScan.TryNumber(row.Rate,out var rate)||rate<=0||rate>999999999||
                 !PurchaseInvoiceScan.TryNumber(row.Amount,out var amount)||decimal.Round(quantity*rate,3,MidpointRounding.AwayFromZero)!=amount||

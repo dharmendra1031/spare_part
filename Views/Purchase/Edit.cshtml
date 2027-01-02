@@ -34,7 +34,11 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
             <div class="field"><label for="direct-supplier-name">@UiText.Pick("Supplier Name","اسم المورد")</label><input id="direct-supplier-name" value="@(ViewData["DirectSupplierName"])" readonly></div>
             <div class="field"><label for="direct-supplier-mobile">@UiText.Pick("Mobile No.","الجوال")</label><input id="direct-supplier-mobile" value="@(ViewData["DirectSupplierMobile"])" dir="ltr" readonly></div>
         <div class="field"><label asp-for="SupplierReference">@(direct?UiText.Pick("Supplier invoice number","رقم فاتورة المورد"):UiText.Pick("Supplier reference","مرجع المورد"))</label><input asp-for="SupplierReference" readonly="@readOnly" maxlength="100" required="@direct"></div>
-        <div class="field"><label asp-for="DocumentDate">@(order?UiText.Pick("PO Date","تاريخ أمر الشراء"):UiText.Get("Date"))</label><input asp-for="DocumentDate" readonly="@readOnly" type="date" required></div>
+        <div class="field"><label asp-for="DocumentDate">@(order?UiText.Pick("PO Date","تاريخ أمر الشراء"):UiText.Get("Date"))</label>
+            @if(direct&&!readOnly&&Model.ScanReviewRequired&&Model.DocumentDate.Year<1900){
+                <input id="DocumentDate" name="DocumentDate" type="date" min="1900-01-01" required>
+            }else{<input asp-for="DocumentDate" readonly="@readOnly" type="date" required>}
+        </div>
         @if(Model.Kind==PurchaseKind.Quotation){<div class="field"><label asp-for="ValidUntil">@UiText.Pick("Valid until","صالح حتى")</label><input asp-for="ValidUntil" readonly="@readOnly" type="date"></div>}
 
             <div class="field"><label for="direct-transaction-number">@(order?UiText.Pick(Model.Id>0?"PO Number":"PO Number (preview)",Model.Id>0?"رقم أمر الشراء":"رقم أمر الشراء المتوقع"):(readOnly?UiText.Pick("Trans No.","رقم المعاملة"):UiText.Pick("Trans No. (preview)","رقم المعاملة المتوقع")))</label>

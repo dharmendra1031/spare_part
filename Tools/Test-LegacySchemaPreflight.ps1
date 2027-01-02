@@ -1954,32 +1954,41 @@ try {
     using(var scanBytes=new MemoryStream())
     {
         var ws=scanBook.AddWorksheet("Purchase");
-        ws.Cell(1,1).Value="Part No.";ws.Cell(1,2).Value="Brand";ws.Cell(1,3).Value="Qty";ws.Cell(1,4).Value="Cost Price";ws.Cell(1,5).Value="Amount";
-        ws.Cell(2,1).Value=pickerProduct.Name;ws.Cell(2,2).Value=pickerBrand.Name;ws.Cell(2,3).Value=1;ws.Cell(2,4).Value=5;ws.Cell(2,5).Value=5;
-        ws.Cell(3,1).Value="UNKNOWN-ITEM";ws.Cell(3,2).Value=pickerBrand.Name;ws.Cell(3,3).Value=2;ws.Cell(3,4).Value=3;ws.Cell(3,5).Value=6;
+        ws.Cell(1,1).Value="Part No.";ws.Cell(1,2).Value="Brand";ws.Cell(1,3).Value="Qty";ws.Cell(1,4).Value="Cost Price";ws.Cell(1,5).Value="Amount";ws.Cell(1,6).Value="Description";
+        // Internal code and barcode must not be treated as the supplier's Part No.
+        ws.Cell(2,1).Value=pickerProduct.Code;ws.Cell(2,2).Value=pickerBrand.Name;ws.Cell(2,3).Value=2;ws.Cell(2,4).Value=9;ws.Cell(2,5).Value=18;
+        ws.Cell(3,1).Value=pickerProduct.Barcode;ws.Cell(3,2).Value=pickerBrand.Name;ws.Cell(3,3).Value=2;ws.Cell(3,4).Value=9;ws.Cell(3,5).Value=18;
+        ws.Cell(4,1).Value=pickerProduct.Name;ws.Cell(4,2).Value=pickerBrand.Name;ws.Cell(4,3).Value=1;ws.Cell(4,4).Value=5;ws.Cell(4,5).Value=5;
+        ws.Cell(5,1).Value="UNKNOWN-ITEM";ws.Cell(5,2).Value=pickerBrand.Name;ws.Cell(5,3).Value=2;ws.Cell(5,4).Value=3;ws.Cell(5,5).Value=6;
+        ws.Cell(6,1).Value=pickerProduct.Name;ws.Cell(6,3).Value=1;ws.Cell(6,4).Value=5;ws.Cell(6,5).Value=5;ws.Cell(6,6).Value="OTHER BRAND "+pickerProduct.Name;
+        ws.Cell(7,1).Value=pickerProduct.Name;ws.Cell(7,3).Value=1;ws.Cell(7,4).Value=5;ws.Cell(7,5).Value=5;ws.Cell(7,6).Value=pickerBrand.Name+" "+pickerProduct.Name;
         scanBook.SaveAs(scanBytes);scanBytes.Position=0;
         var scanFile=new FormFile(scanBytes,0,scanBytes.Length,"invoice","purchase.xlsx");
         var scanController=Dp();
         var beforeScan=Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id}");
         if(await scanController.ScanDirect(scanFile,1,new ConfigurationBuilder().Build(),default,b2.Id) is not ViewResult scanView||
-           scanView.Model is not PurchaseInput scanned||!scanned.ScanReviewRequired||scanned.ScanReviewed||scanned.ScanExpectedTotal.HasValue||
+           scanView.Model is not PurchaseInput scanned||!scanned.ScanReviewRequired||scanned.ScanReviewed||scanned.ScanExpectedTotal.HasValue||scanned.DocumentDate.Year>=1900||
            scanned.Lines.Count!=1||scanned.Lines[0].ProductId!=pickerProduct.Id||scanned.Lines[0].Rate!=5||scanned.Lines[0].Quantity!=1||
            scanController.ViewData["ScannedInvoice"] is not ScannedPurchaseInvoice scanPreview||
-           scanPreview.Rows.Count!=2||scanPreview.Rows[0].Match!="Matched"||scanPreview.Rows[1].Match=="Matched"||
+           scanPreview.Rows.Count!=6||scanPreview.Rows[0].Match!="Product / brand not matched"||
+           scanPreview.Rows[1].Match!="Product / brand not matched"||scanPreview.Rows[2].Match!="Matched"||
+           scanPreview.Rows[3].Match!="Product / brand not matched"||scanPreview.Rows[4].Match!="Product / brand not matched"||
+           scanPreview.Rows[5].Match!="Repeated product — review manually"||
            Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id}")!=beforeScan)
             throw new Exception("Invoice scan preview changed database or matched an unknown product.");
     }
-    foreach(var fault in new[]{"unreviewed","total","quantity","payment"})
+    foreach(var fault in new[]{"unreviewed","total","quantity","payment","date"})
     {
         var scanInput=DpInput("QA-SCAN-"+fault,"Credit");
         scanInput.ScanReviewRequired=true;scanInput.ScanReviewed=fault!="unreviewed";
         scanInput.ScanExpectedTotal=fault=="total"?6:5;scanInput.ScanExpectedQuantity=fault=="quantity"?2:1;
         if(fault=="payment")scanInput.PaymentTerms="";
+        if(fault=="date")scanInput.DocumentDate=default;
         if(await Dp().Direct(scanInput,default) is not ViewResult||
            Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id} AND SupplierReference={Q(scanInput.SupplierReference!)}")!=0)
             throw new Exception("An unverified or mismatched invoice scan was posted.");
     }
-    Console.WriteLine("PURCHASE SCAN PREVIEW SQL PASS: exact match, unknown part, no posting, review, total, quantity and payment guards.");
+    Console.WriteLine("PURCHASE SCAN PREVIEW SQL PASS: exact part/brand, internal code/barcode collision, wrong brand, unknown part, no posting, review, total, quantity, date and payment guards.");
     foreach(var print in new[]{false,true})
     {
         var reference=print?"QA-DP-PRINT":"QA-DP-SAVE";
