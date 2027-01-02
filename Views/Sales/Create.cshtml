@@ -73,7 +73,13 @@
             @if(Model.Settings.AllowBackdatedInvoices)
             {
                 var saleDate=(input.SaleDate??DateOnly.FromDateTime(kuwaitNow.DateTime)).ToString("yyyy-MM-dd",culture);
-                <div class="pos-date-time-card"><label for="pos-sale-date">@UiText.Pick("Invoice date","تاريخ الفاتورة")</label><input type="date" name="SaleDate" id="pos-sale-date" min="1900-01-01" max="@kuwaitNow.ToString("yyyy-MM-dd",culture)" value="@saleDate" required dir="ltr"></div>
+                <div class="pos-date-time-card pos-invoice-date-card">
+                    <div class="pos-invoice-date-control">
+                        <label for="pos-sale-date">@UiText.Pick("Invoice date","تاريخ الفاتورة") <span id="pos-backdated-badge" class="pos-backdated-badge" hidden="@(string.CompareOrdinal(saleDate,kuwaitNow.ToString("yyyy-MM-dd",culture))>=0)">@UiText.Pick("Backdated","تاريخ سابق")</span></label>
+                        <input type="date" name="SaleDate" id="pos-sale-date" min="1900-01-01" max="@kuwaitNow.ToString("yyyy-MM-dd",culture)" value="@saleDate" required dir="ltr">
+                    </div>
+                    <div class="pos-current-time"><span>@UiText.Pick("Kuwait Time","وقت الكويت")</span><strong class="pos-date-time" dir="ltr"><time id="pos-kuwait-time">@kuwaitNow.ToString("HH:mm:ss",culture)</time></strong></div>
+                </div>
                 <input type="hidden" id="pos-date-approval" name="DateApproval" value="@input.DateApproval">
                 <dialog id="pos-invoice-date-dialog" class="pos-payment-dialog" aria-labelledby="pos-invoice-date-title"
                     data-url="@Url.Action("AuthorizeInvoiceDate")" data-error="@UiText.Pick("Unable to authorize the date. Retry.","تعذر تأكيد التاريخ. حاول مرة أخرى.")">

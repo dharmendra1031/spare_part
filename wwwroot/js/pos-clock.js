@@ -6,6 +6,11 @@
     const header=document.querySelector(".pos-counter-meta[data-pos-utc-ms]");
     const date=document.getElementById("pos-kuwait-date"),time=document.getElementById("pos-kuwait-time");
     const saleDate=document.getElementById("pos-sale-date");
+    const backdated=document.getElementById("pos-backdated-badge");
+    function updateBadge(){
+        if(backdated&&saleDate)backdated.hidden=!saleDate.value||saleDate.value>=saleDate.max;
+    }
+    saleDate?.addEventListener?.("change",updateBadge);
     if(!header||(!saleDate&&(!date||!time)))return;
     const raw=header.dataset.posUtcMs,server=Number(raw);
     if(!raw||!Number.isSafeInteger(server))return;
@@ -23,6 +28,7 @@
                 saleDate.dispatchEvent(new Event("change",{bubbles:true}));
             }
         }
+        updateBadge();
     }
     tick();
     interval=window.setInterval(tick,1000);

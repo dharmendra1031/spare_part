@@ -212,7 +212,7 @@
         form.dataset.oldBatteryBuying=String(active);
         if(saleDate){
             saleDate.disabled=active;
-            saleDate.closest(".pos-date-time-card").hidden=active;
+            saleDate.closest(".pos-invoice-date-control").hidden=active;
         }
         modeLabels.forEach(({el,sale})=>el.textContent=active?el.dataset.purchaseLabel:sale);
         return active;

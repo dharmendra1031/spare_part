@@ -25,6 +25,34 @@ with sync_playwright() as p:
  assert clock.locator('#pos-kuwait-date').inner_text()=='22-12-2026'
  assert clock.locator('#pos-kuwait-time').inner_text().startswith('00:00:')
  clock.close()
+ # Setting ON: actual date enhancer + live Kuwait clock must share one compact card.
+ standard='<div class="pos-date-time-card"><span>Kuwait date / time</span><strong class="pos-date-time" dir="ltr"><time id="pos-kuwait-date">22-12-2026</time><time id="pos-kuwait-time">00:00:00</time></strong></div>'
+ editable='<div class="pos-date-time-card pos-invoice-date-card"><div class="pos-invoice-date-control"><label for="pos-sale-date">Invoice date <span id="pos-backdated-badge" class="pos-backdated-badge" hidden>Backdated</span></label><input type="date" name="SaleDate" id="pos-sale-date" min="1900-01-01" max="2026-12-22" value="2026-12-22" required dir="ltr"></div><div class="pos-current-time"><span>Kuwait Time</span><strong class="pos-date-time" dir="ltr"><time id="pos-kuwait-time">13:20:30</time></strong></div></div>'
+ assert h.count(standard)==1
+ for width,height in [(1920,1080),(1366,768),(1008,561),(768,1024),(390,844)]:
+  for rtl in [False,True]:
+   date_page=b.new_page(viewport={'width':width,'height':height},timezone_id='America/New_York')
+   date_page.set_content(h.replace(standard,editable))
+   if rtl: date_page.evaluate("document.documentElement.dir='rtl'")
+   date_page.evaluate("()=>document.querySelector('.pos-counter-meta').dataset.posUtcMs=String(Date.UTC(2026,11,22,10,20,30))")
+   date_page.add_script_tag(content=(root/'wwwroot/js/date-fields.js').read_text(encoding='utf-8'))
+   date_page.add_script_tag(content=(root/'wwwroot/js/pos-clock.js').read_text(encoding='utf-8'))
+   card=date_page.locator('.pos-invoice-date-card')
+   text_input=card.locator('input[data-date-display]')
+   picker=card.locator('.erp-date-picker')
+   time=date_page.locator('#pos-kuwait-time')
+   badge=date_page.locator('#pos-backdated-badge')
+   assert text_input.input_value()=='22-12-2026' and time.inner_text().startswith('13:20:') and not badge.is_visible()
+   # Calendar button lies within the visible date input, not at the far end of the card.
+   box=text_input.bounding_box();icon=picker.bounding_box();card_box=card.bounding_box();clock_box=time.bounding_box()
+   assert box and icon and card_box and clock_box,(width,rtl)
+   assert icon['x']>=box['x']-1 and icon['x']+icon['width']<=box['x']+box['width']+1,(width,rtl,box,icon)
+   assert clock_box['x']>=card_box['x']-1 and clock_box['x']+clock_box['width']<=card_box['x']+card_box['width']+1,(width,rtl,card_box,clock_box)
+   date_page.locator('#pos-sale-date').evaluate("e=>{e.value='2026-12-21';e.dispatchEvent(new Event('change',{bubbles:true}));}")
+   assert badge.is_visible() and text_input.input_value()=='21-12-2026'
+   date_page.screenshot(path=str(out/f'backdated-{width}-{"ar" if rtl else "en"}.png'))
+   date_page.close()
+ print("PASS: editable date, attached calendar, Kuwait time and Backdated badge at 10 desktop/mobile layouts")
  for width,height in [(1920,1080),(1366,768),(1366,600),(1280,540),(1008,561),(768,1024),(390,844),(360,640)]:
   for rtl in [False,True]:
    for count,exchange,cash in [(1,False,False),(1,True,False),(5,True,True)]:
@@ -47,8 +75,10 @@ with sync_playwright() as p:
     assert abs(b1['y']-b2['y'])<=2,(state,b1,b2)
     assert b1['x']+b1['width']<=b2['x']+1 or b2['x']+b2['width']<=b1['x']+1,(state,b1,b2)
     assert sale.evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(6, 82, 47)'
+    assert sale.evaluate("e=>getComputedStyle(e).color")=='rgb(255, 255, 255)'
     sale.select_option('credit')
     assert sale.evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(138, 75, 8)'
+    assert sale.evaluate("e=>getComputedStyle(e).color")=='rgb(255, 255, 255)'
     sale.select_option('cash')
 
     assert result['gap']>=-1,(state,result)

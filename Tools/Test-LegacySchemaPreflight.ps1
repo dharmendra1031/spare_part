@@ -2540,6 +2540,58 @@ try {
             var backReportRows=await SalesDetailReport.PostedRows(db,b1.Id,backSaleDay,backSaleDay,true).ToListAsync();
             if(backReportRows.Sum(x=>x.Total)!=16||backReportRows.Sum(x=>x.Quantity)!=2)
                 throw new Exception("Backdated sales not in selected report day.");
+            // Verify the actual report entry points, not only the invoice date column.
+            foreach(var backView in new[]{"summary","details"})
+            {
+                foreach(var backKind in new[]{"sales","branch-sales","collection","cashier-collection","branch-collection","sales-return","refund"})
+                {
+                    var backExpected=backKind is "sales" or "branch-sales"?16m:backKind is "collection" or "cashier-collection" or "branch-collection"?8m:0m;
+                    if(await AnalysisMovement(b1.Id).Index(backKind,backSaleDay,backSaleDay,view:backView) is not ViewResult backFinancial ||
+                       backFinancial.Model is not ReportSummaryPage backSummary||backSummary.NetTotal!=backExpected)
+                        throw new Exception($"Backdated {backKind} {backView} total did not reconcile.");
+                }
+                if(await AnalysisMovement(b1.Id).Index("daily-sales",backSaleDay,backSaleDay,view:backView) is not ViewResult backDaily||
+                    backDaily.Model is not DailySalesWorkspace backWorkspace||backWorkspace.Invoices!=2||backWorkspace.Net!=16)
+                    throw new Exception("Backdated Daily Sales total did not reconcile.");
+                foreach(var backWithExpenses in new[]{false,true})
+                    if(await AnalysisMovement(b1.Id).SalesDetail(backSaleDay,backSaleDay,withExpenses:backWithExpenses,view:backView) is not ViewResult backSales||
+                       backSales.Model is not SalesDetailReportPage backSalePage||backSalePage.Totals.Sales!=16||backSalePage.Totals.Cash!=8||
+                       backSalePage.CashAfterExpenses!=8||backSalePage.Totals.NonTenderBalance!=8)
+                        throw new Exception("Backdated Sales/Sales with Expenses total did not reconcile.");
+                if(await AnalysisCost(b1.Id).Profit(backSaleDay,backSaleDay,view:backView) is not ViewResult backCost||
+                   backCost.Model is not ProductProfitPage backProfit||backProfit.RevenueTotal!=16||backProfit.KnownCostTotal!=10||backProfit.KnownProfit!=6||backProfit.UnknownCount!=0||
+                   (backView=="details"&&backProfit.Rows.Single().Quantity!=2))
+                    throw new Exception("Backdated Product Profit used a different date or duplicated cost.");
+                foreach(var backMovement in new[]{"fast","slow"})
+                {
+                    var backMover=AnalysisMovement(b1.Id);
+                    if(await backMover.ProductMovement(backMovement,backSaleDay,backSaleDay,"PCS",view:backView) is not ViewResult backMoving||
+                       backMoving.Model is not ProductMovementReportPage backMovementPage)
+                        throw new Exception("Backdated movement report unavailable.");
+                    decimal backMovementNet=backMovementPage.Totals.Sum(x=>x.Net);
+                    if(backView=="summary")
+                    {
+                        backMovementNet=backMovementPage.Summary!.Rows.Sum(x=>Convert.ToDecimal(x[5]));
+                        var backPages=Convert.ToInt32(backMover.ViewData["ListPages"]);
+                        for(var backPage=2;backPage<=backPages;backPage++)
+                        {
+                            var backNext=(ViewResult)await AnalysisMovement(b1.Id).ProductMovement(backMovement,backSaleDay,backSaleDay,"PCS",page:backPage,view:backView);
+                            backMovementNet+=((ProductMovementReportPage)backNext.Model!).Summary!.Rows.Sum(x=>Convert.ToDecimal(x[5]));
+                        }
+                    }
+                    if(backMovementNet!=2)throw new Exception("Backdated fast/slow movement quantity did not reconcile.");
+                }
+                if(await SearchSales(b1.Id).Statement(customer.Id,backSaleDay,backSaleDay,view:backView) is not ViewResult backStatement||
+                   backStatement.Model is not CustomerStatementPage backCustomerLedger||backCustomerLedger.Debit!=16||backCustomerLedger.Credit!=8||
+                   await SearchSales(b1.Id).Statement(customer.Id,backSaleDay,backSaleDay,mode:"payments",view:backView) is not ViewResult backPayments||
+                   backPayments.Model is not CustomerStatementPage backPaymentsPage||backPaymentsPage.Credit!=8)
+                    throw new Exception("Backdated Customer Statement or Payment History date did not reconcile.");
+            }
+            var backMargin=await RetailMarginQuery.Query(db,b1.Id,backSaleDay.ToDateTime(TimeOnly.MinValue).AddHours(-3),backSaleDay.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3)).ToListAsync();
+            if(backMargin.Sum(x=>x.Revenue)!=16||backMargin.Sum(x=>x.PartsCost)!=10)
+                throw new Exception("Backdated business profit source did not reconcile.");
+            Console.WriteLine("BACKDATED REPORTS PASS: actual Summary/Details sales, daily, expense, branch, collection, product profit, movement, customer statement and payment history.");
+
             var backActivity=await ReadBackActivity(b1.Id,backSaleDay);
             var backAfter=await ReadBackActivity(b1.Id,backToday);
             var backOtherAfter=await ReadBackActivity(b2.Id,backSaleDay);
@@ -2594,6 +2646,19 @@ try {
                Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=invoiceCountBefore+1)
                 throw new Exception("Authorized backdated POS invoice did not post.");
             Console.WriteLine("POS DATE PASSWORD PASS: existing extra credential, missing/wrong/login rejection, signed grant date/token/user binding and real MVC post.");
+            // A later receipt/refund belongs to its actual day, not the earlier invoice.
+            var backTodayCash=await ReadBackActivity(b1.Id,backToday);
+            Exec($"EXEC dbo.PostCustomerReceipt {Common},@InvoiceId={backCreditInvoice},@Token={Token()},@PaymentTypeId={cash.Id},@Amount=8");
+            var backRefund=Id($"EXEC dbo.PostSalesReturn {Common},@InvoiceId={backCashInvoice},@Token={Token()},@Note=N'Backdated invoice later refund',@ConfirmedRefund=8,@Confirmed=1,@ConfirmedReturnAmount=8");
+            var backTodayAfter=await ReadBackActivity(b1.Id,backToday);
+            var backOldAfter=await ReadBackActivity(b1.Id,backSaleDay);
+            if(backTodayAfter.InAmount!=backTodayCash.InAmount+8||backTodayAfter.OutAmount!=backTodayCash.OutAmount+8||
+               backOldAfter.InAmount!=8||backOldAfter.OutAmount!=0||
+               !await SalesDetailReport.PostedRows(db,b1.Id,backToday,backToday,true).AnyAsync(x=>x.DocumentId==backRefund&&x.IsReturn&&x.Total==-8)||
+               (await SalesDetailReport.TotalsAsync(SalesDetailReport.PostedRows(db,b1.Id,backSaleDay,backSaleDay,true))).Sales!=16)
+                throw new Exception("Later receipt or return was incorrectly backdated.");
+            Console.WriteLine("BACKDATED LATER RECEIPT/RETURN PASS: actual cash day preserved.");
+
 
         }
         finally {Exec($"UPDATE dbo.ModuleSettings SET AllowBackdatedInvoices=0,CreditSales={backPriorCredit} WHERE Id=1");}
