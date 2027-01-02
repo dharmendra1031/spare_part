@@ -317,6 +317,46 @@ function run(sources){
         eq(config.matcher({term:"الرئيسي"},data),data);
         eq(config.matcher({term:"missing"},data),null);
     });
+    function reportFilter({auto=true, maxDays=365, from="2027-01-01", to="2027-01-31", dir="ltr"}={}) {
+        const handlers={}, start={value:from}, end={value:to, message:"", setCustomValidity(message){this.message=message;}};
+        let submits=0;
+        const form={
+            method:"get", dataset:{reportDays:String(maxDays)},
+            elements:{namedItem:name=>name==="from"?start:end},
+            hasAttribute:name=>name==="data-report-days" || (name==="data-report-auto"&&auto),
+            querySelector:()=>null, addEventListener:(name,fn)=>handlers[name]=fn,
+            checkValidity:()=>!end.message, reportValidity:()=>!end.message, prepend:()=>{}
+        };
+        const document={documentElement:{dir},querySelectorAll:()=>[form],createElement:()=>({})};
+        const window={addEventListener:()=>{}};
+        const HTMLFormElement={prototype:{submit:()=>submits++}};
+        const code=sources.site.slice(sources.site.indexOf("// Report filters submit"));
+        new Function("document","window","HTMLFormElement",code)(document,window,HTMLFormElement);
+        return {start,end,submits:()=>submits,submit(){
+            let prevented=false;
+            handlers.submit({preventDefault:()=>prevented=true});
+            return prevented;
+        },change(){handlers.change({target:{matches:s=>s.includes("input[type=date]")}});}};
+    }
+    test("report dates","full future month accepted; auto GET stays an ordinary report",()=>{
+        const f=reportFilter(); f.change(); eq(f.submits(),1); eq(f.end.message,"");
+    });
+    test("report dates","reversed date prevented in both automatic and manual filters",()=>{
+        for(const auto of [true,false]){
+            const f=reportFilter({auto,from:"2027-02-01",to:"2027-01-31"});
+            if(auto){f.change();eq(f.submits(),0);}else eq(f.submit(),true);
+            eq(f.end.message,"To date must not precede From date.");
+        }
+    });
+    test("report dates","range bound and leap day handled without local timezone math",()=>{
+        const f=reportFilter({from:"2024-02-29",to:"2025-03-01"});
+        eq(f.submit(),true);eq(f.end.message,"Select a date range of up to 366 days.");
+        f.end.value="2025-02-28";eq(f.submit(),false);
+    });
+    test("report dates","Arabic error and manual filter do not auto-submit",()=>{
+        const f=reportFilter({auto:false,dir:"rtl",from:"2027-02-01",to:"2027-01-31"});
+        f.change();eq(f.submits(),0);eq(f.submit(),true);eq(f.end.message,"تاريخ النهاية يجب ألا يسبق البداية");
+    });
     return results;
 }
 const fs = require("node:fs");

@@ -106,6 +106,29 @@ async function main(){
         assert.equal(await reportAmount('Expense'),16);
         assert.equal(await reportAmount('Cash'),29);
         console.log('PASS actual sales reports: linked commission once, period commission 5, net sales after expenses 79.');
+        // Full-period GET reports must allow a future end date; no future-day posting.
+        const tomorrow=new Date(Date.now()+3*3600000+86400000).toISOString().slice(0,10);
+        const futurePeriod='from='+today+'&to='+tomorrow;
+        for(const route of ['/CostReports/Profit?view=summary','/CostReports/Profit?view=details',
+            '/Reports/SalesDetail?view=summary&withExpenses=true','/Reports/ProductMovement?mode=fast&view=summary',
+            '/Reports/ProductMovement?mode=slow&view=details','/Reports/Index?kind=daily-sales&view=summary',
+            '/BusinessProfit/Index?view=summary','/Sales/Statement?view=details','/Audit/Index?']){
+            const url=base+route+(route.endsWith('?')?'':'&')+futurePeriod;
+            const response=await p.goto(url);
+            assert(response.ok(),route+' HTTP '+response.status());
+            assert.equal(await p.locator('input[name=to]').inputValue(),tomorrow);
+        }
+        assert((await p.goto(base+'/CostReports/Profit?view=summary&'+futurePeriod)).ok());
+        const profitUrl=p.url();
+        await p.locator('.erp-date-field:has(input[name=to]) [data-date-display]').fill('01-01-1900');
+        await p.locator('.erp-date-field:has(input[name=to]) [data-date-display]').press('Tab');
+        await p.waitForTimeout(400);
+        assert.equal(p.url(),profitUrl,'Invalid reversed range must stay on report form');
+        assert.equal(await p.locator('input[name=to]').evaluate(el=>el.validity.valid),false);
+        const futureClose=await p.request.get(base+'/CashBook/Index?view=summary&date='+tomorrow);
+        assert.equal(futureClose.status(),400,'Future closing remains blocked');
+        console.log('PASS date ranges: future end for historical reports, reversed input blocked, future closing remains protected.');
+
         assert((await p.goto(base+'/CashBook/Index?date='+today)).ok());
         const closeDate=p.locator('.erp-date-field:has(input[name=date]) [data-date-display]');
         assert.equal(await closeDate.inputValue(),today.split('-').reverse().join('-'));

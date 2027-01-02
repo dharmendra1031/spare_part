@@ -33,7 +33,8 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var first=from??today.AddDays(1-today.Day);
         var last=to??today;
-        if(!ModelState.IsValid || productId is <=0 || supplierId is <=0 || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>365) return BadRequest();
+        if(!ReportPeriod.IsValid(first,last,365)) return BadRequest(ReportPeriod.InvalidMessage(365));
+        if(!ModelState.IsValid || productId is <=0 || supplierId is <=0) return BadRequest();
         if(pdf && !await access.CanAsync("Purchase","Print")) return Forbid();
         page=Math.Clamp(page,1,100000);
         if(!productId.HasValue)

@@ -2,10 +2,10 @@
 @{ViewData["Title"]=UiText.Pick("Audit history","سجل التدقيق");}
 <div class="page-heading"><h1>@ViewData["Title"]</h1><span class="muted">@UiText.Pick("Administrator only","للمدير فقط")</span></div>
 <div class="form-panel">
-<form method="get" asp-action="Index" data-enter-next>
+<form method="get" asp-action="Index" data-enter-next data-report-days="366">
 <div class="form-grid">
-<div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required></div>
-<div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required></div>
+<div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required min="1900-01-01" max="9998-12-31"></div>
+<div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required min="1900-01-01" max="9998-12-31"></div>
 <div class="field"><label for="target">@UiText.Pick("Record type","نوع السجل")</label><select id="target" name="target"><option value="">@UiText.Get("All")</option>@foreach(var t in Model.TargetTypes){<option value="@t" selected="@(Model.Target==t)">@AuditDisplay.Label(t)</option>}</select></div>
 <div class="field"><label for="actorId">@UiText.Pick("Changed by","تم التغيير بواسطة")</label><select id="actorId" name="actorId"><option value="">@UiText.Get("All")</option>@foreach(var a in Model.Actors){<option value="@a.Id" selected="@(Model.ActorId==a.Id)">@AuditDisplay.Actor(a.Id,a.UserName,a.Name,a.ArabicName)</option>}</select></div>
 <div class="field"><label for="targetId">@UiText.Pick("Record reference ID","رقم مرجع السجل")</label><input type="number" id="targetId" name="targetId" value="@Model.TargetId" min="1"></div>

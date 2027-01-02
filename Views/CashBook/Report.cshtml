@@ -8,7 +8,7 @@
     <form method="get" asp-action="Index" data-report-auto class="report-filter-form">
         <div class="form-grid">
             @await Html.PartialAsync("_ReportSelector","daily-closing")
-            <div class="field"><label for="date">@UiText.Get("Date")</label><input type="date" id="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" max="@Model.Today.ToString("yyyy-MM-dd")" required></div>
+            <div class="field"><label for="date">@UiText.Get("Date")</label><input type="date" id="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" min="1900-01-01" max="@Model.Today.ToString("yyyy-MM-dd")" required></div>
             @await Html.PartialAsync("_ReportViewToggle",Model.ReportDetails)
         </div>
         <div class="form-actions">

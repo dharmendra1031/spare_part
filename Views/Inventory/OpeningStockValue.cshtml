@@ -13,8 +13,8 @@
     <p><strong>@UiText.Pick("Store","المخزن"):</strong> @(await Access.CurrentBranchAsync())</p>
     <form asp-action="OpeningStockValue" method="get" class="report-filter-form" data-report-auto>
 @await Html.PartialAsync("_ReportSelector", "opening-value")
-        <div class="field"><label for="opening-from">@UiText.Pick("From","من")</label><input id="opening-from" type="date" name="from" value="@from"></div>
-        <div class="field"><label for="opening-to">@UiText.Pick("To","إلى")</label><input id="opening-to" type="date" name="to" value="@to"></div>
+        <div class="field"><label for="opening-from">@UiText.Pick("From","من")</label><input id="opening-from" type="date" name="from" value="@from" min="1900-01-01" max="9998-12-31"></div>
+        <div class="field"><label for="opening-to">@UiText.Pick("To","إلى")</label><input id="opening-to" type="date" name="to" value="@to" min="1900-01-01" max="9998-12-31"></div>
 
         @await Html.PartialAsync("_ReportViewToggle",Model.Summary is null)
         @if(ViewData["CanExport"] is true){<button class="button secondary" type="submit" name="excel" value="true">@UiText.Pick("Download Excel","تحميل إكسل")</button>}

@@ -20,7 +20,8 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         if(branchId<=0 || !await access.CanUseBranchAsync(branchId))return Forbid();
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var first=from??today;var last=to??today;
-        if(!ModelState.IsValid || view is not ("summary" or "details") || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>366)return BadRequest();
+        if(!ReportPeriod.IsValid(first,last,366)) return BadRequest(ReportPeriod.InvalidMessage(366));
+        if(!ModelState.IsValid || view is not ("summary" or "details")) return BadRequest();
         var rows=SalesDetailReport.PostedRows(db,branchId,first,last,canViewCommission);
         var ordered=rows.OrderBy(x=>x.Category).ThenBy(x=>x.CategoryId).ThenBy(x=>x.PostedUtc).ThenBy(x=>x.IsReturn).ThenBy(x=>x.IsReplacement).ThenBy(x=>x.DocumentId).ThenBy(x=>x.LineId);
         var deductions=canViewCommission?await SalesDetailReport.DeductionsAsync(db,branchId,first,last,ct):new SalesDetailDeductions();
@@ -83,7 +84,8 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         var first=from??today.AddDays(1-today.Day);
         var last=to??today;
         unit=unit?.Trim()??"";
-        if(!ModelState.IsValid || mode is not ("fast" or "slow") || view is not ("summary" or "details") || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>365 || unit.Length>30) return BadRequest();
+        if(!ReportPeriod.IsValid(first,last,365)) return BadRequest(ReportPeriod.InvalidMessage(365));
+        if(!ModelState.IsValid || mode is not ("fast" or "slow") || view is not ("summary" or "details") || unit.Length>30) return BadRequest();
         var branchId=HttpContext.Session.GetInt32("BranchId")!.Value;
         var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);
         var end=last.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
@@ -166,7 +168,8 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var first=from??(kind=="daily-sales"?today:today.AddDays(1-today.Day));
         var last=to??today;
-        if(!ModelState.IsValid || first.Year<1900 || last>today || first>last || last.DayNumber-first.DayNumber>366) return BadRequest();
+        if(!ReportPeriod.IsValid(first,last,366)) return BadRequest(ReportPeriod.InvalidMessage(366));
+        if(!ModelState.IsValid) return BadRequest();
         if(pdf && csv || view is not ("summary" or "details")) return BadRequest();
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
         if(csv && !await access.CanAsync("Reports","Export")) return Forbid();

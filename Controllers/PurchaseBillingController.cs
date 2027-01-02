@@ -612,7 +612,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         var today=Today;
         var first=from??new DateOnly(today.Year,today.Month,1);
         var last=to??today;
-        if(first.Year<1900 || last>today || last<first || last.DayNumber-first.DayNumber>365)
+        if(!ReportPeriod.IsValid(first,last,365))
             return BadRequest(UiText.Pick("Select a valid statement period of up to 366 days.","حدد فترة كشف صحيحة لا تزيد عن ٣٦٦ يوماً."));
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
         var model=new SupplierStatementPage(supplierId,first,last,null,0m,[],false,paymentsOnly);
@@ -660,8 +660,8 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         var today=Today;
         var first=from??new DateOnly(today.Year,today.Month,1);
         var last=to??today;
-        if(!ModelState.IsValid || supplierId is <=0 || view is not ("summary" or "details") || first.Year<1900 || last>today || last<first || last.DayNumber-first.DayNumber>365)
-            return BadRequest();
+        if(!ReportPeriod.IsValid(first,last,365)) return BadRequest(ReportPeriod.InvalidMessage(365));
+        if(!ModelState.IsValid || supplierId is <=0 || view is not ("summary" or "details")) return BadRequest();
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
         var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);
         var end=last.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
@@ -712,8 +712,8 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         var today=Today;
         var first=from??new DateOnly(today.Year,today.Month,1);
         var last=to??today;
-        if(!ModelState.IsValid || supplierId is <=0 || view is not ("summary" or "details") || first.Year<1900 || last>today || last<first || last.DayNumber-first.DayNumber>365)
-            return BadRequest();
+        if(!ReportPeriod.IsValid(first,last,365)) return BadRequest(ReportPeriod.InvalidMessage(365));
+        if(!ModelState.IsValid || supplierId is <=0 || view is not ("summary" or "details")) return BadRequest();
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
         var details=view=="details";
         if(supplierId is null) return View("SupplierActivity",new SupplierActivityPage("stock",null,first,last,1,false,[],null){ShowAlternate=details});

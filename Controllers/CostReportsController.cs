@@ -89,7 +89,8 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var first=from??today.AddDays(1-today.Day);
         var last=to??today;
-        if(!ModelState.IsValid || view is not ("summary" or "details") || first.Year<1900 || first>last || last>today || last.DayNumber-first.DayNumber>365) return BadRequest();
+        if(!ReportPeriod.IsValid(first,last,365)) return BadRequest(ReportPeriod.InvalidMessage(365));
+        if(!ModelState.IsValid || view is not ("summary" or "details")) return BadRequest();
         if(pdf && (!await CanPrint() || !await access.CanAsync("Sales","Print"))) return Forbid();
         var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);var end=last.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
         var query=db.Database.SqlQuery<ProductProfitRow>($"""

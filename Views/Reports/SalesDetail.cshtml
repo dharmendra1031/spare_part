@@ -11,11 +11,11 @@
 }
 @await Html.PartialAsync("_ReportWorkspace", Model.WithExpenses?"sales-expenses":"sales-detail")
 <section class="form-panel sales-detail-report">
-    <form method="get" asp-action="SalesDetail" class="sales-detail-filters" data-enter-next data-report-auto>
+    <form method="get" asp-action="SalesDetail" class="sales-detail-filters" data-enter-next data-report-auto data-report-days="366">
         @await Html.PartialAsync("_ReportSelector", Model.WithExpenses?"sales-expenses":"sales-detail")
         <input type="hidden" name="withExpenses" value="@(Model.WithExpenses?"true":"false")">
-        <div class="field sales-report-date"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@from" required></div>
-        <div class="field sales-report-date"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@to" required></div>
+        <div class="field sales-report-date"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@from" required min="1900-01-01" max="9998-12-31"></div>
+        <div class="field sales-report-date"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@to" required min="1900-01-01" max="9998-12-31"></div>
         @await Html.PartialAsync("_ReportViewToggle",Model.Summary is null)
         <div class="sales-report-actions">
 

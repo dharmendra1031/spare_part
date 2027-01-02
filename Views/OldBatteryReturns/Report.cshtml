@@ -26,12 +26,12 @@
             <a class="ob-period-tab @(Model.Period=="month"?"is-current":null)" aria-current="@(Model.Period=="month"?"page":null)" asp-route-view="@(Model.Summary is null?"details":"summary")" asp-route-period="month" asp-route-source="@source">@UiText.Pick("This month","هذا الشهر")</a>
             <a class="ob-period-tab @(Model.Period=="year"?"is-current":null)" aria-current="@(Model.Period=="year"?"page":null)" asp-route-view="@(Model.Summary is null?"details":"summary")" asp-route-period="year" asp-route-source="@source">@UiText.Pick("This year","هذا العام")</a>
         </div>
-        <form method="get" class="ob-date-form" data-enter-next data-report-auto>
+        <form method="get" class="ob-date-form" data-enter-next data-report-auto data-report-days="3660">
 @await Html.PartialAsync("_ReportSelector", "old-battery")
             <input name="period" type="hidden" value="range">
             <input name="source" type="hidden" value="@source">
-            <div class="field"><label for="old-battery-from">@UiText.Pick("From date","من تاريخ")</label><input id="old-battery-from" name="from" type="date" value="@fromText" required></div>
-            <div class="field"><label for="old-battery-to">@UiText.Pick("To date","إلى تاريخ")</label><input id="old-battery-to" name="to" type="date" value="@toText" required></div>
+            <div class="field"><label for="old-battery-from">@UiText.Pick("From date","من تاريخ")</label><input id="old-battery-from" name="from" type="date" value="@fromText" required min="2000-01-01" max="9998-12-31"></div>
+            <div class="field"><label for="old-battery-to">@UiText.Pick("To date","إلى تاريخ")</label><input id="old-battery-to" name="to" type="date" value="@toText" required min="2000-01-01" max="9998-12-31"></div>
 
             @await Html.PartialAsync("_ReportViewToggle",Model.Summary is null)
             @if(rights.CanPrint){<button type="submit" name="pdf" value="true" formtarget="_blank" class="button secondary">@UiText.Pick("Print / PDF","طباعة / PDF")</button>}

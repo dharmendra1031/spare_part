@@ -2,10 +2,10 @@
 @inject Garage_spare_parts.Data.AccessControl Access
 @{ViewData["VisualCharts"]=true;ViewData["Title"]=UiText.Pick("Business Operating Profit Report","تقرير الربح التشغيلي");}
 @await Html.PartialAsync("_ReportWorkspace", "business-profit")
-<section class="form-panel report-flow"><form asp-action="Index" method="get" class="form-grid report-filter-form" data-enter-next data-report-auto>
+<section class="form-panel report-flow"><form asp-action="Index" method="get" class="form-grid report-filter-form" data-enter-next data-report-auto data-report-days="366">
 @await Html.PartialAsync("_ReportSelector", "business-profit")
-<div class="field"><label>@UiText.Pick("From date","من تاريخ")<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required></label></div>
-<div class="field"><label>@UiText.Pick("To date","إلى تاريخ")<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required></label></div>
+<div class="field"><label>@UiText.Pick("From date","من تاريخ")<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required min="1900-01-01" max="9998-12-31"></label></div>
+<div class="field"><label>@UiText.Pick("To date","إلى تاريخ")<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required min="1900-01-01" max="9998-12-31"></label></div>
 <div class="field"><label>@UiText.Get("Branch")<select name="branchId">@foreach(var b in Model.Branches){<option value="@b.Id" selected="@(b.Id==Model.BranchId)">@b.Name</option>}</select></label></div>
 @await Html.PartialAsync("_ReportViewToggle",Model.Detail is not null)
 <div class="form-actions">@if(await Access.CanAsync("Reports","Print")){<button formtarget="_blank" class="button secondary" name="output" value="pdf">PDF</button>}@if(await Access.CanAsync("Reports","Export")){<button class="button secondary" name="output" value="csv">CSV</button>}</div>

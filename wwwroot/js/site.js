@@ -456,16 +456,25 @@ if (menuSearch && menuNav && menuEmpty) {
 // remain explicit submitters and never run during a filter change.
 (() => {
     const forms = [...document.querySelectorAll("form")].filter(f =>
-        f.method.toLowerCase() === "get" && (f.hasAttribute("data-report-auto") || f.querySelector("#report-workspace-select")));
+        f.method.toLowerCase() === "get" && (f.hasAttribute("data-report-auto") || f.hasAttribute("data-report-days") || f.querySelector("#report-workspace-select") ||
+            (f.querySelector('input[type=date][name=from]') && f.querySelector('input[type=date][name=to]'))));
     const html = document.documentElement;
     const rtl = html.dir === "rtl";
     for (const form of forms) {
         let timer;
+        const auto = form.hasAttribute("data-report-auto") || form.querySelector("#report-workspace-select");
+        const maxDays = Number(form.dataset.reportDays);
         const from = form.elements.namedItem("from"), to = form.elements.namedItem("to");
         const valid = () => {
             if (from && to) {
-                to.setCustomValidity(from.value && to.value && from.value > to.value
-                    ? (rtl ? "تاريخ النهاية يجب ألا يسبق البداية" : "To date must not precede From date.") : "");
+                let error = "";
+                if (!from.disabled && !to.disabled && from.value && to.value) {
+                    if (from.value > to.value)
+                        error = rtl ? "تاريخ النهاية يجب ألا يسبق البداية" : "To date must not precede From date.";
+                    else if (maxDays && (Date.parse(to.value) - Date.parse(from.value)) / 86400000 > maxDays)
+                        error = rtl ? `حدد نطاق تاريخ لا يتجاوز ${maxDays + 1} يومًا.` : `Select a date range of up to ${maxDays + 1} days.`;
+                }
+                to.setCustomValidity(error);
             }
             return form.checkValidity();
         };
@@ -477,6 +486,7 @@ if (menuSearch && menuNav && menuEmpty) {
         };
         const queue = () => { clearTimeout(timer); timer = setTimeout(load, 350); };
         form.addEventListener("change", e => {
+            if (!auto) return;
             const el = e.target;
             if (el.matches("#report-workspace-select")) {
                 clearTimeout(timer);
@@ -487,13 +497,13 @@ if (menuSearch && menuNav && menuEmpty) {
         });
         form.addEventListener("input", e => {
             if (e.target === from || e.target === to) { to?.setCustomValidity(""); return; }
-            if (!e.isComposing && e.target.matches("input[type=search],input[type=text],input:not([type])")) queue();
+            if (auto && !e.isComposing && e.target.matches("input[type=search],input[type=text],input:not([type])")) queue();
         });
-        form.addEventListener("compositionend", queue);
+        if (auto) form.addEventListener("compositionend", queue);
         // Select2 emits jQuery events instead of native bubbling change events.
-        if (window.jQuery) window.jQuery(form).on("select2:select select2:clear", "select", () => { clearTimeout(timer); timer=setTimeout(load,0); });
+        if (auto && window.jQuery) window.jQuery(form).on("select2:select select2:clear", "select", () => { clearTimeout(timer); timer=setTimeout(load,0); });
         form.addEventListener("keydown", e => {
-            if (e.key === "Enter" && e.target.matches("input")) {
+            if (auto && e.key === "Enter" && e.target.matches("input")) {
                 e.preventDefault(); load();
             }
         });
@@ -503,8 +513,10 @@ if (menuSearch && menuNav && menuEmpty) {
         });
         window.addEventListener("pagehide", () => clearTimeout(timer));
         // A keyboard user can apply without an extra visible Search button.
-        const fallback = document.createElement("button");
-        fallback.type = "submit"; fallback.hidden = true;
-        form.prepend(fallback);
+        if (auto) {
+            const fallback = document.createElement("button");
+            fallback.type = "submit"; fallback.hidden = true;
+            form.prepend(fallback);
+        }
     }
 })();

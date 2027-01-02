@@ -7,12 +7,12 @@
 }
 @await Html.PartialAsync("_ReportWorkspace", Model.Kind)
 <section class="form-panel report-flow">
-<form method="get" asp-action="Index" data-enter-next class="report-filter-form" data-report-auto>
+<form method="get" asp-action="Index" data-enter-next class="report-filter-form" data-report-auto data-report-days="366">
 <div class="form-grid">
 @await Html.PartialAsync("_ReportSelector", Model.Kind)
 <input type="hidden" name="kind" value="@Model.Kind">
-<div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required></div>
-<div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required></div>
+<div class="field"><label for="from">@UiText.Pick("From date","من تاريخ")</label><input type="date" id="from" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required min="1900-01-01" max="9998-12-31"></div>
+<div class="field"><label for="to">@UiText.Pick("To date","إلى تاريخ")</label><input type="date" id="to" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required min="1900-01-01" max="9998-12-31"></div>
 @await Html.PartialAsync("_ReportViewToggle", Model.Details)
 </div>
 <div class="form-actions">
