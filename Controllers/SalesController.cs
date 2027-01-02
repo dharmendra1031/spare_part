@@ -3,6 +3,9 @@ using System.Text.Json;
 using Garage_spare_parts.Data;
 using Garage_spare_parts.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -16,11 +19,15 @@ public partial class SalesController : Controller
     private readonly AppDbContext db;
     private readonly AccessControl access;
     private readonly ILogger<SalesController> logger;
-    public SalesController(AppDbContext db,AccessControl access,ILogger<SalesController> logger)
+    private readonly UserManager<AppUser> users;
+    private readonly ITimeLimitedDataProtector invoiceDateProtector;
+    public SalesController(AppDbContext db,AccessControl access,ILogger<SalesController> logger,UserManager<AppUser> users,IDataProtectionProvider protection)
     {
         this.db=db;
         this.access=access;
         this.logger=logger;
+        this.users=users;
+        invoiceDateProtector=protection.CreateProtector("POS.InvoiceDate").ToTimeLimitedDataProtector();
     }
     private int BranchId=>HttpContext.Session.GetInt32("BranchId")!.Value;
     private sealed class PosAvailability
@@ -140,6 +147,47 @@ public partial class SalesController : Controller
     private Task<List<PosTerminal>> ActiveTerminals(CancellationToken ct)=>db.PosTerminals.AsNoTracking()
         .Where(t=>t.BranchId==BranchId && t.Active).OrderBy(t=>t.Code).Take(100).ToListAsync(ct);
 
+    private string InvoiceDatePurpose(AppUser user,Guid token,DateOnly date)
+        =>FormattableString.Invariant($"{user.Id}:{BranchId}:{token:N}:{date:yyyy-MM-dd}:{user.SecurityStamp}");
+
+    private async Task<bool> HasInvoiceDateApproval(Guid token,DateOnly date,string? approval)
+    {
+        if(string.IsNullOrWhiteSpace(approval) || approval.Length>1024 || token==Guid.Empty || access.UserId is not int userId)return false;
+        var user=await users.FindByIdAsync(userId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if(user is null || await users.IsLockedOutAsync(user))return false;
+        try{return invoiceDateProtector.Unprotect(approval)==InvoiceDatePurpose(user,token,date);}
+        catch(Exception ex) when(ex is CryptographicException or FormatException){return false;}
+    }
+
+    [HttpPost,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
+    public async Task<IActionResult> AuthorizeInvoiceDate(Guid token,DateOnly? saleDate,string? password,CancellationToken ct)
+    {
+        if(!await access.CanAsync("Sales","View") || !await access.CanAsync("Sales","Add") ||
+           !await access.CanAsync("Sales","Post") || (await access.SettingsAsync())?.AllowBackdatedInvoices!=true ||
+           access.UserId is not int userId)return Forbid();
+        var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+        if(!ModelState.IsValid || token==Guid.Empty || saleDate is not { } date || date.Year<1900 || date>=today)
+            return BadRequest(new{message=UiText.Pick("Choose a valid earlier invoice date.","اختر تاريخ فاتورة سابقاً صالحاً.")});
+        if(await db.Database.SqlQuery<bool>($"SELECT CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.CashDays d JOIN dbo.CashClosures c ON c.CashDayId=d.Id WHERE d.BranchId={BranchId} AND d.BusinessDate={date}) THEN 1 ELSE 0 END) AS [Value]").SingleAsync(ct)
+           && !await access.IsAdminAsync() && !await access.CanAsync("CashBook","Approve"))
+            return BadRequest(new{message=UiText.Pick("This day is closed. Ask an authorized manager.","هذا اليوم مغلق. اطلب موافقة المسؤول المخول.")});
+        var user=await users.FindByIdAsync(userId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if(user is null || await users.IsLockedOutAsync(user))return Forbid();
+        var admin=await access.IsAdminAsync();
+        var hash=admin?user.PasswordHash:user.AdjustmentPasswordHash;
+        if(string.IsNullOrEmpty(hash))
+            return BadRequest(new{message=UiText.Pick("Ask Super Admin to configure your adjustment password.","اطلب من المسؤول تعيين كلمة مرور التسوية الخاصة بك.")});
+        if(string.IsNullOrWhiteSpace(password) || password.Length>128)
+            return BadRequest(new{message=UiText.Pick("Enter your password.","أدخل كلمة المرور الخاصة بك.")});
+        if(users.PasswordHasher.VerifyHashedPassword(user,hash,password)==PasswordVerificationResult.Failed)
+        {
+            await users.AccessFailedAsync(user);
+            return BadRequest(new{message=UiText.Pick("Incorrect password. Invoice date unchanged.","كلمة المرور غير صحيحة. لم يتغير تاريخ الفاتورة.")});
+        }
+        if(!(await users.ResetAccessFailedCountAsync(user)).Succeeded)return Forbid();
+        return Json(new{approval=invoiceDateProtector.Protect(InvoiceDatePurpose(user,token,date),TimeSpan.FromHours(2))});
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create(SaleInput input,bool print,CancellationToken ct,[FromQuery] string? mode=null,bool saveDraft=false)
     {
@@ -154,6 +202,8 @@ public partial class SalesController : Controller
             if(!counter || saleDate.Year<1900 || saleDate>today ||
                (saleDate<today && (await access.SettingsAsync())?.AllowBackdatedInvoices!=true))
                 ModelState.AddModelError(nameof(input.SaleDate),UiText.Pick("Choose today or an allowed earlier invoice date.","اختر تاريخ اليوم أو تاريخ فاتورة سابق مسموح به."));
+            else if(saleDate<today && !await HasInvoiceDateApproval(input.Token,saleDate,input.DateApproval))
+                ModelState.AddModelError(nameof(input.SaleDate),UiText.Pick("Authorize the invoice date again: select today, then the earlier date.","أكد تاريخ الفاتورة مجدداً: اختر اليوم ثم التاريخ السابق."));
         }
         if(print && !await access.CanAsync("Sales","Print")) return Forbid();
         if(saveDraft || input.DraftId.HasValue || !string.IsNullOrEmpty(input.DraftVersion) || (input.OldBatteryReceived && !counter)) return BadRequest();

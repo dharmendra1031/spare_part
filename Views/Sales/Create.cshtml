@@ -74,6 +74,21 @@
             {
                 var saleDate=(input.SaleDate??DateOnly.FromDateTime(kuwaitNow.DateTime)).ToString("yyyy-MM-dd",culture);
                 <div class="pos-date-time-card"><label for="pos-sale-date">@UiText.Pick("Invoice date","تاريخ الفاتورة")</label><input type="date" name="SaleDate" id="pos-sale-date" min="1900-01-01" max="@kuwaitNow.ToString("yyyy-MM-dd",culture)" value="@saleDate" required dir="ltr"></div>
+                <input type="hidden" id="pos-date-approval" name="DateApproval" value="@input.DateApproval">
+                <dialog id="pos-invoice-date-dialog" class="pos-payment-dialog" aria-labelledby="pos-invoice-date-title"
+                    data-url="@Url.Action("AuthorizeInvoiceDate")" data-error="@UiText.Pick("Unable to authorize the date. Retry.","تعذر تأكيد التاريخ. حاول مرة أخرى.")">
+                    <header class="pos-dialog-heading"><h2 id="pos-invoice-date-title">@UiText.Pick("Confirm invoice date","تأكيد تاريخ الفاتورة")</h2></header>
+                    <strong id="pos-pending-invoice-date" dir="ltr"></strong>
+                    <div class="field">
+                        <label for="pos-date-password">@(await Access.IsAdminAsync()?UiText.Pick("Your Super Admin login password","كلمة مرور دخول المسؤول"):UiText.Pick("Your Stock Adjustment Password","كلمة مرور تسوية المخزون الخاصة بك"))</label>
+                        <input type="password" id="pos-date-password" autocomplete="off" maxlength="128" data-enter-native required disabled>
+                    </div>
+                    <p id="pos-date-error" class="validation" role="alert" hidden></p>
+                    <div class="form-actions">
+                        <button type="button" class="button primary" id="pos-date-confirm">@UiText.Pick("Confirm","تأكيد")</button>
+                        <button type="button" class="button secondary" id="pos-date-cancel">@UiText.Get("Cancel")</button>
+                    </div>
+                </dialog>
             }
             else
             {
@@ -388,4 +403,4 @@
     <footer class="pos-customer-popup-footer"><button type="button" id="pos-customer-popup-retry" class="button secondary" hidden>@UiText.Pick("Retry","إعادة المحاولة")</button></footer>
 </dialog>
 }
-@section Scripts { @if(simpleCounter){<link rel="stylesheet" href="~/css/battery-counter.css" asp-append-version="true"><script src="~/js/pos-clock.js" asp-append-version="true" defer></script> @if(canDayClosing){<script src="~/js/pos-day-closing.js" asp-append-version="true" defer></script>}} <script src="~/js/pos-product-cards.js" asp-append-version="true" defer></script><script src="~/js/sales.js" asp-append-version="true" defer></script><script src="~/js/pos-invoice-history.js" asp-append-version="true" defer></script><script src="~/js/sales-return.js" asp-append-version="true" defer></script><script src="~/js/pos-save.js" asp-append-version="true" defer></script>@if(!simpleCounter && canQuickCustomer){<script src="~/js/pos-quick-customer.js" asp-append-version="true" defer></script>} }
+@section Scripts { @if(simpleCounter){<link rel="stylesheet" href="~/css/battery-counter.css" asp-append-version="true"><script src="~/js/pos-clock.js" asp-append-version="true" defer></script> <script src="~/js/pos-invoice-date.js" asp-append-version="true" defer></script> @if(canDayClosing){<script src="~/js/pos-day-closing.js" asp-append-version="true" defer></script>}} <script src="~/js/pos-product-cards.js" asp-append-version="true" defer></script><script src="~/js/sales.js" asp-append-version="true" defer></script><script src="~/js/pos-invoice-history.js" asp-append-version="true" defer></script><script src="~/js/sales-return.js" asp-append-version="true" defer></script><script src="~/js/pos-save.js" asp-append-version="true" defer></script>@if(!simpleCounter && canQuickCustomer){<script src="~/js/pos-quick-customer.js" asp-append-version="true" defer></script>} }

@@ -16,6 +16,7 @@ on:
       - 'Views/Sales/_SaleLine.cshtml'
       - 'wwwroot/js/sales.js'
       - 'wwwroot/js/pos-clock.js'
+      - 'wwwroot/js/pos-invoice-date.js'
       - 'wwwroot/js/pos-save.js'
       - 'Tools/Test-PosSavePrint.cjs'
       - 'Tools/Test-PosNextInvoice.py'

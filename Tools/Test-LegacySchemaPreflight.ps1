@@ -449,7 +449,7 @@ try {
     }
     db.ChangeTracker.Clear();
     if(Id("SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.SalesLines') AND name=N'UX_SalesLines_RetailProduct' AND is_unique=1 AND filter_definition NOT LIKE N'%JobEstimateLineId%'")!=1)throw new Exception("Retail item uniqueness lost.");
-    if(Id("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.ModuleSettings')")!=16)throw new Exception("Retired flags remain.");
+    if(Id("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.ModuleSettings') AND name<>N'AllowBackdatedInvoices'")!=16)throw new Exception("Retired flags remain.");
     if(Id("SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0 AND name<>N'__EFMigrationsHistory'")!=43 || Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=beforeFinalInvoices || Convert.ToString(Scalar($"SELECT Number FROM dbo.SalesInvoices WHERE Id={originalSale}"))!=originalNumber)throw new Exception("Unexpected data change.");
     if(await db.BusinessSettings.SingleAsync() is not {SpareParts:true,Sales:true,Inventory:true})throw new Exception("Retail settings lost.");
     if(await db.Products.AsNoTracking().SingleAsync(p=>p.Id==product.Id) is not {Name:"Fixture battery"})throw new Exception("Product lost.");
@@ -2190,7 +2190,7 @@ try {
     SalesController SearchSales(int branch)
     {
         var http=Picker(pickerAdmin,branch).HttpContext;
-        return new SalesController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions),NullLogger<SalesController>.Instance)
+        return new SalesController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions),NullLogger<SalesController>.Instance,manager,new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider())
             {ControllerContext=new ControllerContext{HttpContext=http}};
     }
     SaleHistory SearchRows(IActionResult result)=>result is PartialViewResult view&&view.Model is SaleHistory history?history:throw new Exception("Expected sales invoice search partial.");
@@ -2557,6 +2557,44 @@ try {
                 throw new Exception("Revised closing did not preserve late invoices.");
             if(Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={backProduct.Id}"))!=3)
                 throw new Exception("Backdated invoice did not deduct current stock exactly once.");
+            var backProtector=new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
+            SalesController BackdateController(AppUser actor,int branch)
+            {
+                var http=Picker(actor,branch).HttpContext;
+                http.Request.Headers["X-Pos-Submit"]="1";
+                var controller=new SalesController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions),NullLogger<SalesController>.Instance,manager,backProtector)
+                    {ControllerContext=new ControllerContext{HttpContext=http},TempData=new TempDataDictionary(http,new PurchaseFixtureTempData())};
+                controller.Url=new FixtureUrlHelper(controller.ControllerContext,"Sales");
+                return controller;
+            }
+            var openBackDay=backSaleDay.AddDays(-1);
+            var requestToken=Guid.NewGuid();
+            if(await BackdateController(backCashier,b1.Id).AuthorizeInvoiceDate(requestToken,openBackDay,"FixtureBackdate!234",default) is not BadRequestObjectResult)
+                throw new Exception("Missing separate adjustment credential was accepted.");
+            const string extraDatePassword="FixtureDateOnly!567";
+            backCashier.AdjustmentPasswordHash=manager.PasswordHasher.HashPassword(backCashier,extraDatePassword);
+            if(!(await manager.UpdateAsync(backCashier)).Succeeded)throw new Exception("Backdate credential fixture failed.");
+            if(await BackdateController(backCashier,b1.Id).AuthorizeInvoiceDate(requestToken,backSaleDay,extraDatePassword,default) is not BadRequestObjectResult ||
+               await BackdateController(backCashier,b1.Id).AuthorizeInvoiceDate(requestToken,openBackDay,"FixtureBackdate!234",default) is not BadRequestObjectResult)
+                throw new Exception("Closed day or login instead of extra password was accepted.");
+            var approvalResult=await BackdateController(backCashier,b1.Id).AuthorizeInvoiceDate(requestToken,openBackDay,extraDatePassword,default);
+            if(approvalResult is not JsonResult approved)throw new Exception("Correct existing adjustment password rejected.");
+            var dateGrant=JsonSerializer.SerializeToElement(approved.Value).GetProperty("approval").GetString();
+            SaleInput BackdatedInput(Guid invoiceToken,DateOnly invoiceDay,string? grant)=>new(){Token=invoiceToken,TerminalId=terminal.Id,CustomerId=customer.Id,SaleDate=invoiceDay,DateApproval=grant,ConfirmedTotal=8,
+                Lines=[new(){ProductId=backProduct.Id,Quantity=1,Rate=8,MasterRate=8}],Payments=[new(){PaymentTypeId=cash.Id,Amount=8,CashReceived=8}]};
+            var invoiceCountBefore=Id("SELECT COUNT(*) FROM dbo.SalesInvoices");
+            if(await BackdateController(backCashier,b1.Id).Create(BackdatedInput(requestToken,openBackDay,null),false,default) is not BadRequestObjectResult ||
+               await BackdateController(backCashier,b1.Id).Create(BackdatedInput(requestToken,openBackDay,"forged"),false,default) is not BadRequestObjectResult ||
+               await BackdateController(backCashier,b1.Id).Create(BackdatedInput(Guid.NewGuid(),openBackDay,dateGrant),false,default) is not BadRequestObjectResult ||
+               await BackdateController(backCashier,b1.Id).Create(BackdatedInput(requestToken,openBackDay.AddDays(-1),dateGrant),false,default) is not BadRequestObjectResult ||
+               await BackdateController(pickerAdmin,b1.Id).Create(BackdatedInput(requestToken,openBackDay,dateGrant),false,default) is not BadRequestObjectResult ||
+               Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=invoiceCountBefore)
+                throw new Exception("Backdate approval could be forged or reused by another date, token or user.");
+            if(await BackdateController(backCashier,b1.Id).Create(BackdatedInput(requestToken,openBackDay,dateGrant),false,default) is not JsonResult ||
+               Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=invoiceCountBefore+1)
+                throw new Exception("Authorized backdated POS invoice did not post.");
+            Console.WriteLine("POS DATE PASSWORD PASS: existing extra credential, missing/wrong/login rejection, signed grant date/token/user binding and real MVC post.");
+
         }
         finally {Exec($"UPDATE dbo.ModuleSettings SET AllowBackdatedInvoices=0,CreditSales={backPriorCredit} WHERE Id=1");}
         Console.WriteLine("BACKDATED POS INVOICE PASS: setting, future date, effective sales/tender, entry and stock chronology, closing snapshot + revision.");

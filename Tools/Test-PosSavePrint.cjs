@@ -44,7 +44,34 @@ async function scenario({print=true,blocked=false,responseOk=true,printUrl="/Sal
     assert.equal(saves,1);
     return {form,error,buttons,popup,navigation,posts,opens};
 }
+async function invoiceDateScenario(){
+    const dateSource=fs.readFileSync(path.join(__dirname,"../wwwroot/js/pos-invoice-date.js"),"utf8");
+    const element=(value="")=>({value,hidden:true,disabled:false,handlers:{},addEventListener(k,fn){this.handlers[k]=fn;},focus(){},reportValidity(){return !!this.value;}});
+    const date=Object.assign(element("2027-01-02"),{min:"1900-01-01",max:"2027-01-02",dispatchEvent(e){this.handlers.change(e);}}),
+        approval=element(),password=element(),error=element(),confirm=element(),cancel=element(),pending=element();
+    const dialog=Object.assign(element(),{open:false,dataset:{url:"/Sales/AuthorizeInvoiceDate",error:"Try again"},showModal(){this.open=true;},close(){this.open=false;this.handlers.close();}});
+    const form={dataset:{},querySelector:s=>({value:s.includes("Verification")?"csrf":"bill-token"})};
+    const elements={"sales-form":form,"pos-sale-date":date,"pos-invoice-date-dialog":dialog,"pos-date-approval":approval,"pos-date-password":password,"pos-date-error":error,"pos-date-confirm":confirm,"pos-date-cancel":cancel,"pos-pending-invoice-date":pending};
+    class Payload{fields=new Map();set(k,v){this.fields.set(k,v);}}
+    let okay=false;
+    const fetch=async(url,options)=>{
+        assert.equal(url,"/Sales/AuthorizeInvoiceDate");assert.equal(options.body.fields.get("token"),"bill-token");
+        assert.equal(options.body.fields.get("saleDate"),"2027-01-01");
+        assert.equal(options.body.fields.get("__RequestVerificationToken"),"csrf");
+        assert.equal(options.body.fields.get("password"),okay?"right":"wrong");
+        return {ok:okay,json:async()=>okay?{approval:"signed-grant"}:{message:"Incorrect password"}};
+    };
+    vm.runInNewContext(dateSource,{document:{getElementById:id=>elements[id]},window:{DateFields:{refresh(){}}},fetch,AbortController,FormData:Payload,Event:class{stopImmediatePropagation(){}}});
+    const pick=value=>{date.value=value;date.handlers.change({stopImmediatePropagation(){}});};
+    pick("2027-01-01");assert.equal(dialog.open,true);assert.equal(date.value,"2027-01-02");assert.equal(pending.textContent,"01-01-2027");
+    password.value="wrong";await confirm.handlers.click();assert.equal(error.textContent,"Incorrect password");assert.equal(date.value,"2027-01-02");assert.equal(password.value,"");assert.equal(approval.value,"");
+    okay=true;password.value="right";await confirm.handlers.click();assert.equal(date.value,"2027-01-01");assert.equal(approval.value,"signed-grant");assert.equal(password.disabled,true);assert.equal(dialog.open,false);
+    pick("2026-12-31");cancel.handlers.click();assert.equal(date.value,"2027-01-01");assert.equal(approval.value,"signed-grant");assert.equal(dialog.open,false);
+    pick("2027-01-02");assert.equal(approval.value,"");assert.equal(dialog.open,false);
+    console.log("PASS POS date password popup: rejected date rollback, correct approval, cancel, today clears approval.");
+}
 (async()=>{
+    await invoiceDateScenario();
     const success=await scenario();
     assert.deepEqual(success.opens,[{url:"about:blank",target:"_blank"}]);
     assert.equal(success.popup.opener,null);

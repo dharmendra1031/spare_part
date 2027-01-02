@@ -34,6 +34,7 @@
         window.initializeSearchSelects?.(current);
         window.initializePosClock();
         window.initializePosSales();
+        window.initializePosInvoiceDate?.();
         window.initializePosInvoiceHistory();
         initializePosSave();
         document.getElementById("sale-catalog-search")?.focus();
@@ -42,7 +43,7 @@
     form.addEventListener("submit",async event=>{
         if(event.defaultPrevented)return;
         event.preventDefault();
-        if(form.dataset.submitting||form.dataset.historyBound==="true")return;
+        if(form.dataset.submitting||form.dataset.historyBound==="true"||document.getElementById("pos-invoice-date-dialog")?.open)return;
         const submitter=event.submitter;
         if(submitter?.disabled)return;
         const buying=form.dataset.oldBatteryBuying==="true";

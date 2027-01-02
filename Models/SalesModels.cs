@@ -7,6 +7,7 @@ public class SaleInput
 {
     [BindRequired] public Guid Token { get; set; }
     public DateOnly? SaleDate { get; set; }
+    [StringLength(1024)] public string? DateApproval { get; set; }
     [Range(1,int.MaxValue)] public int TerminalId { get; set; }
     public int? CustomerId { get; set; }
     [StringLength(150)] public string? CounterName { get; set; }

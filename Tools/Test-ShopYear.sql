@@ -137,7 +137,7 @@ BEGIN
      THROW 54002,'Invoice total or payment differs from customer request.',1;
    IF @case=1 AND NOT EXISTS(SELECT 1 FROM dbo.SalesPayments WHERE InvoiceId=@inv AND CashReceived=@paid+5 AND ChangeAmount=5)
      THROW 54003,'Cash received/change mismatch.',1;
-   UPDATE dbo.SalesInvoices SET PostedUtc=@stamp WHERE Id=@inv;
+   UPDATE dbo.SalesInvoices SET PostedUtc=@stamp,RecordedUtc=@stamp WHERE Id=@inv;
    UPDATE dbo.SalesPayments SET PostedUtc=@stamp WHERE InvoiceId=@inv;
    UPDATE dbo.StockVouchers SET PostedUtc=@stamp WHERE Id=(SELECT StockVoucherId FROM dbo.SalesInvoices WHERE Id=@inv);
    UPDATE dbo.BatteryCores SET ReceivedUtc=@stamp WHERE RetailLineId=@line;

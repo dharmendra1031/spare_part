@@ -115,7 +115,7 @@ EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,
  @Lines=@lines,@Payments=N'[]',@ConfirmedTotal=50,@Counter=1;
 SELECT @historicalInvoice=Id FROM dbo.SalesInvoices WHERE RequestToken=@token;
 -- Synthetic historical invoice in disposable CI only.
-UPDATE dbo.SalesInvoices SET PostedUtc='2020-12-28T12:00:00' WHERE Id=@historicalInvoice;
+UPDATE dbo.SalesInvoices SET PostedUtc='2020-12-28T12:00:00',RecordedUtc='2020-12-28T12:00:00' WHERE Id=@historicalInvoice;
 SELECT @currentOut=OutAmount,@currentIn=InAmount FROM dbo.CashDayTotals(@branch,@commissionToday);
 EXEC dbo.PostCashDay @BranchId=@branch,@UserId=@user,@BusinessDate=@commissionDay,@Action=1,@Amount=100,@Note=N'CI historical commission opening';
 EXEC dbo.PostCashDay @BranchId=@branch,@UserId=@user,@BusinessDate=@commissionDay,@Action=2,@Amount=100,@Note=N'CI historical commission close',@ConfirmedExpected=100,@ConfirmedCount=0;
@@ -178,7 +178,7 @@ SET @token=NEWID();
 EXEC dbo.PostSalesInvoice @BranchId=@branch,@UserId=@user,@TerminalId=@terminal,@CustomerId=@customer,@Token=@token,
  @Lines=@lines,@Payments=@footerPayments,@ConfirmedTotal=50,@Counter=1;
 SELECT @footerInvoice=Id FROM dbo.SalesInvoices WHERE RequestToken=@token;
-UPDATE dbo.SalesInvoices SET PostedUtc='2020-12-27T12:00:00' WHERE Id=@footerInvoice;
+UPDATE dbo.SalesInvoices SET PostedUtc='2020-12-27T12:00:00',RecordedUtc='2020-12-27T12:00:00' WHERE Id=@footerInvoice;
 UPDATE dbo.SalesPayments SET PostedUtc='2020-12-27T12:00:00' WHERE InvoiceId=@footerInvoice;
 INSERT dbo.Lookups(Kind,Code,Name,ArabicName,Active) VALUES(4,N'CI-FOOTER',N'CI footer expense',N'CI footer expense',1);
 SET @footerCategory=CONVERT(int,SCOPE_IDENTITY());

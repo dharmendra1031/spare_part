@@ -37,7 +37,8 @@
             <label asp-for="AdjustmentPassword">@UiText.Pick("Stock Adjustment Password","كلمة مرور تسوية المخزون")</label>
             <input asp-for="AdjustmentPassword" type="password" value="" autocomplete="new-password" minlength="8" maxlength="128">
             <span asp-validation-for="AdjustmentPassword"></span>
-            <small class="muted">@(ViewData["AdjustmentPasswordConfigured"] is true ? UiText.Pick("Configured. Leave blank to keep it.", "تم التعيين. اتركه فارغاً للإبقاء عليه.") : UiText.Pick("Optional. Without it this user cannot post stock adjustments.", "اختياري. بدونه لا يمكن للمستخدم ترحيل تسويات المخزون."))</small>
+            <small class="muted">@UiText.Pick("Also authorizes earlier POS invoice dates.","تستخدم أيضاً لتأكيد تواريخ فواتير نقاط البيع السابقة.")</small>
+            <small class="muted">@(ViewData["AdjustmentPasswordConfigured"] is true ? UiText.Pick("Configured. Leave blank to keep it.", "تم التعيين. اتركه فارغاً للإبقاء عليه.") : UiText.Pick("Optional. Required for stock adjustments and earlier invoice dates.", "اختياري. مطلوب لتسويات المخزون وتواريخ الفواتير السابقة."))</small>
             @if(ViewData["AdjustmentPasswordConfigured"] is true)
             { <label class="check-field"><input asp-for="ClearAdjustmentPassword"> @UiText.Pick("Remove adjustment password", "إزالة كلمة مرور التسوية")</label> }
         </div>
