@@ -275,36 +275,7 @@
             <VerticalAlign>Middle</VerticalAlign>
           </Style>
         </Textbox>
-        <Textbox Name="Period">
-          <CanGrow>true</CanGrow>
-          <Paragraphs>
-            <Paragraph>
-              <TextRuns>
-                <TextRun>
-                  <Value>=Parameters!Period.Value</Value>
-                  <Style>
-                    <FontFamily>Arial</FontFamily>
-                    <FontSize>9pt</FontSize>
-                  </Style>
-                </TextRun>
-              </TextRuns>
-              <Style>
-                <TextAlign>Left</TextAlign>
-              </Style>
-            </Paragraph>
-          </Paragraphs>
-          <Top>1.51in</Top>
-          <Left>0in</Left>
-          <Height>0.38in</Height>
-          <Width>5.42in</Width>
-          <Style>
-            <Direction>=Parameters!Direction.Value</Direction>
-            <PaddingLeft>4pt</PaddingLeft>
-            <PaddingRight>4pt</PaddingRight>
-            <PaddingTop>2pt</PaddingTop>
-            <PaddingBottom>2pt</PaddingBottom>
-          </Style>
-        </Textbox>
+        
         <Textbox Name="Total">
           <CanGrow>true</CanGrow>
           <Paragraphs>

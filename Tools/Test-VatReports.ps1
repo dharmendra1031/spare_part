@@ -51,6 +51,9 @@ foreach(var (name,headerCount) in new (string,int)[]{
        !body.Elements(ns+"Textbox").Any(x=>x.Attribute("Name")?.Value=="BranchInfo") ||
        !body.Elements(ns+"Textbox").Any(x=>x.Attribute("Name")?.Value=="PeriodInfo"))
         throw new Exception("Approved dark title and branch/period header not found "+name);
+    if(name is not ("SalesDetailA4" or "OldBatteryReportA4") &&
+       body.Elements(ns+"Textbox").Count(x=>x.Descendants(ns+"Value").Any(v=>v.Value.Contains("Parameters!Period.Value")))!=1)
+        throw new Exception("Duplicate period text in fixed report header "+name);
     var logo=body.Elements(ns+"Image").SingleOrDefault(x=>x.Attribute("Name")?.Value=="CompanyLogo");
     if(logo!=null && logo.Element(ns+"Visibility")!=null)
         throw new Exception("Optional logo slot can collapse "+name);
