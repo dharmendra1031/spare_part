@@ -29,7 +29,8 @@
             <main id="main-content" class="content" data-list-paging="@(ViewData["ListPages"] is int?"server":"")">
                 @if (TempData["Message"] is string message)
                 {
-                    if(feedbackEnabled){<p data-erp-feedback-source="success" hidden>@UiText.Get(message)</p>}else{<p class="notice" role="status">@UiText.Get(message)</p>}
+                    var branchChanged=TempData["BranchChanged"] is true;
+                    if(feedbackEnabled){<p data-erp-feedback-source="success" data-erp-feedback-brief="@(branchChanged?"true":null)" hidden>@UiText.Get(message)</p>}else{<p class="notice" role="status">@UiText.Get(message)</p>}
                 }
                 @if(feedbackEnabled && TempData[Garage_spare_parts.Models.SavedDocumentNotice.Key] is string savedDocumentJson)
                 {

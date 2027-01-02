@@ -78,6 +78,7 @@ public class AccountController(SignInManager<AppUser> signIn, UserManager<AppUse
             ChangedUtc=DateTime.UtcNow});
         await db.SaveChangesAsync(ct);
         BranchContext.Set(HttpContext.Session,userId,branchId);
+        TempData["BranchChanged"]=true;
         TempData["Message"]=UiText.Pick("Branch changed. Reopen any forms from your previous branch.","تم تغيير الفرع. أعد فتح أي نماذج من الفرع السابق.");
         return RedirectToAction("Index","Home");
     }

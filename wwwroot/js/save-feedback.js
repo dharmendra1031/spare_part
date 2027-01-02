@@ -11,7 +11,7 @@
         if(returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
         returnFocus=null;
     };
-    function show(kind,nodes){
+    function show(kind,nodes,delay=3000){
         clearTimeout(timer);
         dialog.dataset.kind=kind;
         title.textContent=dialog.dataset[kind];
@@ -25,7 +25,7 @@
             returnFocus=document.activeElement;
             dialog.showModal();
         }
-        if(kind==="success"&&document.documentElement.dataset.printFallback!=="true")timer=setTimeout(dismiss,3000);
+        if(kind==="success"&&document.documentElement.dataset.printFallback!=="true")timer=setTimeout(dismiss,delay);
     }
     const message=text=>{const p=document.createElement("p");p.textContent=text;return p;};
     dialog.addEventListener("cancel",e=>{if(dialog.dataset.kind==="processing")e.preventDefault();else{e.preventDefault();dismiss();}});
@@ -44,7 +44,8 @@
     if(errs.length||warnings.length||successes.length){
         const active=errs.length?errs:warnings.length?warnings:successes;
         const nodes=active.flatMap(el=>[...el.childNodes]);
-        show(errs.length?"error":warnings.length?"warning":"success",nodes);
+        const brief=active.length===1 && active[0].dataset.erpFeedbackBrief==="true";
+        show(errs.length?"error":warnings.length?"warning":"success",nodes,brief?1000:3000);
         if(errs.length)returnFocus=main?.querySelector(".input-validation-error:not([type=hidden]),[aria-invalid=true]")||returnFocus;
     }
     // Run after form validation, custom submit guards, and the existing duplicate-submit handler.

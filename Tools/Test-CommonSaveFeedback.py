@@ -12,6 +12,8 @@ posted=[]
 release=Event()
 def markup(state="",rtl=False,auto=False,print_token=token):
     data='<p data-erp-feedback-source="success" hidden>Record saved.</p>' if state=="success" else ""
+    if state=="branch":
+        data='<p data-erp-feedback-source="success" data-erp-feedback-brief="true" hidden>Branch changed. Reopen any forms from your previous branch.</p>'
     if state=="success":
         data+=f'<div data-erp-feedback-source="success" hidden><a data-transaction-print-link data-print-token="{print_token}" data-auto-print="{str(auto).lower()}" href="/Inventory/Print/42" target="_blank">Print saved document</a></div>'
     if state=="error":
@@ -51,6 +53,14 @@ url=f"http://127.0.0.1:{server.server_port}"
 with sync_playwright() as p:
     browser=p.chromium.launch(channel="msedge",headless=True)
     page=browser.new_page(viewport={"width":1366,"height":768})
+    page.goto(url+"/entry?state=branch")
+    page.wait_for_selector('#erp-save-feedback[data-kind="success"][open]')
+    assert "Branch changed" in page.locator(".erp-feedback-content").inner_text()
+    page.wait_for_selector("#erp-save-feedback",state="hidden",timeout=2000)
+    page.goto(url+"/entry?state=success")
+    page.wait_for_selector('#erp-save-feedback[data-kind="success"][open]')
+    page.wait_for_timeout(1200)
+    assert page.locator("#erp-save-feedback").is_visible(), "Ordinary save must retain its longer timeout"
     page.goto(url+"/entry")
     baseline=page.locator("h1").bounding_box()["y"]
     page.fill("#reason","valid")
