@@ -48,8 +48,9 @@
         const unit=line?.units?.find(u=>u.serial&&serialKey(u.serial)===serialKey(serial.value))??(line?.units?.length===1?line.units[0]:null);
         serial.setAttribute("aria-required",String(Boolean(line?.requiresSerial)));
         field(item,"NewSerial").setAttribute("aria-required",String(Boolean(serialKey(serial.value))));
-        const today=new Date(Date.now()+3*3600000).toISOString().slice(0,10);
-        item.row.querySelector("[data-warranty]").textContent=unit?.expiry?unit.expiry.split("-").reverse().join("-")+" · "+(unit.expiry>=today?form.dataset.under:form.dataset.expired):(line?form.dataset.noWarranty:"");
+        const today=invoiceData?.warrantyAsOf;
+        item.row.querySelector("[data-warranty]").textContent=unit?.expiry?unit.expiry.split("-").reverse().join("-")+
+            (today?" · "+(unit.expiry>=today?form.dataset.under:form.dataset.expired):""):(line?form.dataset.noWarranty:"");
     }
     function refresh(){
         const empty=rows.querySelector(".br-empty-row");

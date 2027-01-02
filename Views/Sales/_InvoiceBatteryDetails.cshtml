@@ -5,11 +5,7 @@
 @if(!string.IsNullOrWhiteSpace(brand)){<small class="muted invoice-battery-detail">@UiText.Pick("Brand","العلامة التجارية"): @brand</small>}
 @foreach(var unit in Model.BatteryUnits())
 {
-    DateOnly? expiry=null;
-    if(unit.InstallationDate is DateOnly installed && unit.WarrantyMonths is short months && months>0)
-    {
-        try { expiry=installed.AddMonths(months); } catch(ArgumentOutOfRangeException) { }
-    }
+    var expiry=BatteryWarranty.Expiry(unit.InstallationDate,unit.WarrantyMonths);
     <small class="muted invoice-battery-detail">
         @if(!string.IsNullOrWhiteSpace(unit.BatterySerial)){<span>@UiText.Pick("Serial","الرقم التسلسلي"): <bdi>@unit.BatterySerial</bdi> · </span>}
         @if(unit.InstallationDate.HasValue){<span>@UiText.Pick("Installed","تاريخ التركيب"): @unit.InstallationDate.Value.ToString("dd-MM-yyyy") · </span>}

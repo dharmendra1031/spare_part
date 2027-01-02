@@ -46,6 +46,17 @@ public class SaleLineInput
     public DateOnly? InstallationDate { get; set; }
     [Range(1,1200)] public short? WarrantyMonths { get; set; }
 }
+public static class BatteryWarranty
+{
+    public static DateOnly? Expiry(DateOnly? installed,short? months)
+    {
+        if(installed is not DateOnly date || date.Year<1900 || months is not (>=1 and <=1200))return null;
+        try{return date.AddMonths(months.Value);}catch(ArgumentOutOfRangeException){return null;}
+    }
+
+    public static bool Valid(DateOnly? installed,short? months)=>
+        months.HasValue?Expiry(installed,months).HasValue:!installed.HasValue||installed.Value.Year>=1900;
+}
 public class BatteryUnitInput
 {
     [StringLength(80)] public string? BatterySerial { get; set; }

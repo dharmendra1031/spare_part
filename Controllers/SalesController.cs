@@ -277,6 +277,9 @@ public partial class SalesController : Controller
         {
             line.BatterySerial=line.BatterySerial?.Trim();
             foreach(var unit in line.ExtraUnits)unit.BatterySerial=unit.BatterySerial?.Trim();
+            if(!BatteryWarranty.Valid(line.InstallationDate,line.WarrantyMonths) ||
+                line.ExtraUnits.Any(u=>!BatteryWarranty.Valid(u.InstallationDate,u.WarrantyMonths)))
+                ModelState.AddModelError("",UiText.Pick("Enter a valid installation date when warranty months are set.","أدخل تاريخ تركيب صالحاً عند تحديد مدة الضمان."));
             if(line.ExtraUnits.All(u=>string.IsNullOrEmpty(u.BatterySerial) && (u.InstallationDate==null || u.InstallationDate==line.InstallationDate) && (u.WarrantyMonths==null || u.WarrantyMonths==line.WarrantyMonths)))
                 line.ExtraUnits.Clear();
             if(line.ExtraUnits.Count>0 || !string.IsNullOrEmpty(line.BatterySerial))

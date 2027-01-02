@@ -185,19 +185,15 @@ public sealed class BatteryReplacementController(AppDbContext db,AccessControl a
         var result=available.Select(x=>new{x.ProductId,x.Text,x.Remaining,rate=x.Rate.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture),
             requiresSerial=x.Units.Any(u=>!string.IsNullOrWhiteSpace(u.BatterySerial)),
             units=x.Units.Where(u=>!used.Any(r=>r.ProductId==x.ProductId&&string.Equals(r.Serial,u.BatterySerial,StringComparison.OrdinalIgnoreCase)))
-                .Select(u=>new{serial=u.BatterySerial,expiry=Expiry(u.InstallationDate,u.WarrantyMonths)}).ToArray()
+                .Select(u=>new{serial=u.BatterySerial,expiry=BatteryWarranty.Expiry(u.InstallationDate,u.WarrantyMonths)?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)}).ToArray()
         }).Where(x=>!x.requiresSerial||x.units.Any(u=>!string.IsNullOrWhiteSpace(u.serial)));
-        return Json(new{invoice.CustomerName,invoice.CustomerMobile,purchaseDate=invoice.PostedUtc.AddHours(3).ToString("yyyy-MM-dd"),lines=result});
+        return Json(new{invoice.CustomerName,invoice.CustomerMobile,purchaseDate=invoice.PostedUtc.AddHours(3).ToString("yyyy-MM-dd"),
+            warrantyAsOf=DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),lines=result});
     }
     private sealed class ReplacementUsedSerial
     {
         public int ProductId {get;set;}
         public string Serial {get;set;}="";
-    }
-    private static string? Expiry(DateOnly? date,short? months)
-    {
-        if(date is null||months is null)return null;
-        try{return date.Value.AddMonths(months.Value).ToString("yyyy-MM-dd");}catch(ArgumentOutOfRangeException){return null;}
     }
 
     private IQueryable<int> BatteryIds()

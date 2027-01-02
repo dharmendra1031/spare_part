@@ -86,7 +86,7 @@
         const start=date.valueAsDate;
         const months=panel.querySelector('input[type="number"]').valueAsNumber;
         output.textContent="—";
-        if(!start || !Number.isInteger(months) || months<1 || months>1200)return;
+        if(!start || start.getUTCFullYear()<1900 || !Number.isInteger(months) || months<1 || months>1200)return;
         const day=start.getUTCDate();
         start.setUTCMonth(start.getUTCMonth()+months,1);
         const last=new Date(start);
@@ -113,6 +113,7 @@
                     field.name=field.name.replace("].","].ExtraUnits["+(n-1)+"].");
                     field.value=saved[n-1]?.[key]??(!saved[n-1]?(key==="InstallationDate"?(first.querySelector('input[type="date"]').value||""):key==="WarrantyMonths"?(first.querySelector('input[type="number"]').value||""):""):"");
                     if(key==="WarrantyMonths" && !saved[n-1])field.dataset.inheritedWarranty="true";
+                    if(key==="InstallationDate" && !saved[n-1])field.dataset.inheritedInstallation="true";
                     label.textContent+=" #"+(n+1);
                 }
             }
@@ -156,7 +157,9 @@
         row.dataset.batteryEligible=String(wholeQty(row));
         const battery=row.querySelector("[data-battery-line]");
         if(battery){
+            const kuwaitDate=document.getElementById("pos-kuwait-date")?.textContent?.trim();
             if(saleDate?.value)battery.dataset.today=saleDate.value;
+            else if(kuwaitDate && /^\d{2}-\d{2}-\d{4}$/.test(kuwaitDate))battery.dataset.today=kuwaitDate.split("-").reverse().join("-");
             delete battery.dataset.count;
             battery.hidden=row.dataset.batteryEligible!=="true";
             battery.querySelectorAll("input").forEach(x=>x.disabled=battery.hidden);
@@ -584,6 +587,15 @@
                 if(date && !date.value && battery?.dataset.today)date.value=battery.dataset.today;
                 if(months && !months.value)months.value="12";
                 panel.dataset.warrantySeeded="true";
+            }
+            if(event.target?.matches?.('input[name$=".InstallationDate"]')){
+                const units=[...panel.closest("[data-battery-line]").querySelectorAll("[data-unit]")];
+                if(units[0]===panel){
+                    for(const unit of units.slice(1)){
+                        const date=unit.querySelector('input[type="date"]');
+                        if(date.dataset.inheritedInstallation==="true"){date.value=event.target.value;updateExpiry(unit);}
+                    }
+                }else delete event.target.dataset.inheritedInstallation;
             }
             if(event.target?.matches?.('input[name$=".WarrantyMonths"]')){
                 const battery=panel.closest?.("[data-battery-line]");

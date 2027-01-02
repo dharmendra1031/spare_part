@@ -2324,6 +2324,14 @@ try {
     RequireRejectWhole($"EXEC dbo.PostBatteryReplacement {brCommon},@Token={Token()},@Lines={BrLines(replacementOld.Id,replacementNew.Id,"UNPOSTED-OLD","UNPOSTED-NEW",1,0)}",53201);
     string linkedBrCommon=brCommon+$",@TerminalId={brSecondTerminal.Id}";
     var brInfo=PickerJson(await Br(b1.Id).InvoiceInfo(brSource,default));
+    if(BatteryWarranty.Expiry(new DateOnly(2027,1,31),1)!=new DateOnly(2027,2,28) ||
+       BatteryWarranty.Expiry(new DateOnly(2028,1,31),1)!=new DateOnly(2028,2,29) ||
+       BatteryWarranty.Expiry(new DateOnly(2028,2,29),12)!=new DateOnly(2029,2,28) ||
+       BatteryWarranty.Expiry(new DateOnly(9999,12,31),1)!=null ||
+       BatteryWarranty.Valid(null,12)||!BatteryWarranty.Valid(new DateOnly(2027,1,2),null)||!BatteryWarranty.Valid(null,null)||
+       brInfo.GetProperty("warrantyAsOf").GetString()!=DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd") ||
+       brInfo.GetProperty("lines")[0].GetProperty("units")[0].GetProperty("expiry").GetString()!=DateOnly.Parse(brInstallDate).AddMonths(12).ToString("yyyy-MM-dd"))
+        throw new Exception("Warranty calendar or server date mismatch.");
     if(brInfo.GetProperty("lines")[0].GetProperty("units").GetArrayLength()!=2||brInfo.GetProperty("lines")[0].GetProperty("units")[0].GetProperty("serial").GetString()!="SOLD-01" ||
        !brInfo.GetProperty("lines")[0].GetProperty("requiresSerial").GetBoolean()||!brInfo.GetProperty("lines")[0].GetProperty("text").GetString()!.Contains("Replacement old battery")||
        await Br(b2.Id).InvoiceInfo(brSource,default) is not NotFoundResult ||
@@ -2712,6 +2720,18 @@ try {
                await BackdateController(pickerAdmin,b1.Id).Create(BackdatedInput(requestToken,openBackDay,dateGrant),false,default) is not BadRequestObjectResult ||
                Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=invoiceCountBefore)
                 throw new Exception("Backdate approval could be forged or reused by another date, session or user.");
+            // Incomplete or overflowing warranty dates must fail before stock or payment posting.
+            foreach(var invalid in new[]{(Date:(DateOnly?)null,Months:(short?)12),(Date:(DateOnly?)new DateOnly(1899,12,31),Months:(short?)null),(Date:(DateOnly?)new DateOnly(9999,12,31),Months:(short?)1)})
+            {
+                var badWarranty=BackdatedInput(Guid.NewGuid(),openBackDay,dateGrant);
+                badWarranty.Lines[0].InstallationDate=invalid.Date;
+                badWarranty.Lines[0].WarrantyMonths=invalid.Months;
+                var warrantyController=BackdateController(backCashier,b1.Id);
+                if(await warrantyController.Create(badWarranty,false,default) is not BadRequestObjectResult ||
+                   !warrantyController.ModelState.Values.SelectMany(x=>x.Errors).Any(e=>e.ErrorMessage==UiText.Pick("Enter a valid installation date when warranty months are set.","أدخل تاريخ تركيب صالحاً عند تحديد مدة الضمان.")) ||
+                   Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=invoiceCountBefore)
+                    throw new Exception("Invalid warranty date was not rejected before sale posting.");
+            }
             // One approval, twenty independent sales, new invoice tokens and the same date on every new POS GET.
             var batchTokens=new HashSet<Guid>();
             for(var bill=0;bill<20;bill++)
