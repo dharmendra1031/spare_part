@@ -2028,6 +2028,23 @@ try {
         var duplicateResponse=await dupe.Direct(input,default,print);
         if(duplicateResponse is not ViewResult ||Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id} AND SupplierId={directSupplier.Id} AND SupplierReference={Q(reference)}")!=1)
             throw new Exception("Duplicate purchase accepted or redirected as success.");
+        var beforeDuplicateOrders=Id($"SELECT COUNT(*) FROM dbo.PurchaseDocuments WHERE SupplierId={directSupplier.Id}");
+        var beforeDuplicateReceipts=Id("SELECT COUNT(*) FROM dbo.PurchaseReceipts");
+        var beforeDuplicatePayments=Id("SELECT COUNT(*) FROM dbo.SupplierPayments");
+        var beforeDuplicateStock=Id("SELECT COUNT(*) FROM dbo.StockVouchers");
+        var crossBranch=DpInput(reference,print?"Cash":"Credit");
+        crossBranch.DirectStoreId=b1.Id;
+        if(!print){crossBranch.ScanReviewRequired=true;crossBranch.ScanReviewed=true;crossBranch.ScanExpectedTotal=5;crossBranch.ScanExpectedQuantity=1;}
+        var crossBranchPost=Dp();
+        if(print)crossBranchPost.Request.Headers["X-Requested-With"]="XMLHttpRequest";
+        if(await crossBranchPost.Direct(crossBranch,default,print) is not ViewResult ||
+           !crossBranchPost.ModelState.Values.SelectMany(x=>x.Errors).Any(e=>e.ErrorMessage==UiText.Pick("Check purchase history. This invoice or request already exists.","راجع سجل المشتريات. الفاتورة أو الطلب موجود مسبقاً.")) ||
+           Id("SELECT COUNT(*) FROM dbo.SupplierPayments")!=beforeDuplicatePayments ||
+           Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE SupplierId={directSupplier.Id} AND SupplierReference={Q(reference)}")!=1 ||
+           Id($"SELECT COUNT(*) FROM dbo.PurchaseDocuments WHERE SupplierId={directSupplier.Id}")!=beforeDuplicateOrders ||
+           Id("SELECT COUNT(*) FROM dbo.PurchaseReceipts")!=beforeDuplicateReceipts ||
+           Id("SELECT COUNT(*) FROM dbo.StockVouchers")!=beforeDuplicateStock)
+            throw new Exception("Company-wide duplicate purchase was accepted or created extra documents/stock.");
         if(Id($"SELECT COUNT(*) FROM dbo.SupplierPayments WHERE BranchId={b2.Id} AND InvoiceId={id}")!=(print?1:0))
             throw new Exception("Direct Purchase cash/credit posting changed.");
         // The redesigned linked return reads historical source, preserves exact amounts and review.

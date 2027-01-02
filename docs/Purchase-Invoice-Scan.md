@@ -48,5 +48,7 @@ manual purchase and Excel import remain available.
   Branded products must match the printed brand or the exact brand prefix in a
   combined description; ambiguous or unmatched products require review.
   No supplier/product is created automatically.
-- Existing purchase duplicate protection, active branch, authorization and SQL
+- The same supplier invoice reference is rejected company-wide, including
+  across branches, for both manual and scanned purchases. Different suppliers
+  may use the same reference. The existing unique SQL index and atomic posting
   transaction remain authoritative.
