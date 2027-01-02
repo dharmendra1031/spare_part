@@ -102,7 +102,7 @@ public sealed class ItemPrintingController(AppDbContext db, AccessControl access
             page=pdf?1:await ListPaging.PrepareAsync(this,grouped,page,ct);
             var data=await grouped.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
             if(data.Count>1000)return BadRequest(UiText.Pick("Narrow the report filter.","ضيّق نطاق التقرير."));
-            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Pick("Items","الأصناف"),UiText.Pick("Sum of sale prices (KD)","مجموع أسعار البيع (د.ك)"),UiText.Pick("Sum of cost prices (KD)","مجموع أسعار التكلفة (د.ك)")],
+            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Pick("Product count","عدد الأصناف"),UiText.Pick("Sum of sale prices (KD)","مجموع أسعار البيع (د.ك)"),UiText.Pick("Sum of cost prices (KD)","مجموع أسعار التكلفة (د.ك)")],
                 data.Select(r=>new object?[]{r.Brand,r.Items,r.Sale,r.Cost}).ToList());
             var summaryTotals=await query.GroupBy(r=>1).Select(g=>new{Items=g.Count(),Sale=g.Sum(x=>x.SellingPrice),Cost=g.Sum(x=>x.CostPrice)}).SingleOrDefaultAsync(ct);
             if(pdf)
@@ -110,7 +110,7 @@ public sealed class ItemPrintingController(AppDbContext db, AccessControl access
                 var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==branchId,ct);
                 var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
                 return File(ReportGridPdf.Render(grid,UiText.Pick("Item Printing Report","تقرير طباعة الأصناف"),filterName,
-                    UiText.Pick("Items","الأصناف")+" "+(summaryTotals?.Items??0),company,branch,User.Identity?.Name??""),"application/pdf");
+                    UiText.Pick("Product count","عدد الأصناف")+" "+(summaryTotals?.Items??0),company,branch,User.Identity?.Name??""),"application/pdf");
             }
             return View(new ItemPrintingPage(brandId,categoryId,supplierId,filterName,page,false,summaryTotals?.Items??0,[]){Summary=grid,TotalSalePrice=summaryTotals?.Sale??0m,TotalCostPrice=summaryTotals?.Cost??0m});
         }

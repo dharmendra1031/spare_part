@@ -503,7 +503,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
         var valueRows=Enumerable.Range(1,n).Select(i=>new StockValueRow{ProductId=i,Code="SN"+i,Brand="Test Brand",Name="Part "+i,
             Unit=i%2==0?"PCS":"Set",Quantity=3m,CostValue=i%3==0?null:1m}).ToList();
         var profitRows=Enumerable.Range(1,n).Select(i=>new ProductProfitRow{ProductId=i,Code="SN"+i,Brand="Test Brand",Name="Part "+i,
-            Unit=i%2==0?"PCS":"Set",Revenue=3m,Cost=i%3==0?null:1m,UnknownLines=i%3==0?1:0}).ToList();
+            Unit=i%2==0?"PCS":"Set",Quantity=4m,Revenue=3m,Cost=i%3==0?null:1m,UnknownLines=i%3==0?1:0}).ToList();
         var valuation=new StockValuePage("",false,1,false,valueRows,valueRows.Sum(r=>r.CostValue??0m),valueRows.LongCount(r=>r.CostValue==null));
         var profit=new ProductProfitPage(date,date,1,false,profitRows,profitRows.Sum(r=>r.Profit??0m),profitRows.LongCount(r=>r.Cost==null));
         if(profit.RevenueTotal!=3m*n || profit.KnownRevenueTotal!=profit.KnownProfit+profit.KnownCostTotal ||

@@ -918,7 +918,7 @@ try {
       """;
     var summarySource=db.Database.SqlQueryRaw<ReportSummaryRow>("SELECT Id,CONVERT(nvarchar(20),Id) Code,N'test' Name,CONVERT(bigint,1) DocumentCount,CONVERT(decimal(28,3),Id*1.234) GrossAmount,CONVERT(decimal(28,3),Id*0.567) ReversalAmount,CONVERT(decimal(28,3),CASE WHEN Id%3=0 THEN -Id*0.567 ELSE Id*1.234 END) NetAmount FROM "+reportSource);
     var valuationSource=db.Database.SqlQueryRaw<StockValueRow>("SELECT Id ProductId,CONVERT(nvarchar(20),Id) Code,N'test' Name,N'Brand' Brand,N'PCS' Unit,CONVERT(decimal(28,3),Id) Quantity,CASE WHEN Id%3=0 THEN NULL ELSE CONVERT(decimal(28,3),Id*1.234) END CostValue,CONVERT(bigint,Id) LastMovementId FROM "+reportSource);
-    var aggregateProfitSource=db.Database.SqlQueryRaw<ProductProfitRow>("SELECT Id ProductId,CONVERT(nvarchar(20),Id) Code,N'test' Name,N'Brand' Brand,N'PCS' Unit,CONVERT(decimal(28,3),CASE WHEN Id%2=0 THEN -Id*1.234 ELSE Id*1.234 END) Revenue,CASE WHEN Id%3=0 THEN NULL ELSE CONVERT(decimal(28,3),Id*0.567) END Cost,CONVERT(bigint,CASE WHEN Id%3=0 THEN 1 ELSE 0 END) UnknownLines FROM "+reportSource);
+    var aggregateProfitSource=db.Database.SqlQueryRaw<ProductProfitRow>("SELECT Id ProductId,CONVERT(nvarchar(20),Id) Code,N'test' Name,N'Brand' Brand,N'PCS' Unit,CONVERT(decimal(28,3),Id) Quantity,CONVERT(decimal(28,3),CASE WHEN Id%2=0 THEN -Id*1.234 ELSE Id*1.234 END) Revenue,CASE WHEN Id%3=0 THEN NULL ELSE CONVERT(decimal(28,3),Id*0.567) END Cost,CONVERT(bigint,CASE WHEN Id%3=0 THEN 1 ELSE 0 END) UnknownLines FROM "+reportSource);
     async Task<ReportTotals> BeforeSummary(IQueryable<ReportSummaryRow> q)=>new(await q.CountAsync(),await q.SumAsync(x=>x.NetAmount),0,await q.SumAsync(x=>x.GrossAmount),await q.SumAsync(x=>x.ReversalAmount));
     async Task<ReportTotals> BeforeValue(IQueryable<StockValueRow> q)=>new(await q.CountAsync(),await q.SumAsync(x=>x.CostValue??0m),await q.LongCountAsync(x=>x.CostValue==null));
     async Task<ReportTotals> BeforeProfit(IQueryable<ProductProfitRow> q)=>new(await q.CountAsync(),await q.Where(x=>x.Cost!=null).SumAsync(x=>x.Revenue-x.Cost!.Value),await q.LongCountAsync(x=>x.Cost==null),0m,0m,await q.SumAsync(x=>x.Revenue),await q.SumAsync(x=>x.Cost??0m));
@@ -2425,8 +2425,43 @@ try {
         productProfit=profitPage.Rows.FirstOrDefault(r=>r.ProductId==replacementOld.Id)??productProfit;
         if(!profitPage.HasNext)break;
     }
-    if(productProfit is null||productProfit.Brand!="QA Analysis Brand"||productProfit.Unit!="PCS"||productProfit.Revenue!=30m||productProfit.Cost!=20m||productProfit.Profit!=10m)
+    if(productProfit is null||productProfit.Brand!="QA Analysis Brand"||productProfit.Unit!="PCS"||productProfit.Quantity!=2m||productProfit.Revenue!=30m||productProfit.Cost!=20m||productProfit.Profit!=10m)
         throw new Exception("Product profit master display or actual COGS failed.");
+    async Task<object?[]> ProductProfitSummaryRow()
+    {
+        for(var pageNo=1;pageNo<=100;pageNo++)
+        {
+            var controller=AnalysisCost(b1.Id);
+            if(await controller.Profit(brReportDate,brReportDate,pageNo,view:"summary") is not ViewResult result||
+               result.Model is not ProductProfitPage model||model.Summary is null)
+                throw new Exception("Product profit summary query failed.");
+            var row=model.Summary.Rows.FirstOrDefault(r=>object.Equals(r[0],"QA Analysis Brand"));
+            if(row is not null)return row;
+            if(controller.ViewData["ListPages"] is not int pages||pageNo>=pages)break;
+        }
+        throw new Exception("Product profit summary brand missing.");
+    }
+    var knownProfitRow=await ProductProfitSummaryRow();
+    if(!object.Equals(knownProfitRow[2],"2")||!object.Equals(knownProfitRow[3],30m)||!object.Equals(knownProfitRow[4],20m)||
+       !object.Equals(knownProfitRow[5],10m)||!object.Equals(knownProfitRow[6],0L))
+        throw new Exception("Product profit summary quantity and known cost failed.");
+    // A missing historical cost must not become a zero cost or fake profit.
+    // This deliberately alters only the disposable test fixture and rolls it back.
+    await using(var missingCost=await db.Database.BeginTransactionAsync())
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE m SET CostAmount=NULL FROM dbo.StockMovements m
+            JOIN dbo.SalesInvoices i ON i.StockVoucherId=m.VoucherId AND i.BranchId=m.BranchId
+            WHERE i.Id={brSource} AND m.ProductId={replacementOld.Id}
+            """);
+        var unknownProfitRow=await ProductProfitSummaryRow();
+        if(!object.Equals(unknownProfitRow[2],"2")||!object.Equals(unknownProfitRow[3],30m)||
+           !object.Equals(unknownProfitRow[4],UiText.Pick("Unknown","غير معروف"))||
+           !object.Equals(unknownProfitRow[5],UiText.Pick("Unknown","غير معروف"))||!object.Equals(unknownProfitRow[6],1L))
+            throw new Exception("Product profit summary must distinguish unknown cost from zero.");
+        await missingCost.RollbackAsync();
+    }
+    Console.WriteLine("PRODUCT PROFIT SQL PASS: actual net quantity, known cost, unknown historical cost.");
     foreach(var mode in new[]{"fast","slow"})
     {
         ProductMovementReportRow? movedOld=null,movedNew=null;

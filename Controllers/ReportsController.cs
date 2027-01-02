@@ -124,7 +124,7 @@ public class ReportsController(AppDbContext db,AccessControl access,Branding bra
             page=pdf?1:await ListPaging.PrepareAsync(this,ranked,page,ct);
             var summaryRows=await ranked.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
             if(summaryRows.Count>1000)return BadRequest(UiText.Pick("Narrow report filters.","ضيق مرشحات التقرير."));
-            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Items","الأصناف"),UiText.Pick("Sold qty","الكمية المباعة"),UiText.Pick("Returned qty","الكمية المرتجعة"),UiText.Pick("Net qty","صافي الكمية")],
+            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Product count","عدد الأصناف"),UiText.Pick("Sold qty","الكمية المباعة"),UiText.Pick("Returned qty","الكمية المرتجعة"),UiText.Pick("Net qty","صافي الكمية")],
                 summaryRows.Select(r=>new object?[]{r.Brand,r.UnitName,r.Items,r.Sold,r.Returned,r.Net}).ToList());
             var model=new ProductMovementReportPage(mode,first,last,unit,page,false,[]){Summary=grid};
             if(pdf)

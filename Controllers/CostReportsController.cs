@@ -37,8 +37,8 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
             page=pdf?1:await ListPaging.PrepareAsync(this,grouped,page,ct);
             var rows=await grouped.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
             if(rows.Count>1000)return BadRequest(UiText.Pick("Narrow report filters.","ضيق مرشحات التقرير."));
-            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Items","الأصناف"),UiText.Pick("Quantity","الكمية"),UiText.Pick("Known value (KD)","القيمة المعروفة (د.ك)"),UiText.Pick("Unknown items","أصناف مجهولة")],
-                rows.Select(r=>new object?[]{r.Brand,r.Unit,r.Items,r.Quantity,r.Value,r.Unknown}).ToList());
+            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Product count","عدد الأصناف"),UiText.Pick("Quantity","الكمية"),UiText.Pick("Known value (KD)","القيمة المعروفة (د.ك)"),UiText.Pick("Unknown costs","تكاليف مجهولة")],
+                rows.Select(r=>new object?[]{r.Brand,r.Unit,r.Items,PieceQuantityRules.DisplayQuantity(r.Quantity,r.Unit),r.Unknown==r.Items?(object)ProductAnalysisPdf.Unknown:r.Value,r.Unknown}).ToList());
             if(pdf)
             {
                 var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
@@ -97,18 +97,31 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
             SELECT p.Id ProductId,p.Code,CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(p.ArabicName,N''),p.Name) ELSE p.Name END Name,
                 COALESCE(CASE WHEN {UiText.Arabic}=1 THEN NULLIF(br.ArabicName,N'') END,br.Name,N'') Brand,
                 CASE WHEN UPPER(TRIM(u.Name)) IN(N'PCS',N'PIECE',N'PIECES') OR UPPER(TRIM(x.UnitCode)) IN(N'PCS',N'PIECE',N'PIECES') THEN N'PCS' ELSE COALESCE(NULLIF(u.Name,N''),x.UnitCode) END Unit,
+                CONVERT(decimal(28,3),SUM(x.Quantity)) Quantity,
                 CONVERT(decimal(28,3),SUM(x.Revenue)) Revenue,
                 CASE WHEN COUNT_BIG(*)=COUNT_BIG(x.Cost) THEN CONVERT(decimal(28,3),SUM(x.Cost)) ELSE NULL END Cost,
                 COUNT_BIG(*)-COUNT_BIG(x.Cost) UnknownLines
             FROM (
-                SELECT l.ProductId,l.UnitId,l.UnitCode,l.NetAmount Revenue,-m.CostAmount Cost
-                FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
+                SELECT l.ProductId,l.UnitId,l.UnitCode,l.Quantity,l.Revenue,
+                       CASE WHEN m.UnitId=l.UnitId AND m.Quantity=-l.Quantity THEN -m.CostAmount END Cost
+                FROM dbo.SalesInvoices i
+                CROSS APPLY (
+                    SELECT ProductId,UnitId,UnitCode,SUM(Quantity) Quantity,SUM(NetAmount) Revenue
+                    FROM dbo.SalesLines WHERE InvoiceId=i.Id AND ProductId IS NOT NULL
+                    GROUP BY ProductId,UnitId,UnitCode
+                ) l
                 LEFT JOIN dbo.StockMovements m ON m.VoucherId=i.StockVoucherId AND m.BranchId=i.BranchId AND m.ProductId=l.ProductId
                 WHERE i.BranchId={BranchId} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
                 UNION ALL
-                SELECT l.ProductId,l.UnitId,l.UnitCode,-rl.NetAmount,-m.CostAmount
-                FROM dbo.SalesReturns r JOIN dbo.SalesInvoices i ON i.Id=r.InvoiceId AND i.BranchId=r.BranchId JOIN dbo.SalesReturnLines rl ON rl.ReturnId=r.Id
-                JOIN dbo.SalesLines l ON l.InvoiceId=r.InvoiceId AND l.Id=rl.LineId
+                SELECT l.ProductId,l.UnitId,l.UnitCode,-l.Quantity,-l.Revenue,
+                       CASE WHEN m.UnitId=l.UnitId AND m.Quantity=l.Quantity THEN -m.CostAmount END
+                FROM dbo.SalesReturns r JOIN dbo.SalesInvoices i ON i.Id=r.InvoiceId AND i.BranchId=r.BranchId
+                CROSS APPLY (
+                    SELECT sl.ProductId,sl.UnitId,sl.UnitCode,SUM(rl.Quantity) Quantity,SUM(rl.NetAmount) Revenue
+                    FROM dbo.SalesReturnLines rl JOIN dbo.SalesLines sl ON sl.InvoiceId=r.InvoiceId AND sl.Id=rl.LineId
+                    WHERE rl.ReturnId=r.Id AND sl.ProductId IS NOT NULL
+                    GROUP BY sl.ProductId,sl.UnitId,sl.UnitCode
+                ) l
                 LEFT JOIN dbo.StockMovements m ON m.VoucherId=r.StockVoucherId AND m.BranchId=r.BranchId AND m.ProductId=l.ProductId
                 WHERE r.BranchId={BranchId} AND r.PostedUtc>={start} AND r.PostedUtc<{end}
             ) x JOIN dbo.Products p ON p.Id=x.ProductId
@@ -120,21 +133,38 @@ public sealed class CostReportsController(AppDbContext db,AccessControl access):
         {
             var total=await ReportAggregates.ProfitAsync(query,ct);
             var grouped=query.GroupBy(r=>new{r.Brand,r.Unit}).Select(g=>new{
-                g.Key.Brand,g.Key.Unit,Items=g.Count(),Revenue=g.Sum(x=>x.Revenue),
+                g.Key.Brand,g.Key.Unit,Items=g.Count(),Quantity=g.Sum(x=>x.Quantity),Revenue=g.Sum(x=>x.Revenue),
                 Cost=g.Sum(x=>x.Cost??0m),Profit=g.Sum(x=>x.Cost.HasValue?x.Revenue-x.Cost.Value:0m),Unknown=g.LongCount(x=>x.Cost==null)
             }).OrderBy(x=>x.Brand).ThenBy(x=>x.Unit);
             page=pdf?1:await ListPaging.PrepareAsync(this,grouped,page,ct);
             var rows=await grouped.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
             if(rows.Count>1000)return BadRequest(UiText.Pick("Narrow report filters.","ضيق مرشحات التقرير."));
-            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Items","الأصناف"),UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)"),UiText.Pick("Known COGS (KD)","التكلفة المعروفة (د.ك)"),UiText.Pick("Known profit (KD)","الربح المعروف (د.ك)"),UiText.Pick("Unknown groups","مجموعات مجهولة")],
-                rows.Select(r=>new object?[]{r.Brand,r.Unit,r.Items,r.Revenue,r.Cost,r.Profit,r.Unknown}).ToList());
+            var unknown=ProductAnalysisPdf.Unknown;
+            var gridRows=rows.Select(r=>new object?[]{string.IsNullOrWhiteSpace(r.Brand)?UiText.Pick("No brand","بدون علامة"):r.Brand,r.Unit,
+                PieceQuantityRules.DisplayQuantity(r.Quantity,r.Unit),r.Revenue,
+                r.Unknown==r.Items?(object)unknown:r.Cost,r.Unknown==r.Items?(object)unknown:r.Profit,r.Unknown}).ToList();
+            if(rows.Count>0)
+            {
+                var quantityTotals=await query.GroupBy(r=>r.Unit).Select(g=>new{Unit=g.Key,Quantity=g.Sum(r=>r.Quantity)}).OrderBy(x=>x.Unit).ToListAsync(ct);
+                if(total.UnknownCount>0)
+                    gridRows.Add([UiText.Pick("Known subtotal","المجموع المعروف"),"","",total.Amount+total.KnownCost,total.KnownCost,total.Amount,""]);
+                if(quantityTotals.Count>1)
+                    foreach(var qty in quantityTotals)
+                        gridRows.Add([UiText.Pick("Total by unit","الإجمالي حسب الوحدة"),qty.Unit,PieceQuantityRules.DisplayQuantity(qty.Quantity,qty.Unit),"","","",""]);
+                gridRows.Add([UiText.Pick("Grand total","الإجمالي الكلي"),quantityTotals.Count==1?quantityTotals[0].Unit:"",
+                    quantityTotals.Count==1?PieceQuantityRules.DisplayQuantity(quantityTotals[0].Quantity,quantityTotals[0].Unit):"",total.Revenue,
+                    total.UnknownCount>0?(object)unknown:total.KnownCost,total.UnknownCount>0?(object)unknown:total.Amount,total.UnknownCount]);
+            }
+            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Net qty","صافي الكمية"),UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)"),UiText.Pick("Known cost (KD)","التكلفة المعروفة (د.ك)"),UiText.Pick("Known profit (KD)","الربح المعروف (د.ك)"),UiText.Pick("Unknown products","أصناف مجهولة التكلفة")],gridRows);
             if(pdf)
             {
                 var company=await db.Companies.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==1,ct);
                 var branch=await db.Branches.AsNoTracking().SingleAsync(x=>x.Id==BranchId,ct);
                 Response.Headers.CacheControl="no-store";
                 return File(ReportGridPdf.Render(grid,UiText.Pick("Product gross profit","إجمالي ربح الصنف"),ReportPeriod.Range(first,last),
-                    UiText.Pick("Known profit (KD)","الربح المعروف (د.ك)")+" "+total.Amount.ToString("N3"),company,branch,User.Identity?.Name??""),"application/pdf");
+                    UiText.Pick("Net sales (KD)","صافي المبيعات (د.ك)")+" "+total.Revenue.ToString("N3")+" | "+
+                    UiText.Pick("Known profit (KD)","الربح المعروف (د.ك)")+" "+total.Amount.ToString("N3")+" | "+
+                    UiText.Pick("Unknown products","أصناف مجهولة التكلفة")+" "+total.UnknownCount,company,branch,User.Identity?.Name??""),"application/pdf");
             }
             return View(new ProductProfitPage(first,last,page,false,[],total.Amount,total.UnknownCount){Summary=grid,RevenueTotal=total.Revenue,KnownCostTotal=total.KnownCost});
         }

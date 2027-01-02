@@ -21,7 +21,7 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
   if(!ModelState.IsValid||output is not (null or "pdf" or "csv")) return BadRequest();
   var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);var end=last.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
   var source=RetailMarginQuery.Query(db,id,start,end).Concat(RetailMarginQuery.Replacements(db,id,start,end));
-  var totals=await source.GroupBy(r=>1).Select(g=>new{Gross=g.Sum(r=>r.Revenue),Returned=g.Sum(r=>r.Returned),Cost=g.Sum(r=>r.PartsCost??0),Unknown=g.LongCount(r=>r.PartsCost==null)}).SingleOrDefaultAsync(ct);
+  var totals=await source.GroupBy(r=>1).Select(g=>new{Gross=g.Sum(r=>r.Revenue),Returned=g.Sum(r=>r.Returned),Cost=g.Sum(r=>r.PartsCost??0),Unknown=g.LongCount(r=>r.PartsCost==null),Known=g.LongCount(r=>r.PartsCost!=null)}).SingleOrDefaultAsync(ct);
   var retailGross=totals?.Gross??0m;
   var retailReturns=totals?.Returned??0m;
   var retailCost=totals?.Cost??0m;
@@ -37,7 +37,7 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
   Add("Original revenue excluding VAT","الإيراد الأصلي دون الضريبة",retailGross);
   Add("Sales returns excluding VAT","المرتجعات دون الضريبة",retailReturns);
   Add("Net revenue","صافي الإيراد",revenue);
-  Add("Known actual product cost","تكلفة الأصناف الفعلية المعروفة",retailCost);
+  Add("Known actual product cost","تكلفة الأصناف الفعلية المعروفة",unknown>0 && totals?.Known==0?null:retailCost);
   Add("Gross profit (only if costs known)","الربح الإجمالي عند اكتمال التكلفة",gross);
   Add("Business expenses","مصروفات الأعمال",other);
   Add("Operating net profit","صافي الربح التشغيلي",net);
@@ -55,9 +55,9 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
    var dates=days.Select(x=>x.Date).Union(expenses.Select(x=>x.Date)).OrderBy(x=>x).ToList();
    page=output is null?ListPaging.Prepare(this,dates.Count,page):1;
    var selected=output is null?dates.Skip((page-1)*ListPaging.PageSize).Take(ListPaging.PageSize):dates;
-   var grid=new ReportGrid([UiText.Get("Date"),UiText.Pick("Revenue (KD)","الإيراد (د.ك)"),UiText.Pick("Returns (KD)","المرتجعات (د.ك)"),UiText.Pick("Known COGS (KD)","التكلفة المعروفة (د.ك)"),UiText.Pick("Expenses (KD)","المصروفات (د.ك)"),UiText.Pick("Unknown costs","تكاليف مجهولة"),UiText.Pick("Net profit (KD)","صافي الربح (د.ك)")],
+   var grid=new ReportGrid([UiText.Get("Date"),UiText.Pick("Revenue (KD)","الإيراد (د.ك)"),UiText.Pick("Returns (KD)","المرتجعات (د.ك)"),UiText.Pick("Known cost (KD)","التكلفة المعروفة (د.ك)"),UiText.Pick("Expenses (KD)","المصروفات (د.ك)"),UiText.Pick("Unknown costs","تكاليف مجهولة"),UiText.Pick("Net profit (KD)","صافي الربح (د.ك)")],
         selected.Select(d=>{var m=salesByDate.GetValueOrDefault(d);var e=expenseByDate.GetValueOrDefault(d);var u=m?.Unknown??0L;
-            return new object?[]{d.ToString("dd-MM-yyyy"),m?.Gross??0m,m?.Returns??0m,m?.Cost??0m,e,u,u==0?(m?.Gross??0m)-(m?.Returns??0m)-(m?.Cost??0m)-e:null};}).ToList());
+            return new object?[]{d.ToString("dd-MM-yyyy"),m?.Gross??0m,m?.Returns??0m,u>0 && m?.Known==0?UiText.Pick("Unknown","غير معروف"):(object)(m?.Cost??0m),e,u,u==0?(m?.Gross??0m)-(m?.Returns??0m)-(m?.Cost??0m)-e:null};}).ToList());
    Response.Headers.CacheControl="no-store";
    if(output=="csv")return File(ReportGridPdf.Csv(grid),"text/csv; charset=utf-8","business-profit-daily.csv");
    if(output=="pdf")

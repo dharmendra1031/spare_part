@@ -52,7 +52,7 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             page=pdf?1:await ListPaging.PrepareAsync(this,grouped,page,ct);
             var summaryRows=await grouped.Skip((page-1)*ListPaging.PageSize).Take(pdf?1001:ListPaging.PageSize).ToListAsync(ct);
             if(summaryRows.Count>1000)return ExportLimit();
-            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Items","الأصناف"),UiText.Pick("Available qty","الكمية المتاحة"),UiText.Pick("Low stock","مخزون منخفض"),UiText.Pick("Out / negative","نافد / سالب"),UiText.Pick("Above maximum","فوق الحد الأقصى")],
+            var grid=new ReportGrid([UiText.Pick("Brand","العلامة التجارية"),UiText.Get("Unit"),UiText.Pick("Product count","عدد الأصناف"),UiText.Pick("Available qty","الكمية المتاحة"),UiText.Pick("Low stock","مخزون منخفض"),UiText.Pick("Out / negative","نافد / سالب"),UiText.Pick("Above maximum","فوق الحد الأقصى")],
                 summaryRows.Select(r=>new object?[]{r.Brand,r.Unit,r.Items,r.Quantity,r.Low,r.Out,r.Over}).ToList());
             if(pdf)
             {
