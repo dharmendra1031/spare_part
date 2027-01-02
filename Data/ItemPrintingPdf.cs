@@ -24,14 +24,13 @@ internal static class ItemPrintingPdf
         using var report=FixedRdlc.Bind(template,data);
 
         // Use the same branch fields as the existing A4 Sales Invoice.
-        var branchName = string.Join("\n", new[] { branch.Name, branch.ArabicName }
-            .Where(x => !string.IsNullOrWhiteSpace(x)).Distinct());
-        var contact = string.Join("\n", new[] { branch.Address, branch.Phone }
-            .Where(x => !string.IsNullOrWhiteSpace(x)));
+        var header=ReportHeader.Create(null,branch);
         report.SetParameters([
             new("Title", UiText.Pick("Item Printing Report", "تقرير طباعة الأصناف")),
-            new("BranchName", branchName),
-            new("BranchContact", contact.Length == 0 ? " " : contact),
+            new("BranchName", header.Name),
+            new("BranchContact", header.Contact),
+            new("HeaderBranch",header.BranchText),
+            new("HeaderLogo",header.Logo is {Length:>0}?Convert.ToBase64String(header.Logo):""),
             new("Period", filterName),
             new("Total", UiText.Pick("Total items", "إجمالي الأصناف") + ": " + rows.Count),
             new("NoRows", UiText.Get("No records found.")),

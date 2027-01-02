@@ -30,8 +30,9 @@ public static class OldBatteryReportPdf
             ?string.Join(" / ",new[]{branch.Name,branch.ArabicName}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct())
             :(UiText.Arabic?branch.ArabicName:branch.Name)??branch.Name;
         var contact=string.Join(" · ",new[]{company?.Address,company?.Phone,company?.Email}.Where(x=>!string.IsNullOrWhiteSpace(x)));
-        data.Tables["OldBatteryHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value,
-            companyText,contact,branch.Code+" — "+branchName,from.ToDateTime(TimeOnly.MinValue),to.ToDateTime(TimeOnly.MinValue),
+        var header=ReportHeader.Create(company,branch);
+        data.Tables["OldBatteryHeader"]!.Rows.Add((object?)(receipt?CompanyLogoFiles.Read(company):header.Logo)??DBNull.Value,
+            receipt?companyText:header.Name,receipt?contact:header.Contact,receipt?branch.Code+" — "+branchName:header.BranchText,from.ToDateTime(TimeOnly.MinValue),to.ToDateTime(TimeOnly.MinValue),
             rows.Count,rows.Sum(x=>(long)x.Quantity),rows.Sum(x=>x.TotalPrice));
         using var report=FixedRdlc.Bind(layout,data);
         report.SetParameters([

@@ -50,26 +50,27 @@ internal static class SeparatedReportPdf
             statementRows.Rows.Add(row.Select(value=>(object)(value switch {null=>"—",DBNull _=>"—",decimal amount=>amount.ToString("N3"),_=>Convert.ToString(value,CultureInfo.CurrentCulture)??""})).ToArray());
         }
         var daily=(layout==ReportLayout.FinancialSummary&&title==ReportText.Title("daily-sales")) || layout is ReportLayout.DailySalesSummaryA4 or ReportLayout.DailySalesDetailsA4;
-        var logo=daily?CompanyLogoFiles.ReadPath(branch?.LogoPath)??CompanyLogoFiles.Read(company):CompanyLogoFiles.Read(company);
+        var documentLayout=layout is ReportLayout.PurchaseBillA4 or ReportLayout.SalesReturnA4;
+        var header=ReportHeader.Create(company,branch,companyLabel,branchLabel);
+        var logo=documentLayout?CompanyLogoFiles.Read(company):header.Logo;
         data.Tables["StatementHeader"]!.Rows.Add((object?)logo??DBNull.Value);
         using var report=FixedRdlc.Bind(template,data);
         string T(string en,string ar)=>UiText.Pick(en,ar);
         var companyName=companyLabel??(UiText.Arabic?company?.ArabicName:company?.Name)??company?.Name??"Automotive ERP";
         var branchName=branchLabel??(UiText.Arabic?branch?.ArabicName:branch?.Name)??branch?.Name??"—";
         var contact=string.Join(" · ",new[]{company?.Address,company?.Phone,company?.Email,company?.TaxNumber}.Where(x=>!string.IsNullOrWhiteSpace(x)));
-        if(daily&&branch!=null)
-        {
-            companyName=string.Join("\n",new[]{branch.ArabicName,branch.Name}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct());
-            branchName=branch.Code+" — "+branchName;
-            contact=string.Join(" · ",new[]{branch.Address,branch.Phone,company?.Email}.Where(x=>!string.IsNullOrWhiteSpace(x)));
-        }
-        var parameters=headers.Select((header,i)=>new ReportParameter("Column"+i,header)).ToList();
+        var parameters=headers.Select((column,i)=>new ReportParameter("Column"+i,column)).ToList();
         parameters.AddRange([
-            new("Title",title),new("Company",companyName+"\n"+T("Branch","الفرع")+": "+branchName+(contact.Length>0?"\n"+contact:"")),
+            new("Title",title),new("Company",documentLayout?companyName+"\n"+T("Branch","الفرع")+": "+branchName+(contact.Length>0?"\n"+contact:""):header.Name),
             new("Period",period),new("Total",total),new("Scope",string.IsNullOrWhiteSpace(scope)?" ":scope),
             new("NoRows",UiText.Get("No records found.")),new("Direction",UiText.Arabic?"RTL":"LTR"),
             new("PrintInfo",T("Printed by","طبع بواسطة")+": "+printedBy+"   |   "+T("Print date","تاريخ الطباعة")+": "+DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm"))
         ]);
+        if(!documentLayout)
+        {
+            parameters.Add(new("HeaderContact",header.Contact));
+            parameters.Add(new("HeaderBranch",header.BranchText));
+        }
         if(layout==ReportLayout.FinancialSummary)parameters.Add(new("HighlightLast",daily?"true":"false"));
         report.SetParameters(parameters);
         // The project-wide A4 frame is a fixed print finishing step, not an RDLC edit.

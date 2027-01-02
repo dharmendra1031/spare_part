@@ -63,14 +63,16 @@ public static class SupplierStatementPdf
         data.ReadXmlSchema(schema);
         var statementRows=data.Tables["StatementRows"]!;
         foreach(var row in rows) statementRows.Rows.Add(row);
-        data.Tables["StatementHeader"]!.Rows.Add((object?)CompanyLogoFiles.Read(company)??DBNull.Value);
+        var businessReport=stockBalances||reportFormat;
+        var header=ReportHeader.Create(company,branch);
+        data.Tables["StatementHeader"]!.Rows.Add((object?)(businessReport?header.Logo:CompanyLogoFiles.Read(company))??DBNull.Value);
         using var report=FixedRdlc.Bind(template,data);
         var contact=string.Join(" · ",new[]{company?.Address,company?.Phone,company?.Email,company?.TaxNumber,branch.Phone,branch.Address}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         var companyName=(UiText.Arabic?company?.ArabicName:company?.Name)??company?.Name??"Automotive ERP";
         var branchName=(UiText.Arabic?branch.ArabicName:branch.Name)??branch.Name;
-        report.SetParameters([
+        var parameters=new List<ReportParameter>{
             new("Title",title),
-            new("Company",companyName+"\n"+UiText.Pick("Branch","الفرع")+": "+branchName+(contact.Length==0?"":"\n"+contact)),
+            new("Company",businessReport?header.Name:companyName+"\n"+UiText.Pick("Branch","الفرع")+": "+branchName+(contact.Length==0?"":"\n"+contact)),
             new("Period",period),
             new("Total",total),
             new("Scope",string.IsNullOrWhiteSpace(scope)?" ":scope),
@@ -83,7 +85,13 @@ public static class SupplierStatementPdf
             new("Net",headers[5]),
             new("PrintInfo",UiText.Pick("Printed by","طبع بواسطة")+": "+printedBy+"   |   "+UiText.Pick("Print date","تاريخ الطباعة")+": "+DateTime.UtcNow.AddHours(3).ToString("dd-MM-yyyy HH:mm")),
             new("Direction",UiText.Arabic?"RTL":"LTR")
-        ]);
+        };
+        if(businessReport)
+        {
+            parameters.Add(new("HeaderContact",header.Contact));
+            parameters.Add(new("HeaderBranch",header.BranchText));
+        }
+        report.SetParameters(parameters);
         return A4ReportFrame.Add(report.Render("PDF"));
     }
 }

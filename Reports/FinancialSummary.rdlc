@@ -18,16 +18,187 @@
     <ReportParameter Name="Column3"><DataType>String</DataType><Prompt>Column3</Prompt></ReportParameter>
     <ReportParameter Name="Column4"><DataType>String</DataType><Prompt>Column4</Prompt></ReportParameter>
     <ReportParameter Name="Column5"><DataType>String</DataType><Prompt>Column5</Prompt></ReportParameter>
-  </ReportParameters>
+  <ReportParameter Name="HeaderContact"><DataType>String</DataType><Prompt>HeaderContact</Prompt></ReportParameter><ReportParameter Name="HeaderBranch"><DataType>String</DataType><Prompt>HeaderBranch</Prompt></ReportParameter></ReportParameters>
   <Body>
     <ReportItems>
-      <!--Keep the optional logo slot visible using a transparent fallback so PDF alignment does not shift.--><Image Name="CompanyLogo"><Source>Database</Source><Value>=IIf(IsNothing(First(Fields!Logo.Value, "StatementHeader")), System.Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AAAAAAAABQABZHiVOAAAAABJRU5ErkJggg=="), First(Fields!Logo.Value, "StatementHeader"))</Value><MIMEType>image/png</MIMEType><Sizing>FitProportional</Sizing><Top>0in</Top><Left>0in</Left><Height>0.72in</Height><Width>0.9in</Width><Style/></Image>
-      <Textbox Name="Title"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!Title.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>13pt</FontSize><FontWeight>Bold</FontWeight><Color>#FFFFFF</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Top>0.80in</Top><Left>0.000in</Left><Height>0.33in</Height><Width>7.100in</Width><Style><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom><BackgroundColor>#17354D</BackgroundColor></Style></Textbox>
-      <Textbox Name="Company"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!Company.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>10pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>Center</TextAlign></Style></Paragraph></Paragraphs><Top>0in</Top><Left>1.000in</Left><Height>0.79in</Height><Width>5.100in</Width><Style><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom></Style></Textbox>
-      <Line Name="HeaderSeparator"><Top>1.14in</Top><Left>0in</Left><Height>0in</Height><Width>7.1in</Width><Style><Border><Color>#64748B</Color><Style>Solid</Style><Width>0.75pt</Width></Border></Style></Line>
+      <!--Keep the optional logo slot visible using a transparent fallback so PDF alignment does not shift.--><Textbox Name="Company">
+          <CanGrow>true</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=Parameters!Company.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>14pt</FontSize>
+                    <FontWeight>Bold</FontWeight>
+                    <Color>#17354D</Color>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>0.00in</Top>
+          <Left>1.000in</Left>
+          <Height>0.58in</Height>
+          <Width>5.100in</Width>
+          <Style>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <PaddingLeft>2pt</PaddingLeft>
+            <PaddingRight>2pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+          </Style>
+        </Textbox>
+        <Textbox Name="CompanyContact">
+          <CanGrow>true</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=Parameters!HeaderContact.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>8pt</FontSize>
+                    <Color>#526577</Color>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>0.58in</Top>
+          <Left>0.000in</Left>
+          <Height>0.35in</Height>
+          <Width>7.100in</Width>
+          <Style>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <PaddingLeft>2pt</PaddingLeft>
+            <PaddingRight>2pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+          </Style>
+        </Textbox>
+        <Textbox Name="Title">
+          <CanGrow>true</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=Parameters!Title.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>13pt</FontSize>
+                    <FontWeight>Bold</FontWeight>
+                    <Color>#FFFFFF</Color>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>0.95in</Top>
+          <Left>0.000in</Left>
+          <Height>0.33in</Height>
+          <Width>7.100in</Width>
+          <Style>
+            <BackgroundColor>#17354D</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <PaddingLeft>3pt</PaddingLeft>
+            <PaddingRight>3pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+          </Style>
+        </Textbox>
+        <Textbox Name="BranchInfo">
+          <CanGrow>true</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=IIF(Parameters!Direction.Value = "RTL", "الفرع: ", "Branch: ") &amp; Parameters!HeaderBranch.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>9pt</FontSize>
+                    <FontWeight>Bold</FontWeight>
+                    <Color>#17354D</Color>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Left</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>1.31in</Top>
+          <Left>0.000in</Left>
+          <Height>0.29in</Height>
+          <Width>3.510in</Width>
+          <Style>
+            <Border>
+              <Color>#D7E1E8</Color>
+              <Style>Solid</Style>
+              <Width>0.5pt</Width>
+            </Border>
+            <BackgroundColor>#F4F7FA</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <PaddingLeft>3pt</PaddingLeft>
+            <PaddingRight>3pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+            <VerticalAlign>Middle</VerticalAlign>
+          </Style>
+        </Textbox>
+        <Textbox Name="PeriodInfo">
+          <CanGrow>true</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=IIF(Parameters!Direction.Value = "RTL", "الفترة: ", "Period: ") &amp; Parameters!Period.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>9pt</FontSize>
+                    <FontWeight>Bold</FontWeight>
+                    <Color>#17354D</Color>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Left</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>1.31in</Top>
+          <Left>3.590in</Left>
+          <Height>0.29in</Height>
+          <Width>3.510in</Width>
+          <Style>
+            <Border>
+              <Color>#D7E1E8</Color>
+              <Style>Solid</Style>
+              <Width>0.5pt</Width>
+            </Border>
+            <BackgroundColor>#F4F7FA</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <PaddingLeft>3pt</PaddingLeft>
+            <PaddingRight>3pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+            <VerticalAlign>Middle</VerticalAlign>
+          </Style>
+        </Textbox>
+        <Image Name="CompanyLogo"><Source>Database</Source><Value>=IIf(IsNothing(First(Fields!Logo.Value, "StatementHeader")), System.Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AAAAAAAABQABZHiVOAAAAABJRU5ErkJggg=="), First(Fields!Logo.Value, "StatementHeader"))</Value><MIMEType>image/png</MIMEType><Sizing>FitProportional</Sizing><Top>0.01in</Top><Left>0in</Left><Height>0.54in</Height><Width>0.82in</Width><Style/></Image>
       <Textbox Name="Period"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!Period.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>General</TextAlign></Style></Paragraph></Paragraphs><Top>1.16in</Top><Left>0in</Left><Height>0.27in</Height><Width>7.1in</Width><Style><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom><BackgroundColor>#F4F7FA</BackgroundColor></Style></Textbox>
-      <Textbox Name="Total"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!Total.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>General</TextAlign></Style></Paragraph></Paragraphs><Top>1.45in</Top><Left>0in</Left><Height>0.28in</Height><Width>7.1in</Width><Style><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom><BackgroundColor>#EAF1F7</BackgroundColor></Style></Textbox>
-      <Textbox Name="Scope"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!Scope.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><Color>#526577</Color></Style></TextRun></TextRuns><Style><TextAlign>General</TextAlign></Style></Paragraph></Paragraphs><Top>1.76in</Top><Left>0in</Left><Height>0.35in</Height><Width>7.1in</Width><Style><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight></Style></Textbox>
+      <Textbox Name="Total"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!Total.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize><FontWeight>Bold</FontWeight><Color>#17354D</Color></Style></TextRun></TextRuns><Style><TextAlign>General</TextAlign></Style></Paragraph></Paragraphs><Top>1.640in</Top><Left>0in</Left><Height>0.28in</Height><Width>7.1in</Width><Style><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>2pt</PaddingTop><PaddingBottom>2pt</PaddingBottom><BackgroundColor>#EAF1F7</BackgroundColor></Style></Textbox>
+      <Textbox Name="Scope"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Parameters!Scope.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8pt</FontSize><Color>#526577</Color></Style></TextRun></TextRuns><Style><TextAlign>General</TextAlign></Style></Paragraph></Paragraphs><Top>1.950in</Top><Left>0in</Left><Height>0.35in</Height><Width>7.1in</Width><Style><Direction>=Parameters!Direction.Value</Direction><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight></Style></Textbox>
       <Tablix Name="Summary">
         <TablixBody>
           <TablixColumns><TablixColumn><Width>0.9in</Width></TablixColumn><TablixColumn><Width>1.95in</Width></TablixColumn><TablixColumn><Width>0.85in</Width></TablixColumn><TablixColumn><Width>1.1in</Width></TablixColumn><TablixColumn><Width>1.15in</Width></TablixColumn><TablixColumn><Width>1.15in</Width></TablixColumn></TablixColumns>
@@ -60,14 +231,14 @@
         <TablixRowHierarchy><TablixMembers><TablixMember><KeepWithGroup>After</KeepWithGroup><RepeatOnNewPage>false</RepeatOnNewPage></TablixMember><TablixMember><Group Name="Detail"/><KeepTogether>true</KeepTogether></TablixMember></TablixMembers></TablixRowHierarchy>
         <DataSetName>StatementRows</DataSetName>
         <NoRowsMessage>=Parameters!NoRows.Value</NoRowsMessage>
-        <Top>2.14in</Top>
+        <Top>2.330in</Top>
         <Left>0in</Left>
         <Height>0.59in</Height>
         <Width>7.1in</Width>
         <Style/>
       </Tablix>
     </ReportItems>
-    <Height>2.79in</Height>
+    <Height>2.980in</Height>
     <Style/>
   </Body>
   <Width>7.1in</Width>

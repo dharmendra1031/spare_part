@@ -87,10 +87,21 @@
       <DataType>String</DataType>
       <Prompt>BranchContact</Prompt>
     </ReportParameter>
-  </ReportParameters>
+  <ReportParameter Name="HeaderBranch"><DataType>String</DataType><Prompt>HeaderBranch</Prompt></ReportParameter><ReportParameter Name="HeaderLogo"><DataType>String</DataType><Prompt>HeaderLogo</Prompt></ReportParameter></ReportParameters>
   <Body>
     <ReportItems>
-      <Textbox Name="BranchName">
+      <Image Name="CompanyLogo">
+          <Source>Database</Source>
+          <Value>=System.Convert.FromBase64String(IIf(Parameters!HeaderLogo.Value = "", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AAAAAAAABQABZHiVOAAAAABJRU5ErkJggg==", Parameters!HeaderLogo.Value))</Value>
+          <MIMEType>image/png</MIMEType>
+          <Sizing>FitProportional</Sizing>
+          <Top>0.01in</Top>
+          <Left>0in</Left>
+          <Height>0.54in</Height>
+          <Width>0.82in</Width>
+          <Style/>
+        </Image>
+        <Textbox Name="BranchName">
           <CanGrow>true</CanGrow>
           <Paragraphs>
             <Paragraph>
@@ -99,8 +110,9 @@
                   <Value>=Parameters!BranchName.Value</Value>
                   <Style>
                     <FontFamily>Arial</FontFamily>
-                    <FontSize>13pt</FontSize>
+                    <FontSize>14pt</FontSize>
                     <FontWeight>Bold</FontWeight>
+                    <Color>#17354D</Color>
                   </Style>
                 </TextRun>
               </TextRuns>
@@ -109,14 +121,14 @@
               </Style>
             </Paragraph>
           </Paragraphs>
-          <Top>0.03in</Top>
-          <Left>0in</Left>
-          <Height>0.53in</Height>
-          <Width>7.42in</Width>
+          <Top>0.00in</Top>
+          <Left>0.880in</Left>
+          <Height>0.58in</Height>
+          <Width>5.660in</Width>
           <Style>
             <Direction>=Parameters!Direction.Value</Direction>
-            <PaddingLeft>4pt</PaddingLeft>
-            <PaddingRight>4pt</PaddingRight>
+            <PaddingLeft>2pt</PaddingLeft>
+            <PaddingRight>2pt</PaddingRight>
             <PaddingTop>2pt</PaddingTop>
             <PaddingBottom>2pt</PaddingBottom>
           </Style>
@@ -130,8 +142,8 @@
                   <Value>=Parameters!BranchContact.Value</Value>
                   <Style>
                     <FontFamily>Arial</FontFamily>
-                    <FontSize>9pt</FontSize>
-                    <FontWeight>Normal</FontWeight>
+                    <FontSize>8pt</FontSize>
+                    <Color>#526577</Color>
                   </Style>
                 </TextRun>
               </TextRuns>
@@ -140,31 +152,18 @@
               </Style>
             </Paragraph>
           </Paragraphs>
-          <Top>0.56in</Top>
-          <Left>0in</Left>
-          <Height>0.48in</Height>
-          <Width>7.42in</Width>
+          <Top>0.58in</Top>
+          <Left>0.000in</Left>
+          <Height>0.35in</Height>
+          <Width>7.420in</Width>
           <Style>
             <Direction>=Parameters!Direction.Value</Direction>
-            <PaddingLeft>4pt</PaddingLeft>
-            <PaddingRight>4pt</PaddingRight>
+            <PaddingLeft>2pt</PaddingLeft>
+            <PaddingRight>2pt</PaddingRight>
             <PaddingTop>2pt</PaddingTop>
             <PaddingBottom>2pt</PaddingBottom>
           </Style>
         </Textbox>
-        <Line Name="HeaderSeparator">
-          <Top>1.05in</Top>
-          <Left>0in</Left>
-          <Height>0in</Height>
-          <Width>7.42in</Width>
-          <Style>
-            <Border>
-              <Color>#222222</Color>
-              <Style>Solid</Style>
-              <Width>0.75pt</Width>
-            </Border>
-          </Style>
-        </Line>
         <Textbox Name="Title">
           <CanGrow>true</CanGrow>
           <Paragraphs>
@@ -174,8 +173,9 @@
                   <Value>=Parameters!Title.Value</Value>
                   <Style>
                     <FontFamily>Arial</FontFamily>
-                    <FontSize>17pt</FontSize>
+                    <FontSize>13pt</FontSize>
                     <FontWeight>Bold</FontWeight>
+                    <Color>#FFFFFF</Color>
                   </Style>
                 </TextRun>
               </TextRuns>
@@ -184,17 +184,95 @@
               </Style>
             </Paragraph>
           </Paragraphs>
-          <Top>1.06in</Top>
-          <Left>0in</Left>
-          <Height>0.42in</Height>
-          <Width>7.42in</Width>
+          <Top>0.95in</Top>
+          <Left>0.000in</Left>
+          <Height>0.33in</Height>
+          <Width>7.420in</Width>
           <Style>
-            <BackgroundColor>#E5E7EB</BackgroundColor>
+            <BackgroundColor>#17354D</BackgroundColor>
             <Direction>=Parameters!Direction.Value</Direction>
-            <PaddingLeft>4pt</PaddingLeft>
-            <PaddingRight>4pt</PaddingRight>
+            <PaddingLeft>3pt</PaddingLeft>
+            <PaddingRight>3pt</PaddingRight>
             <PaddingTop>2pt</PaddingTop>
             <PaddingBottom>2pt</PaddingBottom>
+          </Style>
+        </Textbox>
+        <Textbox Name="BranchInfo">
+          <CanGrow>true</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=IIF(Parameters!Direction.Value = "RTL", "الفرع: ", "Branch: ") &amp; Parameters!HeaderBranch.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>9pt</FontSize>
+                    <FontWeight>Bold</FontWeight>
+                    <Color>#17354D</Color>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Left</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>1.31in</Top>
+          <Left>0.000in</Left>
+          <Height>0.29in</Height>
+          <Width>3.670in</Width>
+          <Style>
+            <Border>
+              <Color>#D7E1E8</Color>
+              <Style>Solid</Style>
+              <Width>0.5pt</Width>
+            </Border>
+            <BackgroundColor>#F4F7FA</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <PaddingLeft>3pt</PaddingLeft>
+            <PaddingRight>3pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+            <VerticalAlign>Middle</VerticalAlign>
+          </Style>
+        </Textbox>
+        <Textbox Name="PeriodInfo">
+          <CanGrow>true</CanGrow>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=IIF(Parameters!Direction.Value = "RTL", "المرشح: ", "Filter: ") &amp; Parameters!Period.Value</Value>
+                  <Style>
+                    <FontFamily>Arial</FontFamily>
+                    <FontSize>9pt</FontSize>
+                    <FontWeight>Bold</FontWeight>
+                    <Color>#17354D</Color>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Left</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>1.31in</Top>
+          <Left>3.750in</Left>
+          <Height>0.29in</Height>
+          <Width>3.670in</Width>
+          <Style>
+            <Border>
+              <Color>#D7E1E8</Color>
+              <Style>Solid</Style>
+              <Width>0.5pt</Width>
+            </Border>
+            <BackgroundColor>#F4F7FA</BackgroundColor>
+            <Direction>=Parameters!Direction.Value</Direction>
+            <PaddingLeft>3pt</PaddingLeft>
+            <PaddingRight>3pt</PaddingRight>
+            <PaddingTop>2pt</PaddingTop>
+            <PaddingBottom>2pt</PaddingBottom>
+            <VerticalAlign>Middle</VerticalAlign>
           </Style>
         </Textbox>
         <Textbox Name="Period">
@@ -246,10 +324,10 @@
               </Style>
             </Paragraph>
           </Paragraphs>
-          <Top>1.51in</Top>
-          <Left>5.42in</Left>
-          <Height>0.38in</Height>
-          <Width>2in</Width>
+          <Top>1.640in</Top>
+          <Left>0in</Left>
+          <Height>0.250in</Height>
+          <Width>7.420in</Width>
           <Style>
             <Direction>=Parameters!Direction.Value</Direction>
             <PaddingLeft>4pt</PaddingLeft>
@@ -258,20 +336,7 @@
             <PaddingBottom>2pt</PaddingBottom>
           </Style>
         </Textbox>
-        <Line Name="TableHeaderSeparator">
-          <Top>1.91in</Top>
-          <Left>0in</Left>
-          <Height>0in</Height>
-          <Width>7.42in</Width>
-          <Style>
-            <Border>
-              <Color>#222222</Color>
-              <Style>Solid</Style>
-              <Width>0.75pt</Width>
-            </Border>
-          </Style>
-        </Line>
-      <Tablix Name="ItemPrintingTable">
+        <Tablix Name="ItemPrintingTable">
         <TablixBody>
           <TablixColumns>
             <TablixColumn>
@@ -307,7 +372,7 @@
                                 <FontFamily>Arial</FontFamily>
                                 <FontSize>9pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
-                              </Style>
+                              <Color>#FFFFFF</Color></Style>
                             </TextRun>
                           </TextRuns>
                           <Style>
@@ -321,7 +386,7 @@
                           <Style>Solid</Style>
                           <Width>0.65pt</Width>
                         </Border>
-                        <BackgroundColor>#D9D9D9</BackgroundColor>
+                        <BackgroundColor>#17354D</BackgroundColor>
                         <Direction>=Parameters!Direction.Value</Direction>
                         <VerticalAlign>Middle</VerticalAlign>
                         <PaddingLeft>2pt</PaddingLeft>
@@ -345,7 +410,7 @@
                                 <FontFamily>Arial</FontFamily>
                                 <FontSize>9pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
-                              </Style>
+                              <Color>#FFFFFF</Color></Style>
                             </TextRun>
                           </TextRuns>
                           <Style>
@@ -359,7 +424,7 @@
                           <Style>Solid</Style>
                           <Width>0.65pt</Width>
                         </Border>
-                        <BackgroundColor>#D9D9D9</BackgroundColor>
+                        <BackgroundColor>#17354D</BackgroundColor>
                         <Direction>=Parameters!Direction.Value</Direction>
                         <VerticalAlign>Middle</VerticalAlign>
                         <PaddingLeft>2pt</PaddingLeft>
@@ -383,7 +448,7 @@
                                 <FontFamily>Arial</FontFamily>
                                 <FontSize>9pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
-                              </Style>
+                              <Color>#FFFFFF</Color></Style>
                             </TextRun>
                           </TextRuns>
                           <Style>
@@ -397,7 +462,7 @@
                           <Style>Solid</Style>
                           <Width>0.65pt</Width>
                         </Border>
-                        <BackgroundColor>#D9D9D9</BackgroundColor>
+                        <BackgroundColor>#17354D</BackgroundColor>
                         <Direction>=Parameters!Direction.Value</Direction>
                         <VerticalAlign>Middle</VerticalAlign>
                         <PaddingLeft>2pt</PaddingLeft>
@@ -421,7 +486,7 @@
                                 <FontFamily>Arial</FontFamily>
                                 <FontSize>9pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
-                              </Style>
+                              <Color>#FFFFFF</Color></Style>
                             </TextRun>
                           </TextRuns>
                           <Style>
@@ -435,7 +500,7 @@
                           <Style>Solid</Style>
                           <Width>0.65pt</Width>
                         </Border>
-                        <BackgroundColor>#D9D9D9</BackgroundColor>
+                        <BackgroundColor>#17354D</BackgroundColor>
                         <Direction>=Parameters!Direction.Value</Direction>
                         <VerticalAlign>Middle</VerticalAlign>
                         <PaddingLeft>2pt</PaddingLeft>
@@ -459,7 +524,7 @@
                                 <FontFamily>Arial</FontFamily>
                                 <FontSize>9pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
-                              </Style>
+                              <Color>#FFFFFF</Color></Style>
                             </TextRun>
                           </TextRuns>
                           <Style>
@@ -473,7 +538,7 @@
                           <Style>Solid</Style>
                           <Width>0.65pt</Width>
                         </Border>
-                        <BackgroundColor>#D9D9D9</BackgroundColor>
+                        <BackgroundColor>#17354D</BackgroundColor>
                         <Direction>=Parameters!Direction.Value</Direction>
                         <VerticalAlign>Middle</VerticalAlign>
                         <PaddingLeft>2pt</PaddingLeft>
@@ -922,7 +987,7 @@
                                 <FontFamily>Arial</FontFamily>
                                 <FontSize>9pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
-                              </Style>
+                              <Color>#FFFFFF</Color></Style>
                             </TextRun>
                           </TextRuns>
                           <Style>
@@ -936,7 +1001,7 @@
                           <Style>Solid</Style>
                           <Width>0.65pt</Width>
                         </Border>
-                        <BackgroundColor>#D9D9D9</BackgroundColor>
+                        <BackgroundColor>#17354D</BackgroundColor>
                         <Direction>=Parameters!Direction.Value</Direction>
                         <VerticalAlign>Middle</VerticalAlign>
                         <PaddingLeft>2pt</PaddingLeft>
@@ -956,7 +1021,7 @@
                                 <FontFamily>Arial</FontFamily>
                                 <FontSize>9pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
-                              </Style>
+                              <Color>#FFFFFF</Color></Style>
                             </TextRun>
                           </TextRuns>
                           <Style>
@@ -970,7 +1035,7 @@
                           <Style>Solid</Style>
                           <Width>0.65pt</Width>
                         </Border>
-                        <BackgroundColor>#D9D9D9</BackgroundColor>
+                        <BackgroundColor>#17354D</BackgroundColor>
                         <Direction>=Parameters!Direction.Value</Direction>
                         <VerticalAlign>Middle</VerticalAlign>
                         <PaddingLeft>2pt</PaddingLeft>
@@ -990,7 +1055,7 @@
                                 <FontFamily>Arial</FontFamily>
                                 <FontSize>9pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
-                              </Style>
+                              <Color>#FFFFFF</Color></Style>
                             </TextRun>
                           </TextRuns>
                           <Style>
@@ -1004,7 +1069,7 @@
                           <Style>Solid</Style>
                           <Width>0.65pt</Width>
                         </Border>
-                        <BackgroundColor>#D9D9D9</BackgroundColor>
+                        <BackgroundColor>#17354D</BackgroundColor>
                         <Direction>=Parameters!Direction.Value</Direction>
                         <VerticalAlign>Middle</VerticalAlign>
                         <PaddingLeft>2pt</PaddingLeft>
@@ -1024,7 +1089,7 @@
                                 <FontFamily>Arial</FontFamily>
                                 <FontSize>9pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
-                              </Style>
+                              <Color>#FFFFFF</Color></Style>
                             </TextRun>
                           </TextRuns>
                           <Style>
@@ -1038,7 +1103,7 @@
                           <Style>Solid</Style>
                           <Width>0.65pt</Width>
                         </Border>
-                        <BackgroundColor>#D9D9D9</BackgroundColor>
+                        <BackgroundColor>#17354D</BackgroundColor>
                         <Direction>=Parameters!Direction.Value</Direction>
                         <VerticalAlign>Middle</VerticalAlign>
                         <PaddingLeft>2pt</PaddingLeft>
@@ -1058,7 +1123,7 @@
                                 <FontFamily>Arial</FontFamily>
                                 <FontSize>9pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
-                              </Style>
+                              <Color>#FFFFFF</Color></Style>
                             </TextRun>
                           </TextRuns>
                           <Style>
@@ -1072,7 +1137,7 @@
                           <Style>Solid</Style>
                           <Width>0.65pt</Width>
                         </Border>
-                        <BackgroundColor>#D9D9D9</BackgroundColor>
+                        <BackgroundColor>#17354D</BackgroundColor>
                         <Direction>=Parameters!Direction.Value</Direction>
                         <VerticalAlign>Middle</VerticalAlign>
                         <PaddingLeft>2pt</PaddingLeft>

@@ -26,16 +26,14 @@ internal static class ProductAnalysisPdf
         var table=data.Tables["ProductAnalysisRows"]!;
         foreach(var row in rows)
             table.Rows.Add(row.SerialNo,row.Brand,row.PartNumber,row.Unit,row.First,row.Second,row.Third,row.IsTotal);
-        var names=string.Join("\n",new[]{branch.ArabicName,branch.Name}.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct());
-        var contact=string.Join(" · ",new[]{branch.Address,branch.Phone,company?.Email}.Where(x=>!string.IsNullOrWhiteSpace(x)));
-        var logo=CompanyLogoFiles.ReadPath(branch.LogoPath)??CompanyLogoFiles.Read(company);
+        var header=ReportHeader.Create(company,branch);
         using var report=FixedRdlc.Bind(template,data);
-        var periodLabel=string.IsNullOrWhiteSpace(period)?"":UiText.Pick("Branch","الفرع")+": "+branch.Code+" · "+period;
-        var metadata=string.Join("\n",new[]{periodLabel,summary,scope}.Where(x=>!string.IsNullOrWhiteSpace(x)));
+        var metadata=string.Join("\n",new[]{summary,scope}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         var parameters=headers.Select((h,i)=>new ReportParameter("Column"+i,h)).ToList();
         parameters.AddRange([
-            new("Title",title),new("Company",names),new("Contact",contact.Length==0?" ":contact),
-            new("Logo",logo is {Length:>0}?Convert.ToBase64String(logo):""),
+            new("Title",title),new("Company",header.Name),new("Contact",header.Contact),
+            new("Logo",header.Logo is {Length:>0}?Convert.ToBase64String(header.Logo):""),
+            new("HeaderBranch",header.BranchText),new("Period",string.IsNullOrWhiteSpace(period)?UiText.Get("All"):period),
             new("Metadata",metadata),new("Direction",UiText.Arabic?"RTL":"LTR"),
             new("NoRows",UiText.Get("No records found.")),
             new("PrintInfo",UiText.Pick("Printed by","طبع بواسطة")+": "+printedBy+" | "+

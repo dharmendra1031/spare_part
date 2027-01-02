@@ -46,6 +46,11 @@ foreach(var (name,headerCount) in new (string,int)[]{
        page.Element(ns+"PrintOnFirstPage")?.Value!="false" || page.Element(ns+"PrintOnLastPage")?.Value!="true" ||
        labels.Length!=headerCount || labels.Any(x=>!x.Attribute("Name")!.Value.StartsWith("Continuation")))
         throw new Exception("Report-only header layout mismatch "+name);
+    var reportTitle=body.Elements(ns+"Textbox").Single(x=>x.Attribute("Name")?.Value is "Title" or "ReportTitle");
+    if(reportTitle.Element(ns+"Style")?.Element(ns+"BackgroundColor")?.Value!="#17354D" ||
+       !body.Elements(ns+"Textbox").Any(x=>x.Attribute("Name")?.Value=="BranchInfo") ||
+       !body.Elements(ns+"Textbox").Any(x=>x.Attribute("Name")?.Value=="PeriodInfo"))
+        throw new Exception("Approved dark title and branch/period header not found "+name);
     var logo=body.Elements(ns+"Image").SingleOrDefault(x=>x.Attribute("Name")?.Value=="CompanyLogo");
     if(logo!=null && logo.Element(ns+"Visibility")!=null)
         throw new Exception("Optional logo slot can collapse "+name);
@@ -65,6 +70,9 @@ using(var analysisData=new System.Data.DataSet())
     var continuation=xml.Descendants(ns+"PageHeader").Single();
     if(continuation.Element(ns+"PrintOnFirstPage")?.Value!="false" || continuation.Element(ns+"PrintOnLastPage")?.Value!="true" || continuation.Descendants(ns+"Textbox").Count()!=7 || !new[]{"Company","Title","Contact"}.All(name=>items.Elements(ns+"Textbox").Any(x=>x.Attribute("Name")?.Value==name)))
         throw new Exception("Company identity and title must occur once in the report body.");
+    if(items.Elements(ns+"Textbox").Single(x=>x.Attribute("Name")?.Value=="Title").Element(ns+"Style")?.Element(ns+"BackgroundColor")?.Value!="#17354D" ||
+       !new[]{"BranchInfo","PeriodInfo"}.All(name=>items.Elements(ns+"Textbox").Any(x=>x.Attribute("Name")?.Value==name)))
+        throw new Exception("Product analysis approved header not found.");
     var companyHeader=items.Elements(ns+"Textbox").Single(x=>x.Attribute("Name")?.Value=="Company");
     var logo=items.Elements(ns+"Image").Single(x=>x.Attribute("Name")?.Value=="Logo");
     if(companyHeader.Element(ns+"CanGrow")?.Value!="true" ||
@@ -108,7 +116,7 @@ foreach(var lang in new[]{"en-KW","ar-KW"})
             ArabicName="شركة اختبار لقطع غيار السيارات وتوزيع البطاريات للمركبات التجارية والمعدات الصناعية وخدمات التوريد والمبيعات الإقليمية",
             Address="Long name test address",Phone="22222222",
             LogoPng=hasLogo?Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ABQ0Uf8CkgGZeIl7vwAAAABJRU5ErkJggg=="):null};
-        var branch=new Branch{Code="B1",Name="Sample Regional Branch",ArabicName="الفرع الإقليمي التجريبي"};
+        var branch=new Branch{Code="B1",Name="Sample Regional Branch - Automotive Spare Parts and Battery Distribution Centre",ArabicName="الفرع الإقليمي التجريبي لتوزيع البطاريات وقطع غيار السيارات",Address="Long branch address for report header verification",Phone="22446688"};
         var headers=Enumerable.Range(1,columns).Select(i=>"Column "+i).ToArray();
         var values=Enumerable.Range(1,columns).Select(i=>(object?)("Sample "+i)).ToArray();
         var bytes=(byte[])render.Invoke(null,new object?[]{Enum.Parse(layoutType,layout),"Sample header test","Test period","Test total","",headers,new object?[][]{values},company,branch,"Tester",null,null})!;
