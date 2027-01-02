@@ -23,8 +23,9 @@ public static class DayClosingReport
                 SELECT i.UserId,1 Invoices,SUM(CONVERT(decimal(28,3),l.NetAmount+l.TaxAmount))+COALESCE(MAX(h.AfterClose),0) Sales,CONVERT(decimal(28,3),0) Commission
                 FROM dbo.SalesInvoices i JOIN dbo.SalesLines l ON l.InvoiceId=i.Id
                 OUTER APPLY(SELECT SUM(TRY_CONVERT(decimal(18,3),JSON_VALUE(a.Details,'$.TotalBefore'))-TRY_CONVERT(decimal(18,3),JSON_VALUE(a.Details,'$.TotalAfter'))) AfterClose
-                    FROM dbo.AccessLog a WHERE {savedClosing}=1 AND a.TargetType=N'SalesInvoice' AND a.TargetId=i.Id AND a.Action=N'Invoice extras updated' AND a.ChangedUtc>={end} AND ISJSON(a.Details)=1) h
+                    FROM dbo.AccessLog a WHERE {savedClosing}=1 AND a.TargetType=N'SalesInvoice' AND a.TargetId=i.Id AND a.Action=N'Invoice extras updated' AND a.ChangedUtc>{expenseCutoff} AND ISJSON(a.Details)=1) h
                 WHERE i.BranchId={branch} AND i.PostedUtc>={start} AND i.PostedUtc<{end}
+                  AND COALESCE(i.RecordedUtc,i.PostedUtc)<={expenseCutoff}
                 GROUP BY i.Id,i.UserId
                 UNION ALL
                 SELECT i.UserId,0,CONVERT(decimal(28,3),0),CONVERT(decimal(28,3),CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END)
@@ -57,6 +58,8 @@ public static class DayClosingReport
                 SELECT p.PaymentCode Code,CONVERT(decimal(28,3),CASE WHEN p.OriginalId IS NULL AND p.ReturnId IS NULL THEN p.Amount ELSE -p.Amount END) Amount
                 FROM dbo.SalesPayments p JOIN dbo.SalesInvoices i ON i.Id=p.InvoiceId
                 WHERE i.BranchId={branch} AND p.PostedUtc>={start} AND p.PostedUtc<{end} AND p.PaymentCode<>N'CREDIT'
+                  AND COALESCE(i.RecordedUtc,i.PostedUtc)<={expenseCutoff}
+                  AND p.PostedUtc<={expenseCutoff}
                 UNION ALL
                 SELECT PaymentCode,CONVERT(decimal(28,3),Charge) FROM dbo.BatteryReplacements
                 WHERE BranchId={branch} AND PostedUtc>={start} AND PostedUtc<{end} AND Charge>0

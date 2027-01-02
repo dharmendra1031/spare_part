@@ -17,6 +17,7 @@ public class BusinessSettings
     [Display(Name = "Auto create product subcategory")] public bool AutoCreateProductSubcategory { get; set; }
     [Display(Name = "Barcode scanning")] public bool BarcodeScanning { get; set; }
     [Display(Name = "Credit sales")] public bool CreditSales { get; set; }
+    [Display(Name = "Allow backdated invoices")] public bool AllowBackdatedInvoices { get; set; }
     [Display(Name = "Split payment")] public bool SplitPayment { get; set; }
     [Display(Name = "VAT")] public bool Vat { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
@@ -29,7 +30,7 @@ public class BusinessSettings
     {
         RetireWorkshop();
         if(!Inventory)NegativeStock=false;
-        if(!Sales)SplitPayment=false;
+        if(!Sales){SplitPayment=false;AllowBackdatedInvoices=false;}
         if(!Sales || !Customer || !Accounting)CreditSales=false;
     }
 

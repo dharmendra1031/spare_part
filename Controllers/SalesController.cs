@@ -148,6 +148,13 @@ public partial class SalesController : Controller
         var ajax=Request.Headers["X-Pos-Submit"]=="1";
         var counter=string.IsNullOrEmpty(mode)&&!input.CorrectsInvoiceId.HasValue;
         if(!counter && input.Lines.Any(x=>x.ExtraUnits.Count>0))return BadRequest();
+        if(input.SaleDate is { } saleDate)
+        {
+            var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+            if(!counter || saleDate.Year<1900 || saleDate>today ||
+               (saleDate<today && (await access.SettingsAsync())?.AllowBackdatedInvoices!=true))
+                ModelState.AddModelError(nameof(input.SaleDate),UiText.Pick("Choose today or an allowed earlier invoice date.","اختر تاريخ اليوم أو تاريخ فاتورة سابق مسموح به."));
+        }
         if(print && !await access.CanAsync("Sales","Print")) return Forbid();
         if(saveDraft || input.DraftId.HasValue || !string.IsNullOrEmpty(input.DraftVersion) || (input.OldBatteryReceived && !counter)) return BadRequest();
         input.CounterName=input.CounterName?.Trim();
@@ -299,6 +306,7 @@ public partial class SalesController : Controller
                 Param("@CorrectionReturnToken",SqlDbType.UniqueIdentifier,input.CorrectsInvoiceId.HasValue?(Guid?)Guid.NewGuid():null),
                 Param("@CorrectionReason",SqlDbType.NVarChar,input.CorrectionReason?.Trim(),250),Amount("@OriginalNetTotal",input.OriginalNetTotal),Amount("@OriginalPaid",input.OriginalPaid),Param("@CorrectionConfirmed",SqlDbType.Bit,input.CorrectionConfirmed),Param("@CorrectionRefunds",SqlDbType.NVarChar,input.CorrectsInvoiceId.HasValue?JsonSerializer.Serialize(input.OriginalRefunds):null,-1),
                 Param("@Counter",SqlDbType.Bit,counter),
+                Param("@SaleDate",SqlDbType.Date,input.SaleDate?.ToDateTime(TimeOnly.MinValue)),
                 Param("@CoreCount",SqlDbType.Int,input.OldBatteryReceived?input.OldBatteryQuantity:1),
                 Param("@ExchangeProductId",SqlDbType.Int,input.OldBatteryReceived?input.OldBatteryProductId:null),
                 Param("@ExchangeBrandName",SqlDbType.NVarChar,input.OldBatteryReceived?input.OldBatteryBrandName:null,80),
@@ -317,7 +325,7 @@ public partial class SalesController : Controller
             ModelState.AddModelError("",UiText.Pick("Customer could not be saved. Check the mobile and retry.","تعذر حفظ العميل. تحقق من الجوال وأعد المحاولة."));
             return await PosSaveFailure(input,ajax,ct);
         }
-        catch(SqlException ex) when(ex.Number is >=51700 and <=51713 or >=51900 and <=51910 or >=51000 and <=51012 or 1205 or 1222 or 2601 or 2627 or 8115)
+        catch(SqlException ex) when(ex.Number is >=51700 and <=51714 or >=51900 and <=51910 or >=51000 and <=51012 or 1205 or 1222 or 2601 or 2627 or 8115)
         {
             ModelState.AddModelError("",ex.Number switch {
                 51906 or 51907=>UiText.Pick("Original invoice changed, is already returned, or paid correction is disabled. Nothing was posted.","تغيرت الفاتورة الأصلية أو تم تسليمها أو إرجاعها أو التصحيح المدفوع غير مفعل. لم يتم الترحيل."),
@@ -327,6 +335,7 @@ public partial class SalesController : Controller
                 51707 or 51709=>UiText.Pick("Price or total changed. Refresh the product and verify payment.","تغير السعر أو الإجمالي. حدث الصنف وتحقق من الدفع."),
                 51706=>UiText.Pick("Select an active customer with the required name and eight-digit mobile.","اختر عميلاً نشطاً بالاسم والجوال المطلوب من ٨ أرقام."),
                 51710=>UiText.Pick("Check payment amounts and credit/split settings.","تحقق من مبالغ الدفع وإعدادات الآجل والدفع المجزأ."),
+                51714=>UiText.Pick("Backdated invoices are disabled, the date is invalid, or this closed day requires approval.","الفواتير السابقة معطلة أو التاريخ غير صالح أو اليوم المغلق يتطلب موافقة."),
                 51712=>UiText.Pick("Check the battery details or exchange amount. Nothing was posted.","تحقق من بيانات البطارية ومبلغ الاستبدال أو حالة المسودة. لم يرحل شيء."),
                 51010=>UiText.Pick("Insufficient stock.","المخزون غير كاف."),
                 51704 or 51004=>UiText.Pick("Check sales permission, branch and terminal.","تحقق من صلاحية البيع والفرع والجهاز."),

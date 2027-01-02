@@ -87,6 +87,9 @@ try {
     InsertHistoricalUser(user);
     var b1=new Branch{Code="91",Name="Fixture 1"}; var b2=new Branch{Code="92",Name="Fixture 2"};
     db.Branches.AddRange(b1,b2);
+    // The early-schema fixture uses the current EF BusinessSettings model.
+    // Temporary compatibility column is removed before the real backdate migration.
+    using(var column=new SqlCommand("ALTER TABLE dbo.ModuleSettings ADD AllowBackdatedInvoices bit NOT NULL CONSTRAINT DF_QA_Backdate DEFAULT(0)",sqlConnection)) column.ExecuteNonQuery();
     var settings=await db.BusinessSettings.SingleOrDefaultAsync();
     if(settings is null){
         using var init=new SqlCommand("INSERT dbo.ModuleSettings(Id,SpareParts,Inventory,NegativeStock,Purchase,Sales,Customer,Accounting,Reports,EstimateQuotation,AutoCreateProductSubcategory,BarcodeScanning,CreditSales,SplitPayment,Vat,Notifications,Warranty,Garage,Vehicle,JobCard,VehicleInspection,CustomerApproval,TechnicianAssignment,ServiceHistory,PhotoUpload,AutoDeductParts,ComplaintRequired,CompletionTimeEnabled,GeneralService,Mechanical,Electrical,ComputerDiagnosis,AirConditioning,TyreWheel,Battery,BodyPaint,WashDetailing,MobileGarage) VALUES(1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)",sqlConnection);
@@ -1454,6 +1457,7 @@ try {
     if(ObState()!=mergeState||Id("SELECT COUNT(*) FROM dbo.Expenses")!=mergeExpenses)throw new Exception("Pre-consolidation payout changed stock, invoice or expense state.");
     // Real external dependencies must still block retirement and rollback the entire migration.
     // Self-referencing CHECK constraints in the old table, however, belong to that table.
+    Exec("ALTER TABLE dbo.ModuleSettings DROP CONSTRAINT DF_QA_Backdate; ALTER TABLE dbo.ModuleSettings DROP COLUMN AllowBackdatedInvoices;");
     Exec("CREATE VIEW dbo.QA_CashPurchaseDependency AS SELECT Id,UnitPrice FROM dbo.OldBatteryPurchases;");
     try
     {
@@ -2493,6 +2497,70 @@ try {
             throw new Exception($"Movement {mode} sales-only ranking or brand information failed: {movementPages} pages, old={movedOld?.Brand}/{movedOld?.Sold}/{movedOld?.Returned}, new={movedNew?.Sold}/{movedNew?.Net}.");
     }
     Console.WriteLine("PRODUCT ANALYSIS SQL PASS: actual valuation, brand search, PCS from non-PCS code, product COGS, branch scope, fast/slow unit totals and sales-only quantity.");
+    // Backdated sales use the selected business day without rewriting the original cash closing.
+    {
+        var backSaleDay=new DateOnly(2020,12,27);
+        var backToday=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+        var backDaySql=Q(backSaleDay.ToString("yyyy-MM-dd"));
+        var backProduct=new Product{Code="QA-BACKDATE",Barcode="88000000000990",Name="Backdated invoice fixture",CategoryId=category.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=8};
+        db.Products.Add(backProduct);await db.SaveChangesAsync();
+        Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Backdate invoice fixture stock',@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=backProduct.Id,Quantity=5,CostAmount=25}})));
+        var backLine=Q(JsonSerializer.Serialize(new[]{new{ProductId=backProduct.Id,Quantity=1,Rate=8,Discount=0,MasterRate=8}}));
+        string backSaleOn(string dateSql,string payment)=>$"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={backLine},@Payments={payment},@ConfirmedTotal=8,@Counter=1,@SaleDate={dateSql}";
+        Task<CashActivity> ReadBackActivity(int branch,DateOnly date)=>db.Database.SqlQuery<CashActivity>($"SELECT InAmount,OutAmount,ActivityCount FROM dbo.CashDayTotals({branch},{date})").SingleAsync();
+        if(Id("SELECT CONVERT(int,AllowBackdatedInvoices) FROM dbo.ModuleSettings WHERE Id=1")!=0)throw new Exception("Backdate option is not off by default.");
+        RequireRejectWhole(backSaleOn(backDaySql,Pay(8)),51714);
+        var backBefore=await ReadBackActivity(b1.Id,backToday);
+        var backOther=await ReadBackActivity(b2.Id,backSaleDay);
+        Exec($"EXEC dbo.PostCashDay {Common},@BusinessDate={backDaySql},@Action=1,@Amount=100,@Note=N'Backdated invoice opening'");
+        Exec($"EXEC dbo.PostCashDay {Common},@BusinessDate={backDaySql},@Action=2,@Amount=100,@Note=N'Original close before late sales',@ConfirmedExpected=100,@ConfirmedCount=0");
+        var backCashDay=await db.Database.SqlQuery<CashDayRow>($"SELECT d.Id,d.BusinessDate,d.OpeningAmount,d.OpenedUtc,d.Note,u.UserName OpenedByName FROM dbo.CashDays d JOIN dbo.Users u ON u.UserId=d.OpenedBy WHERE d.BranchId={b1.Id} AND d.BusinessDate={backSaleDay}").SingleAsync();
+        Task<List<CashClosureRow>> ReadBackClosures()=>db.Database.SqlQuery<CashClosureRow>($"SELECT c.Id,c.CashDayId,c.InAmount,c.OutAmount,c.ActivityCount,c.ExpectedAmount,c.CountedAmount,c.Note,c.ClosedUtc,u.UserName ClosedByName FROM dbo.CashClosures c JOIN dbo.Users u ON u.UserId=c.ClosedBy WHERE c.CashDayId={backCashDay.Id}").OrderBy(c=>c.Id).ToListAsync();
+        var backOriginal=(await ReadBackClosures()).Single();
+        var backPriorCredit=Id("SELECT CONVERT(int,CreditSales) FROM dbo.ModuleSettings WHERE Id=1");
+        try
+        {
+            Exec("UPDATE dbo.ModuleSettings SET AllowBackdatedInvoices=1,CreditSales=1 WHERE Id=1");
+            RequireRejectWhole(backSaleOn(Q(backToday.AddDays(1).ToString("yyyy-MM-dd")),Pay(8)),51714);
+            RequireRejectWhole(backSaleOn(backDaySql,Pay(8)).Replace("@Counter=1","@Counter=0"),51714);
+            var backRole=new IdentityRole<int>("Late invoice cashier fixture"){NormalizedName="LATE INVOICE CASHIER FIXTURE"};
+            db.Roles.Add(backRole);await db.SaveChangesAsync();
+            await RolePermissionStore.ReplaceAsync(db,backRole.Id,new[]{"Sales.View","Sales.Add","Sales.Post"},default);
+            await db.SaveChangesAsync();
+            var backCashier=new AppUser{UserName="backdate-cashier-fixture",RoleId=backRole.Id,LockoutEnabled=true};
+            if(!(await manager.CreateAsync(backCashier,"FixtureBackdate!234")).Succeeded)throw new Exception("Backdate cashier fixture failed.");
+            db.UserBranches.Add(new UserBranch{UserId=backCashier.Id,BranchId=b1.Id});await db.SaveChangesAsync();
+            RequireRejectWhole(backSaleOn(backDaySql,Pay(8)).Replace($"@UserId={user.Id}",$"@UserId={backCashier.Id}"),51714);
+            var backCashInvoice=Id(backSaleOn(backDaySql,Pay(8)));
+            var backCreditInvoice=Id(backSaleOn(backDaySql,"N'[]'"));
+            if(Id($"SELECT COUNT(*) FROM dbo.SalesInvoices i JOIN dbo.StockVouchers v ON v.Id=i.StockVoucherId WHERE i.Id IN({backCashInvoice},{backCreditInvoice}) AND CONVERT(date,DATEADD(hour,3,i.PostedUtc))={backDaySql} AND i.RecordedUtc>i.PostedUtc AND v.PostedUtc>=i.RecordedUtc")!=2 ||
+               Id($"SELECT COUNT(*) FROM dbo.SalesPayments WHERE InvoiceId={backCashInvoice} AND CONVERT(date,DATEADD(hour,3,PostedUtc))={backDaySql} AND Amount=8")!=1 ||
+               Id($"SELECT COUNT(*) FROM dbo.AccessLog WHERE TargetType=N'SalesInvoice' AND TargetId IN({backCashInvoice},{backCreditInvoice}) AND Action=N'Sales invoice posted' AND ChangedUtc>(SELECT ClosedUtc FROM dbo.CashClosures WHERE Id={backOriginal.Id})")!=2)
+                throw new Exception("Backdated effective date, actual entry/stock time or audit mismatch.");
+            var backReportRows=await SalesDetailReport.PostedRows(db,b1.Id,backSaleDay,backSaleDay,true).ToListAsync();
+            if(backReportRows.Sum(x=>x.Total)!=16||backReportRows.Sum(x=>x.Quantity)!=2)
+                throw new Exception("Backdated sales not in selected report day.");
+            var backActivity=await ReadBackActivity(b1.Id,backSaleDay);
+            var backAfter=await ReadBackActivity(b1.Id,backToday);
+            var backOtherAfter=await ReadBackActivity(b2.Id,backSaleDay);
+            if(backActivity.InAmount!=8||backActivity.OutAmount!=0||backActivity.ActivityCount!=3||
+                backBefore.InAmount!=backAfter.InAmount||backBefore.OutAmount!=backAfter.OutAmount||backOther.InAmount!=backOtherAfter.InAmount)
+                throw new Exception("Backdated cash or noncash revision count wrong day or branch.");
+            var backLive=await DayClosingReport.ReadAsync(db,b1.Id,backSaleDay,backCashDay,backActivity,backOriginal,false,default);
+            var backSaved=await DayClosingReport.ReadAsync(db,b1.Id,backSaleDay,backCashDay,backActivity,backOriginal,true,default);
+            if(!backLive.Changed||backLive.InvoiceCount!=2||backLive.GrossSales!=16||backLive.CashReceived!=8||backLive.Expected!=108||backLive.Actual.HasValue||
+                backSaved.InvoiceCount!=0||backSaved.GrossSales!=0||backSaved.CashReceived!=0||backSaved.Expected!=100||backSaved.Actual!=100)
+                throw new Exception("Late invoice did not reconcile or original closing changed.");
+            Exec($"EXEC dbo.PostCashDay {Common},@BusinessDate={backDaySql},@Action=2,@Amount=108,@Note=N'Revised after late invoices',@PriorCloseId={backOriginal.Id},@ConfirmedExpected=108,@ConfirmedCount=3");
+            var backRevised=await DayClosingReport.ReadAsync(db,b1.Id,backSaleDay,backCashDay,backActivity,(await ReadBackClosures()).Last(),true,default);
+            if(backRevised.InvoiceCount!=2||backRevised.GrossSales!=16||backRevised.Expected!=108||backRevised.Actual!=108)
+                throw new Exception("Revised closing did not preserve late invoices.");
+            if(Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={backProduct.Id}"))!=3)
+                throw new Exception("Backdated invoice did not deduct current stock exactly once.");
+        }
+        finally {Exec($"UPDATE dbo.ModuleSettings SET AllowBackdatedInvoices=0,CreditSales={backPriorCredit} WHERE Id=1");}
+        Console.WriteLine("BACKDATED POS INVOICE PASS: setting, future date, effective sales/tender, entry and stock chronology, closing snapshot + revision.");
+    }
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");
 
 

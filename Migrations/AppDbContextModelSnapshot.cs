@@ -118,6 +118,9 @@ namespace Garage_spare_parts.Migrations
                     b.Property<bool>("Accounting")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("AllowBackdatedInvoices")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("AutoCreateProductSubcategory")
                         .HasColumnType("bit");
 

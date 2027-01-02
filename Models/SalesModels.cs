@@ -6,6 +6,7 @@ namespace Garage_spare_parts.Models;
 public class SaleInput
 {
     [BindRequired] public Guid Token { get; set; }
+    public DateOnly? SaleDate { get; set; }
     [Range(1,int.MaxValue)] public int TerminalId { get; set; }
     public int? CustomerId { get; set; }
     [StringLength(150)] public string? CounterName { get; set; }

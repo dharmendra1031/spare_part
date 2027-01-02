@@ -88,6 +88,9 @@ body:has(#sales-form.pos-simple-counter) .workspace>.footer{display:none}
 :is(#sales-form.pos-simple-counter,#replacement-form) :is(.pos-counter-meta,.br-meta)>div{display:flex;align-items:center;justify-content:space-between;gap:.25rem;padding:.24rem .4rem;background:#e7eef4;color:#102a43;border:1px solid #c5d3df;border-radius:.45rem;min-inline-size:0}
 :is(#sales-form.pos-simple-counter,#replacement-form) :is(.pos-counter-meta,.br-meta) :is(span,label){color:#102a43;font-size:.82rem;font-weight:600}
 :is(#sales-form.pos-simple-counter,#replacement-form) :is(.pos-counter-meta,.br-meta) strong{font-size:.96rem}
+#sales-form.pos-simple-counter .pos-counter-meta .pos-date-time-card:has(#pos-sale-date){flex-wrap:wrap}
+#sales-form.pos-simple-counter .pos-counter-meta .pos-date-time-card[hidden]{display:none!important}
+#sales-form.pos-simple-counter .pos-counter-meta .pos-date-time-card .erp-date-field{min-width:0;width:100%}
 #sales-form.pos-simple-counter .pos-counter-meta .pos-date-time{display:flex;flex-wrap:wrap;justify-content:end;gap:.1rem .35rem}
 #sales-form.pos-simple-counter .pos-date-time time{white-space:nowrap;font-variant-numeric:tabular-nums}
 #sales-form.pos-simple-counter :is(.pos-customer,.pos-catalog,.pos-items,.pos-checkout){background:#fff;border:1px solid #8a9aab;border-radius:.55rem;min-inline-size:0;padding:.4rem}

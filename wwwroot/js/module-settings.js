@@ -27,6 +27,7 @@
         set("CreditSales",sales && customer && on("Accounting"));
         const warning=get("purchase-accounting-warning");if(warning)warning.hidden=!on("Purchase")||on("Accounting");
         set("SplitPayment",sales);
+        set("AllowBackdatedInvoices",sales);
         refreshSummary();
     };
     form?.addEventListener("change", sync);

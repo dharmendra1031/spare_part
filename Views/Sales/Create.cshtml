@@ -70,7 +70,15 @@
             <div><span>@UiText.Pick("Expected invoice","رقم الفاتورة المتوقع")</span><strong id="pos-current-invoice-number" dir="ltr">@(ViewData["NextInvoiceNumber"]??UiText.Pick("Not configured","غير مهيأ"))</strong></div>
             <div><span>@UiText.Pick("Branch No.","رقم الفرع")</span><strong id="pos-branch-code" dir="ltr">@ViewData["PosBranchCode"]</strong></div>
             <div><span>@UiText.Pick("POS No.","رقم نقطة البيع")</span><strong id="pos-terminal-code" dir="ltr">@(Model.Terminals.FirstOrDefault(t=>t.Id==input.TerminalId)?.Code??UiText.Pick("Not selected","غير محدد"))</strong></div>
+            @if(Model.Settings.AllowBackdatedInvoices)
+            {
+                var saleDate=(input.SaleDate??DateOnly.FromDateTime(kuwaitNow.DateTime)).ToString("yyyy-MM-dd",culture);
+                <div class="pos-date-time-card"><label for="pos-sale-date">@UiText.Pick("Invoice date","تاريخ الفاتورة")</label><input type="date" name="SaleDate" id="pos-sale-date" min="1900-01-01" max="@kuwaitNow.ToString("yyyy-MM-dd",culture)" value="@saleDate" required dir="ltr"></div>
+            }
+            else
+            {
             <div class="pos-date-time-card"><span>@UiText.Pick("Kuwait date / time","تاريخ ووقت الكويت")</span><strong class="pos-date-time" dir="ltr"><time id="pos-kuwait-date">@kuwaitNow.ToString("dd-MM-yyyy",culture)</time><time id="pos-kuwait-time">@kuwaitNow.ToString("HH:mm:ss",culture)</time></strong></div>
+            }
             <div><span>@UiText.Pick("Cashier","أمين الصندوق")</span><strong dir="auto">@User.Identity?.Name</strong></div>
         </div>
     }

@@ -7,7 +7,7 @@ function run(sources){
     const eq=(actual,expected)=>{if(actual!==expected)throw Error(`Expected ${expected}; got ${actual}`)};
     for(const [name,src] of Object.entries(sources))test("syntax",name,()=>{new Function(src)});
     function modules(){
-        const handlers={}, names=["Inventory","NegativeStock","Sales","Customer","Accounting","CreditSales","SplitPayment","Purchase","AutoCreateProductSubcategory"];
+        const handlers={}, names=["Inventory","NegativeStock","Sales","Customer","Accounting","CreditSales","SplitPayment","AllowBackdatedInvoices","Purchase","AutoCreateProductSubcategory"];
         const fields=Object.fromEntries(names.map(n=>[n,{checked:true,disabled:false}]));
         fields["negative-stock-warning"]={hidden:true};fields["purchase-accounting-warning"]={hidden:true};fields["module-total"]={textContent:""};
         fields["module-config"]={querySelectorAll:()=>names.map(n=>fields[n]).filter(x=>x.checked),addEventListener:(k,v)=>handlers[k]=v,reset(){names.forEach(n=>fields[n].checked=true);}};
@@ -18,7 +18,17 @@ function run(sources){
     test("settings","inventory off disables negative stock",()=>{const s=modules();s.fields.Inventory.checked=false;s.change();eq(s.fields.NegativeStock.checked,false);eq(s.fields.NegativeStock.disabled,true);eq(s.fields["negative-stock-warning"].hidden,true);});
     test("settings","credit requires accounting customer sales",()=>{const s=modules();for(const key of ["Accounting","Customer","Sales"]){s.reset();s.fields[key].checked=false;s.change();eq(s.fields.CreditSales.checked,false);eq(s.fields.CreditSales.disabled,true);}});
     test("settings","split payment requires sales and reset restores state",()=>{const s=modules();s.fields.Sales.checked=false;s.change();eq(s.fields.SplitPayment.disabled,true);eq(s.fields.SplitPayment.checked,false);s.reset();eq(s.fields.SplitPayment.disabled,false);eq(s.fields.SplitPayment.checked,true);});
+    test("settings","backdated invoices are disabled when Sales is off",()=>{const s=modules();s.fields.Sales.checked=false;s.change();eq(s.fields.AllowBackdatedInvoices.disabled,true);eq(s.fields.AllowBackdatedInvoices.checked,false);s.reset();eq(s.fields.AllowBackdatedInvoices.disabled,false);eq(s.fields.AllowBackdatedInvoices.checked,true);});
     test("settings","purchase warning depends on accounting and purchase",()=>{const s=modules();s.fields.Accounting.checked=false;s.change();eq(s.fields["purchase-accounting-warning"].hidden,false);s.fields.Purchase.checked=false;s.change();eq(s.fields["purchase-accounting-warning"].hidden,true);});
+    test("POS clock","midnight advances default invoice date but preserves selected old day",()=>{
+        let elapsed=0,tick;
+        const selected={value:"2026-12-31",max:"2026-12-31",dispatchEvent(){}};
+        const w={setInterval(fn){tick=fn;return 1;},clearInterval(){}};
+        const hdr={dataset:{posUtcMs:String(Date.parse("2026-12-31T20:59:59Z"))}};
+        new Function("document","window","performance",sources["pos-clock"])({querySelector:()=>hdr,getElementById:id=>id==="pos-sale-date"?selected:null},w,{now:()=>elapsed});
+        elapsed=2000;tick();eq(selected.value,"2027-01-01");eq(selected.max,"2027-01-01");
+        selected.value="2026-12-30";elapsed=86402000;tick();eq(selected.value,"2026-12-30");eq(selected.max,"2027-01-02");
+    });
     function bilingualNames(english, initial) {
         const field=value=>({value,maxLength:150,dataset:{},handlers:{},matches:()=>false,addEventListener(k,fn){this.handlers[k]=fn;}});
         const name=field(english), arabic=field(initial);
@@ -361,7 +371,7 @@ function run(sources){
 }
 const fs = require("node:fs");
 const path = require("node:path");
-const names = ["sales","module-settings","purchase","stock","site","selects","references","role-permissions","master-keyboard","company-setup","invoice-print","sales-return"];
+const names = ["sales","pos-clock","module-settings","purchase","stock","site","selects","references","role-permissions","master-keyboard","company-setup","invoice-print","sales-return"];
 const sources = Object.fromEntries(names.map(name=>[name,fs.readFileSync(path.join(__dirname,"..","wwwroot","js",name+".js"),"utf8")]));
 const results = run(sources);
 for(const result of results) console.log((result.pass?"PASS ":"FAIL ")+result.group+": "+result.name+(result.error?": "+result.error:""));

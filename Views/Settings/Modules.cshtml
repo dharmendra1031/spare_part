@@ -17,6 +17,7 @@
                 <label class="setting-row"><span>@UiText.Pick("Sales Quotations","عروض أسعار المبيعات")</span><input asp-for="EstimateQuotation" type="checkbox"></label>
                 <label class="setting-row" data-disabled-reason="@UiText.Pick("Sales, Customer and Accounting required","المبيعات والعميل والمحاسبة مطلوبة")"><span>@UiText.Pick("Credit sales", "البيع الآجل")</span><input asp-for="CreditSales" type="checkbox"></label>
                 <label class="setting-row" data-disabled-reason="@UiText.Pick("Sales required","المبيعات مطلوبة")"><span>@UiText.Pick("Split payment", "الدفع المجزأ")</span><input asp-for="SplitPayment" type="checkbox"></label>
+                <label class="setting-row" data-disabled-reason="@UiText.Pick("Sales required","المبيعات مطلوبة")"><span>@UiText.Pick("Allow backdated invoices","السماح بفواتير بتاريخ سابق")</span><input asp-for="AllowBackdatedInvoices" type="checkbox"></label>
                 <label class="setting-row"><span>@UiText.Pick("VAT", "ضريبة القيمة المضافة")</span><input asp-for="Vat" type="checkbox"></label>
                 <label class="setting-row"><span>@UiText.Get("Customer")</span><input asp-for="Customer" type="checkbox"></label>
                 <label class="setting-row"><span>@UiText.Get("Accounting")</span><input asp-for="Accounting" type="checkbox"></label>

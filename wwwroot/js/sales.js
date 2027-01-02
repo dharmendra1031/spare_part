@@ -4,6 +4,7 @@
     if(!form || form.dataset.salesReady==="true") return;
     form.dataset.salesReady="true";
     const lines=document.getElementById("sale-lines"),template=document.getElementById("sale-template");
+    const saleDate=document.getElementById("pos-sale-date");
     const add=document.getElementById("sale-add"),error=document.getElementById("sale-error");
     const tenders=[...form.querySelectorAll("[data-tender]")];
     const totalField=document.getElementById("sale-total");
@@ -155,6 +156,7 @@
         row.dataset.batteryEligible=String(wholeQty(row));
         const battery=row.querySelector("[data-battery-line]");
         if(battery){
+            if(saleDate?.value)battery.dataset.today=saleDate.value;
             delete battery.dataset.count;
             battery.hidden=row.dataset.batteryEligible!=="true";
             battery.querySelectorAll("input").forEach(x=>x.disabled=battery.hidden);
@@ -208,6 +210,10 @@
         if(active&&!wasBuying){payoutMessage.textContent="";payoutReceipt.hidden=true;}
         wasBuying=active;
         form.dataset.oldBatteryBuying=String(active);
+        if(saleDate){
+            saleDate.disabled=active;
+            saleDate.closest(".pos-date-time-card").hidden=active;
+        }
         modeLabels.forEach(({el,sale})=>el.textContent=active?el.dataset.purchaseLabel:sale);
         return active;
     }
@@ -555,6 +561,19 @@
     window.jQuery(form).on("change","select",sync);
     form.addEventListener("change",event=>{
         if(event.target?.matches?.("[data-rate]"))sync();
+        if(saleDate && event.target===saleDate && saleDate.value){
+            for(const battery of lines.querySelectorAll("[data-battery-line]")){
+                const previous=battery.dataset.today;
+                battery.dataset.today=saleDate.value;
+                for(const unit of battery.querySelectorAll("[data-unit]")){
+                    const installation=unit.querySelector('input[type="date"]');
+                    if(installation.value===previous){
+                        installation.value=saleDate.value;
+                        updateExpiry(unit);
+                    }
+                }
+            }
+        }
     });
     form.addEventListener("input",event=>{
         const panel=event?.target?.closest?.("[data-unit]");

@@ -60,6 +60,7 @@ public class SettingsController(AppDbContext db, AccessControl access) : Control
             (nameof(item.AutoCreateProductSubcategory), item.AutoCreateProductSubcategory, input.AutoCreateProductSubcategory),
             (nameof(item.BarcodeScanning), item.BarcodeScanning, input.BarcodeScanning),
             (nameof(item.CreditSales), item.CreditSales, input.CreditSales),
+            (nameof(item.AllowBackdatedInvoices), item.AllowBackdatedInvoices, input.AllowBackdatedInvoices),
             (nameof(item.SplitPayment), item.SplitPayment, input.SplitPayment),
             (nameof(item.Vat), item.Vat, input.Vat),
             (nameof(item.Purchase), item.Purchase, input.Purchase),
@@ -79,6 +80,7 @@ public class SettingsController(AppDbContext db, AccessControl access) : Control
         item.BarcodeScanning = input.BarcodeScanning;
         item.CreditSales = input.CreditSales;
         item.SplitPayment = input.SplitPayment;
+        item.AllowBackdatedInvoices = input.AllowBackdatedInvoices;
         item.Vat = input.Vat;
         item.Purchase = input.Purchase;
         item.Sales = input.Sales;
