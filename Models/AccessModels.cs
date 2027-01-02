@@ -98,7 +98,7 @@ public class UserInput
     [Required(ErrorMessage = "{0} is required."), StringLength(100, ErrorMessage = "{0} must be at most {1} characters.")] public string UserName { get; set; } = "";
     [Range(1, int.MaxValue, ErrorMessage = "{0} must be between {1} and {2}.")] public int RoleId { get; set; }
     [DataType(DataType.Password), StringLength(128, MinimumLength = 8, ErrorMessage = "{0} must be between {2} and {1} characters.")] public string? Password { get; set; }
-    [DataType(DataType.Password), StringLength(128, MinimumLength = 8)] public string? AdjustmentPassword { get; set; }
+    [Display(Name = "Transaction Password"), DataType(DataType.Password), StringLength(128, MinimumLength = 8)] public string? AdjustmentPassword { get; set; }
     public bool ClearAdjustmentPassword { get; set; }
     public bool Active { get; set; } = true;
     public string? Version { get; set; }

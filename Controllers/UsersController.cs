@@ -62,7 +62,7 @@ public class UsersController(AppDbContext db, UserManager<AppUser> users, RoleMa
             ModelState.AddModelError(nameof(input.Password), UiText.Get("Enter a password for the new account."));
         if ((input.ClearAdjustmentPassword && !string.IsNullOrEmpty(input.AdjustmentPassword)) ||
             (input.AdjustmentPassword != null && string.IsNullOrWhiteSpace(input.AdjustmentPassword)))
-            ModelState.AddModelError(nameof(input.AdjustmentPassword), UiText.Pick("Enter a new adjustment password or remove the existing one, not both.", "أدخل كلمة مرور تسوية جديدة أو أزل الحالية، وليس كليهما."));
+            ModelState.AddModelError(nameof(input.AdjustmentPassword), UiText.Pick("Enter a new transaction password or remove the existing one, not both.", "أدخل كلمة مرور المعاملات جديدة أو أزل الحالية، وليس كليهما."));
         var branchId = input.BranchId.GetValueOrDefault();
         var form = await Request.ReadFormAsync(ct);
         if (form[nameof(input.BranchId)].Count != 1 || branchId <= 0 ||
@@ -136,7 +136,7 @@ public class UsersController(AppDbContext db, UserManager<AppUser> users, RoleMa
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         TempData["Message"] = adjustmentChanged
-            ? UiText.Pick("User saved. For the changed stock adjustment password, the user must sign out and sign in again.", "تم حفظ المستخدم. يجب تسجيل الخروج والدخول مجدداً بعد تغيير كلمة مرور التسوية.")
+            ? UiText.Pick("User saved. For the changed transaction password, the user must sign out and sign in again.", "تم حفظ المستخدم. يجب تسجيل الخروج والدخول مجدداً بعد تغيير كلمة مرور المعاملات.")
             : "User saved.";
         return RedirectToAction(nameof(Index));
     }

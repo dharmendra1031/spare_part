@@ -227,13 +227,13 @@ public partial class InventoryController(AppDbContext db, AccessControl access, 
             var admin=await access.IsAdminAsync();
             var hash=admin? user.PasswordHash : user.AdjustmentPasswordHash;
             if(string.IsNullOrEmpty(hash))
-                ModelState.AddModelError("",UiText.Pick("Ask Super Admin to configure your stock adjustment password.","اطلب من المسؤول تعيين كلمة مرور تسوية المخزون."));
+                ModelState.AddModelError("",UiText.Pick("Ask Super Admin to configure your transaction password.","اطلب من المسؤول تعيين كلمة مرور المعاملات."));
             else if(string.IsNullOrWhiteSpace(adjustmentPassword) || adjustmentPassword.Length>128)
-                ModelState.AddModelError("",admin?UiText.Pick("Enter your Super Admin login password.","أدخل كلمة مرور دخول المسؤول."):UiText.Pick("Enter the stock adjustment password.","أدخل كلمة مرور تسوية المخزون."));
+                ModelState.AddModelError("",admin?UiText.Pick("Enter your Super Admin login password.","أدخل كلمة مرور دخول المسؤول."):UiText.Pick("Enter the transaction password.","أدخل كلمة مرور المعاملات."));
             else if(users.PasswordHasher.VerifyHashedPassword(user,hash,adjustmentPassword)==PasswordVerificationResult.Failed)
             {
                 await users.AccessFailedAsync(user);
-                ModelState.AddModelError("",admin?UiText.Pick("Incorrect Super Admin login password. No stock was posted.","كلمة مرور دخول المسؤول غير صحيحة. لم يتم ترحيل المخزون."):UiText.Pick("Incorrect stock adjustment password. No stock was posted.","كلمة مرور التسوية غير صحيحة. لم يتم ترحيل المخزون."));
+                ModelState.AddModelError("",admin?UiText.Pick("Incorrect Super Admin login password. No stock was posted.","كلمة مرور دخول المسؤول غير صحيحة. لم يتم ترحيل المخزون."):UiText.Pick("Incorrect transaction password. No stock was posted.","كلمة مرور المعاملات غير صحيحة. لم يتم ترحيل المخزون."));
             }
             else if(!(await users.ResetAccessFailedCountAsync(user)).Succeeded) return Forbid();
             if(!ModelState.IsValid) return await StockEditor(input,ct);

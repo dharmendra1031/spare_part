@@ -176,7 +176,7 @@ public partial class SalesController : Controller
         var admin=await access.IsAdminAsync();
         var hash=admin?user.PasswordHash:user.AdjustmentPasswordHash;
         if(string.IsNullOrEmpty(hash))
-            return BadRequest(new{message=UiText.Pick("Ask Super Admin to configure your adjustment password.","اطلب من المسؤول تعيين كلمة مرور التسوية الخاصة بك.")});
+            return BadRequest(new{message=UiText.Pick("Ask Super Admin to configure your transaction password.","اطلب من المسؤول تعيين كلمة مرور المعاملات الخاصة بك.")});
         if(string.IsNullOrWhiteSpace(password) || password.Length>128)
             return BadRequest(new{message=UiText.Pick("Enter your password.","أدخل كلمة المرور الخاصة بك.")});
         if(users.PasswordHasher.VerifyHashedPassword(user,hash,password)==PasswordVerificationResult.Failed)

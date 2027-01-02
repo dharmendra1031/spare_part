@@ -122,8 +122,8 @@
     @if(!readOnly){<dialog id="stock-adjustment-password-dialog" class="pos-payment-dialog" aria-labelledby="stock-adjustment-password-title">
         <div class="pos-dialog-heading"><h2 id="stock-adjustment-password-title">@UiText.Pick("Confirm stock adjustment","تأكيد تسوية المخزون")</h2></div>
         <div class="field">
-            <label for="stock-adjustment-password">@(adjustmentAdmin?UiText.Pick("Your login password (Super Admin)","كلمة مرور دخولك (المسؤول)"):UiText.Pick("Your Stock Adjustment Password","كلمة مرور تسوية المخزون الخاصة بك"))</label>
-            <small class="muted">@(adjustmentAdmin?UiText.Pick("Use your own login password, not another user’s adjustment password.","استخدم كلمة مرور دخولك، وليس كلمة مرور تسوية مستخدم آخر."):UiText.Pick("Use the separate password assigned to your logged-in user in User Master.","استخدم كلمة المرور المستقلة المعينة لحسابك في سجل المستخدمين."))</small>
+            <label for="stock-adjustment-password">@(adjustmentAdmin?UiText.Pick("Your login password (Super Admin)","كلمة مرور دخولك (المسؤول)"):UiText.Pick("Your Transaction Password","كلمة مرور المعاملات الخاصة بك"))</label>
+            <small class="muted">@(adjustmentAdmin?UiText.Pick("Use your own login password, not another user’s transaction password.","استخدم كلمة مرور دخولك، وليس كلمة مرور المعاملات مستخدم آخر."):UiText.Pick("Use the separate password assigned to your logged-in user in User Master.","استخدم كلمة المرور المستقلة المعينة لحسابك في سجل المستخدمين."))</small>
             <input id="stock-adjustment-password" name="adjustmentPassword" type="password" maxlength="128" autocomplete="off" data-enter-native required disabled>
         </div>
         <div class="form-actions">
