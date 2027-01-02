@@ -46,7 +46,6 @@ public static class SalesDetailReportPdf
             new("HeaderContact",contact.Length==0?" ":contact),new("HeaderBranch",branch.Code+" — "+branchName),
             new("HeaderPeriod",page.From.ToString("dd-MM-yyyy")+(page.From==page.To?"":" – "+page.To.ToString("dd-MM-yyyy"))),
             new("HeaderLogo",logo is { Length: > 0 }?Convert.ToBase64String(logo):""),
-            new("Scope",T("Tender once per document, not by category. Other includes WAMD/LINK. Later receipts excluded. BR charges only. Returns negative.","الدفع مرة لكل مستند لا حسب الفئة. أخرى تشمل WAMD/LINK. لا تشمل الدفعات اللاحقة. رسوم BR فقط. المرتجعات سالبة.")+(page.CanViewCommission?T(" Commission follows invoice date."," العمولة حسب تاريخ الفاتورة."):"")),
             new("CategorySubtotalLabel",T("Subtotal (KD)","المجموع (د.ك)")),
             new("ReconciliationLabel",T("Net sales less recorded tender (credit / advance / adjustments)","فرق صافي المبيعات والمدفوعات (آجل / سلف / تسويات)")),
             new("OtherHeader",T("Other","أخرى")),
