@@ -2700,12 +2700,12 @@ try {
             var backRefund=Id($"SELECT Id FROM dbo.SalesReturns WHERE InvoiceId={backCashInvoice}");
             var backTodayAfter=await ReadBackActivity(b1.Id,backToday);
             var backOldAfter=await ReadBackActivity(b1.Id,backSaleDay);
-            var actualReturn=await SalesDetailReport.PostedRows(db,b1.Id,backToday,backToday,true).Where(x=>x.DocumentId==backRefund&&x.IsReturn).ToListAsync();
+            var actualBackdatedReturn=await SalesDetailReport.PostedRows(db,b1.Id,backToday,backToday,true).Where(x=>x.DocumentId==backRefund&&x.IsReturn).ToListAsync();
             var actualOldSales=(await SalesDetailReport.TotalsAsync(SalesDetailReport.PostedRows(db,b1.Id,backSaleDay,backSaleDay,true))).Sales;
             if(backTodayAfter.InAmount!=backTodayCash.InAmount+8||backTodayAfter.OutAmount!=backTodayCash.OutAmount+8||
                backOldAfter.InAmount!=8||backOldAfter.OutAmount!=0||
-               actualReturn.Count!=1||actualReturn.Sum(x=>x.Total)!=-8||actualOldSales!=16)
-                throw new Exception($"Later receipt/return date mismatch: today cash {backTodayCash.InAmount}/{backTodayCash.OutAmount} -> {backTodayAfter.InAmount}/{backTodayAfter.OutAmount}; old cash {backOldAfter.InAmount}/{backOldAfter.OutAmount}; return ID {backRefund}, report {actualReturn.Count}/{actualReturn.Sum(x=>x.Total)}; old sales {actualOldSales}.");
+               actualBackdatedReturn.Count!=1||actualBackdatedReturn.Sum(x=>x.Total)!=-8||actualOldSales!=16)
+                throw new Exception($"Later receipt/return date mismatch: today cash {backTodayCash.InAmount}/{backTodayCash.OutAmount} -> {backTodayAfter.InAmount}/{backTodayAfter.OutAmount}; old cash {backOldAfter.InAmount}/{backOldAfter.OutAmount}; return ID {backRefund}, report {actualBackdatedReturn.Count}/{actualBackdatedReturn.Sum(x=>x.Total)}; old sales {actualOldSales}.");
             Console.WriteLine("BACKDATED LATER RECEIPT/RETURN PASS: actual cash day preserved.");
 
 
