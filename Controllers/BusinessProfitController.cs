@@ -44,7 +44,7 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
   var result=new RetailProfitPage(first,last,id,branches,metrics,unknown,unclassified);
   if(view=="details")
   {
-   var days=await source.GroupBy(r=>r.PostedDate).Select(g=>new{Date=g.Key,Gross=g.Sum(r=>r.Revenue),Returns=g.Sum(r=>r.Returned),Cost=g.Sum(r=>r.PartsCost??0m),Unknown=g.LongCount(r=>r.PartsCost==null)}).ToListAsync(ct);
+   var days=await source.GroupBy(r=>r.PostedDate).Select(g=>new{Date=g.Key,Gross=g.Sum(r=>r.Revenue),Returns=g.Sum(r=>r.Returned),Cost=g.Sum(r=>r.PartsCost??0m),Unknown=g.LongCount(r=>r.PartsCost==null),Known=g.LongCount(r=>r.PartsCost!=null)}).ToListAsync(ct);
    var expenses=await db.Database.SqlQuery<ProfitExpenseDay>($"""
        SELECT e.ExpenseDate Date,CONVERT(decimal(28,3),SUM(CASE WHEN e.OriginalId IS NULL THEN e.Amount ELSE -e.Amount END)) Amount
        FROM dbo.Expenses e WHERE e.BranchId={id} AND e.OldBatteryCoreId IS NULL AND e.ExpenseDate>={first.ToDateTime(TimeOnly.MinValue)} AND e.ExpenseDate<={last.ToDateTime(TimeOnly.MinValue)} GROUP BY e.ExpenseDate
