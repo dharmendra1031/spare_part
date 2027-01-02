@@ -157,6 +157,83 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         },ct);
     }
 
+    [HttpPost,ValidateAntiForgeryToken,RequestSizeLimit(12*1024*1024)]
+    public async Task<IActionResult> ScanDirect(IFormFile? invoice,int page,[FromServices] IConfiguration config,CancellationToken ct,int? storeId=null)
+    {
+        var target=storeId??BranchId;
+        if(!await PermissionFilter.CanDirectPurchaseAsync(access)||!await access.CanUseBranchAsync(target))return Forbid();
+        var input=new PurchaseInput {Kind=PurchaseKind.Order,Token=Guid.NewGuid(),DirectStoreId=target,
+            DocumentDate=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)),PaymentTerms="Credit"};
+        if(invoice==null||!ModelState.IsValid)
+        {
+            ModelState.AddModelError("",UiText.Pick("Choose an invoice scan.","اختر صورة الفاتورة."));
+            return await DirectForm(input,ct);
+        }
+        ScannedPurchaseInvoice scan;
+        try {scan=await PurchaseInvoiceScan.ReadAsync(invoice,page,config,ct);}
+        catch(InvalidDataException ex)
+        {
+            ModelState.AddModelError("",ex.Message);
+            return await DirectForm(input,ct);
+        }
+        catch(Exception ex) when(ex is IOException or ArgumentException)
+        {
+            ModelState.AddModelError("",UiText.Pick("Unable to read the file. Try a different scan.","تعذر قراءة الملف. جرب صورة أخرى."));
+            return await DirectForm(input,ct);
+        }
+        input.ScanReviewRequired=true;
+        input.SupplierReference=scan.InvoiceNumber?.Length<=100?scan.InvoiceNumber:null;
+        if(scan.InvoiceDate.HasValue&&scan.InvoiceDate.Value.Year>=1900&&scan.InvoiceDate.Value<=input.DocumentDate)
+            input.DocumentDate=scan.InvoiceDate.Value;
+        input.PaymentTerms=scan.PaymentTerms is "Cash" or "Credit"?scan.PaymentTerms:"";
+        if(PurchaseInvoiceScan.TryNumber(scan.PrintedTotal,out var total)&&total>0)input.ScanExpectedTotal=total;
+        if(PurchaseInvoiceScan.TryNumber(scan.PrintedQuantity,out var qty)&&qty>0)input.ScanExpectedQuantity=qty;
+
+        var headers=scan.HeaderTexts.Select(PurchaseInvoiceScan.Normalize).Where(x=>x.Length>=4).ToHashSet();
+        var suppliers=await db.Suppliers.AsNoTracking().Where(x=>x.Active).Select(x=>new{x.Id,x.Name,x.ArabicName}).ToListAsync(ct);
+        var supplierMatches=suppliers.Where(x=>headers.Contains(PurchaseInvoiceScan.Normalize(x.Name))||
+            headers.Contains(PurchaseInvoiceScan.Normalize(x.ArabicName))).ToList();
+        if(supplierMatches.Count==1)input.SupplierId=supplierMatches[0].Id;
+        else scan.Warnings.Add("Select the supplier from Supplier Master.");
+
+        var products=await (from p in db.Products.AsNoTracking()
+            join u in db.Lookups.AsNoTracking() on p.UnitId equals u.Id
+            join b in db.Lookups.AsNoTracking().Where(x=>x.Kind==LookupKind.Brand) on p.BrandId equals (int?)b.Id into brands
+            from b in brands.DefaultIfEmpty()
+            where p.Active&&u.Active&&u.Kind==LookupKind.Unit
+            select new {p.Id,p.Name,p.Code,p.Barcode,p.OemNumber,p.AlternateNumber,
+                Brand=b==null?"":b.Name,Unit=u.Code}).ToListAsync(ct);
+        foreach(var row in scan.Rows.Take(100))
+        {
+            var part=PurchaseInvoiceScan.PartKey(row.PartNumber);
+            var brand=PurchaseInvoiceScan.Normalize(row.Brand);
+            var matches=products.Where(p=>part.Length>0&&new[]{p.Name,p.Code,p.Barcode,p.OemNumber,p.AlternateNumber}
+                .Any(n=>PurchaseInvoiceScan.PartKey(n)==part)&&
+                (brand.Length==0||PurchaseInvoiceScan.Normalize(p.Brand)==brand)).ToList();
+            // In combined descriptions, an exact brand phrase can disambiguate identical part numbers.
+            if(brand.Length==0&&matches.Count>1)
+            {
+                var description=" "+PurchaseInvoiceScan.PartKey(row.Description)+" ";
+                var branded=matches.Where(p=>!string.IsNullOrWhiteSpace(p.Brand)&&
+                    description.Contains(" "+PurchaseInvoiceScan.PartKey(p.Brand)+" ",StringComparison.Ordinal)).ToList();
+                if(branded.Count==1)matches=branded;
+            }
+            if(row.Confidence<0.95m||matches.Count!=1)
+            {row.Match="Review product / part number";continue;}
+            if(!PurchaseInvoiceScan.TryNumber(row.Quantity,out var quantity)||quantity<=0||quantity>999999999||
+                !PurchaseInvoiceScan.TryNumber(row.Rate,out var rate)||rate<=0||rate>999999999||
+                !PurchaseInvoiceScan.TryNumber(row.Amount,out var amount)||decimal.Round(quantity*rate,3,MidpointRounding.AwayFromZero)!=amount||
+                (matches[0].Unit.Equals("PCS",StringComparison.OrdinalIgnoreCase)&&quantity!=decimal.Truncate(quantity)))
+            {row.Match="Check quantity / price / amount";continue;}
+            if(input.Lines.Any(x=>x.ProductId==matches[0].Id))
+            {row.Match="Repeated product — review manually";continue;}
+            input.Lines.Add(new PurchaseLineInput{ProductId=matches[0].Id,Quantity=quantity,Rate=rate});
+            row.Match="Matched";
+        }
+        ViewData["ScannedInvoice"]=scan;
+        return await DirectForm(input,ct);
+    }
+
     [HttpPost,ValidateAntiForgeryToken]
     public async Task<IActionResult> Direct(PurchaseInput input,CancellationToken ct,bool print=false)
     {
@@ -167,6 +244,16 @@ public class PurchaseController(AppDbContext db,AccessControl access,PurchasePos
         var canPrint=await access.CanAsync("Purchase","Print");
         if(print && !canPrint)return Forbid();
         input.DirectStoreId=storeId; // explicit target; never change workspace/POS session
+        // Scan is a draft only. Never replace the printed total with the calculated total.
+        if(input.ScanReviewRequired)
+        {
+            if(!input.ScanReviewed)ModelState.AddModelError(nameof(input.ScanReviewed),UiText.Pick("Review all scanned items against the original invoice.","راجع جميع الأصناف مع الفاتورة الأصلية."));
+            if(input.ScanExpectedTotal is null or <=0 || input.ScanExpectedTotal!=input.DirectTotal)
+                ModelState.AddModelError(nameof(input.ScanExpectedTotal),UiText.Pick("Printed supplier total must match the purchase total.","يجب أن يطابق إجمالي المورد المطبوع إجمالي الشراء."));
+            if(input.ScanExpectedQuantity.HasValue&&input.ScanExpectedQuantity!=input.Lines.Sum(x=>x.Quantity))
+                ModelState.AddModelError(nameof(input.ScanExpectedQuantity),UiText.Pick("Printed quantity must match purchase quantity.","يجب أن تطابق الكمية المطبوعة كمية الشراء."));
+            if(string.IsNullOrWhiteSpace(input.PaymentTerms))ModelState.AddModelError(nameof(input.PaymentTerms),UiText.Pick("Select the actual payment type.","اختر نوع الدفع الفعلي."));
+        }
         // Cash is settled in the same SQL transaction; credit remains outstanding.
         input.PaymentTerms=string.IsNullOrWhiteSpace(input.PaymentTerms)?"Credit":input.PaymentTerms.Trim();
         if(input.PaymentTerms is not ("Cash" or "Credit"))

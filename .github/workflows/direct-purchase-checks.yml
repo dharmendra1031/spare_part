@@ -9,6 +9,11 @@ on:
       - 'Controllers/PurchaseBillingController*.cs'
       - 'Data/PermissionFilter.cs'
       - 'Models/PurchaseModels.cs'
+      - 'Models/PurchaseInvoiceScanModels.cs'
+      - 'Data/PurchaseInvoiceScan.cs'
+      - 'Tools/PurchaseInvoiceOcr*'
+      - 'Tools/Test-PurchaseInvoiceOcr.py'
+      - 'wwwroot/js/purchase-invoice-scan.js'
       - 'Views/Purchase/**'
       - 'Views/Shared/_PurchaseLookupDialog.cshtml'
       - 'wwwroot/js/supplier-stock-return.js'
@@ -77,6 +82,13 @@ jobs:
           node-version: '22'
       - name: Release build (including Razor)
         run: dotnet build Garage_spare_parts.csproj -c Release
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Free offline invoice scan engine
+        run: |
+          python -m pip install -r Tools/PurchaseInvoiceOcr.requirements.txt
+          python Tools/Test-PurchaseInvoiceOcr.py --engine
       - name: Store and supplier lookup contract
         run: node Tools/Test-DirectPurchaseLookup.cjs
       - name: Exact automatic purchase totals

@@ -1,0 +1,21 @@
+@model PurchaseInput
+@{var scan=ViewData["ScannedInvoice"] as ScannedPurchaseInvoice;}
+<section class="form-panel" id="scan-purchase-review">
+    <h2>@UiText.Pick("Review scanned invoice","مراجعة الفاتورة الممسوحة")</h2>
+    <input asp-for="ScanReviewRequired" type="hidden">
+    @if(scan!=null){
+        <p><strong>@scan.SupplierText</strong> · @scan.Rows.Count @UiText.Pick("read rows","أسطر مقروءة") · @Model.Lines.Count @UiText.Pick("matched products","أصناف مطابقة")</p>
+        @foreach(var warning in scan.Warnings){<p class="validation">@warning</p>}
+        @if(scan.Rows.Count>0){
+        <div class="table-scroll"><table class="data-table">
+            <thead><tr><th>@UiText.Pick("Part No.","رقم القطعة")</th><th>@UiText.Pick("Brand / Description","العلامة / الوصف")</th><th>@UiText.Pick("Qty","الكمية")</th><th>@UiText.Pick("Cost (KD)","التكلفة (د.ك)")</th><th>@UiText.Pick("Amount (KD)","المبلغ (د.ك)")</th><th>@UiText.Get("Status")</th></tr></thead>
+            <tbody>@foreach(var row in scan.Rows){<tr><td dir="ltr">@row.PartNumber</td><td>@row.Brand @row.Description</td><td>@row.Quantity</td><td>@row.Rate</td><td>@row.Amount</td><td class="@(row.Match=="Matched"?"":"validation")">@(row.Match=="Matched"?UiText.Pick("Matched","مطابق"):UiText.Pick("Needs review","يحتاج مراجعة"))</td></tr>}</tbody>
+        </table></div>
+        }
+    }
+    <p>@UiText.Pick("Only exact product matches are loaded below. Add missing items with the normal Product Search. Verify all quantities, rates, discounts, taxes, supplier, date and payment against the original document.","تم تحميل الأصناف المطابقة فقط. أضف الأصناف الناقصة من البحث العادي. تحقق من الكميات والأسعار والخصم والضريبة والمورد والتاريخ والدفع من الفاتورة الأصلية.")</p>
+    <div class="form-grid">
+        <div class="field"><label asp-for="ScanExpectedTotal">@UiText.Pick("Printed supplier total (KD)","إجمالي المورد المطبوع (د.ك)")</label><input asp-for="ScanExpectedTotal" type="number" min="0.001" step="0.001" required></div>
+        <div class="field"><label asp-for="ScanExpectedQuantity">@UiText.Pick("Printed total quantity (optional)","الكمية الإجمالية المطبوعة (اختياري)")</label><input asp-for="ScanExpectedQuantity" type="number" min="0.001" step="0.001"></div>
+    </div>
+</section>

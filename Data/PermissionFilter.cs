@@ -166,6 +166,7 @@ public class PermissionFilter(AccessControl access) : IAsyncActionFilter
             {
                 "Index" or "Details" or "Receipts" or "ReceiptDetails" or "PriceComparison" => await access.CanAsync("Purchase", "View"),
                 "Direct" or "DirectLookup" => await CanDirectPurchaseAsync(access),
+                "ScanDirect" => await CanDirectPurchaseAsync(access),
                 "OrderLookup" => await access.CanAsync("Purchase","Add") || await access.CanAsync("Purchase","Edit"),
                 "ReturnLookup" => await access.CanAsync("Purchase","View") && await access.CanAsync("Purchase","Post") && await access.CanAsync("Purchase","Reverse"),
                 "Receive" => await access.CanAsync("Purchase", "Receive"),

@@ -1949,10 +1949,42 @@ try {
     PurchaseInput DpInput(string reference,string terms)=>new(){Kind=PurchaseKind.Order,Token=Guid.NewGuid(),DirectStoreId=b2.Id,
         SupplierId=directSupplier.Id,SupplierReference=reference,DocumentDate=damageDate,DirectTotal=5,PaymentTerms=terms,
         Lines=[new(){ProductId=pickerProduct.Id,Quantity=1,Rate=5}]};
+    // Scan/Excel preview must not post stock; exact known part and brand load the existing purchase editor.
+    using(var scanBook=new ClosedXML.Excel.XLWorkbook())
+    using(var scanBytes=new MemoryStream())
+    {
+        var ws=scanBook.AddWorksheet("Purchase");
+        ws.Cell(1,1).Value="Part No.";ws.Cell(1,2).Value="Brand";ws.Cell(1,3).Value="Qty";ws.Cell(1,4).Value="Cost Price";ws.Cell(1,5).Value="Amount";
+        ws.Cell(2,1).Value=pickerProduct.Name;ws.Cell(2,2).Value=pickerBrand.Name;ws.Cell(2,3).Value=1;ws.Cell(2,4).Value=5;ws.Cell(2,5).Value=5;
+        ws.Cell(3,1).Value="UNKNOWN-ITEM";ws.Cell(3,2).Value=pickerBrand.Name;ws.Cell(3,3).Value=2;ws.Cell(3,4).Value=3;ws.Cell(3,5).Value=6;
+        scanBook.SaveAs(scanBytes);scanBytes.Position=0;
+        var scanFile=new FormFile(scanBytes,0,scanBytes.Length,"invoice","purchase.xlsx");
+        var scanController=Dp();
+        var beforeScan=Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id}");
+        if(await scanController.ScanDirect(scanFile,1,new ConfigurationBuilder().Build(),default,b2.Id) is not ViewResult scanView||
+           scanView.Model is not PurchaseInput scanned||!scanned.ScanReviewRequired||scanned.ScanReviewed||scanned.ScanExpectedTotal.HasValue||
+           scanned.Lines.Count!=1||scanned.Lines[0].ProductId!=pickerProduct.Id||scanned.Lines[0].Rate!=5||scanned.Lines[0].Quantity!=1||
+           scanController.ViewData["ScannedInvoice"] is not ScannedPurchaseInvoice scanPreview||
+           scanPreview.Rows.Count!=2||scanPreview.Rows[0].Match!="Matched"||scanPreview.Rows[1].Match=="Matched"||
+           Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id}")!=beforeScan)
+            throw new Exception("Invoice scan preview changed database or matched an unknown product.");
+    }
+    foreach(var fault in new[]{"unreviewed","total","quantity","payment"})
+    {
+        var scanInput=DpInput("QA-SCAN-"+fault,"Credit");
+        scanInput.ScanReviewRequired=true;scanInput.ScanReviewed=fault!="unreviewed";
+        scanInput.ScanExpectedTotal=fault=="total"?6:5;scanInput.ScanExpectedQuantity=fault=="quantity"?2:1;
+        if(fault=="payment")scanInput.PaymentTerms="";
+        if(await Dp().Direct(scanInput,default) is not ViewResult||
+           Id($"SELECT COUNT(*) FROM dbo.PurchaseInvoices WHERE BranchId={b2.Id} AND SupplierReference={Q(scanInput.SupplierReference!)}")!=0)
+            throw new Exception("An unverified or mismatched invoice scan was posted.");
+    }
+    Console.WriteLine("PURCHASE SCAN PREVIEW SQL PASS: exact match, unknown part, no posting, review, total, quantity and payment guards.");
     foreach(var print in new[]{false,true})
     {
         var reference=print?"QA-DP-PRINT":"QA-DP-SAVE";
         var input=DpInput(reference,print?"Cash":"Credit");
+        if(!print){input.ScanReviewRequired=true;input.ScanReviewed=true;input.ScanExpectedTotal=5;input.ScanExpectedQuantity=1;}
         var post=Dp();
         if(print)post.Request.Headers["X-Requested-With"]="XMLHttpRequest";
         var response=await post.Direct(input,default,print);

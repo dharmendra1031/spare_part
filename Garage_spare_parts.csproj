@@ -13,6 +13,8 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.8.0" PrivateAssets="all" />
     <PackageReference Include="SkiaSharp" Version="4.156.3" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.156.3" />
+    <Content Include="Tools/PurchaseInvoiceOcr.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Tools/PurchaseInvoiceOcr.requirements.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="ClosedXML" Version="0.104.2" />
     <PackageReference Include="PDFsharp" Version="6.2.0" />
     <PackageReference Include="ReportViewerCore.NETCore" Version="15.1.33" />

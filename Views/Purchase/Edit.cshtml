@@ -17,6 +17,7 @@ var historyController=direct?"PurchaseBilling":"Purchase";
 var canPrint=await Access.CanAsync("Purchase","View") && await Access.CanAsync("Purchase","Print");
 ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):PurchaseText.Kind(Model.Kind);if(readOnly)ViewData["Title"]=$"{(direct?UiText.Pick("Purchase invoice","فاتورة الشراء"):PurchaseText.Kind(Model.Kind))} — {postedInvoice?.Invoice.Number??postedOrder?.Document.Number}";var settings=await Access.SettingsAsync();var vat=readOnly?postedLines.Any(x=>x.TaxRate!=0 || x.TaxAmount!=0):settings?.Vat==true;var barcodeEnabled=settings?.BarcodeScanning==true;var directTaxes=ViewData["DirectPurchaseTaxes"] as IReadOnlyList<LookupItem>;}
 <div class="page-heading direct-purchase-page-heading"><h1>@ViewData["Title"]</h1>
+@if(direct&&!readOnly){<button type="button" class="button secondary" id="scan-invoice-open">@UiText.Pick("Scan / Import Invoice","مسح / استيراد الفاتورة")</button>}
 <a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Pick("History","السجل")</a></div>
 @if(readOnly && TempData[direct?"BillingError":"PurchaseError"] is string error){<p data-erp-feedback-source="error" hidden>@error</p>}
 <form asp-controller="@(readOnly?historyController:"Purchase")" asp-action="@submitAction" asp-route-id="@(readOnly?Model.Id:(int?)null)" asp-route-storeId="@(readOnly&&direct?Model.DirectStoreId:null)" method="@(readOnly?"get":"post")" class="form-panel direct-purchase-premium" data-posted="@readOnly.ToString().ToLowerInvariant()" data-keyboard-native="@(readOnly?"true":null)" data-enter-next="@(readOnly?null:"true")" id="purchase-form" data-save-print="@(readOnly?null:"true")">
@@ -44,6 +45,7 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
         @if(!quotation){
             <div class="field"><label asp-for="PaymentTerms">@(direct?UiText.Pick("Payment type","نوع الدفع"):UiText.Pick("Payment terms","شروط الدفع"))</label>
                 @if(readOnly){<input asp-for="PaymentTerms" value="@(string.IsNullOrWhiteSpace(Model.PaymentTerms)?"—":Model.PaymentTerms)" readonly>}else{<select asp-for="PaymentTerms" data-native-select required>
+                    @if(Model.ScanReviewRequired){<option value="">@UiText.Pick("Select payment type","اختر نوع الدفع")</option>}
                     <option value="Credit">@UiText.Pick("Credit","آجل")</option><option value="Cash">@UiText.Pick("Cash","نقدي")</option>
                     @if((order||readOnly) && !string.IsNullOrWhiteSpace(Model.PaymentTerms) && Model.PaymentTerms is not ("Cash" or "Credit")){<option value="@Model.PaymentTerms">@Model.PaymentTerms</option>}
                 </select>}
@@ -55,6 +57,7 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
         @if(readOnly){<div class="field"><label for="purchase-status">@UiText.Get("Status")</label><input id="purchase-status" readonly value="@(postedOrder?.Document.DisplayStatus()??(postedInvoice!.Invoice.ReturnNumber==null?UiText.Pick("Posted","مرحل"):postedInvoice.Invoice.HasReturnable?UiText.Pick("Partially returned","مرتجع جزئياً"):UiText.Pick("Fully returned","مرتجع بالكامل")))"></div>}
         <div class="field wide direct-purchase-notes"><label asp-for="Note">@UiText.Get("Notes")</label><textarea asp-for="Note" readonly="@readOnly" maxlength="500"></textarea></div>
     </div>
+    @if(direct&&!readOnly&&Model.ScanReviewRequired){<partial name="~/Views/Purchase/_ScanReview.cshtml" model="Model" />}
     <div class="section-heading direct-purchase-products-heading"><h2>@UiText.Get("Products")</h2>
         @if(!readOnly && await Access.CanAsync("Products","Add")){
             <a class="button secondary" asp-controller="Products" asp-action="Edit" target="_blank" rel="noopener">@UiText.Pick("+ New product (new tab)","+ صنف جديد (علامة تبويب جديدة)")</a>
@@ -100,16 +103,32 @@ ViewData["Title"]=direct?UiText.Pick("Direct Purchase","شراء مباشر"):Pu
     @if(direct && !readOnly){
         <p class="direct-purchase-hint">@UiText.Pick("Saving updates stock and posts the invoice. Cash is paid; credit stays outstanding.","يتم تحديث المخزون وترحيل الفاتورة عند الحفظ. النقدي مدفوع والآجل مستحق.")</p>
     }
+    @if(direct&&!readOnly&&Model.ScanReviewRequired){
+    <label><input asp-for="ScanReviewed" required> @UiText.Pick("I checked every row and the totals against the supplier invoice.","راجعت كل سطر والإجماليات مع فاتورة المورد.")</label>
+    <p class="validation" id="scan-review-error" role="alert" hidden>@UiText.Pick("Printed total or quantity does not match. Correct the purchase before saving.","الإجمالي أو الكمية المطبوعة غير مطابقة. صحح الشراء قبل الحفظ.")</p>
+    }
     <div class="form-actions">@if(readOnly){
         if(canPrint){<a class="button primary" target="_blank" rel="noopener" asp-controller="@historyController" asp-action="Details" asp-route-id="@Model.Id" asp-route-pdf="true" asp-route-storeId="@(direct?Model.DirectStoreId:null)">@UiText.Get("Print")</a>}
         if(postedOrder?.CanEdit==true){<a class="button secondary" asp-controller="Purchase" asp-action="Edit" asp-route-id="@Model.Id">@UiText.Get("Edit")</a>}
     }else{<button class="button primary" type="submit" data-busy-text="@UiText.Pick("Saving…","جارٍ الحفظ…")">@UiText.Get("Save")</button>@if(canPrint){<button class="button secondary" type="submit" name="print" value="true">@UiText.Pick("Save & Print","حفظ وطباعة")</button>}<a class="button secondary" asp-controller="@historyController" asp-action="Index" asp-route-kind="@Model.Kind">@UiText.Get("Cancel")</a>}</div>
     </div>
 </form>
+@if(direct&&!readOnly){
+<dialog id="scan-invoice-dialog" class="pos-payment-dialog" aria-labelledby="scan-invoice-title">
+    <div class="stock-dialog-heading"><h2 id="scan-invoice-title">@UiText.Pick("Scan / Import Invoice","مسح / استيراد الفاتورة")</h2><button type="button" class="button secondary" id="scan-invoice-close" aria-label="@UiText.Get("Close")">×</button></div>
+    <form asp-controller="Purchase" asp-action="ScanDirect" method="post" enctype="multipart/form-data" id="scan-invoice-form">
+        <input type="hidden" name="storeId" id="scan-invoice-store" value="@Model.DirectStoreId">
+        <p>@UiText.Pick("Choose the supplier bill photo, PDF or Excel. The scan fills a new purchase for review, not posting.","اختر صورة أو PDF أو إكسل لفاتورة المورد. يتم تعبئة شراء جديد للمراجعة دون ترحيل.")</p>
+        <div class="field"><label for="scan-invoice-file">@UiText.Pick("Invoice file (max 10 MB)","ملف الفاتورة (حتى ١٠ ميغابايت)")</label><input id="scan-invoice-file" type="file" name="invoice" accept=".pdf,.jpg,.jpeg,.png,.xlsx" required></div>
+        <div class="field"><label for="scan-invoice-page">@UiText.Pick("PDF page number","رقم صفحة PDF")</label><input id="scan-invoice-page" name="page" type="number" value="1" min="1" max="100" required><small>@UiText.Pick("Scan each invoice separately. For photo or Excel, use 1.","امسح كل فاتورة على حدة. للصورة أو إكسل استخدم ١.")</small></div>
+        <div class="form-actions"><button type="submit" class="button primary" data-busy-text="@UiText.Pick("Reading invoice…","جارٍ قراءة الفاتورة…")">@UiText.Pick("Read Invoice","قراءة الفاتورة")</button></div>
+    </form>
+</dialog>
+}
 @if(postedInvoice!=null){<partial name="~/Views/PurchaseBilling/_PostedInvoiceActions.cshtml" model="postedInvoice" />}
 @if(postedOrder!=null){<partial name="~/Views/Purchase/_PostedOrderActions.cshtml" model="postedOrder" />}
 @if(!readOnly){
 ViewData["OrderPickerBrand"]=true;ViewData["PurchasePickerStock"]=true;
 <partial name="_TransactionProductDialog" model="true" />
 <partial name="_PurchaseLookupDialog" model='Url.Action(direct?"DirectLookup":"OrderLookup","Purchase")!' />}
-@section Scripts { <link rel="stylesheet" href="~/css/direct-purchase-premium.css" asp-append-version="true"> @if(!readOnly){<script src="~/js/purchase.js" asp-append-version="true" defer></script><script src="~/js/transaction-products.js" asp-append-version="true" defer></script><script src="~/js/direct-purchase-lookup.js" asp-append-version="true" defer></script><script src="~/js/direct-purchase-totals.js" asp-append-version="true" defer></script>} }
+@section Scripts { <link rel="stylesheet" href="~/css/direct-purchase-premium.css" asp-append-version="true"> @if(!readOnly){<script src="~/js/purchase.js" asp-append-version="true" defer></script><script src="~/js/transaction-products.js" asp-append-version="true" defer></script><script src="~/js/direct-purchase-lookup.js" asp-append-version="true" defer></script><script src="~/js/direct-purchase-totals.js" asp-append-version="true" defer></script>@if(direct){<script src="~/js/purchase-invoice-scan.js" asp-append-version="true" defer></script>}} }

@@ -27,6 +27,10 @@ public class PurchaseInput
     [StringLength(100)] public string? SupplierReference { get; set; }
     [StringLength(100)] public string? PaymentTerms { get; set; }
     [StringLength(500)] public string? Note { get; set; }
+    public bool ScanReviewRequired { get; set; }
+    public bool ScanReviewed { get; set; }
+    [Range(typeof(decimal),"0.001","999999999999999.999")] public decimal? ScanExpectedTotal { get; set; }
+    [Range(typeof(decimal),"0.001","999999999999.999")] public decimal? ScanExpectedQuantity { get; set; }
     public List<PurchaseLineInput> Lines { get; set; } = [];
 }
 public class PurchaseLineInput
