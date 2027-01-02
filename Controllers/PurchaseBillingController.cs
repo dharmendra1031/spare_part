@@ -613,7 +613,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         var first=from??new DateOnly(today.Year,today.Month,1);
         var last=to??today;
         if(!ReportPeriod.IsValid(first,last,365))
-            return BadRequest(UiText.Pick("Select a valid statement period of up to 366 days.","حدد فترة كشف صحيحة لا تزيد عن ٣٦٦ يوماً."));
+            return PageErrors.Result(this,400,ReportPeriod.InvalidMessage(365));
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
         var model=new SupplierStatementPage(supplierId,first,last,null,0m,[],false,paymentsOnly);
         if(view=="summary")model=model with{SummaryGrid=new ReportGrid([],[])};
@@ -660,7 +660,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         var today=Today;
         var first=from??new DateOnly(today.Year,today.Month,1);
         var last=to??today;
-        if(!ReportPeriod.IsValid(first,last,365)) return BadRequest(ReportPeriod.InvalidMessage(365));
+        if(!ReportPeriod.IsValid(first,last,365)) return PageErrors.Result(this,400,ReportPeriod.InvalidMessage(365));
         if(!ModelState.IsValid || supplierId is <=0 || view is not ("summary" or "details")) return BadRequest();
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
         var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);
@@ -712,7 +712,7 @@ public partial class PurchaseBillingController(AppDbContext db,AccessControl acc
         var today=Today;
         var first=from??new DateOnly(today.Year,today.Month,1);
         var last=to??today;
-        if(!ReportPeriod.IsValid(first,last,365)) return BadRequest(ReportPeriod.InvalidMessage(365));
+        if(!ReportPeriod.IsValid(first,last,365)) return PageErrors.Result(this,400,ReportPeriod.InvalidMessage(365));
         if(!ModelState.IsValid || supplierId is <=0 || view is not ("summary" or "details")) return BadRequest();
         if(pdf && !await access.CanAsync("Reports","Print")) return Forbid();
         var details=view=="details";

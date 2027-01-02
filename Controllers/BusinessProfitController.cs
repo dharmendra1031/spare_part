@@ -17,7 +17,7 @@ public sealed class BusinessProfitController(AppDbContext db,AccessControl acces
   var branches=await ReportBranchScope.Branches(db,access,current,ct);
   if(!branches.Any(b=>b.Id==id)||!await access.CanUseBranchAsync(id))return Forbid();
   var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));var first=from??today.AddDays(1-today.Day);var last=to??today;
-  if(!ReportPeriod.IsValid(first,last,366)) return BadRequest(ReportPeriod.InvalidMessage(366));
+  if(!ReportPeriod.IsValid(first,last,366)) return PageErrors.Result(this,400,ReportPeriod.InvalidMessage(366));
   if(!ModelState.IsValid||output is not (null or "pdf" or "csv")) return BadRequest();
   var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);var end=last.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
   var source=RetailMarginQuery.Query(db,id,start,end).Concat(RetailMarginQuery.Replacements(db,id,start,end));

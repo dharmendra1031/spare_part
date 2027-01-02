@@ -24,7 +24,7 @@ public sealed class CashBookController(AppDbContext db,AccessControl access):Con
     public async Task<IActionResult> Index(DateOnly? date,CancellationToken ct,string? view=null,bool pdf=false,int page=1,bool popup=false)
     {
         var day=date??Today;
-        if(!ModelState.IsValid || day.Year<1900 || day>Today) return BadRequest(UiText.Pick("Select today or an earlier closing date.","اختر تاريخ اليوم أو تاريخ إقفال سابق."));
+        if(!ModelState.IsValid || day.Year<1900 || day>Today) return PageErrors.Result(this,400,UiText.Pick("Select today or an earlier closing date.","اختر تاريخ اليوم أو تاريخ إقفال سابق."));
         if(view is not (null or "summary" or "details") || (popup && (view!="summary" || pdf))) return BadRequest();
         if(view is not null && !await access.CanAsync("Reports","View"))return Forbid();
         if(pdf && (view is null || !await access.CanAsync("Reports","Print") || !await access.CanAsync("CashBook","Print")))return Forbid();

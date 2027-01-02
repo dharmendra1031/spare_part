@@ -111,6 +111,8 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStaticFiles();
 app.UseRequestLocalization();
+app.UseWhen(context => PageErrors.IsNavigation(context.Request),
+    branch => branch.UseStatusCodePagesWithReExecute("/Home/Error"));
 app.UseRouting();
 app.UseSession();
 app.UseAuthentication();

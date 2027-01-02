@@ -1,0 +1,61 @@
+@model int
+@{
+    Layout = null;
+    var title = Model switch
+    {
+        400 => UiText.Pick("Check your information","تحقق من المعلومات"),
+        401 => UiText.Pick("Sign in required","تسجيل الدخول مطلوب"),
+        403 => UiText.Pick("Access denied","الوصول مرفوض"),
+        404 => UiText.Pick("Page not found","الصفحة غير موجودة"),
+        429 => UiText.Pick("Please wait a moment","يرجى الانتظار قليلاً"),
+        503 => UiText.Pick("Temporarily unavailable","الخدمة غير متاحة مؤقتًا"),
+        _ => UiText.Pick("Something went wrong","حدث خطأ")
+    };
+    var explanation = ViewData["ErrorMessage"] as string ?? (Model switch
+    {
+        400 => UiText.Pick("Some information is invalid. Go back and check the fields before trying again.","بعض المعلومات غير صحيحة. ارجع وتحقق من الحقول قبل المحاولة مرة أخرى."),
+        401 => UiText.Pick("Please sign in again to continue.","يرجى تسجيل الدخول مرة أخرى للمتابعة."),
+        403 => UiText.Pick("Your account does not have permission to open this page.","لا يملك حسابك صلاحية فتح هذه الصفحة."),
+        404 => UiText.Pick("This page may have moved or no longer be available.","ربما تم نقل هذه الصفحة أو أنها لم تعد متاحة."),
+        429 => UiText.Pick("Wait a little before making another request.","انتظر قليلاً قبل إرسال طلب آخر."),
+        _ => UiText.Pick("We could not complete this request. If you were saving a transaction, check its history before trying again.","تعذر إكمال الطلب. إذا كنت تحفظ معاملة، تحقق من سجلها قبل المحاولة مرة أخرى.")
+    });
+}
+<!DOCTYPE html>
+<html lang="@(UiText.Arabic ? "ar" : "en")" dir="@(UiText.Arabic ? "rtl" : "ltr")">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>@title | Keifac</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+</head>
+<body class="error-page">
+    <main class="error-card" aria-labelledby="error-title">
+        <header class="error-brand">
+            <img src="~/images/keifac.png" asp-append-version="true" alt="Keifac">
+            <span>@UiText.Pick("Business workspace","مساحة العمل")</span>
+        </header>
+        <div class="error-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3h.01" stroke-linecap="round"/></svg>
+            <span dir="ltr">HTTP @Model</span>
+        </div>
+        <h1 id="error-title">@title</h1>
+        <p class="error-explanation">@explanation</p>
+        <div class="error-actions">
+            <button type="button" class="button secondary" onclick="history.back()">@UiText.Pick("Go back","رجوع")</button>
+            @if(User.Identity?.IsAuthenticated == true && Model != 401)
+            {
+                <a href="@Url.Action("Index","Home")" class="button primary">@UiText.Pick("Dashboard","لوحة المعلومات")</a>
+            }
+            else
+            {
+                <a href="@Url.Action("Login","Account")" class="button primary">@UiText.Pick("Sign in","تسجيل الدخول")</a>
+            }
+        </div>
+        @if(Model >= 500)
+        {
+            <p class="error-reference">@UiText.Pick("Support reference","مرجع الدعم"): <bdi>@Context.TraceIdentifier</bdi></p>
+        }
+    </main>
+</body>
+</html>

@@ -144,7 +144,7 @@ public partial class SalesController
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
         var first=from??new DateOnly(today.Year,today.Month,1);
         var last=to??today;
-        if(!ReportPeriod.IsValid(first,last,365)) return BadRequest(ReportPeriod.InvalidMessage(365));
+        if(!ReportPeriod.IsValid(first,last,365)) return PageErrors.Result(this,400,ReportPeriod.InvalidMessage(365));
         if(!ModelState.IsValid || customerId is <=0 || mode is not ("all" or "payments" or "refunds") || view is not ("summary" or "details")) return BadRequest();
         if(pdf && (!await access.CanAsync("CustomerAccounts","Print") || !await access.CanAsync("Reports","Print"))) return Forbid();
         var model=new CustomerStatementPage(customerId,first,last,mode,null,0m,[],false);

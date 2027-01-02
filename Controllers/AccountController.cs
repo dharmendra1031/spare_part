@@ -91,7 +91,7 @@ public class AccountController(SignInManager<AppUser> signIn, UserManager<AppUse
     }
 
     [HttpGet]
-    public IActionResult Denied() => StatusCode(403, UiText.Get("Access denied."));
+    public IActionResult Denied() => PageErrors.Result(this,403,UiText.Get("Access denied."));
 
     [HttpPost]
     public IActionResult Language(string culture, string? returnUrl)

@@ -1330,3 +1330,16 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 .erp-date-picker { position: absolute; inset-inline-end: 3px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; }
 .erp-date-picker:disabled { cursor: default; opacity: .5; }
 .erp-date-picker:not(:disabled):hover { background: #e2e8f0; }
+
+/* Standalone error response: no database-backed navigation or layout. */
+.error-page { min-block-size: 100dvh; display:grid; place-items:center; padding:clamp(1rem,4vw,3rem); }
+.error-card { inline-size:min(100%,34rem); padding:clamp(1.5rem,5vw,2.75rem); background:#fff; border:1px solid var(--line); border-block-start:4px solid var(--amber); border-radius:1rem; box-shadow:0 16px 44px rgba(21,27,35,.09); }
+.error-brand { display:flex; align-items:center; flex-wrap:wrap; gap:.75rem; padding-block-end:1.25rem; margin-block-end:1.5rem; border-block-end:1px solid var(--line); color:var(--muted); font-weight:650; }
+.error-brand img { display:block; max-inline-size:7rem; max-block-size:2.3rem; object-fit:contain; }
+.error-badge { display:inline-flex; align-items:center; gap:.45rem; border-radius:2rem; padding:.35rem .8rem; font-weight:750; color:#92400e; background:#fef3c7; }
+.error-badge svg { inline-size:1.25rem; block-size:1.25rem; }
+.error-card h1 { color:var(--graphite); font-size:clamp(1.55rem,4vw,2.1rem); line-height:1.2; margin-block:.9rem .65rem; }
+.error-explanation { color:var(--muted); font-size:1rem; line-height:1.65; overflow-wrap:anywhere; }
+.error-actions { display:flex; flex-wrap:wrap; gap:.65rem; margin-block-start:1.6rem; }
+.error-actions .button { flex:1 1 9rem; min-block-size:2.75rem; }
+.error-reference { margin-block:1.25rem 0; color:var(--muted); font-size:.8rem; overflow-wrap:anywhere; }

@@ -49,5 +49,10 @@ public class HomeController(AppDbContext db,AccessControl access) : Controller
         return View(DashboardConsolidation.Combine(rows,customers,suppliers));
     }
 
-    public IActionResult Error() => Problem(statusCode: 500);
+    [AllowAnonymous,IgnoreAntiforgeryToken,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
+    public IActionResult Error()
+    {
+        var status = Response.StatusCode is >= 400 and <= 599 ? Response.StatusCode : 500;
+        return PageErrors.Result(this, status);
+    }
 }

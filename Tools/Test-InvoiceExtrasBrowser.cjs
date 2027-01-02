@@ -116,7 +116,7 @@ async function main(){
             const url=base+route+(route.endsWith('?')?'':'&')+futurePeriod;
             const response=await p.goto(url);
             assert(response.ok(),route+' HTTP '+response.status());
-            assert.equal(await p.locator('input[name=to]').inputValue(),tomorrow);
+            assert.equal(await p.locator('input[type=date][name=to]').inputValue(),tomorrow);
         }
         assert((await p.goto(base+'/CostReports/Profit?view=summary&'+futurePeriod)).ok());
         const profitUrl=p.url();
@@ -124,10 +124,38 @@ async function main(){
         await p.locator('.erp-date-field:has(input[name=to]) [data-date-display]').press('Tab');
         await p.waitForTimeout(400);
         assert.equal(p.url(),profitUrl,'Invalid reversed range must stay on report form');
-        assert.equal(await p.locator('input[name=to]').evaluate(el=>el.validity.valid),false);
+        assert.equal(await p.locator('input[type=date][name=to]').evaluate(el=>el.validity.valid),false);
         const futureClose=await p.request.get(base+'/CashBook/Index?view=summary&date='+tomorrow);
         assert.equal(futureClose.status(),400,'Future closing remains blocked');
         console.log('PASS date ranges: future end for historical reports, reversed input blocked, future closing remains protected.');
+        // HTML page navigations get a styled error without changing the actual status.
+        for(const [route,status] of [
+            ['/CostReports/Profit?from='+tomorrow+'&to='+today,400],
+            ['/missing-error-page-check',404],
+            ['/Account/Denied',403],
+            ['/Home/Error',500]
+        ]){
+            const response=await p.goto(base+route);
+            assert.equal(response.status(),status,route);
+            await p.locator('.error-card').waitFor();
+            assert.match(await p.locator('.error-badge').innerText(),new RegExp('HTTP '+status));
+            assert(await p.getByRole('button',{name:'Go back'}).isVisible());
+            assert(await p.locator('.error-actions a').isVisible());
+        }
+        await p.screenshot({path:process.env.TEST_OUTPUT+'/error-page-desktop.png'});
+        await p.setViewportSize({width:390,height:844});
+        await p.context().addCookies([{name:'.AspNetCore.Culture',value:'c=ar-KW|uic=ar-KW',url:base}]);
+        assert.equal((await p.goto(base+'/missing-error-page-check')).status(),404);
+        assert.equal(await p.locator('html').getAttribute('dir'),'rtl');
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+        await p.screenshot({path:process.env.TEST_OUTPUT+'/error-page-arabic-mobile.png'});
+        await p.context().addCookies([{name:'.AspNetCore.Culture',value:'c=en-KW|uic=en-KW',url:base}]);
+        await p.setViewportSize({width:1440,height:900});
+        const ajaxError=await p.request.get(base+'/CostReports/Profit?from='+tomorrow+'&to='+today,{headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'}});
+        assert.equal(ajaxError.status(),400);
+        assert(!(await ajaxError.text()).includes('error-card'),'AJAX must retain non-HTML error response');
+        console.log('PASS error pages: 400/403/404/500 status, Arabic mobile, unchanged AJAX response.');
+
 
         assert((await p.goto(base+'/CashBook/Index?date='+today)).ok());
         const closeDate=p.locator('.erp-date-field:has(input[name=date]) [data-date-display]');

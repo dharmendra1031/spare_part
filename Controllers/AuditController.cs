@@ -18,7 +18,7 @@ public sealed class AuditController(AppDbContext db,AccessControl access):Contro
         var first=from??today.AddDays(-6);
         var last=to??today;
         target=string.IsNullOrWhiteSpace(target)?null:target.Trim();
-        if(!ReportPeriod.IsValid(first,last,366)) return BadRequest(ReportPeriod.InvalidMessage(366));
+        if(!ReportPeriod.IsValid(first,last,366)) return PageErrors.Result(this,400,ReportPeriod.InvalidMessage(366));
         if(!ModelState.IsValid || target?.Length>20 || actorId is <=0 || targetId is <=0 || before is <=0) return BadRequest();
         var start=first.ToDateTime(TimeOnly.MinValue).AddHours(-3);
         var end=last.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);
