@@ -59,7 +59,7 @@ def page_html(saved=0, branch='2', split=False, negative=False):
     <button data-sale-submit type="submit" id="sale-save" disabled>Save</button><button data-sale-submit type="submit" id="sale-save-print" name="print" value="true" disabled>Save &amp; Print</button></form>{split_modal}
     <dialog id="pos-customer-popup" data-url="/Sales/PosCustomerPopup" data-loading="Loading customer records" data-error="Unable to load" data-receipt-url="/Sales/PosCustomerReceipt" data-return-url="/Sales/PartialReturn" data-account-title="Customer Account" data-return-title="Return" data-receipt-title="Receive payment" data-paid="Payment recorded" data-returned="Return recorded" data-unknown="Unknown payment result"><h2 id="pos-customer-popup-title"></h2><button type="button" id="pos-customer-popup-close">Close</button><p id="pos-customer-popup-status" hidden></p><div id="pos-customer-popup-body"></div><nav id="pos-customer-popup-tabs"><button data-pos-popup-tab="accounts">Outstanding</button><button data-pos-popup-tab="ledger">Ledger</button><button data-pos-popup-tab="history">Invoices</button></nav><button type="button" id="pos-customer-popup-retry" hidden>Retry</button></dialog>
     <dialog id="pos-invoice-dialog" data-search-url="/Sales/PreviousInvoices" data-detail-url="/Sales/PreviousInvoice">
-    <button id="pos-invoice-close">Close</button><input id="pos-invoice-query"><input id="pos-invoice-name"><input id="pos-invoice-mobile"><input id="pos-invoice-part"><input id="pos-invoice-serial"><input id="pos-invoice-from" type="date"><input id="pos-invoice-to" type="date">
+    <button id="pos-invoice-close">Close</button><input id="pos-invoice-query"><input id="pos-invoice-brand"><input id="pos-invoice-part"><input id="pos-invoice-serial"><input id="pos-invoice-from" type="date"><input id="pos-invoice-to" type="date">
     <button id="pos-invoice-search">Search</button><p id="pos-invoice-message"></p><div id="pos-invoice-results"></div></dialog></main></body></html>'''
 with sync_playwright() as p:
     b=p.chromium.launch(channel='msedge',headless=True)
@@ -174,15 +174,14 @@ with sync_playwright() as p:
     pg.locator('#pos-find-invoice').click()
     expect(pg.locator('#pos-invoice-results')).to_have_text('Results')
     pg.fill('#pos-invoice-query','10')
-    pg.fill('#pos-invoice-name','Kumar')
-    pg.fill('#pos-invoice-mobile','1234')
+    pg.fill('#pos-invoice-brand','Varta')
     pg.fill('#pos-invoice-part','80D26L')
     pg.fill('#pos-invoice-serial','BAT-1')
     pg.fill('#pos-invoice-from','2026-12-01')
     pg.fill('#pos-invoice-to','2026-12-28')
     pg.locator('#pos-invoice-search').click()
     expect(pg.locator('#pos-invoice-results')).to_have_text('Results')
-    assert state['historyFilters'][-1]=={'invoiceNo':['10'],'customerName':['Kumar'],'mobileNo':['1234'],'partNo':['80D26L'],'serialNo':['BAT-1'],'from':['2026-12-01'],'to':['2026-12-28'],'page':['1']}
+    assert state['historyFilters'][-1]=={'invoiceNo':['10'],'brand':['Varta'],'partNo':['80D26L'],'serialNo':['BAT-1'],'from':['2026-12-01'],'to':['2026-12-28'],'page':['1']}
     pg.locator('#pos-invoice-close').click()
     assert state['history']==2
     scan()

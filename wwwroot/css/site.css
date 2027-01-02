@@ -1299,6 +1299,10 @@ main[data-list-paging="server"]:has(.list-pager) .pager:not(.list-pager){display
 /* Invoice history keeps the existing popup and row actions. Scroll the wider
    table locally on smaller windows, including RTL. */
 .pos-invoice-dialog:has(.pos-history-extras-table){width:min(96vw,92rem)}
+.pos-invoice-dialog > .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
+#pos-invoice-results [data-pos-history-list]{max-block-size:none;overflow:visible}
+.pos-history-item{white-space:nowrap}
+
 .pos-history-extras-table{min-inline-size:76rem}
 .pos-history-extras-table :is(input[type=number],select){width:6.6rem;min-height:36px;padding:5px 7px;border:1px solid #b9c5d1;border-radius:5px;background:#fff;color:var(--ink)}
 .pos-history-extras-table :is(input,select):disabled{background:var(--surface);color:var(--muted)}

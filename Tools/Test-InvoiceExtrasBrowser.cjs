@@ -21,6 +21,8 @@ async function main(){
         }
         await p.locator('#pos-find-invoice').click();
         const dialog=p.locator('#pos-invoice-dialog');await dialog.waitFor();
+        assert.equal(await dialog.locator('#pos-invoice-name,#pos-invoice-mobile').count(),0);
+        assert.equal(await dialog.locator('#pos-invoice-brand').count(),1);
         const fromDate=dialog.locator('.erp-date-field:has(#pos-invoice-from) [data-date-display]');
         await fromDate.fill('31-12-2026');
         assert.equal(await p.locator('#pos-invoice-from').inputValue(),'2026-12-31');
@@ -29,7 +31,13 @@ async function main(){
         const row=dialog.locator('tr[data-invoice-extras="true"]').filter({hasText:process.env.TEST_INVOICE});
         // Search exact invoice; editor must stay in the existing popup.
         await p.locator('#pos-invoice-query').fill(process.env.TEST_INVOICE);
+        await p.locator('#pos-invoice-brand').fill('CI Battery');
+        await p.locator('#pos-invoice-part').fill('CI-BAT50');
         await p.locator('#pos-invoice-search').click();await row.waitFor();
+        assert.equal(await row.locator('.pos-history-item').nth(0).innerText(),'CI Battery');
+        assert.equal(await row.locator('.pos-history-item').nth(1).innerText(),'CI-BAT50');
+        const headers=await dialog.locator('[data-pos-history-list] th').allTextContents();
+        assert(headers.includes('Brand')&&headers.includes('Part no.')&&!headers.includes('Customer')&&!headers.includes('Mobile'));
         assert(await row.locator('[data-history-battery]').isChecked());
         assert(await row.locator('[data-history-battery]').isDisabled(),'Persisted receipt must not silently be unchecked');
         assert(!(await row.locator('[data-history-battery-price]').isDisabled()),'Existing price must be editable');
@@ -66,7 +74,9 @@ async function main(){
         await p.setViewportSize({width:390,height:844});
         assert(await dialog.isVisible());
         const table=dialog.locator('[data-pos-history-list]');
-        assert(await table.evaluate(e=>e.scrollWidth>e.clientWidth));
+        const scroll=dialog.locator('#pos-invoice-results');
+        assert(await scroll.evaluate(e=>e.scrollWidth>e.clientWidth));
+        assert(await table.evaluate(e=>getComputedStyle(e).overflowY==='visible'));
         assert(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
         await p.setViewportSize({width:1440,height:900});
         await p.screenshot({path:process.env.TEST_OUTPUT+'/invoice-extras-cash.png'});

@@ -55,11 +55,11 @@ public partial class SalesController : Controller
         return View(new SaleHistory(q,page,rows.Count>10,rows.Take(10).ToList(),customerId));
     }
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
-    public async Task<IActionResult> PreviousInvoices(string? q,string? invoiceNo,string? customerName,string? mobileNo,int page=1,CancellationToken ct=default,DateOnly? from=null,DateOnly? to=null,string? partNo=null,string? serialNo=null)
+    public async Task<IActionResult> PreviousInvoices(string? q,string? invoiceNo,string? customerName,string? mobileNo,int page=1,CancellationToken ct=default,DateOnly? from=null,DateOnly? to=null,string? partNo=null,string? serialNo=null,string? brand=null)
     {
         q=q?.Trim()??"";
-        if(!ModelState.IsValid || invoiceNo?.Length>150 || customerName?.Length>150 || mobileNo?.Length>32 || q.Length>150 || page<1 || page>100000 || !ValidInvoiceSearch(from,to,partNo,serialNo)) return BadRequest();
-        var query=FilterHistory(invoiceNo,customerName,mobileNo,from,to,partNo,serialNo).Where(x=>(x.Number.Contains(q) ||
+        if(!ModelState.IsValid || invoiceNo?.Length>150 || customerName?.Length>150 || mobileNo?.Length>32 || q.Length>150 || page<1 || page>100000 || brand?.Length>150 || !ValidInvoiceSearch(from,to,partNo,serialNo)) return BadRequest();
+        var query=FilterHistory(invoiceNo,customerName,mobileNo,from,to,partNo,serialNo,brand).Where(x=>(x.Number.Contains(q) ||
             (x.CustomerName!=null && x.CustomerName.Contains(q)) ||
             (x.CustomerMobile!=null && x.CustomerMobile.Contains(q))));
         var listQuery=query.OrderByDescending(x=>x.Number==(invoiceNo??q)).ThenByDescending(x=>x.Id);
@@ -67,7 +67,19 @@ public partial class SalesController : Controller
         var rows=await listQuery.Skip((page-1)*10).Take(11).ToListAsync(ct);
         var visible=rows.Take(10).ToList();
         var extras=await InvoiceExtrasAsync(visible,ct);
-        return PartialView("_PreviousInvoices",new SaleHistory(q,page,rows.Count>10,visible,null){Extras=extras});
+        var ids=visible.Select(x=>x.Id).ToList();
+        var items=ids.Count==0?new List<SaleHistoryItem>():await db.Database.SqlQuery<SaleHistoryItem>($"""
+            SELECT l.InvoiceId,l.Id LineId,l.ProductName PartNo,
+                COALESCE(CASE WHEN {UiText.Arabic}=1 THEN COALESCE(NULLIF(snap.PrintBrandArabic,N''),NULLIF(b.ArabicName,N'')) END,
+                    NULLIF(snap.PrintBrand,N''),b.Name,N'') Brand
+            FROM dbo.SalesLines l JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId
+            LEFT JOIN dbo.Products p ON p.Id=l.ProductId
+            LEFT JOIN dbo.Lookups b ON b.Id=p.BrandId AND b.Kind=7
+            OUTER APPLY(SELECT TOP(1) m.PrintBrand,m.PrintBrandArabic FROM dbo.StockMovements m
+                WHERE m.VoucherId=i.StockVoucherId AND m.BranchId=i.BranchId AND m.ProductId=l.ProductId ORDER BY m.Id) snap
+            WHERE i.BranchId={BranchId}
+            """).Where(x=>ids.Contains(x.InvoiceId)).OrderBy(x=>x.InvoiceId).ThenBy(x=>x.LineId).ToListAsync(ct);
+        return PartialView("_PreviousInvoices",new SaleHistory(q,page,rows.Count>10,visible,null){Extras=extras,Items=items});
     }
 
     [HttpGet,ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
@@ -609,13 +621,14 @@ public partial class SalesController : Controller
            !(from.HasValue && to.HasValue && from>to);
 
     private IQueryable<SaleInvoiceRow> FilterHistory(string? invoiceNo,string? customerName,string? mobileNo,
-        DateOnly? from,DateOnly? to,string? partNo,string? serialNo)
+        DateOnly? from,DateOnly? to,string? partNo,string? serialNo,string? brand=null)
     {
         var rows=Invoices();
         var number=invoiceNo?.Trim();
         var name=customerName?.Trim();
         var mobile=mobileNo?.Trim();
         var part=partNo?.Trim()??"";
+        var brandName=brand?.Trim()??"";
         var serial=serialNo?.Trim()??"";
         if(!string.IsNullOrEmpty(number))
         {
@@ -637,14 +650,19 @@ public partial class SalesController : Controller
         // Kuwait business dates; inclusive local end date via exclusive UTC next-day boundary.
         if(from.HasValue){var start=from.Value.ToDateTime(TimeOnly.MinValue).AddHours(-3);rows=rows.Where(x=>x.PostedUtc>=start);}
         if(to.HasValue){var end=to.Value.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-3);rows=rows.Where(x=>x.PostedUtc<end);}
-        if(part!="" || serial!="")
+        if(part!="" || serial!="" || brandName!="")
         {
-            // Both item filters must match the same posted line. Read historical item names
-            // and primary / additional battery serials, not current mutable product data.
+            // Item filters must match the same posted line, using historical brand when available.
             var ids=db.Database.SqlQuery<int>($"""
                 SELECT DISTINCT l.InvoiceId AS [Value]
                 FROM dbo.SalesLines l JOIN dbo.SalesInvoices i ON i.Id=l.InvoiceId
+                LEFT JOIN dbo.Products p ON p.Id=l.ProductId
+                LEFT JOIN dbo.Lookups b ON b.Id=p.BrandId AND b.Kind=7
+                OUTER APPLY(SELECT TOP(1) m.PrintBrand,m.PrintBrandArabic FROM dbo.StockMovements m
+                    WHERE m.VoucherId=i.StockVoucherId AND m.BranchId=i.BranchId AND m.ProductId=l.ProductId ORDER BY m.Id) snap
                 WHERE i.BranchId={BranchId}
+                AND ({brandName}=N'' OR CHARINDEX({brandName},COALESCE(NULLIF(snap.PrintBrand,N''),b.Name,N''))>0
+                    OR CHARINDEX({brandName},COALESCE(NULLIF(snap.PrintBrandArabic,N''),b.ArabicName,N''))>0)
                 AND ({part}=N'' OR CHARINDEX({part},l.ProductCode)>0
                      OR CHARINDEX({part},l.ProductName)>0 OR CHARINDEX({part},COALESCE(l.ArabicName,N''))>0)
                 AND ({serial}=N'' OR CHARINDEX({serial},COALESCE(l.BatterySerial,N''))>0

@@ -157,6 +157,14 @@ public record SaleDetail(SaleInvoiceRow Invoice,IReadOnlyList<SaleLineRow> Lines
 public record SaleHistory(string Search,int Page,bool HasNext,IReadOnlyList<SaleInvoiceRow> Rows,int? CustomerId)
 {
     public InvoiceExtrasLookup? Extras {get;init;}
+    public IReadOnlyList<SaleHistoryItem> Items {get;init;}=Array.Empty<SaleHistoryItem>();
+}
+public class SaleHistoryItem
+{
+    public int InvoiceId {get;set;}
+    public int LineId {get;set;}
+    public string Brand {get;set;}="";
+    public string PartNo {get;set;}="";
 }
 
 public class SaleReceiptInput

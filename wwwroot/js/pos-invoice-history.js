@@ -5,8 +5,7 @@
     const open=document.getElementById("pos-find-invoice"), close=document.getElementById("pos-invoice-close");
     const quick=document.getElementById("pos-previous-query");
     const query=document.getElementById("pos-invoice-query"), search=document.getElementById("pos-invoice-search");
-    const customer=document.getElementById("pos-invoice-name"),mobile=document.getElementById("pos-invoice-mobile");
-    const extraFields={partNo:document.getElementById("pos-invoice-part"),serialNo:document.getElementById("pos-invoice-serial"),
+    const extraFields={brand:document.getElementById("pos-invoice-brand"),partNo:document.getElementById("pos-invoice-part"),serialNo:document.getElementById("pos-invoice-serial"),
         from:document.getElementById("pos-invoice-from"),to:document.getElementById("pos-invoice-to")};
     const results=document.getElementById("pos-invoice-results"),message=document.getElementById("pos-invoice-message");
     const form=document.getElementById("sales-form"),catalog=document.getElementById("sale-catalog");
@@ -14,7 +13,7 @@
     const number=document.getElementById("pos-current-invoice-number"),count=document.getElementById("sale-count");
     if(!form||!number||!count||!open||form.dataset.historyReady==="true")return;
     form.dataset.historyReady="true";
-    let request,sequence=0,page=1,lastQuery={},previousNumber="",previousCount="",postedNotice="",saving=false;
+    let request,sequence=0,page=1,lastQuery={},previousNumber="",previousCount="",postedNotice="",saving=false,quickMobile="";
     let hidden=new Map(), priorCatalogInert=false;
     function hide(node){if(!node||hidden.has(node))return;hidden.set(node,{hidden:node.hidden,inert:node.inert});node.hidden=true;node.inert=true;}
     function bindInvoice(fragment){
@@ -78,14 +77,13 @@
     function find(wanted=1,autoOpen=false){
         if(saving || Object.values(extraFields).some(input=>input && window.DateFields?.valid(input)===false))return;
         page=wanted;
-        lastQuery={invoiceNo:query.value.trim(),customerName:customer.value.trim(),mobileNo:mobile.value.trim()};
+        const term=query.value.trim();
+        lastQuery=quickMobile && term===quickMobile?{invoiceNo:"",mobileNo:term}:{invoiceNo:term};
         for(const [key,field] of Object.entries(extraFields))if(field)lastQuery[key]=field.value.trim();
         load("list",{...lastQuery,page},autoOpen);
     }
     function restore(wanted){
-        query.value=lastQuery.invoiceNo;
-        customer.value=lastQuery.customerName;
-        mobile.value=lastQuery.mobileNo;
+        query.value=lastQuery.invoiceNo||lastQuery.mobileNo||"";
         for(const [key,field] of Object.entries(extraFields))if(field){field.value=lastQuery[key]||"";window.DateFields?.refresh(field, true);}
         find(wanted);
     }
@@ -93,9 +91,8 @@
         if(form.isConnected===false || form.dataset.submitting)return;
         const term=quick?.value.trim()||"";
         const phone=/^[0-9]{8}$/.test(term);
-        query.value=phone?"":term;
-        mobile.value=phone?term:"";
-        customer.value="";
+        quickMobile=phone?term:"";
+        query.value=term;
         for(const field of Object.values(extraFields))if(field){field.value="";window.DateFields?.refresh(field, true);}
         dialog.showModal();find(1,true);query.focus();
     }
@@ -116,7 +113,7 @@
     dialog.addEventListener("cancel",e=>{if(saving)e.preventDefault();});
     dialog.addEventListener("close",()=>{++sequence;request?.abort();results.replaceChildren();status("");if(form?.dataset.historyBound==="true")slots[0].node.querySelector("[data-history-resume]")?.focus();else (quick||open).focus();});
     search.addEventListener("click",()=>find(1,true));
-    for(const field of [query,customer,mobile,...Object.values(extraFields)].filter(Boolean))field.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();find(1,true);}});
+    for(const field of [query,...Object.values(extraFields)].filter(Boolean))field.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();find(1,true);}});
     // Calculate the exact three-decimal payment difference for the selected
     // line (matching SQL discount and VAT rounding). This is only a preview;
     // Save confirms this amount and the server independently recalculates it.

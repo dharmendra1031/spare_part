@@ -2256,8 +2256,13 @@ try {
     var searchNo=Convert.ToString(Scalar($"SELECT Number FROM dbo.SalesInvoices WHERE Id={finalWarranty}"))!;
     var shortNo=System.Text.RegularExpressions.Regex.Match(searchNo,@"[0-9]+$").Value.TrimStart('0');
     var searchDay=DateOnly.FromDateTime(Convert.ToDateTime(Scalar($"SELECT PostedUtc FROM dbo.SalesInvoices WHERE Id={finalWarranty}")).AddHours(3));
-    var found=SearchRows(await SearchSales(b1.Id).PreviousInvoices(null,shortNo,"ture cust","3456",from:searchDay,to:searchDay,partNo:"ture battery",serialNo:"FINAL-002"));
-    if(found.Rows.Count!=1||found.Rows[0].Id!=finalWarranty)throw new Exception("Combined invoice shorthand/name/mobile/day/part/secondary serial lookup failed.");
+    Exec($"UPDATE dbo.StockMovements SET PrintBrand=N'Historical fixture brand',PrintBrandArabic=N'Historical fixture brand' WHERE VoucherId=(SELECT StockVoucherId FROM dbo.SalesInvoices WHERE Id={finalWarranty}) AND ProductId={product.Id}");
+    var found=SearchRows(await SearchSales(b1.Id).PreviousInvoices(null,shortNo,"ture cust","3456",from:searchDay,to:searchDay,partNo:"ture battery",serialNo:"FINAL-002",brand:"fixture brand"));
+    if(found.Rows.Count!=1||found.Rows[0].Id!=finalWarranty||found.Items.Count!=1||
+       found.Items[0].InvoiceId!=finalWarranty||found.Items[0].Brand!="Historical fixture brand"||found.Items[0].PartNo!="Fixture battery")
+        throw new Exception("Combined invoice search or historical brand/part columns failed.");
+    if(SearchRows(await SearchSales(b1.Id).PreviousInvoices(null,searchNo,null,null,brand:"DOES-NOT-EXIST")).Rows.Count!=0)
+        throw new Exception("Nonmatching invoice brand accepted.");
     if(SearchRows(await SearchSales(b2.Id).PreviousInvoices(null,searchNo,null,null,serialNo:"FINAL-002")).Rows.Count!=0 ||
        SearchRows(await SearchSales(b1.Id).PreviousInvoices(null,searchNo,null,null,from:searchDay.AddDays(1))).Rows.Count!=0 ||
        SearchRows(await SearchSales(b1.Id).PreviousInvoices(null,searchNo,null,null,serialNo:"DOES-NOT-EXIST")).Rows.Count!=0 ||
