@@ -41,6 +41,6 @@ internal static class ItemPrintingPdf
             new("CostHeader", UiText.Pick("Cost Price (KD)", "سعر التكلفة (د.ك)")),
             new("Direction", UiText.Arabic ? "RTL" : "LTR")
         ]);
-        return A4ReportFrame.Add(report.Render("PDF"));
+        return report.Render("PDF");
     }
 }

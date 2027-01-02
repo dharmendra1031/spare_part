@@ -73,7 +73,7 @@ internal static class SeparatedReportPdf
         }
         if(layout==ReportLayout.FinancialSummary)parameters.Add(new("HighlightLast",daily?"true":"false"));
         report.SetParameters(parameters);
-        // The project-wide A4 frame is a fixed print finishing step, not an RDLC edit.
-        return A4ReportFrame.Add(report.Render("PDF"));
+        var pdf=report.Render("PDF");
+        return documentLayout ? A4ReportFrame.Add(pdf) : pdf;
     }
 }

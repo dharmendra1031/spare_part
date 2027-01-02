@@ -92,6 +92,7 @@ public static class SupplierStatementPdf
             parameters.Add(new("HeaderBranch",header.BranchText));
         }
         report.SetParameters(parameters);
-        return A4ReportFrame.Add(report.Render("PDF"));
+        var pdf=report.Render("PDF");
+        return businessReport ? pdf : A4ReportFrame.Add(pdf);
     }
 }
