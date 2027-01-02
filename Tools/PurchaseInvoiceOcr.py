@@ -20,6 +20,7 @@ class Box:
     x: float
     y: float
     h: float
+    slope: float = 0.0
 
 
 def key(text):
@@ -37,13 +38,20 @@ def number(text, quantity=False):
         return None
 
 
+def row_distance(a, b):
+    # A phone camera can tilt or bend the paper: OCR already gives each text box's
+    # baseline angle. Interpolate the two angles instead of assuming equal raw Y.
+    slope=(max(-0.25,min(0.25,a.slope)) + max(-0.25,min(0.25,b.slope)))/2
+    return abs(b.y-a.y-slope*(b.x-a.x))
+
+
 def parse(boxes):
     """Use column positions from the printed headings, not supplier-specific templates."""
     boxes = sorted(boxes, key=lambda b: (b.y, b.x))
 
     def heading(names, near=None, before=None):
         return next((b for b in boxes if key(b.text) in names and
-                     (near is None or abs(b.y - near.y) <= max(near.h, b.h) * 1.4) and
+                     (near is None or row_distance(near,b) <= max(near.h, b.h) * 1.4) and
                      (before is None or b.x < before)), None)
 
     qty = rate = amount = None
@@ -70,12 +78,12 @@ def parse(boxes):
 
     def nearby(anchor, candidates, low, high):
         return [b for b in candidates if low < b.x < high and
-                abs(b.y - anchor.y) <= max(12, min(b.h, anchor.h) * 0.65)]
+                row_distance(anchor,b) <= max(12, min(b.h, anchor.h) * 0.65)]
 
     def value_at(anchor, candidates, low, high, quantity=False):
         valid = [(b, number(b.text, quantity)) for b in nearby(anchor, candidates, low, high)]
         valid = [(b, val) for b, val in valid if val is not None]
-        return min(valid, key=lambda pair: abs(pair[0].y - anchor.y), default=(None, None))
+        return min(valid, key=lambda pair: row_distance(anchor,pair[0]), default=(None, None))
 
     def text_at(anchor, candidates, low, high):
         cells = sorted(nearby(anchor, candidates, low, high), key=lambda b: b.x)
@@ -115,7 +123,16 @@ def parse(boxes):
         else:
             # Combined description; keep the actual identifier token, never guess a digit.
             lower = serial.x + 15 if serial else 0
-            desc, score = text_at(b, body, lower, qty_left)
+            candidates = nearby(b, body, lower, qty_left)
+            # A bilingual line may have its translated part number directly underneath.
+            # Prefer a complete Latin description containing the identifier over joining it
+            # to the previous translated row.
+            complete = [cell for cell in candidates if re.search(r"[A-Za-z]{2,}", cell.text)
+                        and re.search(r"\d", cell.text)]
+            if len(complete) == 1:
+                desc, score = complete[0].text, complete[0].score
+            else:
+                desc, score = text_at(b, body, lower, qty_left)
             scores.append(score)
             tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9._/-]*", desc)
             identifiers = [t for t in tokens if any(c.isdigit() for c in t)]
@@ -136,7 +153,8 @@ def parse(boxes):
         labels = [b for b in candidates if key(b.text) in names]
         for label in labels:
             right = sorted([b for b in candidates if b.x > label.x and
-                            abs(b.y-label.y) <= max(12, min(b.h,label.h)*0.7)], key=lambda b: b.x)
+                            row_distance(label,b) <= max(12, min(b.h,label.h)*0.7) and
+                            b.score >= 0.9], key=lambda b: (row_distance(label,b), b.x))
             for b in right:
                 if pattern is None:
                     val = number(b.text)
@@ -241,7 +259,10 @@ def extract(path, page):
     if result.txts is not None:
         for txt, score, coords in zip(result.txts, result.scores, result.boxes):
             xs, ys = coords[:,0], coords[:,1]
-            boxes.append(Box(str(txt), float(score), float(xs.mean()), float(ys.mean()), float(ys.max()-ys.min())))
+            width = float(coords[1,0]-coords[0,0])
+            slope = float(coords[1,1]-coords[0,1])/width if width > 10 else 0
+            boxes.append(Box(str(txt), float(score), float(xs.mean()), float(ys.mean()),
+                             float(ys.max()-ys.min()), slope))
     return parse(boxes)
 
 

@@ -44,6 +44,14 @@ for combined in (False,True):
     assert sum(Decimal(row["amount"]) for row in result["rows"])==Decimal("14.000"),result
     assert not result["warnings"],result
 
+# Camera tilt: the same printed row can be 30+ pixels apart in raw Y.
+tilted=[ocr.Box(b.text,b.score,b.x,b.y-0.055*(b.x-500),b.h,-0.055) for b in fixture(True)]
+tilted.append(ocr.Box("IVVIO",0.65,830,80-0.055*(830-500)+9,20,-0.055))
+result=ocr.parse(tilted)
+assert result["invoiceNumber"]=="501",result
+assert [r["partNumber"] for r in result["rows"]]==["ABC-123","DEF-456"],result
+assert result["printedTotal"]=="14.000",result
+
 wrong=fixture()
 wrong=[b if b.text!="14.000" else box("15.000",b.x,b.y) for b in wrong]
 assert any("differ" in w for w in ocr.parse(wrong)["warnings"])
