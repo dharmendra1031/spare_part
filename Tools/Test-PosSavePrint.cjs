@@ -48,27 +48,35 @@ async function invoiceDateScenario(){
     const dateSource=fs.readFileSync(path.join(__dirname,"../wwwroot/js/pos-invoice-date.js"),"utf8");
     const element=(value="")=>({value,hidden:true,disabled:false,handlers:{},addEventListener(k,fn){this.handlers[k]=fn;},focus(){},reportValidity(){return !!this.value;}});
     const date=Object.assign(element("2027-01-02"),{min:"1900-01-01",max:"2027-01-02",dispatchEvent(e){this.handlers.change(e);}}),
-        approval=element(),password=element(),error=element(),confirm=element(),cancel=element(),pending=element();
+        approval=element(),password=element(),error=element(),confirm=element(),cancel=element(),pending=element(),today=element();
     const dialog=Object.assign(element(),{open:false,dataset:{url:"/Sales/AuthorizeInvoiceDate",error:"Try again"},showModal(){this.open=true;},close(){this.open=false;this.handlers.close();}});
     const form={dataset:{},querySelector:s=>({value:s.includes("Verification")?"csrf":"bill-token"})};
-    const elements={"sales-form":form,"pos-sale-date":date,"pos-invoice-date-dialog":dialog,"pos-date-approval":approval,"pos-date-password":password,"pos-date-error":error,"pos-date-confirm":confirm,"pos-date-cancel":cancel,"pos-pending-invoice-date":pending};
+    const elements={"sales-form":form,"pos-sale-date":date,"pos-invoice-date-dialog":dialog,"pos-date-approval":approval,"pos-date-password":password,"pos-date-error":error,"pos-date-confirm":confirm,"pos-date-cancel":cancel,"pos-pending-invoice-date":pending,"pos-date-today":today};
     class Payload{fields=new Map();set(k,v){this.fields.set(k,v);}}
     let okay=false;
     const fetch=async(url,options)=>{
         assert.equal(url,"/Sales/AuthorizeInvoiceDate");assert.equal(options.body.fields.get("token"),"bill-token");
-        assert.equal(options.body.fields.get("saleDate"),"2027-01-01");
         assert.equal(options.body.fields.get("__RequestVerificationToken"),"csrf");
+        if(options.body.fields.get("saleDate")==="2027-01-02"){
+            assert.equal(options.body.fields.get("password"),"");
+            return {ok:true,json:async()=>({approval:""})};
+        }
+        assert.equal(options.body.fields.get("saleDate"),"2027-01-01");
         assert.equal(options.body.fields.get("password"),okay?"right":"wrong");
         return {ok:okay,json:async()=>okay?{approval:"signed-grant"}:{message:"Incorrect password"}};
     };
-    vm.runInNewContext(dateSource,{document:{getElementById:id=>elements[id]},window:{DateFields:{refresh(){}}},fetch,AbortController,FormData:Payload,Event:class{stopImmediatePropagation(){}}});
+    const dateWindow={DateFields:{refresh(){}}};
+    vm.runInNewContext(dateSource,{document:{getElementById:id=>elements[id]},window:dateWindow,fetch,AbortController,FormData:Payload,Event:class{stopImmediatePropagation(){}}});
     const pick=value=>{date.value=value;date.handlers.change({stopImmediatePropagation(){}});};
     pick("2027-01-01");assert.equal(dialog.open,true);assert.equal(date.value,"2027-01-02");assert.equal(pending.textContent,"01-01-2027");
     password.value="wrong";await confirm.handlers.click();assert.equal(error.textContent,"Incorrect password");assert.equal(date.value,"2027-01-02");assert.equal(password.value,"");assert.equal(approval.value,"");
     okay=true;password.value="right";await confirm.handlers.click();assert.equal(date.value,"2027-01-01");assert.equal(approval.value,"signed-grant");assert.equal(password.disabled,true);assert.equal(dialog.open,false);
     pick("2026-12-31");cancel.handlers.click();assert.equal(date.value,"2027-01-01");assert.equal(approval.value,"signed-grant");assert.equal(dialog.open,false);
-    pick("2027-01-02");assert.equal(approval.value,"");assert.equal(dialog.open,false);
-    console.log("PASS POS date password popup: rejected date rollback, correct approval, cancel, today clears approval.");
+    assert.equal(today.hidden,false);
+    assert.equal(dateWindow.requirePosInvoiceDateApproval(true),true);assert.equal(dialog.open,true);assert.equal(date.value,"2027-01-01");
+    password.value="right";await confirm.handlers.click();assert.equal(approval.value,"signed-grant");
+    await today.handlers.click();assert.equal(date.value,"2027-01-02");assert.equal(approval.value,"");assert.equal(dialog.open,false);assert.equal(today.hidden,true);
+    console.log("PASS POS date password popup: rollback, correct approval, cancel, expiry reapproval, Today server reset.");
 }
 (async()=>{
     await invoiceDateScenario();
@@ -106,9 +114,10 @@ async function counterRefresh(){
  const window={fetch,FormData:FakeFormData,DOMParser:Parser,history:{replaceState:(_,__,url)=>hist.push(url)},initializePosSales:()=>inits.push('sales'),initializePosInvoiceHistory:()=>inits.push('history'),initializePosClock:()=>inits.push('clock'),initializeSearchSelects:()=>inits.push('selects')};
  vm.runInNewContext(source,{document,window,fetch,FormData:FakeFormData,location,URL});
  const event=()=>({defaultPrevented:false,preventDefault(){},submitter:{name:'',disabled:false}});
- const first=form;await first.submit(event());assert.notEqual(form,first);assert.equal(form.token,'token-1');assert.equal(first.inert,true);
- window.initializePosSave();await form.submit(event());assert.equal(form.token,'token-2');assert.equal(nav.length,0);assert.equal(hist.length,2);assert.equal(inits.length,8);
- stale=true;await form.submit(event());assert.equal(nav.length,1);assert.equal(form.inert,true);assert.deepEqual(saves,['token-0','token-1','token-2']);assert.equal(gets.length,3);
- console.log('PASS counter refresh sequence: two new tokens and one submit handler; stale refresh falls back to GET only.');
+ const first=form;
+ for(let i=1;i<=20;i++){await form.submit(event());assert.equal(form.token,'token-'+i);}
+ assert.notEqual(form,first);assert.equal(first.inert,true);assert.equal(nav.length,0);assert.equal(hist.length,20);assert.equal(inits.length,80);
+ window.initializePosSave();stale=true;await form.submit(event());assert.equal(nav.length,1);assert.equal(form.inert,true);assert.deepEqual(saves,Array.from({length:21},(_,i)=>'token-'+i));assert.equal(gets.length,21);
+ console.log('PASS counter refresh sequence: 20 new tokens and one submit handler; stale refresh falls back to GET only.');
 }
 counterRefresh().catch(e=>{console.error(e);process.exit(1);});

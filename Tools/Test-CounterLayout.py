@@ -27,7 +27,7 @@ with sync_playwright() as p:
  clock.close()
  # Setting ON: actual date enhancer + live Kuwait clock must share one compact card.
  standard='<div class="pos-date-time-card"><span>Kuwait date / time</span><strong class="pos-date-time" dir="ltr"><time id="pos-kuwait-date">22-12-2026</time><time id="pos-kuwait-time">00:00:00</time></strong></div>'
- editable='<div class="pos-date-time-card pos-invoice-date-card"><div class="pos-invoice-date-control"><label for="pos-sale-date">Invoice date <span id="pos-backdated-badge" class="pos-backdated-badge" hidden>Backdated</span></label><input type="date" name="SaleDate" id="pos-sale-date" min="1900-01-01" max="2026-12-22" value="2026-12-22" required dir="ltr"></div><div class="pos-current-time"><span>Kuwait Time</span><strong class="pos-date-time" dir="ltr"><time id="pos-kuwait-time">13:20:30</time></strong></div></div>'
+ editable='<div class="pos-date-time-card pos-invoice-date-card"><div class="pos-invoice-date-control"><label for="pos-sale-date">Invoice date <span id="pos-backdated-badge" class="pos-backdated-badge" hidden>Backdated</span></label><div class="pos-date-actions"><input type="date" name="SaleDate" id="pos-sale-date" min="1900-01-01" max="2026-12-22" value="2026-12-22" required dir="ltr"><button type="button" id="pos-date-today" class="button secondary" hidden>Today</button></div></div><div class="pos-current-time"><span>Kuwait Time</span><strong class="pos-date-time" dir="ltr"><time id="pos-kuwait-time">13:20:30</time></strong></div></div>'
  assert h.count(standard)==1
  for width,height in [(1920,1080),(1366,768),(1008,561),(768,1024),(390,844)]:
   for rtl in [False,True]:
@@ -50,6 +50,9 @@ with sync_playwright() as p:
    assert clock_box['x']>=card_box['x']-1 and clock_box['x']+clock_box['width']<=card_box['x']+card_box['width']+1,(width,rtl,card_box,clock_box)
    date_page.locator('#pos-sale-date').evaluate("e=>{e.value='2026-12-21';e.dispatchEvent(new Event('change',{bubbles:true}));}")
    assert badge.is_visible() and text_input.input_value()=='21-12-2026'
+   date_page.locator('#pos-date-today').evaluate("e=>e.hidden=false")
+   today_box=date_page.locator('#pos-date-today').bounding_box()
+   assert today_box and today_box['x']>=card_box['x']-1 and today_box['x']+today_box['width']<=card_box['x']+card_box['width']+1,(width,rtl,today_box,card_box)
    date_page.screenshot(path=str(out/f'backdated-{width}-{"ar" if rtl else "en"}.png'))
    date_page.close()
  print("PASS: editable date, attached calendar, Kuwait time and Backdated badge at 10 desktop/mobile layouts")

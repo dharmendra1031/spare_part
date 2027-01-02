@@ -43,7 +43,7 @@
     form.addEventListener("submit",async event=>{
         if(event.defaultPrevented)return;
         event.preventDefault();
-        if(form.dataset.submitting||form.dataset.historyBound==="true"||document.getElementById("pos-invoice-date-dialog")?.open)return;
+        if(form.dataset.submitting||form.dataset.historyBound==="true"||form.dataset.dateChanging==="true"||document.getElementById("pos-invoice-date-dialog")?.open||window.requirePosInvoiceDateApproval?.())return;
         const submitter=event.submitter;
         if(submitter?.disabled)return;
         const buying=form.dataset.oldBatteryBuying==="true";
@@ -75,7 +75,11 @@
             const response=await fetch(buying?panel.dataset.url:form.action,{method:"POST",body:payload,headers:{"X-Pos-Submit":"1",Accept:"application/json"},cache:"no-store"});
             if(response.redirected||!response.headers.get("content-type")?.includes("application/json"))throw Error("unexpected response");
             const result=await response.json();
-            if(!response.ok){show(buying?result.message||panel.dataset.error:Array.isArray(result.errors)&&result.errors.length?result.errors.join(" "):form.dataset.saveError);return;}
+            if(!response.ok){
+                show(buying?result.message||panel.dataset.error:Array.isArray(result.errors)&&result.errors.length?result.errors.join(" "):form.dataset.saveError);
+                if(result.dateApprovalRequired===true){form.inert=false;window.requirePosInvoiceDateApproval?.(true);}
+                return;
+            }
             if(!Number.isInteger(result.id)||result.id<=0)throw Error("missing document");
             if(buying){
                 if(typeof result.nextToken!=="string"||!result.nextToken||!result.number)throw Error("missing receipt");

@@ -24,6 +24,7 @@ using System.Security.Claims;
 using Garage_spare_parts.Controllers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Mvc.Routing;
@@ -2504,7 +2505,7 @@ try {
         var backDaySql=Q(backSaleDay.ToString("yyyy-MM-dd"));
         var backProduct=new Product{Code="QA-BACKDATE",Barcode="88000000000990",Name="Backdated invoice fixture",CategoryId=category.Id,UnitId=unit.Id,PurchasePrice=5,SellingPrice=8};
         db.Products.Add(backProduct);await db.SaveChangesAsync();
-        Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Backdate invoice fixture stock',@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=backProduct.Id,Quantity=5,CostAmount=25}})));
+        Exec($"EXEC dbo.PostStockVoucher {Common},@Kind=1,@Token={Token()},@Note=N'Backdate invoice fixture stock',@Lines="+Q(JsonSerializer.Serialize(new[]{new{ProductId=backProduct.Id,Quantity=25,CostAmount=125}})));
         var backLine=Q(JsonSerializer.Serialize(new[]{new{ProductId=backProduct.Id,Quantity=1,Rate=8,Discount=0,MasterRate=8}}));
         string backSaleOn(string dateSql,string payment)=>$"EXEC dbo.PostSalesInvoice {Common},@TerminalId={terminal.Id},@CustomerId={customer.Id},@Token={Token()},@Lines={backLine},@Payments={payment},@ConfirmedTotal=8,@Counter=1,@SaleDate={dateSql}";
         Task<CashActivity> ReadBackActivity(int branch,DateOnly date)=>db.Database.SqlQuery<CashActivity>($"SELECT InAmount,OutAmount,ActivityCount FROM dbo.CashDayTotals({branch},{date})").SingleAsync();
@@ -2518,9 +2519,10 @@ try {
         Task<List<CashClosureRow>> ReadBackClosures()=>db.Database.SqlQuery<CashClosureRow>($"SELECT c.Id,c.CashDayId,c.InAmount,c.OutAmount,c.ActivityCount,c.ExpectedAmount,c.CountedAmount,c.Note,c.ClosedUtc,u.UserName ClosedByName FROM dbo.CashClosures c JOIN dbo.Users u ON u.UserId=c.ClosedBy WHERE c.CashDayId={backCashDay.Id}").OrderBy(c=>c.Id).ToListAsync();
         var backOriginal=(await ReadBackClosures()).Single();
         var backPriorCredit=Id("SELECT CONVERT(int,CreditSales) FROM dbo.ModuleSettings WHERE Id=1");
+        var backPriorReports=Id("SELECT CONVERT(int,Reports) FROM dbo.ModuleSettings WHERE Id=1");
         try
         {
-            Exec("UPDATE dbo.ModuleSettings SET AllowBackdatedInvoices=1,CreditSales=1 WHERE Id=1");
+            Exec("UPDATE dbo.ModuleSettings SET AllowBackdatedInvoices=1,CreditSales=1,Reports=1 WHERE Id=1");
             RequireRejectWhole(backSaleOn(Q(backToday.AddDays(1).ToString("yyyy-MM-dd")),Pay(8)),51714);
             RequireRejectWhole(backSaleOn(backDaySql,Pay(8)).Replace("@Counter=1","@Counter=0"),51714);
             var backRole=new IdentityRole<int>("Late invoice cashier fixture"){NormalizedName="LATE INVOICE CASHIER FIXTURE"};
@@ -2609,12 +2611,15 @@ try {
             var backRevised=await DayClosingReport.ReadAsync(db,b1.Id,backSaleDay,backCashDay,backActivity,(await ReadBackClosures()).Last(),true,default);
             if(backRevised.InvoiceCount!=2||backRevised.GrossSales!=16||backRevised.Expected!=108||backRevised.Actual!=108)
                 throw new Exception("Revised closing did not preserve late invoices.");
-            if(Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={backProduct.Id}"))!=3)
+            if(Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={backProduct.Id}"))!=23)
                 throw new Exception("Backdated invoice did not deduct current stock exactly once.");
             var backProtector=new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
-            SalesController BackdateController(AppUser actor,int branch)
+            var backSession=new AdjustmentFixtureSession();
+            BranchContext.Set(backSession,backCashier.Id,b1.Id);
+            SalesController BackdateController(AppUser actor,int branch,bool separateSession=false)
             {
                 var http=Picker(actor,branch).HttpContext;
+                if(actor.Id==backCashier.Id&&branch==b1.Id&&!separateSession)http.Session=backSession;
                 http.Request.Headers["X-Pos-Submit"]="1";
                 var controller=new SalesController(db,new AccessControl(db,new HttpContextAccessor{HttpContext=http},identityOptions),NullLogger<SalesController>.Instance,manager,backProtector)
                     {ControllerContext=new ControllerContext{HttpContext=http},TempData=new TempDataDictionary(http,new PurchaseFixtureTempData())};
@@ -2639,15 +2644,49 @@ try {
             var invoiceCountBefore=Id("SELECT COUNT(*) FROM dbo.SalesInvoices");
             if(await BackdateController(backCashier,b1.Id).Create(BackdatedInput(requestToken,openBackDay,null),false,default) is not BadRequestObjectResult ||
                await BackdateController(backCashier,b1.Id).Create(BackdatedInput(requestToken,openBackDay,"forged"),false,default) is not BadRequestObjectResult ||
-               await BackdateController(backCashier,b1.Id).Create(BackdatedInput(Guid.NewGuid(),openBackDay,dateGrant),false,default) is not BadRequestObjectResult ||
+               await BackdateController(backCashier,b1.Id,true).Create(BackdatedInput(Guid.NewGuid(),openBackDay,dateGrant),false,default) is not BadRequestObjectResult ||
                await BackdateController(backCashier,b1.Id).Create(BackdatedInput(requestToken,openBackDay.AddDays(-1),dateGrant),false,default) is not BadRequestObjectResult ||
                await BackdateController(pickerAdmin,b1.Id).Create(BackdatedInput(requestToken,openBackDay,dateGrant),false,default) is not BadRequestObjectResult ||
                Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=invoiceCountBefore)
-                throw new Exception("Backdate approval could be forged or reused by another date, token or user.");
-            if(await BackdateController(backCashier,b1.Id).Create(BackdatedInput(requestToken,openBackDay,dateGrant),false,default) is not JsonResult ||
-               Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=invoiceCountBefore+1)
-                throw new Exception("Authorized backdated POS invoice did not post.");
-            Console.WriteLine("POS DATE PASSWORD PASS: existing extra credential, missing/wrong/login rejection, signed grant date/token/user binding and real MVC post.");
+                throw new Exception("Backdate approval could be forged or reused by another date, session or user.");
+            // One approval, twenty independent sales, new invoice tokens and the same date on every new POS GET.
+            var batchTokens=new HashSet<Guid>();
+            for(var bill=0;bill<20;bill++)
+            {
+                if(await BackdateController(backCashier,b1.Id).Create(default(CancellationToken)) is not ViewResult nextView||
+                   nextView.Model is not SaleEditor nextEditor||nextEditor.Input.SaleDate!=openBackDay||nextEditor.Input.DateApproval!=dateGrant||
+                   !batchTokens.Add(nextEditor.Input.Token))
+                    throw new Exception($"Batch invoice {bill+1} did not retain date and unique number token.");
+                if(await BackdateController(backCashier,b1.Id).Create(BackdatedInput(nextEditor.Input.Token,openBackDay,dateGrant),false,default) is not JsonResult)
+                    throw new Exception($"Batch invoice {bill+1} did not post.");
+            }
+            if(Id("SELECT COUNT(*) FROM dbo.SalesInvoices")!=invoiceCountBefore+20||
+               Id($"SELECT COUNT(*) FROM dbo.SalesInvoices WHERE BranchId={b1.Id} AND CONVERT(date,DATEADD(hour,3,PostedUtc))={Q(openBackDay.ToString("yyyy-MM-dd"))}")!=20||
+               Convert.ToDecimal(Scalar($"SELECT Quantity FROM dbo.StockBalances WHERE BranchId={b1.Id} AND ProductId={backProduct.Id}"))!=3)
+                throw new Exception("Twenty backdated invoices did not reconcile stock/date.");
+            if(await BackdateController(backCashier,b1.Id).Create(BackdatedInput(Guid.NewGuid(),backToday,null),false,default) is not BadRequestObjectResult)
+                throw new Exception("Stale today tab bypassed the active backdated date.");
+            if(await BackdateController(backCashier,b1.Id).AuthorizeInvoiceDate(Guid.NewGuid(),backToday,null,default) is not JsonResult||
+               backSession.GetString(BranchContext.PosDateApprovalKey)!=null||
+               await BackdateController(backCashier,b1.Id).Create(BackdatedInput(Guid.NewGuid(),openBackDay,dateGrant),false,default) is not BadRequestObjectResult)
+                throw new Exception("Today did not revoke the batch approval.");
+            var secondApproval=await BackdateController(backCashier,b1.Id).AuthorizeInvoiceDate(Guid.NewGuid(),openBackDay,extraDatePassword,default);
+            if(secondApproval is not JsonResult secondApproved)throw new Exception("Batch reauthorization failed.");
+            var secondGrant=JsonSerializer.SerializeToElement(secondApproved.Value).GetProperty("approval").GetString();
+            BranchContext.Set(backSession,backCashier.Id,b2.Id);
+            BranchContext.Set(backSession,backCashier.Id,b1.Id);
+            if(await BackdateController(backCashier,b1.Id).Create(BackdatedInput(Guid.NewGuid(),openBackDay,secondGrant),false,default) is not BadRequestObjectResult)
+                throw new Exception("Branch switch retained the old date approval.");
+            var renewed=await BackdateController(backCashier,b1.Id).AuthorizeInvoiceDate(Guid.NewGuid(),openBackDay,extraDatePassword,default);
+            if(renewed is not JsonResult)throw new Exception("Renewed approval failed.");
+            var expiredPurpose=FormattableString.Invariant($"{backCashier.Id}:{b1.Id}:{backSession.GetString(BranchContext.NonceKey)}:{openBackDay:yyyy-MM-dd}:{backCashier.SecurityStamp}");
+            var expiredGrant=backProtector.CreateProtector("POS.InvoiceDate").ToTimeLimitedDataProtector().Protect(expiredPurpose,DateTimeOffset.UtcNow.AddSeconds(-1));
+            backSession.SetString(BranchContext.PosDateApprovalKey,expiredGrant);
+            if(await BackdateController(backCashier,b1.Id).Create(BackdatedInput(Guid.NewGuid(),openBackDay,expiredGrant),false,default) is not BadRequestObjectResult||
+               await BackdateController(backCashier,b1.Id).Create(default(CancellationToken)) is not ViewResult expiredView||
+               expiredView.Model is not SaleEditor expiredEditor||expiredEditor.Input.SaleDate!=openBackDay||!string.IsNullOrEmpty(expiredEditor.Input.DateApproval))
+                throw new Exception("Expired approval was accepted or date silently reset to today.");
+            Console.WriteLine("POS DATE PASSWORD PASS: one approval, 20 real MVC sales, unique tokens, retained date, invalid session/date/user, Today, expiry and branch switch revocation.");
             // A later receipt/refund belongs to its actual day, not the earlier invoice.
             var backTodayCash=await ReadBackActivity(b1.Id,backToday);
             Exec($"EXEC dbo.PostCustomerReceipt {Common},@InvoiceId={backCreditInvoice},@Token={Token()},@PaymentTypeId={cash.Id},@Amount=8");
@@ -2663,7 +2702,7 @@ try {
 
 
         }
-        finally {Exec($"UPDATE dbo.ModuleSettings SET AllowBackdatedInvoices=0,CreditSales={backPriorCredit} WHERE Id=1");}
+        finally {Exec($"UPDATE dbo.ModuleSettings SET AllowBackdatedInvoices=0,CreditSales={backPriorCredit},Reports={backPriorReports} WHERE Id=1");}
         Console.WriteLine("BACKDATED POS INVOICE PASS: setting, future date, effective sales/tender, entry and stock chronology, closing snapshot + revision.");
     }
     Console.WriteLine("CURRENT RETAIL DATABASE AUDIT PASS on " + known.Length + "-migration fixture");

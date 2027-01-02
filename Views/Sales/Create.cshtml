@@ -76,7 +76,10 @@
                 <div class="pos-date-time-card pos-invoice-date-card">
                     <div class="pos-invoice-date-control">
                         <label for="pos-sale-date">@UiText.Pick("Invoice date","تاريخ الفاتورة") <span id="pos-backdated-badge" class="pos-backdated-badge" hidden="@(string.CompareOrdinal(saleDate,kuwaitNow.ToString("yyyy-MM-dd",culture))>=0)">@UiText.Pick("Backdated","تاريخ سابق")</span></label>
+                        <div class="pos-date-actions">
                         <input type="date" name="SaleDate" id="pos-sale-date" min="1900-01-01" max="@kuwaitNow.ToString("yyyy-MM-dd",culture)" value="@saleDate" required dir="ltr">
+                        <button type="button" id="pos-date-today" class="button secondary" hidden="@(string.CompareOrdinal(saleDate,kuwaitNow.ToString("yyyy-MM-dd",culture))>=0)">@UiText.Pick("Today","اليوم")</button>
+                        </div>
                     </div>
                     <div class="pos-current-time"><span>@UiText.Pick("Kuwait Time","وقت الكويت")</span><strong class="pos-date-time" dir="ltr"><time id="pos-kuwait-time">@kuwaitNow.ToString("HH:mm:ss",culture)</time></strong></div>
                 </div>

@@ -30,12 +30,16 @@ public static class BranchContext
     public static bool CanOpenCustomerMasterInAll(string controller,string action,string method,bool admin)
         =>admin && controller=="Customers" && action=="Index" && HttpMethods.IsGet(method);
     public const string NonceKey="BranchContextNonce";
+    public const string PosDateKey="PosInvoiceDate";
+    public const string PosDateApprovalKey="PosInvoiceDateApproval";
     public static void Set(ISession session,int userId,int branchId)
     {
         if(userId<=0 || branchId<0)throw new ArgumentOutOfRangeException();
         session.SetInt32("BranchId",branchId);
         session.SetInt32("BranchUser",userId);
         session.Remove("PosTerminalId");
+        session.Remove(PosDateKey);
+        session.Remove(PosDateApprovalKey);
         session.SetString(NonceKey,Guid.NewGuid().ToString("N"));
     }
 }

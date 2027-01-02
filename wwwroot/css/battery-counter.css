@@ -93,6 +93,10 @@ body:has(#sales-form.pos-simple-counter) .workspace>.footer{display:none}
 #sales-form.pos-simple-counter .pos-invoice-date-control[hidden]{display:none!important}
 #sales-form.pos-simple-counter .pos-invoice-date-control label{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem .35rem}
 #sales-form.pos-simple-counter .pos-invoice-date-control :is(.erp-date-field,input){min-inline-size:0;width:100%;box-sizing:border-box}
+#sales-form.pos-simple-counter .pos-date-actions{display:flex;align-items:center;gap:.2rem;min-inline-size:0}
+#sales-form.pos-simple-counter .pos-date-actions .erp-date-field{flex:1 1 0}
+#sales-form.pos-simple-counter #pos-date-today{padding:.2rem .35rem;min-height:28px;font-size:.72rem;white-space:nowrap}
+#sales-form.pos-simple-counter #pos-date-today[hidden]{display:none!important}
 #sales-form.pos-simple-counter .pos-invoice-date-control input{min-height:28px;padding:.2rem .35rem;border-color:#8194a6}
 #sales-form.pos-simple-counter .pos-invoice-date-control .erp-date-picker{width:28px;height:26px}
 #sales-form.pos-simple-counter .pos-current-time{display:grid;justify-items:end;gap:.12rem;white-space:nowrap}

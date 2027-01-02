@@ -111,6 +111,20 @@ public partial class SalesController : Controller
         var input=new SaleInput {Token=Guid.NewGuid()};
         if(draftId.HasValue)return BadRequest();
         var editor=await Editor(input,ct);
+        if(string.IsNullOrEmpty(mode) && !editor.Settings.AllowBackdatedInvoices)
+        {
+            HttpContext.Session.Remove(BranchContext.PosDateKey);
+            HttpContext.Session.Remove(BranchContext.PosDateApprovalKey);
+        }
+        if(string.IsNullOrEmpty(mode) && editor.Settings.AllowBackdatedInvoices &&
+           DateOnly.TryParseExact(HttpContext.Session.GetString(BranchContext.PosDateKey),"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var savedDate) &&
+           savedDate<DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)))
+        {
+            // Keep the selected day even if the approval expired; never silently post to today.
+            input.SaleDate=savedDate;
+            var grant=HttpContext.Session.GetString(BranchContext.PosDateApprovalKey);
+            if(await HasInvoiceDateApproval(input.Token,savedDate,grant))input.DateApproval=grant;
+        }
         if(!editor.Terminals.Any(t=>t.Id==input.TerminalId))
         {
             var remembered=HttpContext.Session.GetInt32("PosTerminalId");
@@ -147,15 +161,15 @@ public partial class SalesController : Controller
     private Task<List<PosTerminal>> ActiveTerminals(CancellationToken ct)=>db.PosTerminals.AsNoTracking()
         .Where(t=>t.BranchId==BranchId && t.Active).OrderBy(t=>t.Code).Take(100).ToListAsync(ct);
 
-    private string InvoiceDatePurpose(AppUser user,Guid token,DateOnly date)
-        =>FormattableString.Invariant($"{user.Id}:{BranchId}:{token:N}:{date:yyyy-MM-dd}:{user.SecurityStamp}");
+    private string InvoiceDatePurpose(AppUser user,DateOnly date)
+        =>FormattableString.Invariant($"{user.Id}:{BranchId}:{HttpContext.Session.GetString(BranchContext.NonceKey)}:{date:yyyy-MM-dd}:{user.SecurityStamp}");
 
     private async Task<bool> HasInvoiceDateApproval(Guid token,DateOnly date,string? approval)
     {
-        if(string.IsNullOrWhiteSpace(approval) || approval.Length>1024 || token==Guid.Empty || access.UserId is not int userId)return false;
+        if(string.IsNullOrWhiteSpace(approval) || approval.Length>1024 || token==Guid.Empty || approval!=HttpContext.Session.GetString(BranchContext.PosDateApprovalKey) || access.UserId is not int userId)return false;
         var user=await users.FindByIdAsync(userId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         if(user is null || await users.IsLockedOutAsync(user))return false;
-        try{return invoiceDateProtector.Unprotect(approval)==InvoiceDatePurpose(user,token,date);}
+        try{return invoiceDateProtector.Unprotect(approval)==InvoiceDatePurpose(user,date);}
         catch(Exception ex) when(ex is CryptographicException or FormatException){return false;}
     }
 
@@ -166,8 +180,14 @@ public partial class SalesController : Controller
            !await access.CanAsync("Sales","Post") || (await access.SettingsAsync())?.AllowBackdatedInvoices!=true ||
            access.UserId is not int userId)return Forbid();
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
-        if(!ModelState.IsValid || token==Guid.Empty || saleDate is not { } date || date.Year<1900 || date>=today)
+        if(!ModelState.IsValid || token==Guid.Empty || saleDate is not { } date || date.Year<1900 || date>today)
             return BadRequest(new{message=UiText.Pick("Choose a valid earlier invoice date.","اختر تاريخ فاتورة سابقاً صالحاً.")});
+        if(date==today)
+        {
+            HttpContext.Session.Remove(BranchContext.PosDateKey);
+            HttpContext.Session.Remove(BranchContext.PosDateApprovalKey);
+            return Json(new{approval=""});
+        }
         if(await db.Database.SqlQuery<bool>($"SELECT CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.CashDays d JOIN dbo.CashClosures c ON c.CashDayId=d.Id WHERE d.BranchId={BranchId} AND d.BusinessDate={date}) THEN 1 ELSE 0 END) AS [Value]").SingleAsync(ct)
            && !await access.IsAdminAsync() && !await access.CanAsync("CashBook","Approve"))
             return BadRequest(new{message=UiText.Pick("This day is closed. Ask an authorized manager.","هذا اليوم مغلق. اطلب موافقة المسؤول المخول.")});
@@ -185,7 +205,10 @@ public partial class SalesController : Controller
             return BadRequest(new{message=UiText.Pick("Incorrect password. Invoice date unchanged.","كلمة المرور غير صحيحة. لم يتغير تاريخ الفاتورة.")});
         }
         if(!(await users.ResetAccessFailedCountAsync(user)).Succeeded)return Forbid();
-        return Json(new{approval=invoiceDateProtector.Protect(InvoiceDatePurpose(user,token,date),TimeSpan.FromHours(2))});
+        var approval=invoiceDateProtector.Protect(InvoiceDatePurpose(user,date),TimeSpan.FromHours(2));
+        HttpContext.Session.SetString(BranchContext.PosDateKey,date.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture));
+        HttpContext.Session.SetString(BranchContext.PosDateApprovalKey,approval);
+        return Json(new{approval});
     }
 
     [HttpPost]
@@ -196,6 +219,13 @@ public partial class SalesController : Controller
         var ajax=Request.Headers["X-Pos-Submit"]=="1";
         var counter=string.IsNullOrEmpty(mode)&&!input.CorrectsInvoiceId.HasValue;
         if(!counter && input.Lines.Any(x=>x.ExtraUnits.Count>0))return BadRequest();
+        if(counter && HttpContext.Session.GetString(BranchContext.PosDateKey) is not null &&
+           (await access.SettingsAsync())?.AllowBackdatedInvoices==true &&
+           (input.SaleDate is null || input.SaleDate.Value>=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3))))
+        {
+            // A different tab may have started a backdated session. Do not silently post today.
+            ModelState.AddModelError(nameof(input.SaleDate),UiText.Pick("An earlier invoice date is active. Refresh POS and choose Today if needed.","يوجد تاريخ فاتورة سابق نشط. حدث نقطة البيع واختر اليوم عند الحاجة."));
+        }
         if(input.SaleDate is { } saleDate)
         {
             var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
@@ -203,7 +233,12 @@ public partial class SalesController : Controller
                (saleDate<today && (await access.SettingsAsync())?.AllowBackdatedInvoices!=true))
                 ModelState.AddModelError(nameof(input.SaleDate),UiText.Pick("Choose today or an allowed earlier invoice date.","اختر تاريخ اليوم أو تاريخ فاتورة سابق مسموح به."));
             else if(saleDate<today && !await HasInvoiceDateApproval(input.Token,saleDate,input.DateApproval))
-                ModelState.AddModelError(nameof(input.SaleDate),UiText.Pick("Authorize the invoice date again: select today, then the earlier date.","أكد تاريخ الفاتورة مجدداً: اختر اليوم ثم التاريخ السابق."));
+            {
+                var message=UiText.Pick("Authorize the invoice date again.","أكد تاريخ الفاتورة مجدداً.");
+                if(ajax)return BadRequest(new{errors=new[]{message},dateApprovalRequired=true});
+                input.DateApproval=null;
+                ModelState.AddModelError(nameof(input.SaleDate),message);
+            }
         }
         if(print && !await access.CanAsync("Sales","Print")) return Forbid();
         if(saveDraft || input.DraftId.HasValue || !string.IsNullOrEmpty(input.DraftVersion) || (input.OldBatteryReceived && !counter)) return BadRequest();
