@@ -27,7 +27,7 @@ for language in ("en-KW", "ar-KW"):
         assert expected in receipt, (language, "receipt", expected, receipt)
     assert "01-12-2026" not in receipt, (language, receipt)
     assert "OLD BATTERY CASH PURCHASE REPORT" in report, (language, report)
-    for expected in ("OB-2-000004", "2.500", "5.000"):
+    for expected in ("Sample branch", "OB-2-000004", "2.500", "5.000"):
         assert expected in report, (language, report)
     if language == "en-KW":
         for report_only in ("Period:", "Receipts", "Batteries received", "Actual old battery purchases paid separately"):
@@ -39,7 +39,8 @@ multi = list(root.rglob("en-KW-multipage.pdf"))
 assert len(multi) == 1, multi
 pages = [" ".join(p.extract_text().replace("\x03", " ").split()) for p in PdfReader(multi[0]).pages]
 assert len(pages) > 1
-assert "Sample automotive company" in pages[0] and all("Sample automotive company" not in p for p in pages[1:]), pages
+assert "Sample branch" in pages[0] and all("Sample branch" not in p for p in pages[1:]), pages
+assert all("Sample automotive company" not in p for p in pages), pages
 assert all("Received date" in page and "Qty" in page for page in pages), pages
 joined = " ".join(pages)
 for index in range(1, 76):

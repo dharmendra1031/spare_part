@@ -87,7 +87,7 @@
       <DataType>String</DataType>
       <Prompt>BranchContact</Prompt>
     </ReportParameter>
-  <ReportParameter Name="HeaderBranch"><DataType>String</DataType><Prompt>HeaderBranch</Prompt></ReportParameter><ReportParameter Name="HeaderLogo"><DataType>String</DataType><Prompt>HeaderLogo</Prompt></ReportParameter></ReportParameters>
+  <ReportParameter Name="HeaderBranch"><DataType>String</DataType><Prompt>HeaderBranch</Prompt></ReportParameter><ReportParameter Name="HeaderLogo"><DataType>String</DataType><AllowBlank>true</AllowBlank><Prompt>HeaderLogo</Prompt></ReportParameter></ReportParameters>
   <Body>
     <ReportItems>
       <Image Name="CompanyLogo">
